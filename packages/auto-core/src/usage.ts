@@ -125,7 +125,7 @@ export function steerDue(tier: UsageTier, used: number | undefined, limit: numbe
   return liveUsage(tier) && used !== undefined && used >= limit
 }
 
-// Post-session handover check (execute.ts; was testrun.ts handoverDue): "the
+// Post-session handover check: "the
 // session was over the cap, so it was asked for a handover document". Without
 // a steer (OPENCODE_AUTO_STEER=off, or the off-mode whole-task session) a
 // natural finish is accepted and no document is demanded; the test handover
@@ -171,7 +171,7 @@ export function testHandoverDue(
   return basis !== undefined && basis >= test.limit
 }
 
-// The usage condition of the lead's split guard (plans/0059 D4, execute.ts):
+// The usage condition of the lead's split guard (plans/0059 D4):
 // a split is taken only once the lead's final figure reached half the wall —
 // where the first usage notice goes out; below it, finishing in the same
 // session is cheaper than re-establishing context in the streams. Only a

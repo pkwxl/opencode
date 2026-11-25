@@ -24,8 +24,7 @@
 // surfaced as blocked for human attention.
 //
 // Interruption windows around the rename are absorbed by idempotency: the
-// rename is skipped when done.md already exists, and runSubtask short-circuits
-// to close-out when done.md is present at entry.
+// rename is skipped when done.md already exists.
 //
 // Since M3.1 (plans/0047) the scan and the rename are the subtask level of the
 // unified unit model (document/unit.ts scanUnitStates / renameUnitDone); this
@@ -123,13 +122,4 @@ export function effectiveDone(scan: SubtaskStateScan, items: { done: boolean }[]
 // already landed (done.md present — interruption between rename and commit).
 export async function renameTodoToDone(dir: string, taskId: string, index: number): Promise<void> {
   await renameUnitDone(dir, subtaskRef(taskId, index))
-}
-
-// The session-made close restore (plans/0170 D2): runSubtask calls this after
-// a session ended and before the driver's own rename — done.md absent at
-// dispatch (the entry short-circuit) means one appearing by the session's end
-// is the session's write, and letting it stand would close the subtask past
-// the shape checks on the next entry's short-circuit.
-export async function restoreTodoFromDone(dir: string, taskId: string, index: number): Promise<boolean> {
-  return restoreUnitPending(dir, subtaskRef(taskId, index))
 }

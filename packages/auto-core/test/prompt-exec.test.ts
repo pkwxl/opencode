@@ -19,7 +19,6 @@ import {
   renderDryrun,
   renderFanout,
   renderHandoffSteer,
-  renderSplitRejected,
   renderStuckHint,
   renderSubtask,
   renderTestContinue,
@@ -891,15 +890,6 @@ describe("renderWhole", () => {
     // the whole prompt keep their exact pre-0099 bytes.
     expect(plain).not.toContain("Sibling doc units")
     expect(wholeOf(plan, task, { docLane: false })).toBe(plain)
-  })
-
-  test("the rejected split's note: the reason, the removed checklist, no second split; the fresh-session fallback adds the committed earlier work", () => {
-    const note = renderSplitRejected(facts(), docs, "1 item, where a split takes 2 to 5 streams")
-    expect(note).toStartWith("[DRIVER] The split was not taken: 1 item, where a split takes 2 to 5 streams.")
-    expect(note).toContain("docs/T-002/subtasks.md has been removed")
-    expect(note).toContain("Finish the task in this session and do not split it again")
-    expect(note).not.toContain("git log")
-    expect(renderSplitRejected(facts(), docs, "why", true)).toContain("its changes are committed: check git log and git diff")
   })
 
   test("the usage notices carry the figure slots and the handover path; the wind-down band carries the status protocol", () => {

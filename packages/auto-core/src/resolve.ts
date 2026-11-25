@@ -49,7 +49,7 @@ type ResolveSource = "driver" | "agent"
 
 export type ResolveItem = {
   at: number
-  task: string // T-NNN; a bypass session's pseudo-task PLAN/AUTO (pseudoTask, runner.ts)
+  task: string // T-NNN; a bypass session's pseudo-task PLAN/AUTO
   phase: string // qualified phase id R-NN.P<nn>; "" when unknown
   round: number
   session?: string // carried by the driver source: the session id

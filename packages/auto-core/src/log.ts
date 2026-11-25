@@ -105,31 +105,6 @@ function stamp(text: string, on: boolean): string {
   return text.split("\n").map((line) => `[${time}] ${line}`).join("\n")
 }
 
-// The prominent banner at task/subtask start and the implicit (automatic)
-// task-subtask divider: the first line is a repeated character, the title
-// stands on its own line (task/subtask) or follows a blank line (implicit
-// division).
-export function banner(text: string) {
-  rule("=", text)
-}
-
-export function subbanner(text: string) {
-  rule("-", text)
-}
-
-// The implicit (automatic) task-subtask divider: dotted line, blank line,
-// "<task> <title>: stage name" (subtask decompose / wrap-up).
-export function autobanner(text: string) {
-  rule(".", text)
-}
-
-function rule(char: string, text: string) {
-  const time = new Date().toTimeString().slice(0, 8)
-  const paddedTime = ` ${time} `
-  const centerTime = `${char.repeat((60 - paddedTime.length) / 2)}${paddedTime}${char.repeat((60 - paddedTime.length) / 2)}`
-  log(`\n${centerTime}\n${text}`)
-}
-
 // The dirty-tree stop-line pair (plans/0102, the complexity-7 funnel): the
 // ⏸ header — `what` is the full head text naming what the caller was about
 // to do, including any task-id prefix or explaining clause — followed by

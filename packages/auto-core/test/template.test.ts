@@ -119,7 +119,6 @@ describe("built-in template registry", () => {
       "park-release",
       "phase-handover",
       "plan-verify",
-      "split-rejected",
       "step-up",
       "stuck-hint",
       "subtask",

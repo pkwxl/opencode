@@ -1,27 +1,25 @@
 // Document domain — artifact spec machinery (M1.4, plans/0034): the single
 // declaration point for artifact specs and the generic spec-driven checker.
 // The driver's mechanical checks (existence / non-triviality / eof terminator
-// / declared section anchors) are data-driven here; call sites (execute.ts)
-// hold no per-document check logic and no hardcoded role names.
+// / declared section anchors) are data-driven here; call sites hold no
+// per-document check logic and no hardcoded role names.
 //
 // Three spec surfaces:
 //   1. declaredArtifacts — the `Artifacts:` declaration parser (moved from
 //      plan.ts; the document domain owns the declaration format end to end:
 //      syntax + check semantics). The token is a driver protocol string; the
 //      pre-flip `产出:` spelling is no longer read (M3.7, open question 17).
-//   2. decomposeArtifactSpecs — the merged understand+decompose session's four
-//      artifact groups (plans/0030 D3) as a spec table.
-//   3. subtaskStateSpec — the subtask-directory state protocol (M1.0) as spec
+//   2. subtaskStateSpec — the subtask-directory state protocol (M1.0) as spec
 //      data: pending (todo.md, written by the decompose session, anchor-
 //      checked) / complete (done.md, DRIVER rename target). State semantics,
 //      existence checks and illegal-state detection all consume this pair;
 //      the file names have one source.
-//   4. taskTodoSpec — a planned task's content document docs/T-NNN/todo.md
+//   3. taskTodoSpec — a planned task's content document docs/T-NNN/todo.md
 //      (M3.4, plans/0047 L3): written by the planning session, checked under
 //      the mandatory policy (non-trivial, eof, the three section anchors).
 import { join } from "node:path"
 import { docShapeProblems } from "../doccheck"
-import { subtaskDoc, taskDoc } from "../docpaths"
+import { subtaskDoc } from "../docpaths"
 import { parseUnitDoc, pathEscapesRoot } from "./unit"
 import type { ArtifactSpec } from "./types"
 
@@ -104,18 +102,6 @@ function addSections(item: ArtifactSpec | undefined, text: string) {
   }
 }
 
-// Unsatisfiable declarations (plans/0065 F2): declared paths ending in `/`.
-// The checker's existence test is a file test (checkArtifactSpecs), so a
-// directory declaration can never pass — whichever files land inside it. The
-// reject happens where the declaration is first collected (the decompose
-// collect, execute.ts), so the planning session retries in-session instead of
-// a subtask close-out blocking hidden. Teaching checkArtifactSpecs to accept
-// directories was considered and rejected (0065): a directory declaration is
-// a vacuous completion gate; concrete files are the honest declaration.
-export function directoryArtifactSpecs(text: string): ArtifactSpec[] {
-  return declaredArtifacts(text).filter((spec) => spec.path.endsWith("/"))
-}
-
 // A task document's `Artifacts:` field (plans/0096 D6): the whole-task
 // consumables declaration — the plan-quality charter encourages it for a task
 // whose output other tasks consume, and the dependency park's honesty gate
@@ -127,21 +113,6 @@ export function directoryArtifactSpecs(text: string): ArtifactSpec[] {
 export function taskArtifactSpecs(doc: string): ArtifactSpec[] {
   const value = parseUnitDoc(doc).fields.artifacts
   return value ? declaredArtifacts(`Artifacts: ${value}`) : []
-}
-
-// —— 2. Merged decompose session artifact table (plans/0030 D3, M1.4) ——
-
-// The four artifact groups of the merged understand+decompose session as spec
-// data: understanding digest, shared-context index, subtask checklist (the
-// checklist-items requirement itself stays a driver-side parse-input check in
-// execute.ts, plans/0034 D9) and one scope file per subtask.
-export function decomposeArtifactSpecs(taskId: string, subtaskCount: number): ArtifactSpec[] {
-  return [
-    { path: taskDoc(taskId, "context"), label: "understanding digest", role: "artifact" },
-    { path: taskDoc(taskId, "shared"), label: "shared-context index", role: "artifact" },
-    { path: taskDoc(taskId, "subtasks"), label: "subtask checklist", role: "artifact" },
-    ...Array.from({ length: subtaskCount }, (_, i) => subtaskStateSpec(taskId, i + 1).pending),
-  ]
 }
 
 // —— 3. Subtask-directory state protocol specs (M1.0, plans/0030; M1.4 D6) ——

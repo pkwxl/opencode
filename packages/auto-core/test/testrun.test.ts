@@ -2,7 +2,7 @@
 // and the handover criteria (since MA.3 in src/usage.ts: sessionHandoverDue /
 // testHandoverDue, asserted here against opencode's events tier), test-script
 // freezing (resolveTestScript), handover-document cleanup and restoration
-// (cleanTestHandoffs/restoreTestHandoffs).
+// (restoreTestHandoffs).
 // Split out of test/runner.test.ts (plans/0024-module-split-plan.md S18, pure move).
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
@@ -13,7 +13,6 @@ import { changedFiles, commitTree } from "../src/git"
 import { saveHandover } from "../src/handover"
 import { planOf } from "./fixtures/units"
 import {
-  cleanTestHandoffs,
   handoffSteer,
   resolveTestScript,
   runTestScript,
@@ -22,9 +21,8 @@ import {
 import { sessionHandoverDue, testHandoverDue } from "../src/usage"
 import { task } from "./fixtures/runner"
 
-// Pure-function tests of handover steer construction and the handover decision
-// (wired in executeWhole/runSubtask; full pipeline behavior is covered by the
-// e2e in packages/auto).
+// Pure-function tests of handover steer construction and the handover decision;
+// full pipeline behavior is covered by the e2e in packages/auto.
 
 describe("handoffSteer / sessionHandoverDue (OPENCODE_AUTO_STEER wiring)", () => {
   const cap = 64_000
@@ -229,7 +227,7 @@ describe("resolveTestScript (consuming the tmp/test.sh request marker)", () => {
 // Stale cleanup and scene restoration of test-handover documents (interruption
 // recovery F3/F4): driven against a real temp git repository — the criterion
 // itself is "tracked by git or not", which no double can cover.
-describe("cleanTestHandoffs / restoreTestHandoffs (test-handover interruption recovery)", () => {
+describe("restoreTestHandoffs (test-handover interruption recovery)", () => {
   const t028 = planOf(`## T-028: land the code [in_progress]\nBody.\n`).tasks[0]!
 
   async function fixture() {
@@ -240,47 +238,6 @@ describe("cleanTestHandoffs / restoreTestHandoffs (test-handover interruption re
     await writeFile(join(dir, "README.md"), "# README\n")
     return dir
   }
-
-  test("an archived in-flight document is not deleted: deleting it would create a dirty area and slam the next execution unit's clean gate", async () => {
-    const dir = await fixture()
-    try {
-      const rel = join("docs", "T-028", "S03", "testhandoff.md")
-      await writeFile(join(dir, rel), "handover body\n\nStatus: continue\n")
-      await commitTree(dir, { id: "T-028", title: "land the code" }, { stage: "subtask 3 handoff-1", subject: "T-028 test handover #1" })
-      await cleanTestHandoffs(dir, t028)
-      expect(await Bun.file(join(dir, rel)).exists()).toBe(true)
-      expect(await changedFiles(dir)).toEqual([])
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("an untracked leftover is deleted as usual", async () => {
-    const dir = await fixture()
-    try {
-      await writeFile(join(dir, "README.md"), "# README\n")
-      await commitTree(dir, { id: "T-028", title: "land the code" }, { stage: "execute", subject: "T-028 baseline" })
-      const rel = join("docs", "T-028", "S03", "testhandoff.md")
-      await writeFile(join(dir, rel), "leftover from the previous attempt")
-      await cleanTestHandoffs(dir, t028)
-      expect(await Bun.file(join(dir, rel)).exists()).toBe(false)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("with an in-flight handover record the whole step is skipped (the untracked current copy is kept too)", async () => {
-    const dir = await fixture()
-    try {
-      const rel = join("docs", "T-028", "S03", "testhandoff.md")
-      await writeFile(join(dir, rel), "the session is writing")
-      await saveHandover(dir, { task: "T-028", scope: rel, unit: "subtask 3", n: 1 })
-      await cleanTestHandoffs(dir, t028)
-      expect(await Bun.file(join(dir, rel)).exists()).toBe(true)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
 
   test("scene restoration: an archived document deleted by the previous run is retrieved and the dirty area disappears", async () => {
     const dir = await fixture()

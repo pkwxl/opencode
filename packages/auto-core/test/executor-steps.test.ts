@@ -883,6 +883,31 @@ test("a report without its machine-read Result line refuses naming the line (029
   }
 })
 
+// The verdict gate's shape half: a machine-read PASS line with the document
+// shape broken (the terminator no longer last) refuses the same way, naming
+// the finding — the verdict is never granted over a truncated report.
+test("a PASS report missing the last-line terminator refuses naming the shape problem", async () => {
+  const dir = executableProject()
+  const coordinator = await openExecutorCoordinator(dir)
+  const verifier = { ...holder, token: "verifier" }
+  try {
+    const execute = await coordinator.claim(holder)
+    if (execute.kind !== "execute") throw new Error(JSON.stringify(execute))
+    write(dir, "src/widget.ts", "export const widget = 1\n")
+    expect(await coordinator.report(holder, execute.id, execute.lease, "ended")).toMatchObject({ kind: "landed" })
+    const verify = await coordinator.claim(verifier, "T-001", "verify")
+    if (verify.kind !== "verify") throw new Error(JSON.stringify(verify))
+    write(dir, "docs/T-001/report.md",
+      "# Verification\n\nThe widget exports the expected value. The single changed source file implements the recorded contract, and the diff contains nothing else.\n\nResult: PASS\n")
+    expect(await coordinator.report(verifier, verify.id, verify.lease, "ended")).toEqual({
+      kind: "blocked", reason: "commitFailed", actor: "executor",
+      detail: "the verification output is invalid: docs/T-001/report.md: missing last-line terminator (the last line of body text must be <!-- auto: eof -->)",
+    })
+  } finally {
+    await coordinator.close()
+  }
+})
+
 test("the verify PASS lands and closes where the report path is shadowed (the concession's other arm)", async () => {
   const dir = ignoredArtifactProject("docs/T-*/report.md\n")
   const coordinator = await openExecutorCoordinator(dir)
@@ -1233,6 +1258,118 @@ test("a dependency park cannot land before its declared artifacts exist", async 
     expect(git(dir, "rev-parse", "HEAD")).toBe(base)
     write(dir, "src/first.ts", "export const first = 1\n")
     expect(await coordinator.report(holder, first.id, first.lease, "ended")).toMatchObject({ kind: "landed", parked: "T-002" })
+  } finally {
+    await coordinator.close()
+  }
+})
+
+// plans/0237 D2's split of the id-outside-the-index verdicts: an id that
+// exists nowhere is the session's own invention — a collect problem whose
+// problem line joins the blocked detail whole; a real task of the directory
+// outside this phase's index is the cross-phase planning failure — the
+// person's reorder, never a throw.
+test("a park naming an id that exists nowhere blocks with the invented-id collect letter (plans/0237 D2)", async () => {
+  const dir = parkProject()
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    const first = await coordinator.claim(holder)
+    if (first.kind !== "execute") throw new Error(JSON.stringify(first))
+    write(dir, "src/first.ts", "export const first = 1\n")
+    write(dir, "docs/T-001/handoff.md", "# Handoff\n\nStatus: park T-009\n")
+    expect(await coordinator.report(holder, first.id, first.lease, "ended")).toEqual({
+      kind: "blocked", reason: "commitFailed", actor: "executor",
+      detail: "T-009 is not a task of this target directory — no docs/T-009/todo.md or docs/T-009/done.md exists; the id was invented or mistyped. Park on a real blocker of this phase's index, or end with the honest status lines",
+    })
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("a park naming a real task outside this phase's index blocks for the person's reorder (plans/0237 D2)", async () => {
+  const dir = parkProject()
+  write(dir, "docs/T-009/todo.md", "# Stranger\n\nDepends: none\n\n## Scope\n\nAnother phase's task.\n")
+  commitFixture(dir)
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    const first = await coordinator.claim(holder)
+    if (first.kind !== "execute") throw new Error(JSON.stringify(first))
+    write(dir, "src/first.ts", "export const first = 1\n")
+    write(dir, "docs/T-001/handoff.md", "# Handoff\n\nStatus: park T-009\n")
+    expect(await coordinator.report(holder, first.id, first.lease, "ended")).toEqual({
+      kind: "blocked", reason: "commitFailed", actor: "executor",
+      detail: "T-009 is outside this phase's index.",
+    })
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("the park share's commit carries the park stage's trailers and the handoff rides it", async () => {
+  const dir = parkProject()
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    const first = await coordinator.claim(holder)
+    if (first.kind !== "execute") throw new Error(JSON.stringify(first))
+    write(dir, "src/first.ts", "export const first = 1\n")
+    write(dir, "docs/T-001/handoff.md", "# Handoff\n\nResume after the dependency is available.\n\nStatus: park T-002\n")
+    expect(await coordinator.report(holder, first.id, first.lease, "ended")).toMatchObject({ kind: "landed", parked: "T-002" })
+    const body = git(dir, "log", "-1", "--format=%B")
+    expect(body).toContain("T-001 park Parked task")
+    expect(body).toContain("Auto-Task: T-001")
+    expect(body).toContain("Auto-Stage: park")
+    expect(git(dir, "show", "--name-only", "--pretty=format:", "HEAD")).toContain("docs/T-001/handoff.md")
+  } finally {
+    await coordinator.close()
+  }
+})
+
+// The release note's own fixture: the parked task and the blocker share one
+// touched path, so the note's re-merge surface has an intersection to name.
+function releaseNoteProject() {
+  const dir = project()
+  const path = phase(dir, "implement")
+  write(dir, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-001 Parked task\n- [ ] T-002 Blocker\n")
+  write(dir, "docs/T-001/todo.md", "# Parked task\n\nDepends: none\nTouches: src/first.ts, src/shared.ts\n")
+  write(dir, "docs/T-002/todo.md", "# Blocker\n\nDepends: T-001\nTouches: src/second.ts, src/shared.ts\n")
+  commitFixture(dir)
+  return dir
+}
+
+test("the resumed park's release note names the blocker's end and the re-merge surface (plans/0096 D7)", async () => {
+  const dir = releaseNoteProject()
+  const coordinator = await openExecutorCoordinator(dir)
+  const person = ["-c", "user.name=Person", "-c", "user.email=person@example.invalid"]
+  try {
+    const first = await coordinator.claim(holder)
+    if (first.kind !== "execute") throw new Error(JSON.stringify(first))
+    write(dir, "src/first.ts", "export const first = 1\n")
+    write(dir, "docs/T-001/handoff.md", "# Handoff\n\nResume after the dependency is available.\n\nStatus: park T-002\n")
+    expect(await coordinator.report(holder, first.id, first.lease, "ended")).toMatchObject({ kind: "landed", parked: "T-002" })
+    const second = await coordinator.claim(holder)
+    if (second.kind !== "execute") throw new Error(JSON.stringify(second))
+    write(dir, "src/second.ts", "export const second = 2\n")
+    write(dir, "src/shared.ts", "export const shared = 2\n")
+    expect(await coordinator.report(holder, second.id, second.lease, "ended")).toMatchObject({ kind: "landed" })
+    const verifier = { ...holder, token: "verifier" }
+    const verify = await coordinator.claim(verifier, "T-002", "verify")
+    if (verify.kind !== "verify") throw new Error(JSON.stringify(verify))
+    write(dir, "docs/T-002/report.md", "# Verification\n\nThe blocker's work is complete: both declared files implement it and nothing else changed.\n\nResult: PASS\n\n<!-- auto: eof -->\n")
+    expect(await coordinator.report(verifier, verify.id, verify.lease, "ended")).toMatchObject({ kind: "landed", verdict: "pass" })
+    // The person marks the blocker closed without completing (D16's field);
+    // the amendment commits (0274's class).
+    write(dir, "docs/T-002/done.md", readFileSync(join(dir, "docs/T-002/done.md"), "utf8").replace("Depends: T-001\n", "Depends: T-001\nClosed: superseded by the design change\n"))
+    git(dir, "add", "-A")
+    git(dir, ...person, "commit", "-m", "person: T-002 closed without completing")
+    const resumed = await coordinator.claim(holder)
+    if (resumed.kind !== "execute") throw new Error(JSON.stringify(resumed))
+    expect(resumed.unit).toBe("T-001")
+    // The note names the blocker, how it ended and the re-merge surface —
+    // only the touched file (the blocker's own scope writes are not this
+    // task's re-reads).
+    expect(resumed.prompt).toContain("Release note — this task parked on T-002")
+    expect(resumed.prompt).toContain("closed without completing (superseded by the design change)")
+    expect(resumed.prompt).toContain("- src/shared.ts")
+    expect(resumed.prompt).not.toContain("- src/second.ts")
   } finally {
     await coordinator.close()
   }

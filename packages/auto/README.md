@@ -1254,7 +1254,6 @@ shows the full set. Switches whose `off` is an emergency exit say so.
 | `OPENCODE_AUTO_AGENT` | unset | Per-run coding-agent override (`opencode` / `claude`) over the config's `agent` key |
 | `OPENCODE_AUTO_ANALYSIS` | on | The first-run assisted project analysis; `off` establishes `docs/R-01/` directly (the scripted-flow escape hatch) |
 | `OPENCODE_AUTO_ASK` | off | Question policy: `off` decides autonomously and marks divergences AUTO-RESOLVE; `on` asks the person at decision points |
-| `OPENCODE_AUTO_DECOMPOSE_FINE` | off | Fine-grained decompose criteria in the decompose templates |
 | `OPENCODE_AUTO_DOC_LANES` | on | Doc lanes — concurrent documentation-scoped pipelines at tier 0; `off` runs the serial loop (the emergency exit) |
 | `OPENCODE_AUTO_FORK` | on | The fork pipeline behind `subtask: auto` (the understand session and the split); `off` runs each task as one whole session |
 | `OPENCODE_AUTO_FORK_BASE` | digest | The fork base: `session` (the understand session's tail) or `digest` (a fresh base session over the context digest) |
@@ -1263,7 +1262,6 @@ shows the full set. Switches whose `off` is an emergency exit say so.
 | `OPENCODE_AUTO_MODEL` | unset | Model override / staged routing for this run (key syntax; internal names under a registry) |
 | `OPENCODE_AUTO_MODEL_FALLBACK` | unset | Failover candidates (no registry); under a registry a **usage error** — the tier list is the failover order |
 | `OPENCODE_AUTO_MODEL_FAILBACK_SCOPE` | task | Where failback resets to the preferred model (`phase` / `task` / `subtask` / `session`) |
-| `OPENCODE_AUTO_PARK` | on | The dependency park (`Status: park <blocker>`); `off` reads the park line as the invalid-handoff case it was (the emergency exit) |
 | `OPENCODE_AUTO_RECOVERY_WAIT` | 30 | Wait-and-probe interval in minutes for session failures that exhaust the ladder |
 | `OPENCODE_AUTO_REGRESSION` | on | The regression lane and its phase-close hold where the pack declares a regression-cost row; `off` launches nothing (the emergency stop) |
 | `OPENCODE_AUTO_RETRY_WAITS` | 0,1,2,4,8 | The retry ladder for transient session errors, waits in minutes, the element count the cap; `off` = no retries |
@@ -1275,9 +1273,11 @@ shows the full set. Switches whose `off` is an emergency exit say so.
 
 Retired variables (permanent tombstones): `OPENCODE_AUTO_REF_CHECK`, `OPENCODE_AUTO_REUSE_SESSION`,
 `OPENCODE_AUTO_HANDOVER_CONCURRENT`, `OPENCODE_AUTO_TASK_CONTEXT`, `OPENCODE_AUTO_PLAN_VERIFY`,
-`OPENCODE_AUTO_SYNTHESIS_TIMEOUT` and `OPENCODE_AUTO_REMEDIATE`. Synthesis runs through an executor lease;
-the blockage diagnosis is removed, and no step reads the remediation switch. A set retired
-variable prints one
+`OPENCODE_AUTO_SYNTHESIS_TIMEOUT`, `OPENCODE_AUTO_REMEDIATE`, `OPENCODE_AUTO_PARK` and
+`OPENCODE_AUTO_DECOMPOSE_FINE`. Synthesis runs through an executor lease; the blockage diagnosis is
+removed, and no step reads the remediation switch. The park's push session and the decompose sessions
+left with the push pipeline — the executor's park is the coordinator's own, and no session reads the
+decompose switch. A set retired variable prints one
 `⚠ … is retired` notice at run start and changes nothing; a notice, never a usage error, so a stale
 shell profile cannot cost an unattended run.
 
@@ -1353,9 +1353,8 @@ session per task.
    and writes beyond the context it starts with — is on the order of half the context budget. Under the
    default fork base (`OPENCODE_AUTO_FORK_BASE=digest`) a subtask session is told it inherits the
    task-background digest alone (the files the decompose session read are not in its context). The
-   fine-grained decompose criteria (`OPENCODE_AUTO_DECOMPOSE_FINE`) are off by default since auto-core
-   plans/0059 (`=on` restores them): their premise, no re-reading cost between subtasks, holds only for the
-   `session` fork base.
+   decompose session's fine-grained criteria are off by default since auto-core plans/0059: their
+   premise, no re-reading cost between subtasks, holds only for the `session` fork base.
 3. **Wrap-up**: see the common part below.
 
 `subtask: off` (splitting disabled — the **default**, changed from `auto` on 2026-10-04): one session completes

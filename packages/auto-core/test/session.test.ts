@@ -985,7 +985,7 @@ describe("ladder-exhaustion fallback → candidate failover: switch models and r
     expect(text).toContain("retry ladder exhausted")
     expect(text).toContain("Switched model")
     expect(chain.note).toBeUndefined()
-    // chain.model rests on the effective candidate (scope: runTask creates a chain per task, so the next task
+    // chain.model rests on the effective candidate (scope: a fresh chain per task, so the next task
     // automatically returns to the primary model; no rollback logic needed).
     expect(chain.model).toBe("prov/b")
   })

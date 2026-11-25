@@ -3,7 +3,7 @@
 // executor-formulate.test.ts).
 import { describe, expect, test } from "bun:test"
 import { phaseType, phaseTypeOfLetter } from "../src/phases/registry"
-import { LEDGER_FRAME_SOURCE, LEDGER_HEADING, coverageProblems, floorDigest, parseCoverage, ledgerOf, ledgerSection, parseLedger, parseSynthesisReply, protocolFrameText, quoteLocates, renderLedger, renderLedgerRow, seededLedgerRows, sessionRowProblems, type LedgerRow, type LedgerSource } from "../src/formulate-synthesis"
+import { LEDGER_FRAME_SOURCE, LEDGER_HEADING, coverageProblems, floorDigest, parseCoverage, ledgerOf, parseLedger, parseSynthesisReply, protocolFrameText, quoteLocates, renderLedger, renderLedgerRow, seededLedgerRows, sessionRowProblems, type LedgerRow, type LedgerSource } from "../src/formulate-synthesis"
 
 // —— the pure half ——
 
@@ -43,13 +43,10 @@ describe("the obligation ledger grammar (0097 D2)", () => {
     expect(renderLedgerRow(rows[0]!)).toBe('- O-01 | phase duties | "test-report.md" | the phase\'s test report is delivered')
   })
 
-  test("ledgerSection/ledgerOf read the section back out of a todo body (absent on the floor)", () => {
+  test("ledgerOf reads the ledger section back out of a todo body (absent on the floor)", () => {
     const body = ["## Goal", "", "G.", "", "## Scope", "", "Frame text.", "", LEDGER_HEADING, "", "The driver introduces these rows.", O, C, "The driver states the boundaries here.", "", "## Acceptance", "", "A."].join("\n")
-    const section = ledgerSection(body)
-    expect(section).toContain('- O-01 | round.md | "error semantics preserved for the parser"')
-    expect(section).not.toContain("## Acceptance")
     expect(ledgerOf(body)!.problems).toEqual([])
-    expect(ledgerSection("## Scope\n\nNo ledger here.")).toBeUndefined()
+    expect(ledgerOf("## Scope\n\nNo ledger here.")).toBeUndefined()
   })
 })
 

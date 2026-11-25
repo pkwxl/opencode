@@ -16,7 +16,6 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import type { AgentMessage } from "../../src/agent/types"
 import { EOF_MARK } from "../../src/doccheck"
 import { readPhases, type PhaseUnit } from "../../src/phases"
 import { renderTaskIndex } from "../../src/tasks"
@@ -132,7 +131,7 @@ export async function finishPhaseWork(fixture: LoopFixture, phase: PhaseUnit, su
   await fixture.commit(subject)
 }
 
-export const artifactTurns = (dir: string): TurnScript => (ctx: TurnContext) => {
+const artifactTurns = (dir: string): TurnScript => (ctx: TurnContext) => {
   // The wrap-up verification session (plans/0083, every task unit since
   // plans/0095 — the formulation task included): a passing report in the
   // evidence form, the result line verbatim.
@@ -197,31 +196,6 @@ export const artifactTurns = (dir: string): TurnScript => (ctx: TurnContext) => 
   }
   return undefined
 }
-
-export function appendOneTask(dir: string, phaseDir: string): string {
-  const file = join(dir, phaseDir, "tasks.md")
-  const task = padTask(nextTaskNumber(dir))
-  const line = `- [ ] ${task} task ${task}`
-  // The existing text stays byte-identical: the new line goes after its last
-  // line, in front of the final newline.
-  const text = readFileSync(file, "utf8")
-  writeFileSync(file, `${text.endsWith("\n") ? text.slice(0, -1) : text}\n${line}\n`)
-  mkdirSync(join(dir, "docs", task), { recursive: true })
-  writeFileSync(join(dir, "docs", task, "todo.md"), taskDoc(task, phaseDirId(phaseDir)))
-  return task
-}
-
-// A completed past assistant message with real context usage, so a session id
-// seeded into the fake agent's history counts as alive and reusable (the
-// resume checks of the session-driving layer).
-export const pastMessage = (session: string, contextUsed = 500): AgentMessage => ({
-  id: `${session}_seed`,
-  role: "assistant",
-  completed: true,
-  model: "fake/model-1",
-  failed: false,
-  contextUsed,
-})
 
 export type LoopFixture = {
   dir: string

@@ -10,7 +10,7 @@
 //     it rides the scrub — see LANE_LOG_SEAM below);
 //   - `plant` overlays explicit values on the scrubbed layer for this run
 //     alone (a switch a case turns on or off itself, whatever the ambient
-//     layer holds — e.g. loop-isolation's OPENCODE_AUTO_LANE_ISOLATION);
+//     layer holds);
 //   - the switch memo is reset before the run (autoSwitches parses once per
 //     process; an earlier suite's stale or frozen parse must not be what
 //     this run sees) and re-parsed after the environment is restored — a

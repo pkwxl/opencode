@@ -26,11 +26,10 @@ afterAll(() => {
 })
 
 describe("parseSwitches (the experiment-switch environment layer)", () => {
-  test("default combination: everything unset takes the defaults (fork on / digest / fine off / steer on / step off / stuck on / ask off / model off / strictResume on / hibernate unset)", () => {
+  test("default combination: everything unset takes the defaults (fork on / digest / steer on / step off / stuck on / ask off / model off / strictResume on / hibernate unset)", () => {
     expect(parseSwitches({})).toEqual({
       fork: true,
       forkBase: "digest",
-      fine: false,
       steer: true,
       step: "off",
       stuck: true,
@@ -44,19 +43,17 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
       agent: undefined,
       laneIsolation: false,
       analysis: true,
-      park: true,
       synthesis: true,
       regression: true,
       docLanes: true,
     })
   })
 
-  test("an empty string counts as unset (all sixteen variables tested together)", () => {
+  test("an empty string counts as unset (all fifteen variables tested together)", () => {
     expect(
       parseSwitches({
         [SWITCH_ENV.fork]: "",
         [SWITCH_ENV.forkBase]: "",
-        [SWITCH_ENV.fine]: "",
         [SWITCH_ENV.steer]: "",
         [SWITCH_ENV.step]: "",
         [SWITCH_ENV.stuck]: "",
@@ -74,7 +71,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     ).toEqual({
       fork: true,
       forkBase: "digest",
-      fine: false,
       steer: true,
       step: "off",
       stuck: true,
@@ -88,7 +84,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
       agent: undefined,
       laneIsolation: false,
       analysis: true,
-      park: true,
       synthesis: true,
       regression: true,
       docLanes: true,
@@ -100,7 +95,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
       parseSwitches({
         [SWITCH_ENV.fork]: "off",
         [SWITCH_ENV.forkBase]: "session",
-        [SWITCH_ENV.fine]: "on",
         [SWITCH_ENV.steer]: "on",
         [SWITCH_ENV.step]: "subtask",
         [SWITCH_ENV.stuck]: "off",
@@ -115,7 +109,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     ).toEqual({
       fork: false,
       forkBase: "session",
-      fine: true,
       steer: true,
       step: "subtask",
       stuck: false,
@@ -129,7 +122,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
       agent: "claude",
       laneIsolation: false,
       analysis: true,
-      park: true,
       synthesis: true,
       regression: true,
       docLanes: true,
@@ -141,7 +133,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
       parseSwitches({
         [SWITCH_ENV.fork]: "on",
         [SWITCH_ENV.steer]: "on",
-        [SWITCH_ENV.fine]: "off",
         [SWITCH_ENV.forkBase]: "digest",
         [SWITCH_ENV.step]: "off",
         [SWITCH_ENV.stuck]: "on",
@@ -226,7 +217,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     expect(() => parseSwitches({ [SWITCH_ENV.fork]: "yes" })).toThrow(/on\|off/)
     expect(() => parseSwitches({ [SWITCH_ENV.forkBase]: "hybrid" })).toThrow(/OPENCODE_AUTO_FORK_BASE/)
     expect(() => parseSwitches({ [SWITCH_ENV.forkBase]: "hybrid" })).toThrow(/session\|digest/)
-    expect(() => parseSwitches({ [SWITCH_ENV.fine]: "1" })).toThrow(/OPENCODE_AUTO_DECOMPOSE_FINE/)
     expect(() => parseSwitches({ [SWITCH_ENV.steer]: "disable" })).toThrow(/OPENCODE_AUTO_STEER/)
     expect(() => parseSwitches({ [SWITCH_ENV.step]: "step" })).toThrow(/OPENCODE_AUTO_STEP/)
     expect(() => parseSwitches({ [SWITCH_ENV.step]: "Step" })).toThrow(/off\|phase\|task\|subtask/)
@@ -362,19 +352,19 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
 })
 
 describe("nonDefaultSwitches / formatSwitches (the startup log)", () => {
-  test("the default combination is silent: non-default items undefined; the full listing names all twenty-one", () => {
+  test("the default combination is silent: non-default items undefined; the full listing names all nineteen", () => {
     const defaults = parseSwitches({})
     expect(nonDefaultSwitches(defaults)).toBeUndefined()
     expect(formatSwitches(defaults)).toBe(
-      "OPENCODE_AUTO_FORK=on, OPENCODE_AUTO_FORK_BASE=digest, OPENCODE_AUTO_DECOMPOSE_FINE=off, OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_STEP=off, OPENCODE_AUTO_STUCK=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_MODEL=, OPENCODE_AUTO_MODEL_FALLBACK=, OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=task, OPENCODE_AUTO_RETRY_WAITS=0,1,2,4,8, OPENCODE_AUTO_RECOVERY_WAIT=30, OPENCODE_AUTO_STRICT_RESUME=on, OPENCODE_AUTO_HIBERNATE=, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_LANE_ISOLATION=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_PARK=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on, OPENCODE_AUTO_DOC_LANES=on",
+      "OPENCODE_AUTO_FORK=on, OPENCODE_AUTO_FORK_BASE=digest, OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_STEP=off, OPENCODE_AUTO_STUCK=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_MODEL=, OPENCODE_AUTO_MODEL_FALLBACK=, OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=task, OPENCODE_AUTO_RETRY_WAITS=0,1,2,4,8, OPENCODE_AUTO_RECOVERY_WAIT=30, OPENCODE_AUTO_STRICT_RESUME=on, OPENCODE_AUTO_HIBERNATE=, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_LANE_ISOLATION=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on, OPENCODE_AUTO_DOC_LANES=on",
     )
   })
 
   test("non-default items listed one by one, defaults absent; the full listing always complete", () => {
-    const changed = parseSwitches({ [SWITCH_ENV.fork]: "off", [SWITCH_ENV.fine]: "on" })
-    expect(nonDefaultSwitches(changed)).toBe("OPENCODE_AUTO_FORK=off, OPENCODE_AUTO_DECOMPOSE_FINE=on")
+    const changed = parseSwitches({ [SWITCH_ENV.fork]: "off" })
+    expect(nonDefaultSwitches(changed)).toBe("OPENCODE_AUTO_FORK=off")
     expect(formatSwitches(changed)).toBe(
-      "OPENCODE_AUTO_FORK=off, OPENCODE_AUTO_FORK_BASE=digest, OPENCODE_AUTO_DECOMPOSE_FINE=on, OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_STEP=off, OPENCODE_AUTO_STUCK=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_MODEL=, OPENCODE_AUTO_MODEL_FALLBACK=, OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=task, OPENCODE_AUTO_RETRY_WAITS=0,1,2,4,8, OPENCODE_AUTO_RECOVERY_WAIT=30, OPENCODE_AUTO_STRICT_RESUME=on, OPENCODE_AUTO_HIBERNATE=, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_LANE_ISOLATION=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_PARK=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on, OPENCODE_AUTO_DOC_LANES=on",
+      "OPENCODE_AUTO_FORK=off, OPENCODE_AUTO_FORK_BASE=digest, OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_STEP=off, OPENCODE_AUTO_STUCK=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_MODEL=, OPENCODE_AUTO_MODEL_FALLBACK=, OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=task, OPENCODE_AUTO_RETRY_WAITS=0,1,2,4,8, OPENCODE_AUTO_RECOVERY_WAIT=30, OPENCODE_AUTO_STRICT_RESUME=on, OPENCODE_AUTO_HIBERNATE=, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_LANE_ISOLATION=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on, OPENCODE_AUTO_DOC_LANES=on",
     )
     const all = parseSwitches({ [SWITCH_ENV.forkBase]: "session", [SWITCH_ENV.steer]: "off" })
     expect(nonDefaultSwitches(all)).toBe("OPENCODE_AUTO_FORK_BASE=session, OPENCODE_AUTO_STEER=off")
@@ -385,10 +375,6 @@ describe("nonDefaultSwitches / formatSwitches (the startup log)", () => {
     const asking = parseSwitches({ [SWITCH_ENV.ask]: "on" })
     expect(nonDefaultSwitches(asking)).toBe("OPENCODE_AUTO_ASK=on")
     expect(formatSwitches(asking)).toContain("OPENCODE_AUTO_ASK=on")
-    // The dependency park's kill switch (plans/0096 D7): off lists, on (the
-    // default) is silent.
-    const unparked = parseSwitches({ [SWITCH_ENV.park]: "off" })
-    expect(nonDefaultSwitches(unparked)).toBe("OPENCODE_AUTO_PARK=off")
     // Formulation synthesis (plans/0097 D6): off lists (the emergency exit
     // back to the Stage-1 floor), on (the default) is silent.
     const unsynthesized = parseSwitches({ [SWITCH_ENV.synthesis]: "off" })
@@ -581,6 +567,32 @@ describe("the retired-switch registry (a removed mechanism's variable)", () => {
     expect(nonDefaultSwitches(withRetired)).toBeUndefined()
     expect(formatSwitches(withRetired)).not.toContain(name)
     expect(retiredSwitchNotes({ [name]: "off" })).toEqual([`⚠ ${name} is retired (${note}); the variable is ignored`])
+    expect(retiredSwitchNotes({ [name]: "" })).toEqual([])
+  })
+
+  test("the park switch is retired with the push pipeline (plans/0315): the variable never parses", () => {
+    const name = "OPENCODE_AUTO_PARK"
+    const note = "the park's push session left with the push pipeline; the executor's park is the coordinator's own"
+    expect(RETIRED_SWITCHES[name]).toBe(note)
+    const withRetired = parseSwitches({ [name]: "off" })
+    expect(withRetired).toEqual(parseSwitches({}))
+    expect("park" in withRetired).toBe(false)
+    expect(nonDefaultSwitches(withRetired)).toBeUndefined()
+    expect(formatSwitches(withRetired)).not.toContain(name)
+    expect(retiredSwitchNotes({ [name]: "off" })).toEqual([`⚠ ${name} is retired (${note}); the variable is ignored`])
+    expect(retiredSwitchNotes({ [name]: "" })).toEqual([])
+  })
+
+  test("the fine-decompose switch is retired with the push pipeline (plans/0315): the variable never parses", () => {
+    const name = "OPENCODE_AUTO_DECOMPOSE_FINE"
+    const note = "the decompose sessions left with the push pipeline; no session reads the switch"
+    expect(RETIRED_SWITCHES[name]).toBe(note)
+    const withRetired = parseSwitches({ [name]: "on" })
+    expect(withRetired).toEqual(parseSwitches({}))
+    expect("fine" in withRetired).toBe(false)
+    expect(nonDefaultSwitches(withRetired)).toBeUndefined()
+    expect(formatSwitches(withRetired)).not.toContain(name)
+    expect(retiredSwitchNotes({ [name]: "on" })).toEqual([`⚠ ${name} is retired (${note}); the variable is ignored`])
     expect(retiredSwitchNotes({ [name]: "" })).toEqual([])
   })
 

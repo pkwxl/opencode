@@ -9,10 +9,8 @@
 //   dev-loop gate on every machine. No `unit`-lane test may wait on a real
 //   timer longer than 50 ms.
 // AUTO-DECISION: borderline files are classified by what they actually do at
-// runtime, not by import graph alone — e.g. test/execute-handover.test.ts
-// drives executeWhole but installs the no-commit git double over a plain
-// temp directory (no git repository, no spawn → unit), while
-// test/script.test.ts spawns only through runScript (→ repo).
+// runtime, not by import graph alone — e.g. test/script.test.ts spawns only
+// through runScript (→ repo).
 import { readdirSync } from "node:fs"
 
 export type Lane = "unit" | "repo"
@@ -27,7 +25,6 @@ export const REPO_LANE: readonly string[] = [
   // The assurance family (plans/0244): the delta measurement drives real
   // git repositories (establishment anchors, nested repositories).
   "test/assurance.test.ts",
-  "test/auto-doc-shape.test.ts",
   // The 0082 consented-remediation executor suite drives real git
   // repositories (remediation commits); its pure half stays in the unit lane,
   // and the diagnosis suite retired with the push loop (plans/0314).
@@ -49,17 +46,14 @@ export const REPO_LANE: readonly string[] = [
   // The worktree cleanliness gate (0232 D2): real git repositories, a nested
   // repository's dirt included.
   "test/clean.test.ts",
-  // Doc lanes (plans/0099): the loop-shape cases drive real git repositories
-  // (the same-tree commit boundary the decorator scopes); the pure halves
-  // need no repository, the lane is the honest one.
+  // Doc lanes (plans/0099): the scoped evidence variants drive real git
+  // repositories (the same-tree commit boundary the decorator scopes); the
+  // pure halves need no repository, the lane is the honest one.
   "test/doc-lanes.test.ts",
   "test/config-fix.test.ts",
   // The root-symlink external_directory stamp (plans/0122): scan and pure
   // stamp over temp directories, no repository, no spawn.
   "test/external-dirs.test.ts",
-  // The plan-recorded execution mode (plans/0075): its end-to-end half drives
-  // runTask over real git repositories (freshRepo fixtures).
-  "test/decompose-field.test.ts",
   "test/document-roles.test.ts",
   // The person-proxy brief (plans/0105): every map-row case drives a real
   // git repository (the stop states' committed fixtures), and the live-lock
@@ -120,10 +114,6 @@ export const REPO_LANE: readonly string[] = [
   "test/wall.test.ts",
   "test/transfer-wall.test.ts",
   "test/lock.test.ts",
-  // The isolation loop's suite (0069 §3.3's gap): drives runIsolationLoop
-  // over real git repositories — worktrees, landing merges — so the repo
-  // lane by the manifest's runtime classification.
-  "test/loop-isolation.test.ts",
   "test/banner.test.ts",
   // The one init/amend sequence's engine suite (plans/0193 D4): real git
   // repositories — the bootstrap, the identity probe, the stamps — so the
@@ -137,9 +127,11 @@ export const REPO_LANE: readonly string[] = [
   // verdict and its handover seeded over a real git repository, the advance's
   // held stop.
   "test/repair-loop.test.ts",
-  // The dependency park (plans/0096 D7): drives executeWhole and the phase
-  // loop over real git repositories — the park commit's landing shape, the
-  // release note's re-merge surface, the loop-level mutual-park block.
+  // The dependency park's pure halves (plans/0096 D6/D7): the directive's
+  // parse, the parked record and the readiness graph over temp directories —
+  // the park's landing shape and release note live on the executor
+  // coordinator's path (test/executor-steps.test.ts). Listed beside the
+  // executor family it pins, like test/protocol-doc.test.ts.
   "test/park.test.ts",
   // The survey phase and the human clarification gate (plans/0081 D14/D15):
   // the survey boundary seeded over a real git repository, transfer's held
@@ -219,6 +211,11 @@ export const UNIT_LANE: readonly string[] = [
   "test/config.test.ts",
   "test/confirm.test.ts",
   "test/constitution-ratchet.test.ts",
+  // AUTO-DECISION (plans/0315): decompose-field.test.ts moved here from the
+  // repo lane — its run-driving half retired with the push pipeline; the
+  // surviving observability half books stats and reads the conclusion line
+  // over temp directories (no repository, no spawn).
+  "test/decompose-field.test.ts",
   "test/dispatch.test.ts",
   "test/docpaths.test.ts",
   "test/document-spec.test.ts",
@@ -227,7 +224,6 @@ export const UNIT_LANE: readonly string[] = [
   // The production TurnFx's own invariants (0232 D2): the fake agent and a
   // temp-directory journal — in-memory, no repository, no spawn.
   "test/engine-fx.test.ts",
-  "test/execute-handover.test.ts",
   "test/exit.test.ts",
   "test/failback.test.ts",
   // The pure agent-plane formatters (plans/0102 stage C): real-shaped part
@@ -296,7 +292,6 @@ export const UNIT_LANE: readonly string[] = [
   "test/spawn-census.test.ts",
   "test/select.test.ts",
   "test/services.test.ts",
-  "test/session-opts.test.ts",
   "test/shell.test.ts",
   "test/split.test.ts",
   // The stats document's schema half (0232 D2): pure constructors, parse and
@@ -332,10 +327,10 @@ export const UNIT_LANE: readonly string[] = [
   // and the isolated copy), the boundary's janitorial commit — freshRepo
   // plus real spawns.
   "test/regression.test.ts",
-  // The verification loop (plans/0083): drives runTask and the wrap-up loop over
-  // real git repositories (the loop fixture, freshRepo).
+  // The wrap-up prompt's ledger half (plans/0097 D8): in-memory prompt
+  // renders — the verification loop itself retired with the push driver, its
+  // behaviour pinned by test/executor-steps.test.ts.
   "test/verify-loop.test.ts",
-  "test/wrapup-result.test.ts",
 ]
 
 // The dev-loop budget on every machine: the whole `unit` lane under 5 s

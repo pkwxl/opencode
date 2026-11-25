@@ -690,6 +690,24 @@ describe("driver completion", () => {
     expect(t3).toMatchObject({ status: "done", attempts: 0 })
   })
 
+  // The serialized substrate's units.json arm (plans/0099 stage A, D8): two
+  // concurrent close-outs — both markDone calls issued before either's
+  // runtime write lands — lose nothing through the units.json write queue.
+  test("two concurrent markDone close-outs lose no updates — both renames, both ticks, both runtime entries clear", async () => {
+    const plan = await seedUnits(dir, SAMPLE)
+    await begin(dir, "T-002")
+    await begin(dir, "T-003")
+    await Promise.all([markDone(plan, "T-002"), markDone(plan, "T-003")])
+    expect(await Bun.file(join(dir, "docs/T-002/done.md")).exists()).toBe(true)
+    expect(await Bun.file(join(dir, "docs/T-003/done.md")).exists()).toBe(true)
+    const index = await Bun.file(join(dir, plan.index)).text()
+    expect(index).toContain("- [x] T-002")
+    expect(index).toContain("- [x] T-003")
+    const units = JSON.parse(await Bun.file(join(dir, UNITS_FILE)).text()) as { tasks: Record<string, unknown> }
+    expect(units.tasks["T-002"]).toBeUndefined()
+    expect(units.tasks["T-003"]).toBeUndefined()
+  })
+
   test("tickSubtask ticks the n-th checklist line of subtasks.md", async () => {
     await seedUnits(dir, SAMPLE)
     await tickSubtask(dir, "T-003", 2)

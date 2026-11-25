@@ -13,7 +13,6 @@ import { dirname, join, resolve, sep } from "node:path"
 import { archivedTestHandoff, handoffFile, latestHandoffSeq, taskDoc, taskDocPaths } from "./docpaths"
 import { handoffStatus } from "./document/roles"
 import { deletedFiles, removeIfUntracked, restoreFile } from "./git"
-import { peekHandover } from "./handover"
 import { formatTokens, log } from "./log"
 import type { Opts } from "./opts"
 import { codeWork } from "./phases/registry"
@@ -226,15 +225,8 @@ export async function archiveHandoff(dir: string, handoff: string, n: number): P
   await rename(join(dir, handoff), target)
 }
 
-// Whether a handover document and all its archived copies (testhandoff.md +
-// testhandoff-<n>.md) are on disk.
-async function handoffChainExists(dir: string, handoff: string): Promise<boolean> {
-  if (await Bun.file(join(dir, handoff)).exists()) return true
-  return (await latestHandoffSeq(dir, handoff)) > 0
-}
-
 // Remove a handover document and all its archived copies: the handover chain
-// closes within one runTask call; when the unit completes (or the stale
+// closes within one unit's execution; when the unit completes (or the stale
 // cleanup runs on a non-recovery path) the whole chain is cleared — left for
 // the next execution scope it would be misread as a continuation basis and
 // would veto session reuse forever. Historical handover content is carried by
@@ -259,52 +251,6 @@ export async function latestTestSeq(tmp: string): Promise<number> {
     max = Math.max(max, Number(/^test\.(\d+)\.out$/.exec(file)?.[1] ?? 0))
   }
   return max
-}
-
-// Whether this task has a leftover test handover document from any execution
-// scope (task level docs/<id>/testhandoff.md or subtask level
-// docs/<id>/S<kk>/testhandoff.md): used by the interruption-recovery decision
-// — having the file means the pre-interruption session already wrote a
-// handover, the old session's context is used up, and it must not be reused
-// (a new session continues from the handover).
-export async function testHandoffExists(dir: string, task: Task): Promise<boolean> {
-  // The current copy and the archived copies (testhandoff-<n>.md) count the
-  // same: archiving is just the driver's close-out rename, the handover has
-  // already happened — the old session must not be reused before this unit
-  // closes the loop (cleared together by removeHandoffChain when the unit
-  // completes; a stale archive does not veto reuse forever).
-  if (await handoffChainExists(dir, taskDoc(task.id, "testhandoff"))) return true
-  // Subtask level: testhandoff*.md at any depth inside the task directory
-  // (** matches zero segments; the task-level same-name file is already
-  // covered above, this focuses on the subtask directories; scope narrowed to
-  // this task).
-  for await (const _ of new Bun.Glob(join("docs", task.id, "**", "testhandoff*.md")).scan({ cwd: dir, onlyFiles: true })) {
-    return true
-  }
-  return false
-}
-
-// Stale cleanup of test handover documents (non-recovery resume): removes
-// the task level and all subtask levels together — the handover loop closes
-// within one runTask call; documents left over across calls are stale state
-// and, left for the next execution scope, would be misread as a continuation
-// basis.
-//
-// Two narrowings (interruption recovery F4): ① skip the whole section when
-// the task has an in-flight handover record — that is not a leftover, it is
-// interrupted in-flight state, and the recovery state machine owns the
-// decision; ② delete only the copies **not tracked by git**. An already-posted
-// handover document necessarily belongs to an in-flight handover (deleted
-// inside the unit by removeHandoffChain when the unit completes normally,
-// posted with the unit's commit); deleting it here would only create a dirty
-// area and crash the next execution unit's clean gate — the kernel-spi-nor
-// T-028 field incident was exactly this.
-export async function cleanTestHandoffs(dir: string, task: Task): Promise<void> {
-  if (await peekHandover(dir, task.id)) return
-  await removeHandoffChain(dir, taskDoc(task.id, "testhandoff"), true)
-  for await (const file of new Bun.Glob(join("docs", task.id, "S*", "testhandoff*.md")).scan({ cwd: dir, onlyFiles: true })) {
-    await removeIfUntracked(dir, file)
-  }
 }
 
 // The shared delete-only-if-untracked implementation is removeIfUntracked in

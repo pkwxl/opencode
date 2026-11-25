@@ -151,8 +151,9 @@ export function intentText(facts: PromptFacts, section: IntentSection, key: stri
 // phase/contextLimit/fine: the phased flow's current phase ({ id, entry }:
 // the qualified id plus the type entry), the context budget baseline
 // (tokens) and the fine-grained decompose switch (OPENCODE_AUTO_DECOMPOSE_FINE,
-// wiring in plans/0003-fork-decompose-design.md §4.6) — the entry's decompose
-// template is chosen and rendered from these (phaseName = the display name;
+// retired: its reader left with the push pipeline, the name a tombstone) —
+// the entry's decompose template is chosen and rendered from these
+// (phaseName = the display name;
 // contextBudget = the half-budget granularity ceiling, an item's own work
 // counted above the context its session starts with — plans/0059 T3: a fresh
 // subtask session's harness and prompt alone can reach the whole half
@@ -398,11 +399,8 @@ export function renderContextBase(facts: PromptFacts, task: { id: string }, dige
   return renderPrompt(facts, "context-base", { taskId: task.id, digest })
 }
 
-// Merged understand+decomposition session (M1.0, plans/0030): read-only
-// understanding (docs/<id>/context.md four sections) + shared-context
-// reference index (docs/<id>/shared.md) + subtask split (docs/<id>/subtasks.md
-// checklist) + one scope file per subtask (docs/<id>/S<nn>/todo.md). The
-// driver reads the checklist from subtasks.md and ticks it itself.
+
+
 // Template chosen per phase: decompose-<phase> (default m; the granularity
 // criteria take the task description as their baseline, fine turns on the
 // fine-grained tier), falling back to the generic decompose when the
@@ -639,7 +637,7 @@ export function renderFanout(
 // verification charter carries the whole ruling, rendered only under the
 // pack's result-line subsection so the zero-intent floor stays byte-identical).
 // commitRange is the unit's commit range (the SHA baseline at unit start
-// through HEAD, wrapup.ts commitRangeText); undefined words the inspection
+// through HEAD); undefined words the inspection
 // without one (outside git / the no-commit double).
 // resolves (wrap-up closed loop H7, plans/0020-auto-resolve-design.md §I):
 // the proxy-answer list the driver observed for this task; once injected,
@@ -695,8 +693,9 @@ export function renderWrapup(facts: PromptFacts, plan: PlanView, task: TaskView,
 // document, closes exactly the listed gaps and nothing else — the pack's
 // repair discipline (`## governance` / `### repair`, plans/0080 §6) renders
 // into the prompt as the anti-re-architecting boundary — and re-runs the
-// checks covering its own changes. The driver commits its output with stage
-// `execute` (wrapup.ts runFixRound); the template carries no terminator of
+// checks covering its own changes. The coordinator commits the fix grant's
+// output on its landing with the protocol's `fix` stage word; the template
+// carries no terminator of
 // its own (a prompt, not a document). Since plans/0130 D2 the round runs
 // under the standing context-budget protocol: budget is set while the steer
 // is built (OPENCODE_AUTO_STEER=off renders no protocol and ignores handover
@@ -898,23 +897,13 @@ export function renderWhole(
   })
 }
 
-// The note that continues auto's lead after the driver rejected its split
-// (plans/0059 D4): reason is the guard's verdict. It goes alone into a fork
-// of the lead, which already holds the task and its work; fresh is the
-// fallback where no fork could be made — the note then follows the full
-// whole-task prompt of a new session, and says the earlier work is committed.
-// AUTO-DECISION: the note is a template (split-rejected.md), not an inline string like the shape-check feedback (it is session-facing copy a project may override through its prompt library, as the usage notes are)
-export function renderSplitRejected(facts: PromptFacts, docs: TaskDocs, reason: string, fresh = false): string {
-  return renderPrompt(facts, "split-rejected", { reason, subtasksFile: docs.subtasks, fresh })
-}
 
 // The dependency park's release note (plans/0096 D7): the resumed task's
 // first dispatch carries it after the blocker closed — the blocker's id, how
 // it ended (a `Closed:` record names its reason; anything else completed)
 // and the re-merge surface (the blocker's changed paths ∩ the task's
-// `Touches:`), the files the successor must re-read first. A template like
-// split-rejected for the same reason: session-facing copy the prompt library
-// may override.
+// `Touches:`), the files the successor must re-read first. A template,
+// not an inline string: session-facing copy the prompt library may override.
 export function renderParkRelease(
   facts: PromptFacts,
   input: { blocker: string; ended: string; files: readonly string[]; handoffFile: string; more: number },
@@ -965,13 +954,11 @@ function doneList(plan: PlanView): string {
 
 // Shared context: the vars needed by the head (done list) / blocked
 // (blocked Q&A) / mode-section (mode note) shared partials and by the task
-// block; phase/phaseName default to m (the single-phase flow, consistent
-// with renderDecompose's template choice); contextBudget/fine serve the
-// decompose granularity-criteria block (decompose-rule).
-// The context-budget baseline default matches runner's
-// DEFAULT_CONTEXT_LIMIT (64k tokens); the local declaration avoids the
-// prompt layer depending backward on runner. formatTokens matches the
-// runner log convention.
+// block; phase/phaseName default to m (the single-phase flow); contextBudget
+// and fine serve the decompose granularity-criteria block (decompose-rule).
+// The context-budget baseline default matches src/opts.ts's
+// DEFAULT_CONTEXT_LIMIT (64k tokens); the local declaration keeps the prompt
+// layer free of the dependency. formatTokens matches the run log convention.
 const DEFAULT_CONTEXT_LIMIT = 64_000
 
 function formatTokens(n: number): string {

@@ -2,8 +2,7 @@
 // structural guard, the driver-written scope file, the taken-split check, and
 // the fan-out prompt's helpers (a stream's title, the driver-state filter of
 // the files changed since the split, a stream's prerequisites).
-// The usage half of the guard is src/usage.ts splitUsageReached; the accept /
-// reject flow of executeWhole is covered in test/agent-fake.test.ts.
+// The usage half of the guard is src/usage.ts splitUsageReached.
 
 import { describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"

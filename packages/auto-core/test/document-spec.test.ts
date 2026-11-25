@@ -9,7 +9,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { EOF_MARK } from "../src/doccheck"
-import { checkArtifactSpecs, declaredArtifacts, decomposeArtifactSpecs, directoryArtifactSpecs, SUBTASK_TODO_SECTIONS, subtaskStateSpec } from "../src/document/spec"
+import { checkArtifactSpecs, declaredArtifacts, subtaskStateSpec } from "../src/document/spec"
 import type { ArtifactSpec } from "../src/document/types"
 
 describe("declaredArtifacts (the Artifacts: field parser, session-boundary-hardening §4.3 D4)", () => {
@@ -63,33 +63,10 @@ describe("declaredArtifacts (the Artifacts: field parser, session-boundary-harde
       { path: "docs/T-001/S01/golden/", role: "artifact" },
       { path: "docs/T-001/S01/notes.md", role: "artifact" },
     ])
-    expect(directoryArtifactSpecs(item).map((spec) => spec.path)).toEqual(["docs/T-001/S01/golden/"])
-    // File declarations (with or without fields) pick out nothing.
-    expect(directoryArtifactSpecs("Artifacts: docs/a.md, src/b.ts")).toEqual([])
-    expect(directoryArtifactSpecs("record findings Artifacts: research notes")).toEqual([])
   })
 })
 
 describe("spec table construction (the data declaration points)", () => {
-  test("decomposeArtifactSpecs: four artifact groups (context/subtasks with the D4 fallback reads), todo expanded per subtask", () => {
-    const specs = decomposeArtifactSpecs("T-001", 2)
-    expect(specs.map((spec) => spec.path)).toEqual([
-      "docs/T-001/context.md",
-      "docs/T-001/shared.md",
-      "docs/T-001/subtasks.md",
-      "docs/T-001/S01/todo.md",
-      "docs/T-001/S02/todo.md",
-    ])
-    expect(specs.every((spec) => spec.role === "artifact")).toBe(true)
-    // Feedback naming and the todo.md protocol section anchors
-    expect(specs[0]!.label).toBe("understanding digest")
-    expect(specs[1]!.label).toBe("shared-context index")
-    expect(specs[2]!.label).toBe("subtask checklist")
-    expect(specs[3]!.sectionAnchors).toEqual([...SUBTASK_TODO_SECTIONS])
-    // Zero subtasks (checklist parse failure) = only the first three groups
-    expect(decomposeArtifactSpecs("T-001", 0)).toHaveLength(3)
-  })
-
   test("subtaskStateSpec: pending = todo.md (with anchors and a label) / complete = done.md (path only)", () => {
     const spec = subtaskStateSpec("T-001", 3)
     expect(spec.pending.path).toBe("docs/T-001/S03/todo.md")

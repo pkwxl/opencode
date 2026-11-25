@@ -61,7 +61,7 @@ import type { DocumentRole } from "./types"
 
 type RolePolicy = {
   // Subject to the whole-unit eof terminator scan when the path is a .md
-  // file changed in a unit (execute.ts subtaskArtifactProblems).
+  // file changed in a unit.
   eofScan: boolean
   // A process role (P1): the tool's record of the work. Paths of a process
   // role are exempt from the prohibition scan — they are the referenced side.
@@ -309,7 +309,7 @@ export function p1Scope(rel: string, exempt: readonly string[] = []): boolean {
 //
 // The two handovers use the line differently. handoff.md's steer only
 // *suggests* a handover; a session that genuinely finished needs none, so
-// `done` is a real exit and runSubtask closes out on it. A test handover has
+// `done` is a real exit and the subtask scope closes out on it. A test handover has
 // no such exit: the test result must be read by the next session, so there is
 // always work after the handover and `done` is unreachable — test-wrapup.md
 // asks only for `Status: continue`, and the driver consumes only "is the line there"
@@ -332,7 +332,7 @@ export function handoffStatus(text: string): HandoffStatus | undefined {
 // machine-parsed line itself (the 2026-10-14 ruling: "pending" already means
 // todo.md-present in the readiness vocabulary). Whole-task sessions only: the
 // caller must read this BEFORE handoffStatus, else the park line is an
-// unrecognized status line (execute.ts's invalid-handoff feedback) — exactly
+// unrecognized status line (the invalid-handoff feedback) — exactly
 // the kill switch's off behavior, and the standing behavior of every scope
 // the park does not widen (streams, the subtask pipeline). The last such line
 // wins, whole-line anchored and case-insensitive like handoffStatus, and the
@@ -394,7 +394,7 @@ export function constraintPitfallResolves(text: string): string | undefined {
 // `## acceptance` / `### result-line`). The last line starting with `Result:`
 // decides; a value other than PASS/FAIL there, or no such line, is no verdict
 // (the run does not stop). Case-sensitive like the other protocol lines.
-export type ReportResult = { type: "pass" } | { type: "fail"; reason: string }
+type ReportResult = { type: "pass" } | { type: "fail"; reason: string }
 
 export function parseResult(text: string): ReportResult | undefined {
   const lines = text.split("\n")

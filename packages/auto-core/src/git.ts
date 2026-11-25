@@ -61,7 +61,7 @@ export function message(subject: string, task: { id: string }, stage: string, ne
 }
 
 // Commit title (also the session title; the short-label scheme
-// `T-NNN <label> <title/subtask>`, see runner.ts): truncated past 100
+// `T-NNN <label> <title/subtask>`): truncated past 100
 // characters, keeping both the git subject line and the session list
 // readable.
 const TITLE_MAX = 100
@@ -83,55 +83,6 @@ export function shortTitle(title: string): string {
   return words.slice(0, 4).join(" ")
 }
 
-// The next per-session ordinal of a fix round (plans/0148 D1): the ordinals
-// derive from the history itself — a resumed round instance continues the
-// numbering instead of restarting it (a kill after a handover-boundary
-// commit leaves `T-NNN fix <round>.<n>` in the log; the re-opened round's
-// first dispatch is <n>+1, never a second <n>). Scans every repository root
-// (a round's commits may land in any of them) for the highest
-// `<id> fix <round>.<n>` subject, bounded by the task's corpus (plans/0140,
-// the same bound taskFirstCommit and taskChangedPaths read — a re-issued
-// id's first fix session numbers from its own lineage, never after the
-// wiped corpus's); 1 when none exists (the fresh round, and the no-git
-// floor — a failed read keeps the floor ordinal but logs its ⚠,
-// plans/0174 D5; an underivable corpus bound keeps the whole-log scan,
-// 0140's own floor: with no re-issuance the bound changes nothing).
-export async function nextFixSession(dir: string, taskId: string, round: number): Promise<number> {
-  const prefix = `${taskId} fix ${round}.`
-  let max = 0
-  const roots = await repoRoots(dir)
-  // The corpus boundary of the root repository (the taskChangedPaths
-  // pattern): the nested roots' corpora derive from its Auto-Nested
-  // alignment record. A target outside any work tree has no root repository
-  // and no record — the whole-log floor everywhere.
-  const bound = roots.includes(dir) ? await taskCorpusBound(dir, taskId) : ""
-  for (const root of roots) {
-    const corpus = root === dir
-      ? derivableBound(bound)
-        ? await corpusSince(root, bound)
-        : undefined
-      : await nestedTaskCorpus(root, dir, bound, relative(dir, root) || ".")
-    const listed = await git(root, ["log", "-z", "--format=%H%x1f%s%x1e"]).catch(() => undefined)
-    if (listed === undefined || listed.code !== 0) {
-      // The failed read is surfaced, never answered silently (plans/0174 D5,
-      // 0165-204): the ordinal floor stays 1 — nothing gates on it, the
-      // numbering is 0148 D1's session naming — but a history this process
-      // could not read may hold sessions the floor would duplicate.
-      log(`  ⚠ fix-session numbering could not read the history (${relative(dir, root) || "."}): ${listed === undefined ? "git unavailable" : firstLine(listed.err || listed.out) || `git log exit code ${listed.code}`} — the ordinal may duplicate an unread session`)
-      continue
-    }
-    for (const entry of listed.out.split("\x1e")) {
-      // -z separates records with NUL; strip it before splitting the sha
-      // from the subject (the taskChangedPaths scan's own note).
-      const [sha, subject] = entry.replaceAll("\0", "").split("\x1f")
-      if (!subject || !subject.startsWith(prefix)) continue
-      if (corpus !== undefined && !corpus.has(sha!.trim())) continue
-      const n = Number.parseInt(subject.slice(prefix.length), 10)
-      if (Number.isFinite(n) && n > max) max = n
-    }
-  }
-  return max + 1
-}
 
 // Commit title with a suffix: base (the execution unit's title, possibly
 // long) + suffix (e.g. `test handover #2 freeze`). When over length it is
@@ -1472,8 +1423,8 @@ export async function commitPending(
 // importing from neither split module (each imports this one), so a type
 // either side named would close a cycle the direction suite rejects.
 
-// The result of the landing/repair merges (landBranch and mergeLaneUpstream
-// in git-worktree.ts; squashOnto and mergeNoFf in git-land.ts): ok, a
+// The result of the landing/repair merges (landBranch in git-worktree.ts;
+// squashOnto and mergeNoFf in git-land.ts): ok, a
 // conflict (the merge aborted back to a clean state, kept for the caller's
 // conflict protocol), or the raw failure.
 export type LandResult = { type: "ok" } | { type: "conflict"; detail: string } | { type: "failed"; error: string }
@@ -1485,8 +1436,8 @@ export function isConflict(out: string, err: string): boolean {
   return /conflict|CONFLICT|Automatic merge failed|could not be fast-forwarded/i.test(`${out}\n${err}`)
 }
 
-// The abort tail of a conflicted real merge (landBranch, mergeLaneUpstream,
-// mergeNoFf): `git merge --abort` restores the pre-merge state, which the
+// The abort tail of a conflicted real merge (landBranch, mergeNoFf):
+// `git merge --abort` restores the pre-merge state, which the
 // clean check verifies — a clean abort reports the conflict (the caller's
 // protocol keeps the branch for manual resolution), a dirty or failed abort
 // is beyond the tool. `merged` is the failed merge itself (its first line is
@@ -2300,35 +2251,6 @@ export async function taskFirstCommit(root: string, taskId: string): Promise<Tas
     else older = true
   }
   return { first, older }
-}
-
-// The verification charter's true start (plans/0184 D1, 0165-023): per
-// repository, the commit before the task's first unit commit —
-// taskFirstCommit's corpus-bounded scan over the Auto-Task trailer — so a
-// resume's or re-run's re-anchored HEAD (kept for the close-out audit's
-// foreign-commit question) does not hand the verifier an empty HEAD..HEAD
-// range over work the task's own sessions committed before the interruption
-// (the re-run after a FAIL block, the kill during the wrap-up). A repository
-// where the task has no unit commit yet keeps the given sha (nothing
-// committed there — today's range); the corpus bound is the lineage's own (a
-// re-issued id is a new lineage, 0140, and the charter of the restart never
-// spans the wiped corpus); the first commit's parent is the state before the
-// unit began, and a root first commit (no parent) renders the whole-history
-// shape (""). An empty input baseline (non-git / the no-commit double) passes
-// through — the charter words the inspection without a range, as today.
-export async function charterBaseline(taskId: string, reanchored: UnitBaseline): Promise<UnitBaseline> {
-  if (!reanchored.length) return reanchored
-  const out: UnitBaseline = []
-  for (const { root, sha } of reanchored) {
-    const first = await taskFirstCommit(root, taskId)
-    if (first?.first) {
-      const parent = await git(root, ["rev-parse", "--short", `${first.first}^`]).catch(() => undefined)
-      out.push({ root, sha: parent?.code === 0 ? parent.out.trim() : "" })
-    } else {
-      out.push({ root, sha })
-    }
-  }
-  return out
 }
 
 // The nested-repository alignment one root-repository commit records: the

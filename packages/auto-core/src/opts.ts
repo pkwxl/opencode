@@ -1,10 +1,9 @@
 // Session-level options and outcome types: the pass-through parameters shared
-// by runTask/runOnce and the bypass sessions, the unit stop-exit and
-// commit-result unions, the context budget constants — and sessionOpts, the
-// one builder that assembles a session's options from the loop context. No
-// runtime dependencies: every import stays type-only, so the module stays at
-// the bottom of the dependency graph — any module can import it without
-// pulling in the session-driving graph.
+// by a session's caller and the bypass sessions, the unit stop-exit and
+// commit-result unions, the context budget constants. No runtime
+// dependencies: every import stays type-only, so the module stays at the
+// bottom of the dependency graph — any module can import it without pulling
+// in the session-driving graph.
 // Split out of src/runner.ts (plans/0024-module-split-plan.md S1, pure move).
 import type { Interactive } from "./interactive"
 import type { ModeSpec } from "./mode"
@@ -115,8 +114,8 @@ export type PermissionMode = "auto-allow" | "ask-allow" | "ask-deny" | "ask-fail
 // the claude adapter appends its body to the system prompt.
 export const CONTRACT_AGENT = "auto"
 
-// Session-level options: the pass-through parameters shared by runTask/runOnce
-// and the bypass sessions.
+// Session-level options: the pass-through parameters shared by a session's
+// caller and the bypass sessions.
 export type Opts = {
   // The contract name (CONTRACT_AGENT) — not the coding agent choice.
   agent?: string
@@ -283,7 +282,7 @@ export type Opts = {
   docLane?: boolean
   // The live sibling scopes beside this doc-lane unit (plans/0099 D10's
   // refusal fact carried onto the session options the way docLane was —
-  // plans/0237 D1, retiring runTask's input-level carrier): the scopes of
+  // plans/0237 D1, retiring the run's input-level carrier): the scopes of
   // every OTHER lane the registry holds live at this unit's dispatch. The
   // rollback guard reads it (rollbackUnitState refuses a tree-wide rollback
   // while sibling state is in the tree, never sweeping it), as does the
@@ -292,189 +291,6 @@ export type Opts = {
   siblingScopes?: readonly string[]
 }
 
-// —— The session-options builder (the loop family's one Opts factory) ——
-
-// The structural context slice sessionOpts reads. A real loop context
-// (LoopCtx in src/loop-task.ts) assigns unchanged; the fields are declared
-// here instead of importing that type because a type edge opts → loop-task
-// would close a counted import cycle (loop-task reaches the task pipeline,
-// which reaches opts). `server` is ServerControl for the same structural
-// reason: the loop's AgentPool is assignable to it, exactly as the hand-built
-// literals this builder replaces already relied on.
-export type SessionCtx = {
-  directory: string
-  agentName: string
-  repl?: Interactive
-  server: ServerControl
-  routing?: import("./routing").RoutingFacts
-  router: import("./router").Router
-  control: import("./exit").Control
-  git: import("./git").GitOps
-  // false = the run's agents cannot fork, so auto's lead runs without its
-  // split clause (only the task site reads it).
-  leadSplit?: false
-  // The run-level options the builder reads: a structural subset of the
-  // preflight's run options, every field optional, so the full type assigns
-  // unchanged.
-  opts: {
-    verbose?: boolean
-    waitAnswer?: number
-    subtask?: SubtaskMode
-    contextLimit?: number
-    permission?: PermissionMode
-    idleMs?: number
-    maxMs?: number
-    testByDriver?: boolean
-    handoverTest?: boolean
-    mode?: ModeSpec
-    intent?: string
-    newSession?: boolean
-    wrapup?: boolean
-    scanExempt?: string[]
-    stopBefore?: "execute" | "formulate"
-    // The width facts of plans/0068 (D10/D18/S5; activation decoupled by
-    // plans/0125 D1): the slot count decides whether the decompose-side
-    // guidance rides the execution options (the level beside it), and the
-    // lane scope marks a lane worker (the lead's split stop). Optional like
-    // every field of the slice.
-    parallel?: import("./intent/types").ParallelLevel
-    maxSessions?: number
-    lane?: { unit: string; merge?: string }
-  }
-}
-
-// Which loop session is asking for its options: one id per call site the
-// builder serves (the phase-plan site retired with the bypass planning session — plans/0095,
-// the formulation task runs under the task site — and the plan-numbering /
-// append-numbering sites with the numbering record — plans/0150, the number
-// is derived, no restore session opens). The task variant carries its phase
-// as the caller-computed PhaseKey — computing it here would need the phases
-// value graph, which opts must not pull under every importer — and, since
-// plans/0068 S5, the stream ordinal of a stream lane unit (the task pipeline
-// runs exactly that checklist item), and, since plans/0126 D3, the doc-lane
-// flag of a documentation-scoped unit running beside siblings in this tree,
-// and, since plans/0237 D1, those siblings' live scopes (D10's rollback
-// refusal fact).
-type SessionSite =
-  | { site: "task"; phase: PhaseKey; stream?: number; docLane?: boolean; siblingScopes?: readonly string[] }
-  | { site: "handover" }
-  | { site: "knowledge" }
-  | { site: "diagnosis" }
-
-// Build one session's options from the loop context. Every site carries
-// idleMs and mode (key always set, value possibly undefined): the session's
-// probe interval then follows the run's configured idleTime (falling back to
-// the 10-minute default in src/watch.ts when unset), and mode reaches only
-// the renderers that take one — the handover renderer does not, so it is
-// inert on that path. Other keys like interactive / routing are likewise
-// always set, while leadSplit is set only when the fleet cannot fork. The
-// builder takes no per-site exceptions: the task and bypass branches differ
-// by data (the task site's phase and execution fields vs the bypass set),
-// never by field omissions; every field set is pinned by
-// test/session-opts.test.ts.
-// AUTO-DECISION: the builder reads a structural ctx slice declared in this
-// module rather than the loop context type (a type edge back up to the loop
-// would close a counted import cycle; the slice keeps opts at the dependency
-// bottom while a real loop context still assigns unchanged).
-export function sessionOpts(ctx: SessionCtx, site: SessionSite): Opts {
-  if (site.site === "task") {
-    // D18/D10 (plans/0068 S5; activation decoupled by plans/0125 D1): the
-    // decompose-side parallelism guidance rides the execution options only
-    // where execution width is real — a concurrent run (maxSessions ≥ 2,
-    // whatever the level; the level only supplies the guidance text) or a
-    // lane worker (opts.lane is set only by a launcher the scheduler or the
-    // isolation switch drove; the guidance arranges splits whose streams
-    // then run side by side). The rule is inlined (two comparisons) rather
-    // than imported from src/lanes.ts — opts sits at the dependency bottom
-    // and may not reach the scheduler. At one session in the main process
-    // nothing is injected for any project whatever the level (the
-    // byte-identical floor).
-    const width = (ctx.opts.maxSessions ?? 1) >= 2 || ctx.opts.lane !== undefined
-    return {
-      agent: ctx.agentName,
-      dir: ctx.directory,
-      verbose: ctx.opts.verbose,
-      waitAnswer: ctx.opts.waitAnswer,
-      subtask: ctx.opts.subtask,
-      contextLimit: ctx.opts.contextLimit,
-      permission: ctx.opts.permission,
-      interactive: ctx.repl,
-      server: ctx.server,
-      idleMs: ctx.opts.idleMs,
-      maxMs: ctx.opts.maxMs,
-      testByDriver: ctx.opts.testByDriver,
-      handoverTest: ctx.opts.handoverTest,
-      mode: ctx.opts.mode,
-      intent: ctx.opts.intent,
-      newSession: ctx.opts.newSession,
-      wrapup: ctx.opts.wrapup,
-      scanExempt: ctx.opts.scanExempt,
-      phase: site.phase,
-      routing: ctx.routing,
-      router: ctx.router,
-      // A doc-lane unit never carries the run's control (plans/0210 D2): the
-      // field's only consumers are the four in-pipeline /exit probes
-      // (wrapup.ts's fix-handover and wrap-up-entry, execute.ts's whole and
-      // subtask handovers), and a maybeExit there throws inside a
-      // sibling-shared pipeline — the exit belongs at the landing, in probe
-      // form, where the loop defers it past the drain. No /exit channel
-      // exists at width ≥ 2 (preflight refuses --interactive, 0068 D11), so
-      // nothing observable changes today; the key stays set (the builder's
-      // no-omissions rule), its value is the doc-lane exception.
-      control: site.docLane === true ? undefined : ctx.control,
-      git: ctx.git,
-      // present only when the fleet cannot fork
-      ...(ctx.leadSplit === false ? { leadSplit: false } : {}),
-      // a stop condition in force (plans/0095 D4: under plan the formulation
-      // task is the only task session that ever runs — every other execute
-      // route stops; under transfer, plans/0101 D2, none runs at all, the
-      // stop preceding the dispatch) makes its sessions' questions the
-      // human's, with the same key: absent under run, the byte-identical
-      // floor
-      ...(ctx.opts.stopBefore !== undefined ? { humanQuestions: true } : {}),
-      // present only under real width (the level beside it)
-      ...(width && ctx.opts.parallel !== undefined ? { parallel: ctx.opts.parallel } : {}),
-      // present only inside a lane worker
-      ...(ctx.opts.lane !== undefined ? { lane: ctx.opts.lane } : {}),
-      // present only for a stream lane unit (the single-subtask path)
-      ...(site.stream !== undefined ? { stream: site.stream } : {}),
-      // present only for a doc-lane unit (plans/0126 D3: the engine's test
-      // concern reads it — no driver test scripts beside sibling writes)
-      ...(site.docLane ? { docLane: true } : {}),
-      // present only for a doc-lane unit with live siblings (plans/0237 D1:
-      // the rollback guard and the resume ladder's refusal read it — D10's
-      // fact, never a tree-wide rollback over a sibling's state)
-      ...(site.siblingScopes?.length ? { siblingScopes: site.siblingScopes } : {}),
-    }
-  }
-  // the bypass sessions (planning, appending, handover
-  // distillation, knowledge extraction) share one set: a stop condition in
-  // force (plan's, transfer's) makes their questions the human's, and they
-  // carry no task-execution
-  // fields — the sessions they feed take no test protocol, no wrap-up, no
-  // subtask pipeline. idleMs and mode ride on every site per the ruled
-  // merge (the probe interval follows the configured idleTime; mode reaches
-  // only the renderers that take one, and the handover renderer takes
-  // none).
-  const bypass: Opts = {
-    agent: ctx.agentName,
-    dir: ctx.directory,
-    verbose: ctx.opts.verbose,
-    waitAnswer: ctx.opts.waitAnswer,
-    humanQuestions: ctx.opts.stopBefore !== undefined,
-    contextLimit: ctx.opts.contextLimit,
-    permission: ctx.opts.permission,
-    interactive: ctx.repl,
-    server: ctx.server,
-    idleMs: ctx.opts.idleMs,
-    routing: ctx.routing,
-    router: ctx.router,
-    git: ctx.git,
-    mode: ctx.opts.mode,
-    intent: ctx.opts.intent,
-  }
-  return bypass
-}
 
 // The default context budget baseline (tokens); overridden by --context-limit n
 // in thousands of tokens. The session-reuse threshold is half of it, the

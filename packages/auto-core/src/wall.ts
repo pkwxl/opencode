@@ -120,7 +120,7 @@ export type WallCtx = {
   // false = no agent of the run's fleet carries opencode.json's
   // external_directory posture into its sessions (plans/0190 D1): the
   // standing deny the close records would reach no session, so the close
-  // refuses. Absent = the fleet carries it (LoopCtx's own floor).
+  // refuses. Absent = the fleet carries it (the push loop's own floor, retired).
   externalDirectory?: false
 }
 

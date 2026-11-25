@@ -43,8 +43,8 @@ export function docShapeProblems(text: string, path: string): string[] {
 // seam's no-commit double, whose unitBaseline answers empty); a
 // test-handover closing session is exempt — its completion criterion is
 // testhandoff.md, already covered by the handover-boundary write check (the
-// current wiring does not leak the testHandover result out of runExecSession
-// to runSubtask, so the guard is deliberately kept as designed).
+// wiring does not leak the testHandover result out of the exec session, so the
+// guard is deliberately kept as designed).
 export function shapeCheckOn(
   opts: { dryrun?: boolean },
   baseline: { length: number } | undefined,

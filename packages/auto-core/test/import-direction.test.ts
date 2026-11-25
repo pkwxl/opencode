@@ -9,26 +9,25 @@
 //                         expressions)
 //   3. chain layering   — the session-driving chain stays strictly layered (0024 §D.2)
 //   4. one-way rules    — documented one-way invariants (0024 §D.2)
-//   5. runner fan-in    — runner stays the top of the task pipeline
-//   6. domain entries   — a provider-domain module, placed in src/<domain>/
+//   5. domain entries   — a provider-domain module, placed in src/<domain>/
 //                         or still flat, never imports driver, and crosses
 //                         into other domains only via their entry (interface)
 //                         modules (the flat files joined the rule when E3
 //                         retired the FROZEN_IMPORTS transition guard)
-//   7. hygiene          — shells are never imported; relative imports either stay
+//   6. hygiene          — shells are never imported; relative imports either stay
 //                         inside src/ or embed assets via `with { type: "file" }`
-//   8. sub-domains      — driver modules carry a sub-domain (R10); the value
+//   7. sub-domains      — driver modules carry a sub-domain (R10); the value
 //                         edges between sub-domains stay inside SUBDOMAIN_EDGES,
 //                         a seed that may only shrink, with contract a leaf over
 //                         types and no engine → pipeline edge
-//   9. no HTTP          — the core imports no HTTP module and calls no HTTP
+//   8. no HTTP          — the core imports no HTTP module and calls no HTTP
 //                         server API (0067 §三.1: the core never imports HTTP;
 //                         serving belongs to a shell)
-//  10. seam policy reach — the run-services seam's member homes reach
+//   9. seam policy reach — the run-services seam's member homes reach
 //                         pipeline/policies modules only as SEAM_POLICY_REACH
 //                         declares, and every declared edge stays live
 //                         (plans/0196 D2, finding 0165-174)
-//  11. exports shape    — package.json's exports map keeps its ruled open
+//  10. exports shape    — package.json's exports map keeps its ruled open
 //                         shape (plans/0196 D1); drift in either direction
 //                         amends that ruling, never a silent edit
 // Any violation lists the offending edges; a legitimate new dependency means a
@@ -212,7 +211,7 @@ const CLASSIFIED: Record<string, Domain> = {
   "config-fix": "driver",
   // The root-symlink external_directory stamp (plans/0122): the scan and
   // the additive insert init/fix share — config-layer machinery beside
-  // config-fix, never reaching the runner.
+  // config-fix.
   "external-dirs": "driver",
   confirm: "driver",
   // The person-proxy brief (plans/0105): the read-only renderer behind the
@@ -313,7 +312,6 @@ const CLASSIFIED: Record<string, Domain> = {
     "engine/concerns/step-up": "driver",
     "engine/concerns/test": "driver",
     "exec-session": "driver",
-  execute: "driver",
   exit: "driver",
   failback: "driver",
   // The pure formatters over the agent plane's values (0069 §2.2 D10's
@@ -369,16 +367,12 @@ const CLASSIFIED: Record<string, Domain> = {
   // The lane scheduler (plans/0068 §6.2): the pure readiness core over the
   // loaded plan and the runtime registry — the ready set, lane eligibility,
   // the landing-side tick re-derivation, the lane report's parse and the
-  // failure-matrix mapping. Production callers since S3 landed (0068,
-  // T-099–T-104): the lane dispatch path in loop-task.ts (the activation
-  // check plus the lane and isolation loops that dispatch, land and
-  // re-dispatch lanes), the scheduler's preflight step in loop-preflight.ts
-  // (orphan recovery over the lane registry) and the lane worker's own
-  // report write in loop.ts — beside the tests. AUTO-DECISION: the two
-  // sibling lanes comments below (the SUBDOMAIN row, the one-way rule)
-  // carried the same pre-S3 future tense and were corrected in the same
-  // pass, so the file states one truth (plans/0069 §4.2 A13 corrected the
-  // stale claim).
+  // failure-matrix mapping. Production caller: the scheduler's preflight
+  // step in loop-preflight.ts (orphan recovery over the lane registry) —
+  // beside the tests. AUTO-DECISION: the two sibling lanes comments below
+  // (the SUBDOMAIN row, the one-way rule) carried the same pre-S3 future
+  // tense and were corrected in the same pass, so the file states one truth
+  // (plans/0069 §4.2 A13 corrected the stale claim).
   lanes: "driver",
   // The run lock .auto/run.lock (plans/0053 D1–D3).
   lock: "driver",
@@ -386,7 +380,6 @@ const CLASSIFIED: Record<string, Domain> = {
   // The append step (plans/0053 D23–D25), split out of loop-plan (plans/0235).
   "loop-preflight": "driver",
   "loop-progress": "driver",
-  "loop-task": "driver",
   // Candidate lists of the model registry (plans/0055 §6.1): route, tier and
   // the ordered names of a session, pure over a loaded registry.
   "model-route": "driver",
@@ -488,11 +481,10 @@ const CLASSIFIED: Record<string, Domain> = {
   // SERVICE_ENTRIES (the allowlist may only shrink); reaches the schema
   // module's types only.
   "run-status": "driver",
-  runner: "driver",
   script: "driver",
   // The regression lane (plans/0098): the two-level pass's complete tier —
   // the background slot, the receipts, the phase-close hold. Driver like
-  // script/wrapup: it runs processes and reads git, above the intent domain,
+  // script: it runs processes and reads git, above the intent domain,
   // below nothing the engine owns.
   regression: "driver",
   // The sealed reference wall (plans/0132): the closed predicate derived
@@ -517,7 +509,7 @@ const CLASSIFIED: Record<string, Domain> = {
   shell: "driver",
   // The lead's split (plans/0059 D3–D4): the checklist-line parser, the
   // structural guard, the driver-written S<nn>/todo.md and the taken-split
-  // check; pure over the documents, below execute and runner.
+  // check; pure over the documents.
   split: "driver",
   stats: "driver",
   // The stats document's schema half (plans/0102 D7, the models-schema
@@ -570,7 +562,6 @@ const CLASSIFIED: Record<string, Domain> = {
   "unit-commit": "driver",
   usage: "driver",
   watch: "driver",
-  wrapup: "driver",
 }
 
 // The driver domain's logical sub-domains (R10, plans/0061 §2.2/§4.10): the
@@ -711,22 +702,18 @@ const SUBDOMAIN: Record<string, Subdomain> = {
   models: "policies",
   "models-schema": "policies",
   "models-describe": "policies",
-  // pipeline — the task pipeline: the loops and plans that decide what runs,
-  // runner at the top, down to the bypass and wrap-up halves.
-  runner: "pipeline",
-  execute: "pipeline",
+  // pipeline — the task pipeline: the plans and commands that decide what
+  // runs.
   split: "pipeline",
-  // The lane scheduler (plans/0068 §6.2) — pipeline beside the loops it
-  // branches (S3 landed: loop-task.ts's lane and isolation loops): pure
-  // functions over the task store's structures and the document domain's
-  // unit machinery, reaching no session-driving layer.
+  // The lane scheduler (plans/0068 §6.2) — pipeline beside the plans it
+  // serves: pure functions over the task store's structures and the
+  // document domain's unit machinery, reaching no session-driving layer.
   lanes: "pipeline",
   // The composition state the formulation renderers share (0097 D3), split
   // out of the retired loop-plan by plans/0235.
   "formulate-parts": "pipeline",
   "loop-preflight": "pipeline",
   "loop-progress": "pipeline",
-  "loop-task": "pipeline",
   // The branch-isolation landing command (plans/0074 U-L2): pipeline beside
   // close — the person-invoked return path of a round's isolation, reaching
   // git's kernel primitives and the runtime config/shell only.
@@ -768,7 +755,6 @@ const SUBDOMAIN: Record<string, Subdomain> = {
   // call, reaching the task store, the numbering floor and git's kernel
   // primitives, never the loop.
   "close-audit": "pipeline",
-  wrapup: "pipeline",
   knowledge: "pipeline",
   conclusion: "pipeline",
   status: "pipeline",
@@ -888,7 +874,6 @@ const SUBDOMAIN_EDGES: Array<[Subdomain, Subdomain]> = [
   ["kernel", "pipeline"],
   ["kernel", "policies"],
   ["kernel", "runtime"],
-  ["pipeline", "engine"],
   ["pipeline", "kernel"],
   ["pipeline", "policies"],
   ["pipeline", "runtime"],
@@ -980,8 +965,6 @@ const SEAM_POLICY_REACH: Array<{ from: string; to: string; why: string }> = [
     attempt: 21,
     session: 22,
     "exec-session": 23,
-    execute: 24,
-    runner: 25,
   }
 
 // Documented one-way invariants (0024 §D.2 and the plan §2.5 layering). Kept
@@ -989,58 +972,58 @@ const SEAM_POLICY_REACH: Array<{ from: string; to: string; why: string }> = [
 const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
   {
     from: "testrun",
-    to: ["session", "attempt", "watch", "exec-session", "execute", "runner"],
+    to: ["session", "attempt", "watch", "exec-session"],
     why: "testrun is test execution + handoff file ops, a leaf; letting it reach the session-driving layer re-forms the watch↔runExecSession cycle the 0024 split resolved",
   },
   {
     from: "unit-commit",
-    to: ["session", "attempt", "watch", "exec-session", "execute", "runner"],
+    to: ["session", "attempt", "watch", "exec-session"],
     why: "the commit boundary sits below watch; it must not depend on the session-driving layer (0024 §D.2)",
   },
   {
     from: "close",
-    to: ["formulate-parts", "loop-task", "loop-preflight", "runner", "session"],
+    to: ["formulate-parts", "loop-preflight", "session"],
     why: "close is a deterministic driver command that starts no session (plans/0053 D17–D21); it must not import the loop or the session-driving layer",
   },
   {
     from: "plan",
-    to: ["formulate-parts", "loop-task", "loop-preflight", "runner", "session"],
+    to: ["formulate-parts", "loop-preflight", "session"],
     why: "plan's prelude decides the routes that need no AI before any agent starts (plans/0053 D4); the loop imports plan for its stop lines, never the reverse",
   },
   // AUTO-DECISION: driver-helper gets a one-way rule beside its classification row (plans/0105 D4 — the read-only command renders the person-proxy brief and does nothing else: no writes, no lock, no services, no session)
   {
     from: "driver-helper",
-    to: ["formulate-parts", "loop-task", "loop-preflight", "runner", "session", "execute", "exec-session", "attempt", "watch"],
+    to: ["formulate-parts", "loop-preflight", "session", "exec-session", "attempt", "watch"],
     why: "the person-proxy brief is read-only rendering over the existing predicates (plans/0105 D1/D4): it must not import the loops, the session-driving layer or the task pipeline — the stop lines reach it through plan.ts's lines-returning twins, never the loop",
   },
   // AUTO-DECISION: models gets a one-way rule besides its classification row (selection and preflight will import it from below the session layer, so an upward import would form a cycle; the rule states that before the first consumer lands)
   {
     from: "models",
-    to: ["formulate-parts", "loop-task", "loop-preflight", "runner", "session", "attempt", "watch", "agent-choice"],
+    to: ["formulate-parts", "loop-preflight", "session", "attempt", "watch", "agent-choice"],
     why: "the model registry is read-only data loaded at run start (plans/0055 §4.1); selection, preflight and the models command build on it, so it must not import the loop, the session-driving layer or the agent start",
   },
   // AUTO-DECISION: tier gets a one-way rule besides its classification row (like models, it will be imported by selection below the session layer, so an upward import would form a cycle; the rule states that before the first consumer lands)
   {
     from: "tier",
-    to: ["formulate-parts", "loop-task", "loop-preflight", "runner", "session", "attempt", "watch", "agent-choice", "models"],
+    to: ["formulate-parts", "loop-preflight", "session", "attempt", "watch", "agent-choice", "models"],
     why: "a session's default tier is a pure function of its role and the phase type (plans/0055 §5); it must not import the loop, the session-driving layer, the agent start or the operator's model registry, which never decides a tier (§3)",
   },
   // AUTO-DECISION: model-route gets a one-way rule besides its classification row (selection will import it from below the session layer, as it does models and tier, so an upward import would form a cycle)
   {
     from: "model-route",
-    to: ["formulate-parts", "loop-task", "loop-preflight", "runner", "session", "attempt", "watch", "agent-choice", "models-describe"],
+    to: ["formulate-parts", "loop-preflight", "session", "attempt", "watch", "agent-choice", "models-describe"],
     why: "a session's candidate list is a pure function of the loaded registry, its role and the phase type (plans/0055 §6.1); selection and the models command build on it, so it must not import the loop, the session-driving layer, the agent start or the models command's data",
   },
   // AUTO-DECISION: models-describe gets a one-way rule besides its classification row (the models command must start no agent and write nothing, plans/0055 §9; forbidding the agent start and the session-driving layer states that in the table)
   {
     from: "models-describe",
-    to: ["formulate-parts", "loop-task", "loop-preflight", "runner", "session", "attempt", "watch", "agent-choice", "agent/opencode/server", "agent/claude/host"],
+    to: ["formulate-parts", "loop-preflight", "session", "attempt", "watch", "agent-choice", "agent/opencode/server", "agent/claude/host"],
     why: "the models command prints the registry without starting any agent (plans/0055 §9); preflight imports its shared refusal, so it must not import the loop, the session-driving layer, the agent start or an agent host",
   },
   // AUTO-DECISION: agent-env gets a one-way rule besides its classification row (the agent start and preflight import it, and the agent pool will, so an upward import would form a cycle; it may read the registry's types but never start an agent)
   {
     from: "agent-env",
-    to: ["formulate-parts", "loop-task", "loop-preflight", "runner", "session", "attempt", "watch", "agent-choice", "agent/opencode/server", "agent/claude/host"],
+    to: ["formulate-parts", "loop-preflight", "session", "attempt", "watch", "agent-choice", "agent/opencode/server", "agent/claude/host"],
     why: "a profile's env is resolved for the host the agent start builds, and preflight reads the proxy warning (plans/0055 §4.2, §8.10); it must not import the loop, the session-driving layer, the agent start or an agent host",
   },
   // AUTO-DECISION: select gets a one-way rule besides its classification row (it is the resolver behind every dispatch under a registry — attempt, session, unit-commit and the failback override — so an upward import would form a cycle; §12 places it below the session layer and above the agent domain)
@@ -1048,9 +1031,7 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     from: "select",
     to: [
       "formulate-parts",
-      "loop-task",
       "loop-preflight",
-      "runner",
       "session",
       "attempt",
       "watch",
@@ -1066,14 +1047,11 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     from: "routing",
     to: [
       "formulate-parts",
-      "loop-task",
       "loop-preflight",
-      "runner",
       "session",
       "attempt",
       "watch",
       "exec-session",
-      "execute",
       "unit-commit",
       "interactive",
       "agent-choice",
@@ -1088,14 +1066,11 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     from: "keyring",
     to: [
       "formulate-parts",
-      "loop-task",
       "loop-preflight",
-      "runner",
       "session",
       "attempt",
       "watch",
       "exec-session",
-      "execute",
       "unit-commit",
       "interactive",
       "routing",
@@ -1112,14 +1087,11 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     from: "classify",
     to: [
       "formulate-parts",
-      "loop-task",
       "loop-preflight",
-      "runner",
       "session",
       "attempt",
       "watch",
       "exec-session",
-      "execute",
       "unit-commit",
       "interactive",
       "agent-choice",
@@ -1134,14 +1106,11 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     from: "router",
     to: [
       "formulate-parts",
-      "loop-task",
       "loop-preflight",
-      "runner",
       "session",
       "attempt",
       "watch",
       "exec-session",
-      "execute",
       "unit-commit",
       "interactive",
       "agent-choice",
@@ -1156,14 +1125,11 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     from: "agent-pool",
     to: [
       "formulate-parts",
-      "loop-task",
       "loop-preflight",
-      "runner",
       "session",
       "attempt",
       "watch",
       "exec-session",
-      "execute",
       "unit-commit",
       "interactive",
       "classify",
@@ -1171,25 +1137,22 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     ],
     why: "the agent pool holds the run's agent hosts (plans/0055 §8.1, §12): the loop starts it, the session layer resolves every client through it and preflight checks its bins, so it must not import the loop, the session-driving layer, the commit boundary, the interactive sideband, the classifier or the models command's data",
   },
-  // AUTO-DECISION: lanes gets a one-way rule besides its classification row (plans/0068 §6.2: the scheduler is pure readiness over the loaded plan and the registry; the lane loops that drive it since S3 landed live in loop-task.ts, above it — so nothing in it may reach a loop or the session-driving layer)
+  // AUTO-DECISION: lanes gets a one-way rule besides its classification row (plans/0068 §6.2: the scheduler is pure readiness over the loaded plan and the registry — so nothing in it may reach a loop or the session-driving layer)
   {
     from: "lanes",
     to: [
       "formulate-parts",
-      "loop-task",
       "loop-preflight",
-      "runner",
       "session",
       "attempt",
       "watch",
       "exec-session",
-      "execute",
     ],
-    why: "the lane scheduler decides readiness from the plan, the merged unit states and the registry (plans/0068 §6.2, D5) — pure over injected facts in select.ts's shape — so it must not import the loops or the session-driving layer; the lane loop that consumes it (S3's runLaneLoop in loop-task.ts, landed) drives it from above",
+    why: "the lane scheduler decides readiness from the plan, the merged unit states and the registry (plans/0068 §6.2, D5) — pure over injected facts in select.ts's shape — so it must not import the loops or the session-driving layer",
   },
   {
     from: "watch",
-    to: ["attempt", "session", "exec-session", "execute", "runner"],
+    to: ["attempt", "session", "exec-session"],
     why: "watch is the bottom of the session-driving chain (plan §2.5); lower layers must not import upward",
   },
 ]
@@ -1200,9 +1163,6 @@ const LEAVES: Record<string, string> = {
   "model-window": "the window grammar and wall-clock arithmetic of the model registry are pure (injected clock); the registry loader, the models command and selection all build on them",
   "control-types": "the control modules' shared vocabulary (the Boundary and Interactive types) is types only; step, interactive, exit and failback all depend on it, so it must not depend on anything",
 }
-
-// runner is the top of the task pipeline; exactly these modules may import it.
-const RUNNER_IMPORTERS = new Set(["loop-task"])
 
 // The core does not know shells (shell-contract): never import shell packages,
 // and never import this package by name instead of relatively.
@@ -1398,18 +1358,6 @@ function checkLeaves(): string[] {
   return problems
 }
 
-function checkRunnerFanIn(): string[] {
-  const problems: string[] = []
-  for (const [from, list] of edges) {
-    if (from === "runner") continue
-    for (const e of list) {
-      if (e.to !== "runner") continue
-      if (!RUNNER_IMPORTERS.has(from)) problems.push(`runner fan-in: src/${from}.ts imports src/runner.ts — only ${[...RUNNER_IMPORTERS].join(" and ")} may import runner (top of the task pipeline, 0024 §D.2)`)
-    }
-  }
-  return problems
-}
-
 function checkDomainEntries(): string[] {
   const problems: string[] = []
   for (const [from, list] of edges) {
@@ -1582,10 +1530,6 @@ describe("import direction (M0.7 / F11)", () => {
 
   test("leaf modules import no src module", () => {
     expect(checkLeaves().join("\n")).toBe("")
-  })
-
-  test("runner has exactly the sanctioned in-package consumers", () => {
-    expect(checkRunnerFanIn().join("\n")).toBe("")
   })
 
   test("domain boundaries are crossed only via entry modules (D8)", () => {

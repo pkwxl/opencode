@@ -7,8 +7,8 @@
 // only, unlike a constitutional key's init-time fixation, and within one run the switches
 // are constant; promoting a constitutional key (once the experiment settles) is a
 // separate matter. The empty string counts as unset; an invalid value throws an error
-// message (naming the variable and its expected domain), raised at the runner entry
-// (runTask) and turned into exit code 1 on the CLI side — same philosophy as the
+// message (naming the variable and its expected domain) where the switches are first
+// read, turned into exit code 1 on the CLI side — same philosophy as the
 // config's "bad file fails strictly".
 import { log, vlog } from "./log"
 import { displayUrl } from "./agent/urls"
@@ -22,7 +22,6 @@ import { PHASE_LETTERS, type PhaseLetter } from "./phases/registry"
 export const SWITCH_ENV = {
   fork: "OPENCODE_AUTO_FORK",
   forkBase: "OPENCODE_AUTO_FORK_BASE",
-  fine: "OPENCODE_AUTO_DECOMPOSE_FINE",
   steer: "OPENCODE_AUTO_STEER",
   step: "OPENCODE_AUTO_STEP",
   stuck: "OPENCODE_AUTO_STUCK",
@@ -48,13 +47,6 @@ export const SWITCH_ENV = {
   // establishment — the escape hatch for scripted flows and the rare person
   // who already knows the round they want.
   analysis: "OPENCODE_AUTO_ANALYSIS",
-  // The dependency park (plans/0096 D7): the whole-task session's third
-  // handoff status line `Status: park <blocker task id>` and the runtime
-  // machinery behind it (the parked record, the park commit, the
-  // effective-done readiness, the release note). off is the emergency exit —
-  // the park line reads as the invalid-handoff case it always was before the
-  // mechanism, and every other status value is unaffected.
-  park: "OPENCODE_AUTO_PARK",
   // Makes a formulation with a plan charter eligible for a synthesize grant.
   synthesis: "OPENCODE_AUTO_SYNTHESIS",
   // The regression lane — the two-level pass (plans/0098 D8): where the
@@ -127,6 +119,15 @@ export const RETIRED_SWITCHES: Readonly<Record<string, string>> = {
   // The plan operation's row still executes the `Choice:` marks a person's
   // blockage document carries and never read the switch (plans/0172).
   OPENCODE_AUTO_REMEDIATE: "the blockage diagnosis was removed; no step reads the switch",
+  // The dependency park's push-era kill switch (plans/0315): the park's push
+  // session left with the push pipeline; the executor's park is the
+  // coordinator's own (the directive's parse, the parked record and the
+  // readiness graph stay deterministic, plans/0096 D6/D7).
+  OPENCODE_AUTO_PARK: "the park's push session left with the push pipeline; the executor's park is the coordinator's own",
+  // Fine-grained decompose criteria (plans/0315): the decompose sessions
+  // that read the switch left with the push pipeline — the `Decompose:`
+  // field's grammar and its observability stay (plans/0075).
+  OPENCODE_AUTO_DECOMPOSE_FINE: "the decompose sessions left with the push pipeline; no session reads the switch",
 }
 
 // The notice lines the retired switches produce for an environment (pure;
@@ -269,7 +270,7 @@ export type ModelPolicy = {
 
 export type Switches = {
   // Master switch of the fork three-segment pipeline: off = the status-quo pipeline (no
-  // understand session, no fork), zero behavior change. fork, forkBase and fine
+  // understand session, no fork), zero behavior change. fork and forkBase
   // govern the planned pipeline alone — the true subtask mode (plans/0059 D1).
   fork: boolean
   // Fork base mode (only meaningful with fork=on): session = the understand session's
@@ -277,12 +278,6 @@ export type Switches = {
   // prefix, persistently reused across runs once established, deterministically
   // rebuildable from disk when invalidated).
   forkBase: "session" | "digest"
-  // Fine-grained decompose: the decompose-<phase> template injects the fine-grained
-  // criteria section (still bound by the lower-bound guard). Default off
-  // (plans/0059 D9): its premise — a fork pipeline has no fixed cost of
-  // re-understanding between subtasks — holds for the session fork base only,
-  // not for the digest default, where every subtask re-reads its sources.
-  fine: boolean
   // Ondemand context management (default on, plans/0056): the driver steers
   // milestone usage notices into a live whole-task session (every mode
   // since plans/0130 D1), auto's
@@ -381,13 +376,6 @@ export type Switches = {
   // establishing R-01. off is the direct-establishment escape hatch; it only
   // removes the route, never adds one.
   analysis: boolean
-  // The dependency park (default on, plans/0096 D7): a whole-task session
-  // whose remaining scope is blocked on another task's work ends through
-  // `Status: park <blocker task id>`, the driver lands the park commit and
-  // counts the unit done for its successors until the blocker closes. off
-  // removes the whole machinery — the park line is then the invalid-handoff
-  // case; it never adds anything.
-  park: boolean
   // Allow synthesize grants for a formulation with a plan charter.
   synthesis: boolean
   // The regression lane, two-level pass (default on, plans/0098 D8): the
@@ -413,7 +401,6 @@ export type HibernateWindow = { startMin: number; durationMin: number }
 const SWITCH_DEFAULTS: Switches = {
   fork: true,
   forkBase: "digest",
-  fine: false,
   steer: true,
   step: "off",
   stuck: true,
@@ -427,7 +414,6 @@ const SWITCH_DEFAULTS: Switches = {
   agent: undefined,
   laneIsolation: false,
   analysis: true,
-  park: true,
   synthesis: true,
   regression: true,
   docLanes: true,
@@ -645,7 +631,6 @@ export function parseSwitches(env: Record<string, string | undefined>, registry?
   return {
     fork: onOff(SWITCH_ENV.fork, env[SWITCH_ENV.fork], SWITCH_DEFAULTS.fork),
     forkBase: forkBase as Switches["forkBase"],
-    fine: onOff(SWITCH_ENV.fine, env[SWITCH_ENV.fine], SWITCH_DEFAULTS.fine),
     steer: onOff(SWITCH_ENV.steer, env[SWITCH_ENV.steer], SWITCH_DEFAULTS.steer),
     step: step as StepMode,
     stuck: onOff(SWITCH_ENV.stuck, env[SWITCH_ENV.stuck], SWITCH_DEFAULTS.stuck),
@@ -657,7 +642,6 @@ export function parseSwitches(env: Record<string, string | undefined>, registry?
     strictResume: onOff(SWITCH_ENV.strictResume, env[SWITCH_ENV.strictResume], SWITCH_DEFAULTS.strictResume),
     hibernate: parseHibernate(env[SWITCH_ENV.hibernate]),
     analysis: onOff(SWITCH_ENV.analysis, env[SWITCH_ENV.analysis], SWITCH_DEFAULTS.analysis),
-    park: onOff(SWITCH_ENV.park, env[SWITCH_ENV.park], SWITCH_DEFAULTS.park),
     synthesis: onOff(SWITCH_ENV.synthesis, env[SWITCH_ENV.synthesis], SWITCH_DEFAULTS.synthesis),
     regression: onOff(SWITCH_ENV.regression, env[SWITCH_ENV.regression], SWITCH_DEFAULTS.regression),
     docLanes: onOff(SWITCH_ENV.docLanes, env[SWITCH_ENV.docLanes], SWITCH_DEFAULTS.docLanes),
@@ -681,7 +665,6 @@ export function nonDefaultSwitches(switches: Switches, env: Record<string, strin
   const items = [
     switches.fork === SWITCH_DEFAULTS.fork ? undefined : `${SWITCH_ENV.fork}=${switches.fork ? "on" : "off"}`,
     switches.forkBase === SWITCH_DEFAULTS.forkBase ? undefined : `${SWITCH_ENV.forkBase}=${switches.forkBase}`,
-    switches.fine === SWITCH_DEFAULTS.fine ? undefined : `${SWITCH_ENV.fine}=${switches.fine ? "on" : "off"}`,
     switches.steer === SWITCH_DEFAULTS.steer ? undefined : `${SWITCH_ENV.steer}=${switches.steer ? "on" : "off"}`,
     switches.step === SWITCH_DEFAULTS.step ? undefined : `${SWITCH_ENV.step}=${switches.step}`,
     switches.stuck === SWITCH_DEFAULTS.stuck ? undefined : `${SWITCH_ENV.stuck}=${switches.stuck ? "on" : "off"}`,
@@ -701,7 +684,6 @@ export function nonDefaultSwitches(switches: Switches, env: Record<string, strin
     switches.agent === undefined ? undefined : `${SWITCH_ENV.agent}=${switches.agent}`,
     switches.laneIsolation === SWITCH_DEFAULTS.laneIsolation ? undefined : `${SWITCH_ENV.laneIsolation}=${switches.laneIsolation ? "on" : "off"}`,
     switches.analysis === SWITCH_DEFAULTS.analysis ? undefined : `${SWITCH_ENV.analysis}=${switches.analysis ? "on" : "off"}`,
-    switches.park === SWITCH_DEFAULTS.park ? undefined : `${SWITCH_ENV.park}=${switches.park ? "on" : "off"}`,
     switches.synthesis === SWITCH_DEFAULTS.synthesis ? undefined : `${SWITCH_ENV.synthesis}=${switches.synthesis ? "on" : "off"}`,
     switches.regression === SWITCH_DEFAULTS.regression ? undefined : `${SWITCH_ENV.regression}=${switches.regression ? "on" : "off"}`,
     switches.docLanes === SWITCH_DEFAULTS.docLanes ? undefined : `${SWITCH_ENV.docLanes}=${switches.docLanes ? "on" : "off"}`,
@@ -716,7 +698,6 @@ export function formatSwitches(switches: Switches): string {
   return [
     `${SWITCH_ENV.fork}=${switches.fork ? "on" : "off"}`,
     `${SWITCH_ENV.forkBase}=${switches.forkBase}`,
-    `${SWITCH_ENV.fine}=${switches.fine ? "on" : "off"}`,
     `${SWITCH_ENV.steer}=${switches.steer ? "on" : "off"}`,
     `${SWITCH_ENV.step}=${switches.step}`,
     `${SWITCH_ENV.stuck}=${switches.stuck ? "on" : "off"}`,
@@ -731,7 +712,6 @@ export function formatSwitches(switches: Switches): string {
     `${SWITCH_ENV.agent}=${switches.agent ?? ""}`,
     `${SWITCH_ENV.laneIsolation}=${switches.laneIsolation ? "on" : "off"}`,
     `${SWITCH_ENV.analysis}=${switches.analysis ? "on" : "off"}`,
-    `${SWITCH_ENV.park}=${switches.park ? "on" : "off"}`,
     `${SWITCH_ENV.synthesis}=${switches.synthesis ? "on" : "off"}`,
     `${SWITCH_ENV.regression}=${switches.regression ? "on" : "off"}`,
     `${SWITCH_ENV.docLanes}=${switches.docLanes ? "on" : "off"}`,

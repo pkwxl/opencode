@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, test } from "bun:test"
 import { processReferenceScan } from "../src/document/process-refs"
-import { eofScanExempt, p1Scope, PROTECTED_FILES, roleOf, ROLE_POLICIES, scanExempted } from "../src/document/roles"
+import { eofScanExempt, parseResult, p1Scope, PROTECTED_FILES, roleOf, ROLE_POLICIES, scanExempted } from "../src/document/roles"
 import { subtaskStateSpec } from "../src/document/spec"
 import type { AddedLine } from "../src/document/types"
 import { driverBaseline, unitAddedLines, unitBaseline } from "../src/git"
@@ -467,5 +467,47 @@ describe("driverBaseline (plans/0119: git's modified view replaces the whole tre
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
+  })
+})
+
+// The task report's result line (plans/0044 §3.1): the only completion-side
+// verdict — the machine-read `Result: PASS` / `Result: FAIL <reason>` line,
+// the last `Result:` line deciding.
+describe("parseResult", () => {
+  test("PASS and FAIL with a reason", () => {
+    expect(parseResult("# report\n\nResult: PASS\n")).toEqual({ type: "pass" })
+    expect(parseResult("Result: FAIL build breaks on arm64")).toEqual({ type: "fail", reason: "build breaks on arm64" })
+  })
+
+  test("separators after the verdict are not part of the reason", () => {
+    expect(parseResult("Result: FAIL — tests red")).toEqual({ type: "fail", reason: "tests red" })
+    expect(parseResult("Result: FAIL: tests red")).toEqual({ type: "fail", reason: "tests red" })
+    expect(parseResult("Result: FAIL")).toEqual({ type: "fail", reason: "" })
+  })
+
+  test("the last Result: line decides", () => {
+    expect(parseResult("Result: FAIL first attempt\n\nResult: PASS\n")).toEqual({ type: "pass" })
+    expect(parseResult("Result: PASS\nResult: FAIL regression")).toEqual({ type: "fail", reason: "regression" })
+  })
+
+  test("indentation around the line is tolerated", () => {
+    expect(parseResult("   Result: PASS   \n<!-- auto: eof -->\n")).toEqual({ type: "pass" })
+  })
+
+  test("no line, another value or a partial word is no verdict", () => {
+    expect(parseResult("")).toBeUndefined()
+    expect(parseResult("# report\n\nall good\n")).toBeUndefined()
+    expect(parseResult("Result: PARTIAL")).toBeUndefined()
+    expect(parseResult("Result: PASSED")).toBeUndefined()
+    expect(parseResult("Result: FAIL-SAFE ok")).toBeUndefined()
+    // A later non-verdict Result: line overrides an earlier verdict.
+    expect(parseResult("Result: FAIL x\nResult: unknown")).toBeUndefined()
+  })
+
+  test("case-sensitive and decorated lines do not count", () => {
+    expect(parseResult("result: FAIL x")).toBeUndefined()
+    expect(parseResult("Result: fail x")).toBeUndefined()
+    expect(parseResult("**Result: FAIL x**")).toBeUndefined()
+    expect(parseResult("- Result: FAIL x")).toBeUndefined()
   })
 })

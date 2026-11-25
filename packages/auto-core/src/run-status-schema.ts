@@ -116,9 +116,8 @@ const TASK_OUTCOMES = ["completed", "unit-done", "blocked", "incomplete", "dirty
 
 export type TaskOutcome = (typeof TASK_OUTCOMES)[number]
 
-// The handover scopes of the session-handover event (the engine's own
-// parameterization, src/execute.ts HandoverScope, restated structurally like
-// every vocabulary here): a whole-task session, a stream of auto's taken
+// The handover scopes of the session-handover event, restated structurally
+// like every vocabulary here: a whole-task session, a stream of auto's taken
 // split, a fix round of the verification loop.
 const HANDOVER_SCOPES = ["whole", "subtask", "fix"] as const
 
@@ -212,7 +211,7 @@ export type RunStatusEvent =
   | { type: "unit-transition"; run: number; at: number; unit: string; level: StatusUnitLevel; from: UnitStatus; to: UnitStatus }
   // An execution unit began / ended. `task` is the task id (T-NNN, or a
   // bypass session's pseudo task PLAN / AUTO — the resolve ledger's task
-  // words, src/runner.ts pseudoTask); `title` when the driver knows it (the
+  // words); `title` when the driver knows it (the
   // banner's). `outcome` is the pipeline's close-out word; `detail` carries
   // the blocked question, the incomplete reason or the dirty summary when
   // there is one.

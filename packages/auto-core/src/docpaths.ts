@@ -238,9 +238,9 @@ export function archivedTestHandoff(handoff: string, n: number): string {
 }
 
 // The largest number of existing archived copies in the same directory
-// (mirrors runner.ts's latestTestSeq: scan the directory and take the max;
-// numbering continues across sessions/runs, interruption recovery never
-// restarts from 1); returns 0 when the directory is missing or holds no
+// (scan the directory and take the max; numbering continues across
+// sessions/runs, interruption recovery never restarts from 1); returns 0 when
+// the directory is missing or holds no
 // archived copies.
 export async function latestHandoffSeq(dir: string, handoff: string): Promise<number> {
   const stem = basename(handoff).replace(/\.md$/, "")

@@ -22,6 +22,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { CONFIG_FILE } from "../src/config"
 import { openExecutorCoordinator } from "../src/executor-coordinator"
+import { STEER_CHAIN_BOUND } from "../src/task-handoff"
 
 const roots: string[] = []
 afterEach(() => {
@@ -372,6 +373,30 @@ test("the shield: a later landed entry holds the floor and the older flag stays 
     expect(menu.claimable).toEqual([{ unit: "T-064", title: "Task 64", kinds: ["verify"] }])
   } finally {
     seen.mockRestore()
+    await coordinator.close()
+  }
+})
+
+// The chain's own bound (plans/0168 D1, the constant in task-handoff): the
+// continuation is an automatic escalation and terminates at the person —
+// past STEER_CHAIN_BOUND landed continuations of one unit the next claim
+// blocks for the person, never a further re-grant.
+test("past the chain bound the next claim blocks for the person (plans/0168 D1)", async () => {
+  const dir = project()
+  const coordinator = await openExecutorCoordinator(dir, { now: () => 1 })
+  try {
+    for (let n = 0; n < STEER_CHAIN_BOUND; n++) {
+      const grant = (await coordinator.claim(worker, "T-064", "execute")) as Grant
+      write(dir, "docs/T-064/notes.md", `# Notes\n\nCarry ${n + 1}.\n\n<!-- auto: eof -->\n`)
+      write(dir, "docs/T-064/handoff.md", `# Handoff\n\nCarry ${n + 1} stands whole.\n\nStatus: continue\n`)
+      expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toMatchObject({ kind: "landed", continuation: true })
+    }
+    expect(ledger(dir).filter((entry) => entry.booking?.receipt?.kind === "landed" && entry.booking?.receipt?.continuation)).toHaveLength(STEER_CHAIN_BOUND)
+    expect(await coordinator.claim(worker, "T-064", "execute")).toEqual({
+      kind: "blocked", reason: "attemptsExhausted", actor: "person",
+      detail: "The execution handover chain reached its bound.",
+    })
+  } finally {
     await coordinator.close()
   }
 })

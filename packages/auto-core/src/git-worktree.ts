@@ -285,19 +285,3 @@ export async function currentBranch(dir: string): Promise<string | undefined> {
   const branch = named?.code === 0 ? named.out.trim() : ""
   return branch && branch !== "HEAD" ? branch : undefined
 }
-
-
-// The repair merge of D7's conflict path (plans/0068 S3): merge the parent's
-// current main branch into the lane branch, inside the lane's worktree, as one
-// of the lane's own commits — the merge commit carries the `Auto-Stage:
-// merge-repair` trailer so the landing verification (unitViolations over the
-// merge-base baseline) still sees a driver-only range; the base the merge
-// brings in is the sibling landings' own trailer-bearing history. A conflict
-// aborts the merge and leaves the worktree clean (the caller reports it — the
-// semantic resolution a session would do is not this merge's to invent).
-export async function mergeLaneUpstream(dir: string, branch: string, task: { id: string; title: string }): Promise<LandResult> {
-  const merged = await git(dir, [...(await identityArgs(dir)), "merge", "--no-ff", "-m", message(commitTitle(`${task.id} merge repair ${shortTitle(task.title)}`), task, "merge-repair"), branch])
-  if (merged.code === 0) return { type: "ok" }
-  if (isConflict(merged.out, merged.err)) return abortToLandResult(dir, merged, "the worktree")
-  return { type: "failed", error: firstLine(merged.err || merged.out) || `git merge exit code ${merged.code}` }
-}

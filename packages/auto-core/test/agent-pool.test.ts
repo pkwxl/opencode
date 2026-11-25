@@ -458,8 +458,8 @@ describe("the capability intersection (§8.5)", () => {
     const mixedRegistry = (await loadModels(dir, { phaseTypes: PHASE_TYPES, env: { OPENCODE_AUTO_MODELS: file } }))!
     const started = await startPool(dir, { registry: mixedRegistry })
     try {
-      // The fact threads at the registry start site for the phase loop's
-      // ctx (LoopCtx.externalDirectory, the wall's close consumes it) —
+      // The fact threads at the registry start site (externalDirectory,
+      // the wall's close consumes it) —
       // forcing no switch and adding no note: a wall-undeclared project is
       // byte-identical, the wall-declared one learns the limit from status
       // and the close itself.

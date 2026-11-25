@@ -1,8 +1,8 @@
 // The regression lane — the two-level pass (plans/0098): where the pack's
 // lane table declares a regression-cost row (the project's full-gate suite),
-// the wrap-up's preliminary tier (cheap lanes, the anchor, the verify
-// session) closes tasks and releases dependents, while the complete tier —
-// this module — keeps the full regression green at the tree level:
+// the verify grant's preliminary tier (cheap lanes, the anchor) closes
+// tasks and releases dependents, while the complete tier — this module —
+// keeps the full regression green at the tree level:
 //
 //   - coverage (D3): a regression lane is covered at the current tree iff
 //     its newest round-scoped green receipt's recorded HEADs..HEAD diff
@@ -19,9 +19,8 @@
 //     through a phase's handover — in-flight runs awaited, stale ones run
 //     at close (the one place the full gate still blocks), a red routed
 //     into the 0079 repair append or the gate stop;
-//   - strict test-readiness (D7): a `Strict: yes` regression row makes the
-//     wrap-up's lane gate wait for the dependencies' complete pass before
-//     the unit's own testing runs.
+//   - strict test-readiness (D7): the strict wait retired with the push
+//     pipeline, 0315 — `Strict:` stays a parsed regression-row option.
 //
 // Verdicts stay driver-parsed from log tails (`LANE_RC`), never agent
 // self-report; receipts are the durable truth, the runtime record
@@ -34,8 +33,7 @@ import { mkdir, rm } from "node:fs/promises"
 import { basename, join, relative, resolve } from "node:path"
 import { latestRegressionSeq, regressionReceiptDoc } from "./docpaths"
 import { roleOf } from "./document/roles"
-import { changedFiles, pendingChanges, rangeChangedFiles, scriptGuardCheck, scriptGuardSnapshot, taskChangedPaths, type GitOps, type ScriptGuardViolation } from "./git"
-import { probeReflink } from "./git-worktree"
+import { changedFiles, rangeChangedFiles, scriptGuardCheck, scriptGuardSnapshot, taskChangedPaths, type GitOps, type ScriptGuardViolation } from "./git"
 import { laneTouches, parseTestLanes, type TestLane } from "./intent/test-lanes"
 import { log } from "./log"
 import { measureRoundDelta } from "./assurance"
@@ -145,7 +143,7 @@ export function regressionInFlight(dir: string): Promise<void> | undefined {
 // dotfiles included (the glob trio */.[!.]*/..?* covers the hidden names; a
 // non-matching glob's literal is skipped by the existence test). reflink is
 // what makes the copy of an x-GB tree cheap — the launcher gates on the
-// probe and defers without it (launchStale below); the flag itself is
+// probe and defers without it; the flag itself is
 // injection for the hermetic tests, whose tmpfs scratch cannot clone.
 async function materializeCopy(dir: string, reflink: boolean): Promise<string> {
   const dest = join(dir, REGRESSION_COPY)
@@ -172,7 +170,7 @@ async function materializeCopy(dir: string, reflink: boolean): Promise<string> {
 // One regression lane's run (the runner both sites share): isolate = the
 // background copy (no guard — the copy is disposable, the receipt records
 // the MAIN tree's HEADs the clean-tree copy materialized); isolate = false =
-// the driver-exclusive windows (the phase-close hold, the strict wait), the
+// the driver-exclusive windows (the phase-close hold), the
 // stash guard armed like the lane gate's. The receipt lands through the
 // shared writeLaneReceipt at the round-scoped path whatever the mode; the
 // verdict is readLaneVerdict's LANE_RC rule, the same protocol the wrap-up
@@ -191,7 +189,7 @@ export async function runRegressionLane(
   const logDir = opts.logDir ?? laneLogDir()
   await mkdir(logDir, { recursive: true })
   const seq = (await latestRegressionSeq(dir, round)) + 1
-  // The light snapshot doubles as the heads (runTestLanes's own move) and,
+  // The light snapshot doubles as the heads (the lane runs' own move) and,
   // in-tree, the guard.
   const guard = await scriptGuardSnapshot(dir)
   const heads = guard.map((shot) => ({ root: relative(dir, shot.root) || ".", sha: shot.head }))
@@ -241,7 +239,7 @@ export async function runRegressionLane(
   await writeLaneReceipt(dir, run, heads, bases)
   // The receipt's janitor commit (plans/0171 D2): the introducing commit is
   // a `regression`-stage driver commit — the provenance witness the coverage
-  // readers (regressionCovered, dependencyComplete) demand. The pathspec
+  // readers (regressionCovered) demand. The pathspec
   // commit never absorbs the concurrent session's work; under a kill between
   // the write and this commit, the receipt stays dirty and the next
   // boundary's commitPendingReceipts sweeps it with the same stage.
@@ -290,61 +288,6 @@ export async function commitPendingReceipts(dir: string, round: number, git: Pic
   const settled = await git.commitTree(dir, { id: "PLAN", title: `regression receipts (${label})` }, { stage: "regression", subject: `PLAN regression ${label} ${names}` }, receipts)
   if (!settled.ok) log(`⚠ the regression receipt commit failed: ${settled.failures.map((failure) => `${failure.rel}: ${failure.error}`).join("; ")} — the receipts stay in the worktree; the readers reject them until a janitor commit lands`)
   else log(`✓ regression receipt${receipts.length === 1 ? "" : "s"} committed: ${names}`)
-}
-
-// The no-reflink degrade, logged once per directory and run: the boundary
-// keeps evaluating (a later boundary after a filesystem change would launch),
-// but each stale lane reports its deferral one time, not per boundary.
-const deferred = new Set<string>()
-
-// The stale-lane launch: one lane per boundary (the serial resource is the
-// norm — dm-glm's one QEMU display), only when the slot is idle and the tree
-// clean (the copy materializes the working tree; only a clean tree equals
-// the committed state the receipt's heads will vouch for). Fire-and-forget:
-// the completion writes its own receipt and cleans up after itself, and the
-// hold awaits the slot through regressionInFlight when it must.
-async function launchStale(dir: string, opts: RegressionOpts, round: number, rows: readonly TestLane[], git?: Pick<GitOps, "commitTree">): Promise<void> {
-  const key = resolve(dir)
-  if (slots.has(key)) return
-  if (await pendingChanges(dir)) return
-  for (const lane of rows) {
-    if ((await regressionCovered(dir, round, lane)).covered) continue
-    if (!(await probeReflink(dir))) {
-      if (!deferred.has(key)) {
-        deferred.add(key)
-        log(`ℹ the regression lane ${lane.name} is stale but this filesystem cannot reflink the tree copy — the run defers to the phase-close window (plans/0098 D4)`)
-      }
-      return
-    }
-    const done: Promise<void> = runRegressionLane(dir, round, lane, { isolate: true, idleMs: opts.idleMs, maxMs: opts.maxMs, git }).then(
-      () => undefined,
-      (error) => {
-        log(`⚠ the background regression run of ${lane.name} failed: ${error instanceof Error ? error.message : String(error)}`)
-      },
-    )
-    slots.set(key, done.finally(() => slots.delete(key)))
-    return
-  }
-}
-
-// The unit boundary's regression hook (plans/0098 D4) — the parent loops'
-// call after a unit's close-out (serial) or a lane's landing (the worktree
-// loops), before the next unit's start gate. Two halves with different
-// gates: the pending-receipt commit is janitorial — a receipt the machinery
-// wrote must never dirty the next unit's start gate, so it runs for every
-// non-dryrun parent boundary whatever the switch or the channel say (the
-// switch removes the machinery going forward, not the cleanup of what it
-// wrote); the launch is the machinery proper, gated on the lane gate's own
-// derived conditions (the switch, dryrun, testByDriver && codeWork, a table
-// with regression rows) — a pack without the rows or a switched-off run
-// launches nothing.
-export async function regressionBoundary(ctx: { directory: string; git: Pick<GitOps, "commitTree"> }, opts: RegressionOpts, phase: PhaseUnit): Promise<void> {
-  const round = roundNumberOf(phase)
-  if (!opts.dryrun) await commitPendingReceipts(ctx.directory, round, ctx.git)
-  if (!autoSwitches().regression || opts.dryrun || !(opts.testByDriver && codeWork(phase.entry))) return
-  const rows = regressionLanes(parseTestLanes(promptFacts({ dir: ctx.directory, intent: opts.intent }).pack))
-  if (!rows) return
-  await launchStale(ctx.directory, opts, round, rows, ctx.git)
 }
 
 // —— The phase-close hold (plans/0098 D5) ——
@@ -419,7 +362,6 @@ export async function ensureRegressionGreen(
   return held.length ? { kind: "held", lanes: held } : { kind: "ok" }
 }
 
-
 // The gate-stop lines (the logGateStop posture): the held phase, the
 // receipts, the suspects, and the person's ways on.
 export function regressionHoldLines(directory: string, phase: PhaseUnit, lanes: readonly HeldLane[]): string[] {
@@ -434,72 +376,3 @@ export function regressionHoldLines(directory: string, phase: PhaseUnit, lanes: 
   return lines
 }
 
-// —— The strict test-readiness (plans/0098 D7) ——
-
-// The round of a qualified phase id ("R-01.P03" → 1); the no-phase mode's
-// implicit round 1 when absent.
-export function roundOfPhaseId(id: string | undefined): number {
-  return Number(/^R-(\d+)\./.exec(id ?? "")?.[1] ?? 1)
-}
-
-// Whether one dependency's committed state is exactly what a green run
-// vouched for (D7's honest per-edge rule): the paths changed since the
-// newest green receipt, MINUS the current unit's own commits (its building
-// atop the dependency is what its own testing assesses — without the
-// exclusion every dependent would re-block the full gate on its own work),
-// must miss the dependency's own changed paths. No green receipt at all, or
-// an unreadable range, reads incomplete — the phase's ground is unvouched.
-async function dependencyComplete(dir: string, round: number, lane: TestLane, dep: string, ownPaths: readonly string[]): Promise<boolean> {
-  const receipt = await newestGreenReceipt(dir, round, lane.name)
-  if (!receipt) return false
-  const changed = await rangeChangedFiles(dir, receipt.heads)
-  if (changed === undefined) return false
-  const depPaths = await taskChangedPaths(dir, dep)
-  if (!depPaths.length) return true
-  return !changed.some((path) => laneTouches(depPaths, [path]) && !laneTouches(ownPaths, [path]))
-}
-
-// The strict wait's verdict: undefined = proceed (every dependency complete
-// — or nothing strict declared, or no dependencies at all); blocked = a
-// strict lane ran red at the state the wait produced, the run's facts
-// carried for the anchor-red path; corrupted = the moved-HEAD family.
-type StrictWait = { lane: string; deps: string[]; run: RegressionRun } | { corrupted: string[] } | undefined
-
-// The strict wait itself, run at the top of the wrap-up's lane gate (D7):
-// for every strict row, each of the task's effective dependencies must be
-// complete per the rule above — an incomplete one first awaits any
-// in-flight background run, then (still incomplete) triggers one run in the
-// tree: the wrap-up moment is a driver-exclusive window like the hold's,
-// the stash guard armed. A green receipt at the current HEAD completes
-// every dependency at once; a red rides the anchor-red path (the fix loop
-// owns the dependency's defect through this unit's rounds).
-export async function strictRegressionWait(dir: string, round: number, rows: readonly TestLane[], deps: readonly string[], ownTask: string, opts: RegressionOpts, git?: Pick<GitOps, "commitTree">): Promise<StrictWait> {
-  const strict = rows.filter((lane) => lane.strict)
-  if (!strict.length || !deps.length) return undefined
-  const ownPaths = await taskChangedPaths(dir, ownTask)
-  for (const lane of strict) {
-    const incomplete: string[] = []
-    for (const dep of deps) {
-      if (!(await dependencyComplete(dir, round, lane, dep, ownPaths))) incomplete.push(dep)
-    }
-    if (!incomplete.length) continue
-    log(`◈ the strict regression lane ${lane.name} waits: ${incomplete.join(", ")} changed since its last green receipt`)
-    const inFlight = regressionInFlight(dir)
-    if (inFlight) {
-      log(`↻ the strict wait joins the in-flight background regression run of ${lane.name}`)
-      await inFlight
-    }
-    const awaitedStill: string[] = []
-    for (const dep of incomplete) {
-      if (!(await dependencyComplete(dir, round, lane, dep, ownPaths))) awaitedStill.push(dep)
-    }
-    if (!awaitedStill.length) continue
-    const run = await runRegressionLane(dir, round, lane, { isolate: false, idleMs: opts.idleMs, maxMs: opts.maxMs, git })
-    if (run.violation?.kind === "head") {
-      return { corrupted: run.violation.moved.map((move) => `${move.root}: ${move.from} → ${move.to}`) }
-    }
-    if (run.verdict === "green") continue
-    return { lane: lane.name, deps: awaitedStill, run }
-  }
-  return undefined
-}

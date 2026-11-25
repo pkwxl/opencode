@@ -4,7 +4,7 @@ Package-level notes for coding agents, kept lean: the index of module → respon
 
 ## Overview
 
-`@opencode-ai/auto-core` is the core library of the auto tool family (no bin): task pipeline, prompt templates, configuration, auto numbering, interruption recovery, unified commit, and other mechanisms are concentrated here and exported via subpaths (`@opencode-ai/auto-core/<module>`) for shell packages to consume. Comments and user-facing messages are written in English, using the terms in [docs/glossary.md](./docs/glossary.md) (Chinese ↔ English).
+`@opencode-ai/auto-core` is the core library of the auto tool family (no bin): prompt templates, configuration, auto numbering, interruption recovery, unified commit, and other mechanisms are concentrated here and exported via subpaths (`@opencode-ai/auto-core/<module>`) for shell packages to consume. Comments and user-facing messages are written in English, using the terms in [docs/glossary.md](./docs/glossary.md) (Chinese ↔ English).
 
 Distinguish two kinds of knowledge: the task units (`docs/R-NN/P<nn>-<type>/tasks.md`, `docs/T-NNN/`)/`.opencode/auto/config.json`/the `AGENTS.md` block etc. are normative objects the program imposes on the **target directory** at runtime, not file conventions of this repository itself.
 
@@ -57,7 +57,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Pull-only program (the push mode's demolition ordered; the protocol does nothing via push; no ask channel) → `plans/0279-pull-only-program.md`
 - The opencode severance (the tool spawns no agent session, ever; `opencode.json` is the person's own file, never the tool's) → `src/config-op.ts` + `src/gitignore.ts` + `prompts/executor.md` + `plans/0296-opencode-severance.md`
 - The CLI tombstones (`run`/`plan`/`transfer`/`clarify`/`_lane` are permanent usage tombstones naming the executor surface) → `plans/0283-cli-tombstones.md` + `../auto/src/index.ts`
-- The push root's demolition (0309; 0310; 0311; 0312; 0313; 0314; `OPENCODE_AUTO_REMEDIATE` a tombstone) → `src/executor-steps.ts` + `src/executor-coordinator.ts` + `src/transfer.ts` (interrupted handover records) + `src/plan.ts` (interrupted append records)
+- The push root's demolition (0309; 0310; 0311; 0312; 0313; 0314; 0315 — the task pipeline with it; `OPENCODE_AUTO_REMEDIATE`, `OPENCODE_AUTO_PARK`, `OPENCODE_AUTO_DECOMPOSE_FINE` tombstones) → `src/executor-steps.ts` + `src/executor-coordinator.ts` + `src/transfer.ts` (interrupted handover records) + `src/plan.ts` (interrupted append records)
 
 ### Planning and the person's boundaries
 
@@ -68,7 +68,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Survey phase and the human gate (`Gate: human`, `Fork:` holding for the person's scoped `Clarified: yes`) → `src/phases/registry.ts` + `src/phases.ts` + `src/analysis.ts` + `src/clarify.ts` + `src/transfer.ts` + `templates/bundles/*/phases/survey.md` (0081; 0085; 0169)
 - Assisted planning preparation (the AGENTS.md block's guidance states; `Clarified: yes` releases the analysis) → `src/agents-block.ts` + `src/analysis.ts` + `src/plan.ts` + `src/transfer.ts` + `src/brief.ts` + `src/protect.ts` + `src/switches.ts` (0084; 0085; 0101; 0172)
 - Planning input `docs/R-NN/P<nn>-<type>/plan-input.md` → `src/plan-input.ts` + `src/plan.ts` + `src/executor-steps.ts` (0053; 0235); its scaffold → `src/intent/types.ts` + `src/intent/load.ts` (0081; 0158)
-- Formulation task (the phase's planning as its first task unit) → `src/formulate.ts` + `src/prompt-plan.ts` + `src/runner.ts` + `src/tasks.ts` (`taskBody`) + `src/chain-transitions.ts` (`setRole`) (0095; 0131; 0141; 0205; 0208; 0217; 0221)
+- Formulation task (the phase's planning as its first task unit) → `src/formulate.ts` + `src/prompt-plan.ts` + `src/tasks.ts` (`taskBody`) + `src/chain-transitions.ts` (`setRole`) (0095; 0131; 0205; 0208; 0217; 0221)
 - No-session task add (the daemon's `POST /projects/<project>/tasks`) → `src/task-add.ts` + `src/plan.ts` (0058; 0207)
 - Standalone work orders (`--export`/`--adopt`) → `src/work-order.ts` + `src/plan.ts` + `src/testrun.ts` (`dropDeadTestMarker`) (0076; 0206; 0207)
 - The round user report (optional) → `src/docpaths.ts` + `src/document/roles.ts` + `src/driver-helper.ts` (0081; 0109)
@@ -87,7 +87,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - The release gate (clean-tree check + destination scan, read-only) → `src/release.ts` + `src/document/process-refs.ts` + `../auto/src/index.ts` (the `release` row) (0103; 0119; 0173; 0176)
 - Close and force-close → `src/close.ts` (0053; 0207)
 - Branch isolation and landing (config `isolate`, `land`) → `src/land.ts` + `src/git-land.ts` + `../auto/src/index.ts` (the `land` row) (0073; 0074; 0155; 0192)
-- The task retry fork (`fork`/`remove-fork`) → `src/fork.ts` + `src/git.ts` + `src/git-worktree.ts` + `src/loop-task.ts` + `../auto/src/index.ts` (the `fork`/`remove-fork` rows) (0128; 0129; 0139; 0140; 0191)
+- The task retry fork (`fork`/`remove-fork`) → `src/fork.ts` + `src/git.ts` + `src/git-worktree.ts` + `../auto/src/index.ts` (the `fork`/`remove-fork` rows) (0128; 0129; 0139; 0140; 0191)
 - Run lock (`.auto/run.lock`; one driver per directory) → `src/lock.ts` (0053; 0183)
 - Auto numbering → `src/numbering.ts` (0001; 0150)
 - Stable references and round directories (`docs/R-NN`) → `src/docpaths.ts` (0010)
@@ -98,27 +98,26 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Task store (the phase's `tasks.md` index, the `docs/T-NNN/` units, the `.auto/units.json` runtime) → `src/tasks.ts` (0047; 0158; 0236)
 - Phase types → `src/phases/registry.ts`; the survey release's brief install → `src/transfer.ts` + `src/phases.ts` (0236)
 - `status` tree (`supersedingPhases`) → `src/status.ts` (0209)
-- Task pipeline (`--subtask` off/auto/true/ondemand) → `src/runner.ts` + `src/execute.ts` (0059; 0171; 0211); auto's lead and split → `src/split.ts`; the split's streams → `src/execute.ts` + `templates/prompts/fanout.md`
+- Auto's lead split (the session layer's dead path, demolition-docketed) → `src/split.ts` + `templates/prompts/fanout.md` (0059)
 - Session driving (`src/chain.ts` → `src/session.ts` → `src/attempt.ts` → `src/watch.ts`; the engine in `src/engine/`) (0061; 0185; 0186; 0187)
 - Session-chain transitions (the one home of every `SessionChain` write; ratchet `test/chain-writes.test.ts`) → `src/chain-transitions.ts` (0061; 0234)
-- Parallel lanes (worktree lanes, stream lanes `T-NNN.S<nn>`) → `src/lanes.ts` + `src/loop-task.ts` + `src/shell.ts` (`laneLauncher`) + `src/git-worktree.ts` (0068; 0125; 0126; 0191; 0210; 0213)
+- Parallel lanes (worktree lanes, stream lanes `T-NNN.S<nn>`) → `src/lanes.ts` + `src/shell.ts` (`laneLauncher`) + `src/git-worktree.ts` (0068; 0125; 0126; 0191; 0210; 0213)
 - Run services (`RunServices`, the `services()` allowlist) → `src/services.ts` + `src/router.ts` (0061; 0194)
 - Driver-status events and the run-events journal → `src/run-status-schema.ts` + `src/run-status.ts` + `src/engine/events.ts` (0067; 0061; 0212; 0236)
-- Fork decomposition and experiment switches → `src/execute.ts` + `src/session.ts` + `src/session-api.ts` + `src/switches.ts` (0003)
+- Fork decomposition and experiment switches → `src/session.ts` + `src/session-api.ts` + `src/switches.ts` (0003)
 - Step mode (OPENCODE_AUTO_STEP) → `src/step.ts` (0012); `/exit` graceful exit → `src/exit.ts` (0014; 0143); the control vocabulary (`Boundary`, the `Interactive` sideband, `requestControl`) → `src/control-types.ts` + `src/interactive.ts` (0061; 0181)
 - Hibernate windows (OPENCODE_AUTO_HIBERNATE) → `src/hibernate.ts` + `src/switches.ts` (0027)
 - Preflight → `src/loop-preflight.ts` (0236)
 
 ### Verification, assurance and lanes
 
-- Completion side (`Result: PASS|FAIL` the only verdict) → `src/wrapup.ts` + `src/runner.ts` (0044; 0170; 0171)
+- Completion side (`Result: PASS|FAIL` the only verdict) → `src/document/roles.ts` (`parseResult`) + `src/executor-coordinator.ts` (the verify and audit grants' verdict read) + `src/work-order.ts` (`adoptUnit`) (0044)
 - The driver script runner → `src/script.ts` + `src/testrun.ts`
-- Task verification loop and test-channel contract → `src/wrapup.ts` + `src/testrun.ts` + `src/exec-session.ts` + `src/phases/registry.ts` + `src/git.ts`/`src/script.ts` + `templates/prompts/wrapup.md`/`fix.md` + `test/verify-loop.test.ts` (0083; 0142; 0146; 0148; 0184; 0198; 0199)
-- The repair-append budget's removal (a FAIL verdict surfaces as state; repairs are the executor's fix grant) → `src/loop-task.ts` (0283)
+- Task verification loop and test-channel contract → `src/testrun.ts` + `src/exec-session.ts` + `src/phases/registry.ts` + `src/git.ts`/`src/script.ts` + `templates/prompts/wrapup.md`/`fix.md` + `test/verify-loop.test.ts` (0083; 0142)
 - The assurance family (the assurance table `docs/assurance.md`; the cover-set gate at round close) → `src/assurance.ts` + `src/close-audit.ts` + `src/round-close.ts` + `src/round-brief.ts` (0244)
-- Test lanes, the dependency park, tiered parallelism → `src/intent/test-lanes.ts` + `src/script.ts` + `src/wrapup.ts` + `src/git.ts` + `src/execute.ts` + `src/lanes.ts` (0096; 0171)
-- The regression lane, two-level pass → `src/regression.ts` + `src/intent/test-lanes.ts` + `src/script.ts` + `src/wrapup.ts` + `src/loop-task.ts` + `src/loop-preflight.ts` (0098)
-- Doc lanes (same-tree concurrency for documentation-scoped units) → `src/lanes.ts` + `src/git-ops.ts` + `src/loop-task.ts` + `src/runner.ts`/`src/wrapup.ts` + `src/git.ts` + `src/prompt.ts` + `src/loop-preflight.ts` + `src/opts.ts` (0099; 0156; 0175; 0210; 0211; 0213; 0237)
+- Test lanes, the dependency park, tiered parallelism → `src/intent/test-lanes.ts` + `src/script.ts` + `src/git.ts` + `src/lanes.ts` (0096; 0171)
+- The regression lane, two-level pass → `src/regression.ts` + `src/intent/test-lanes.ts` + `src/script.ts` + `src/loop-preflight.ts` (0098)
+- Doc lanes (same-tree concurrency for documentation-scoped units) → `src/lanes.ts` + `src/git-ops.ts` + `src/git.ts` + `src/prompt.ts` + `src/loop-preflight.ts` + `src/opts.ts` (0099; 0156; 0175; 0210; 0211; 0213; 0237)
 
 ### Intent, templates and prompts
 
@@ -137,7 +136,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - claude headless adapter and the agent choice → `src/agent/claude/` + `src/agent-choice.ts` + `src/agent/opencode/server.ts` (`defaultConnect`) (0041; 0055; 0218)
 - Capability degradation → `src/capability.ts` + `src/shell.ts` + `src/agent-pool.ts` (0040; 0055; 0218; 0219)
 - Agent pool (one host per profile, drained close) → `src/agent-pool.ts` + `src/opts.ts` (0055; 0157)
-- Session-role registry (seven work kinds) → `src/roles/registry.ts` + `src/tier.ts` + `src/execute.ts` + `test/roles-registry.test.ts` (0060; 0064; 0069)
+- Session-role registry (seven work kinds) → `src/roles/registry.ts` + `src/tier.ts` + `test/roles-registry.test.ts` (0060; 0064; 0069)
 - Usage source (four `UsageTier`s) → `src/usage.ts` (0038)
 - Model registry and tier routing (push-mode machinery — the session layer's dead path, demolition-docketed) → `src/models.ts` + `src/models-schema.ts` + `src/model-window.ts` + `src/tier.ts` + `src/model-route.ts` + `src/select.ts` + `src/routing.ts` + `src/keyring.ts` + `src/classify.ts` + `src/model-step.ts` + `src/agent-env.ts` + `src/models-describe.ts` (0055; 0061; 0127; 0144; 0163; 0178; 0179; 0217; 0219)
 - Staged model routing and quota failover (the single routing path; the role vocabulary's retired words permanent tombstones) → `src/switches.ts` + `src/chain.ts` + `src/router.ts` + `src/session.ts` + `src/failback.ts` (0017; 0055; 0061; 0231)
@@ -149,7 +148,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Unified commit and the unit commit boundary → `src/git.ts` + `src/git-worktree.ts` + `src/git-land.ts` + `src/git-ops.ts` + `src/unit-commit.ts` (0021; 0102; 0170; 0171; 0173; 0174; 0183; 0207; 0236)
 - Interruption recovery and the unit-ownership gate → `src/resume.ts` + `src/resume-gate.ts` (0018; 0022; 0145; 0149; 0156; 0183; 0219)
 - Test-handover front-loading (`--handover-test`) → `src/testrun.ts` + `src/engine/concerns/test.ts` + `src/exec-session.ts` (0023; 0126)
-- Session context handover (OPENCODE_AUTO_STEER) → `src/testrun.ts` + `src/engine/concerns/usage.ts` + `src/execute.ts` + `src/wrapup.ts` + `templates/prompts/usage-note-*.md` + `templates/prompts/{whole,subtask,fix}.md` (0056; 0130; 0143; 0156; 0168)
+- Session context handover (OPENCODE_AUTO_STEER) → `src/testrun.ts` + `src/engine/concerns/usage.ts` + `templates/prompts/usage-note-*.md` + `templates/prompts/{whole,subtask,fix}.md` (0056; 0130; 0143; 0156; 0168)
 - Session exceptions and quota windows → `src/chain.ts` + `src/engine/concerns/{failure,recovery}.ts` + `src/session.ts` + `src/quota-windows.ts` (0057)
 - Session-failure wait-and-probe loop (OPENCODE_AUTO_RECOVERY_WAIT) → `src/session.ts` (0015)
 - Liveness probe, truncated-output resume, shape-check re-prompt fork → `src/engine/concerns/liveness.ts` + `src/session-api.ts` (0026)
@@ -159,7 +158,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 
 ### The corpus itself
 
-- Module split and dependency direction (lower layers never import runner; testrun never imports the session-driving layer) → 0024 §D.2; enforced by `test/import-direction.test.ts` — a new cross-module import may need a conscious table edit there
+- Module split and dependency direction (lower layers never import upward; testrun never imports the session-driving layer) → 0024 §D.2; enforced by `test/import-direction.test.ts` — a new cross-module import may need a conscious table edit there
 - Retired historical detail (not maintained) → `plans/0029-behavior-historical.md` (the former `docs/behavior.md`), `plans/0050-structure-historical.md`
 
 ## Core invariants (read before changing)

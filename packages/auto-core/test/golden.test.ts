@@ -23,7 +23,6 @@ import {
   renderFix,
   renderHandoffSteer,
   renderPhaseHandover,
-  renderSplitRejected,
   renderStuckHint,
   renderSubtask,
   renderTestContinue,
@@ -126,6 +125,7 @@ describe("golden render snapshots", () => {
   test("fork-base session", () => {
     golden("context-base", renderContextBase(facts, task, "Prior distillation summary (fixed input)."))
   })
+
 
   test("decompose family (six phases + generic fallback)", () => {
     for (const phase of ["a", "d", "m", "t", "v", "k"] as PhaseLetter[]) {
@@ -376,7 +376,6 @@ describe("golden render snapshots", () => {
     golden("handoff-steer", renderHandoffSteer(facts, docs))
     golden("usage-note-info", renderUsageNoteInfo(facts, docs))
     golden("usage-note-winddown", renderUsageNoteWinddown(facts, docs))
-    golden("split-rejected", renderSplitRejected(facts, docs, "1 item, where a split takes 2 to 5 streams", true))
     golden("stuck-hint-1", renderStuckHint(facts, stuck(1)))
     golden("stuck-hint-2", renderStuckHint(facts, stuck(2)))
     golden("stuck-hint-3", renderStuckHint(facts, stuck(3)))

@@ -9,39 +9,27 @@
 // (§6.5) over real git repositories — the worktree, the scaffolding copy, the
 // landing merge — with the lane launcher stubbed through the shell profile
 // (no process spawn: the launcher is the seam, and the stub answers an
-// already-exited worker). Stage S3 adds the loop's own cases the same way —
-// the readiness scheduler at maxSessions = 2 (two lanes side by side, the
-// landing-conflict protocol under both level postures, a crash re-dispatched,
-// a FAIL keeping its commit) and D14's orphan recovery — plus D15's serial
-// degrade over the fake agent. All of that is why the file lives in the repo
+// already-exited worker), and D14's orphan recovery at the next run's
+// preflight the same way. All of that is why the file lives in the repo
 // lane of the test manifest despite its pure S1 half.
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
-import { readdirSync, readFileSync } from "node:fs"
-import { mkdir, mkdtemp, readdir, readlink, rename, rm, stat, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readlink, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { createHash } from "node:crypto"
 import { hostname, tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { dispatchLane, laneBranch, laneEligible, laneExit, laneOutcome, lanePark, laneParkProblem, landLane, LANE_DISPATCH_CAP, parseLaneReport, readyUnits, relayLaneOutput, resolveLaneBranch, streamUnitOf, streamUnits, syncIndexTicks, WINDOWS_MAX_PATH, PARK_PATH_MARGIN, writeLaneReport, type InFlightLane, type LaneReport, type LaneRuntime } from "../src/lanes"
-import { RUN_STATUS_FILE, startRunStatus, stopRunStatus } from "../src/run-status"
-import type { RunStatusEvent } from "../src/run-status-schema"
 import { changedFiles, commitTree, unitBaseline, type GitOps } from "../src/git"
 import { createGitOps } from "../src/git-ops"
 import { setShellProfile, type LaneWorker } from "../src/shell"
 import { syncPhaseIndex, type PhaseUnit } from "../src/phases"
-import { begin, clearLane, laneRecords, loadPlan, markDone, next, readChecklist, renderTaskIndex, setLane, setSplit, tickSubtask, UNITS_FILE, unitAttempts, type Plan, type Task } from "../src/tasks"
+import { begin, clearLane, laneRecords, loadPlan, markDone, next, renderTaskIndex, setLane, setSplit, tickSubtask, UNITS_FILE, unitAttempts, type Plan, type Task } from "../src/tasks"
 import { parseSplit, writeSplitTodos } from "../src/split"
 import { renameTodoToDone } from "../src/document/state"
 import { taskDoc } from "../src/docpaths"
 import { seedUnits, unitsText } from "./fixtures/units"
-import { ExitRequested } from "../src/exit"
-import { runLaneUnit, runTaskLoop, type LoopCtx } from "../src/loop-task"
-import { recoverOrphanLanes, type RunAllOpts } from "../src/loop-preflight"
+import { recoverOrphanLanes } from "../src/loop-preflight"
 import { RUN_LOCK_FILE } from "../src/lock"
-import { services } from "../src/services"
-import { setSwitchModelRegistry } from "../src/switches"
-import { singleHost } from "../src/agent-pool"
-import type { AgentHost } from "../src/agent/types"
-import { fakeClient, git } from "./fixtures/runner"
+import { git } from "./fixtures/runner"
 import { EOF_MARK } from "../src/doccheck"
 
 // —— Hand-built plans ——
@@ -59,14 +47,6 @@ const ids = (picked: Task[]): string[] => picked.map((item) => item.id)
 
 // The park path of a unit's lane, built rather than spelled out.
 const parkOf = (id: string): string => join(".auto", "worktrees", id)
-
-// The run-status journal's parsed lines (the observation channel for the
-// lane-event cases — the same stream the daemon's SSE tail reads).
-const journalOf = (): RunStatusEvent[] =>
-  readFileSync(join(dir, RUN_STATUS_FILE), "utf8")
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as RunStatusEvent)
 
 describe("the readiness predicate (D5)", () => {
   test("reduction property: at one slot, empty in-flight and nothing executing, readyUnits is exactly next()", () => {
@@ -671,7 +651,7 @@ describe("landLane (D7's five steps)", () => {
   })
 })
 
-// —— The readiness scheduler's lane loop (§6.2, stage S3) ——
+// —— The scheduler projects' fixtures (the recovery's and the stream units' scenes) ——
 
 // One unit of a scheduler project: its id and title, the `Touches` its
 // document declares (absent = touches everything) and `Depends: none` when it
@@ -745,411 +725,10 @@ async function completeUnit(worktree: string, unit: SchedUnit): Promise<void> {
   if (!settled.ok) throw new Error(`completing ${unit.id} in the lane failed: ${settled.failures.map((failure) => failure.error).join("; ")}`)
 }
 
-// The scheduler's loop context (the loop fixture's shape): the installed
-// services' router/control (the preload installs a fresh holder per test),
-// the production git ops, and a fake agent's single host — the loop itself
-// drives no session (D4); the host serves D15's serial degrade.
-const agentHost = (): AgentHost => {
-  const client = fakeClient({})
-  return { client: client.client, syncContext: async () => {}, restart: async () => false, close: () => {} }
-}
-
-function schedulerCtx(server: AgentHost, opts: Partial<RunAllOpts>): LoopCtx {
-  const holder = services()
-  return {
-    directory: dir,
-    opts: { maxSessions: 2, subtask: "off", ...opts },
-    server: { ...singleHost(server), startedAgents: () => ["fake"] },
-    agentName: "auto",
-    phases: "m",
-    manual: true,
-    ran: 0,
-    // The execution tier in force (plans/0096 D10): these suites drive the
-    // scheduler as 0068 ran it — the full worktree per lane, now tier 2.
-    // Under the stage-5 default (tier 0) runTaskLoop's scheduler branch does
-    // not run at all; the tier-0 default itself is lanes-tier.test.ts's.
-    treeTier: 2,
-    router: holder.router,
-    control: holder.control,
-    git: createGitOps(),
-  }
-}
-
-// Drives the task loop the way a run would: the ambient OPENCODE_AUTO_* layer
-// scrubbed (the boundary hooks read the switches) and the switch memo reset
-// so this pass parses the scrubbed environment; console.log captured so a
-// case can assert the loop's own lines.
-async function runScheduler(ctx: LoopCtx): Promise<{ code: number; lines: string[] }> {
-  const ambient = Object.entries(process.env).filter(([key]) => key.startsWith("OPENCODE_AUTO_"))
-  for (const [key] of ambient) delete process.env[key]
-  setSwitchModelRegistry(undefined)
-  const lines: string[] = []
-  const printed = spyOn(console, "log").mockImplementation((...args: unknown[]) => {
-    lines.push(args.map((arg) => String(arg)).join(" "))
-  })
-  try {
-    return { code: await runTaskLoop(ctx, phase), lines }
-  } finally {
-    printed.mockRestore()
-    for (const [key, value] of ambient) if (value !== undefined) process.env[key] = value
-    setSwitchModelRegistry(undefined)
-  }
-}
-
 // The park entries that still exist (the teardown's counterpart).
 const parkEntries = async (): Promise<string[]> => readdir(join(dir, ".auto", "worktrees")).catch(() => [])
 
-describe("runLaneLoop (§6.2; D10's activation as amended by plans/0125 — width alone at maxSessions = 2)", () => {
-  test("two fake-agent lanes side by side: the ready batch dispatches together, both land, the phase completes", async () => {
-    await schedulerProject([
-      { id: "T-001", title: "the alpha module", touches: ["src/alpha/"], file: "src/alpha/alpha.ts" },
-      { id: "T-002", title: "the beta module", touches: ["src/beta/"], file: "src/beta/beta.ts" },
-    ])
-    // The launcher records the park's state at each launch: the second lane
-    // launches while the first is still in flight (both worktrees present,
-    // nothing landed yet) — the side-by-side property.
-    const parks: string[][] = []
-    setShellProfile({
-      laneLauncher: (worktree, id) => {
-        parks.push(readdirSync(join(dir, ".auto", "worktrees")).sort())
-        const unit = id === "T-001" ? { id: "T-001", title: "the alpha module", file: "src/alpha/alpha.ts" } : { id: "T-002", title: "the beta module", file: "src/beta/beta.ts" }
-        return workingStub(completeUnit(worktree, unit).then(() => writeLaneReport(worktree, reportOf(unit.id))))
-      },
-    })
-    const run = await runScheduler(schedulerCtx(agentHost(), { parallel: "low" }))
-    if (run.code !== 0) process.stderr.write(`DEBUG
-${run.lines.join("\n")}
-`)
-    expect(run.code).toBe(0)
-    expect(run.lines).toContain("✓ all tasks complete")
-    // The second launch saw the first lane's worktree still parked.
-    expect(parks).toEqual([["T-001"], ["T-001", "T-002"]])
-    // Both units' work arrived in the main tree, done and ticked, with two
-    // landing merges; the park and the branches are gone.
-    expect(await Bun.file(join(dir, "src/alpha/alpha.ts")).text()).toContain("T-001")
-    expect(await Bun.file(join(dir, "src/beta/beta.ts")).text()).toContain("T-002")
-    expect(await Bun.file(join(dir, "docs/T-001/done.md")).exists()).toBe(true)
-    expect(await Bun.file(join(dir, "docs/T-002/done.md")).exists()).toBe(true)
-    expect(await Bun.file(join(dir, phase.dir, "tasks.md")).text()).toContain("- [x] T-001 the alpha module")
-    expect(await Bun.file(join(dir, phase.dir, "tasks.md")).text()).toContain("- [x] T-002 the beta module")
-    const log = await git(dir, "log", "--format=%B")
-    expect(log.match(/Auto-Stage: landing\n/g)?.length).toBe(2)
-    expect(await parkEntries()).toEqual([])
-    expect(await changedFiles(dir)).toEqual([])
-    expect(JSON.parse(await unitsText(dir)).tasks["T-001"].worktree).toBeUndefined()
-  })
-
-  test("plans/0125 D1: the same two lanes with no parallel level — width alone activates the scheduler", async () => {
-    await schedulerProject([
-      { id: "T-001", title: "the alpha module", touches: ["src/alpha/"], file: "src/alpha/alpha.ts" },
-      { id: "T-002", title: "the beta module", touches: ["src/beta/"], file: "src/beta/beta.ts" },
-    ])
-    const units: Record<string, SchedUnit> = {
-      "T-001": { id: "T-001", title: "the alpha module", file: "src/alpha/alpha.ts" },
-      "T-002": { id: "T-002", title: "the beta module", file: "src/beta/beta.ts" },
-    }
-    const launches: string[] = []
-    setShellProfile({
-      laneLauncher: (worktree, unit) => {
-        launches.push(unit)
-        return workingStub(completeUnit(worktree, units[unit]!).then(() => writeLaneReport(worktree, reportOf(unit))))
-      },
-    })
-    // No `parallel` key at all — the level left the activation rule.
-    const run = await runScheduler(schedulerCtx(agentHost(), {}))
-    expect(run.code).toBe(0)
-    expect(run.lines).toContain("✓ all tasks complete")
-    expect(launches.sort()).toEqual(["T-001", "T-002"])
-    expect(await Bun.file(join(dir, phase.dir, "tasks.md")).text()).toContain("- [x] T-002 the beta module")
-    const log = await git(dir, "log", "--format=%B")
-    expect(log.match(/Auto-Stage: landing\n/g)?.length).toBe(2)
-    expect(await parkEntries()).toEqual([])
-  })
-
-  test("a landing conflict at low blocks immediately: exit 2, the park path named, the scene kept", async () => {
-    await schedulerProject([
-      { id: "T-001", title: "the alpha module", touches: ["src/alpha/"], file: "src/shared.ts", content: "export const who = \"T-001\"\n" },
-      { id: "T-002", title: "the beta module", touches: ["src/beta/"], file: "src/shared.ts", content: "export const who = \"T-002\"\n" },
-    ])
-    const units: Record<string, SchedUnit> = {
-      "T-001": { id: "T-001", title: "the alpha module", file: "src/shared.ts", content: "export const who = \"T-001\"\n" },
-      "T-002": { id: "T-002", title: "the beta module", file: "src/shared.ts", content: "export const who = \"T-002\"\n" },
-    }
-    setShellProfile({
-      laneLauncher: (worktree, unit) => workingStub(completeUnit(worktree, units[unit]!).then(() => writeLaneReport(worktree, reportOf(unit)))),
-    })
-    const run = await runScheduler(schedulerCtx(agentHost(), { parallel: "low" }))
-    expect(run.code).toBe(2)
-    // T-001 landed (index order decides the race deterministically); T-002's
-    // landing hit the conflict and blocked with the park path named.
-    expect(run.lines.some((line) => line.startsWith("✓ T-001 done (lane landed:"))).toBe(true)
-    const conflict = run.lines.find((line) => line.includes("T-002 landing conflict"))
-    expect(conflict).toBeDefined()
-    expect(conflict).toContain(lanePark("T-002"))
-    expect(conflict).toContain("spends no tokens on merge repair")
-    expect(await Bun.file(join(dir, "src/shared.ts")).text()).toBe("export const who = \"T-001\"\n")
-    expect(await changedFiles(dir)).toEqual([])
-    // The blocked lane's scene is kept: worktree, branch, registry record.
-    expect(await parkEntries()).toEqual(["T-002"])
-    expect((await git(dir, "branch", "--list", await laneBranch("T-002", dir))).trim()).toContain(await laneBranch("T-002", dir))
-    expect(JSON.parse(await unitsText(dir)).tasks["T-002"].worktree).toBe(lanePark("T-002"))
-  })
-
-  test("a landing conflict at medium repairs once through the merge instruction and lands; a second conflict blocks", async () => {
-    await schedulerProject([
-      { id: "T-001", title: "the alpha module", touches: ["src/alpha/"], file: "src/shared.ts", content: "export const who = \"T-001\"\n" },
-      { id: "T-002", title: "the beta module", touches: ["src/beta/"], file: "src/shared.ts", content: "export const who = \"T-002\"\n" },
-    ])
-    const units: Record<string, SchedUnit> = {
-      "T-001": { id: "T-001", title: "the alpha module", file: "src/shared.ts", content: "export const who = \"T-001\"\n" },
-      "T-002": { id: "T-002", title: "the beta module", file: "src/shared.ts", content: "export const who = \"T-002\"\n" },
-    }
-    // The repair the fake worker performs: the merge the instruction names,
-    // the one conflicted file resolved by hand (the session's stand-in), and
-    // the merge committed with the merge-repair trailer so the landing
-    // verification still sees a driver-only range.
-    const repair = async (worktree: string, branch: string, unit: SchedUnit) => {
-      await git(worktree, "merge", branch).catch(() => {})
-      await Bun.write(join(worktree, unit.file), `export const who = "merged"\n`)
-      // The merge also conflicts the phase index (adjacent ticks); the
-      // resolution takes the main side — the parent re-derives the ticks at
-      // landing anyway (D6), and markers must never enter the branch.
-      await git(worktree, "checkout", "--ours", "--", join(phase.dir, "tasks.md"))
-      await git(worktree, "add", "-A")
-      await git(worktree, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", `${unit.id} merge repair ${unit.title}\n\nAuto-Task: ${unit.id}\nAuto-Stage: merge-repair\n`)
-    }
-    const instructions: Array<{ unit: string; merge: string } | undefined> = []
-    setShellProfile({
-      laneLauncher: (worktree, unit, instruction) => {
-        instructions.push(instruction && { unit, merge: instruction.merge })
-        return workingStub(
-          (async () => {
-            if (instruction !== undefined) await repair(worktree, instruction.merge, units[unit]!)
-            else await completeUnit(worktree, units[unit]!)
-            await writeLaneReport(worktree, reportOf(unit))
-          })(),
-        )
-      },
-    })
-    const main = (await git(dir, "rev-parse", "--abbrev-ref", "HEAD")).trim()
-    const run = await runScheduler(schedulerCtx(agentHost(), { parallel: "medium" }))
-    expect(run.code).toBe(0)
-    // The repair re-dispatch carried the merge instruction naming the main
-    // branch; the repair's merge commit landed inside the lane's history.
-    expect(instructions).toEqual([undefined, undefined, { unit: "T-002", merge: main }])
-    expect(run.lines.some((line) => line.includes("re-dispatching the lane with the merge instruction"))).toBe(true)
-    const log = await git(dir, "log", "--format=%B")
-    expect(log).toContain("Auto-Stage: merge-repair")
-    expect(await Bun.file(join(dir, "src/shared.ts")).text()).toBe('export const who = "merged"\n')
-    expect(await Bun.file(join(dir, "docs/T-002/done.md")).exists()).toBe(true)
-    expect(await parkEntries()).toEqual([])
-    expect(await changedFiles(dir)).toEqual([])
-
-    // The second conflict blocks: the same lie with a launcher that ignores
-    // the instruction (the repair did not resolve anything) blocks on the
-    // retry.
-    const second = await mkdtemp(join(tmpdir(), "auto-lanes-s3-"))
-    const previous = dir
-    dir = second
-    await schedulerProject([
-      { id: "T-001", title: "the alpha module", touches: ["src/alpha/"], file: "src/shared.ts", content: "export const who = \"T-001\"\n" },
-      { id: "T-002", title: "the beta module", touches: ["src/beta/"], file: "src/shared.ts", content: "export const who = \"T-002\"\n" },
-    ])
-    setShellProfile({
-      laneLauncher: (worktree, unit) => workingStub(completeUnit(worktree, units[unit]!).then(() => writeLaneReport(worktree, reportOf(unit)))),
-    })
-    const blocked = await runScheduler(schedulerCtx(agentHost(), { parallel: "medium" }))
-    expect(blocked.code).toBe(2)
-    expect(blocked.lines.some((line) => line.includes("T-002 landing conflict") && line.includes("the one repair is spent"))).toBe(true)
-    expect(await parkEntries()).toEqual(["T-002"])
-    await rm(second, { recursive: true, force: true })
-    dir = previous
-  })
-
-  test("a crash (no report) is re-dispatched in place up to the cap; the recovery lands", async () => {
-    await schedulerProject([{ id: "T-001", title: "the widget", touches: ["src/"], file: "src/widget.ts" }])
-    const unit: SchedUnit = { id: "T-001", title: "the widget", file: "src/widget.ts" }
-    let launches = 0
-    setShellProfile({
-      laneLauncher: (worktree, id) => {
-        launches++
-        // The first launch is the crash: no work, no report, exit 137.
-        if (launches === 1) return stubWorker(137)
-        return workingStub(completeUnit(worktree, unit).then(() => writeLaneReport(worktree, reportOf(id))))
-      },
-    })
-    const run = await runScheduler(schedulerCtx(agentHost(), { parallel: "low" }))
-    expect(run.code).toBe(0)
-    expect(run.lines.some((line) => line.includes("exited without a report (exit 137)") && line.includes("re-dispatching the lane in place"))).toBe(true)
-    expect(launches).toBe(2)
-    expect(await unitAttempts(dir, "T-001")).toBe(2)
-    expect(await Bun.file(join(dir, "docs/T-001/done.md")).exists()).toBe(true)
-    expect(await parkEntries()).toEqual([])
-
-    // The cap: a lane that crashes every dispatch blocks naming the park
-    // path once begin's attempts reach the cap.
-    const capDir = await mkdtemp(join(tmpdir(), "auto-lanes-s3-"))
-    const previous = dir
-    dir = capDir
-    await schedulerProject([{ id: "T-001", title: "the widget", touches: ["src/"], file: "src/widget.ts" }])
-    let crashes = 0
-    setShellProfile({
-      laneLauncher: () => {
-        crashes++
-        return stubWorker(137)
-      },
-    })
-    const capped = await runScheduler(schedulerCtx(agentHost(), { parallel: "low" }))
-    expect(capped.code).toBe(2)
-    // A fresh project: the loop dispatched three times (the cap), every
-    // dispatch crashed, the third hit the cap and blocked.
-    expect(crashes).toBe(3)
-    expect(await unitAttempts(dir, "T-001")).toBe(LANE_DISPATCH_CAP)
-    expect(capped.lines.some((line) => line.includes("the dispatch attempts cap") && line.includes(lanePark("T-001")))).toBe(true)
-    expect(await parkEntries()).toEqual(["T-001"])
-    await rm(capDir, { recursive: true, force: true })
-    dir = previous
-  })
-
-  test("a FAIL report blocks with its committed work landed (failure keeps its commit)", async () => {
-    await schedulerProject([{ id: "T-001", title: "the widget", touches: ["src/"], file: "src/broken.ts" }])
-    setShellProfile({
-      laneLauncher: (worktree, unit) => {
-        return workingStub(
-          (async () => {
-            // The session's work is committed; the wrap-up's verdict is FAIL:
-            // the unit is not done, the work stays.
-            await mkdir(dirname(join(worktree, "src/broken.ts")), { recursive: true })
-            await Bun.write(join(worktree, "src/broken.ts"), "export const broken = true\n")
-            const settled = await commitTree(worktree, { id: unit, title: "the widget" }, { stage: "session", subject: `${unit} the work so far` })
-            if (!settled.ok) throw new Error("commit failed")
-            await writeLaneReport(worktree, reportOf(unit, { ok: false, result: "FAIL", blocked: "the task report concluded Result: FAIL" }))
-          })(),
-          2,
-        )
-      },
-    })
-    const run = await runScheduler(schedulerCtx(agentHost(), { parallel: "low" }))
-    expect(run.code).toBe(2)
-    expect(run.lines.some((line) => line.includes("T-001 blocked: its committed work landed"))).toBe(true)
-    expect(run.lines.some((line) => line.includes("T-001 is blocked") && line.includes("Result: FAIL"))).toBe(true)
-    // The committed work is in the main tree; the unit is blocked, not done;
-    // the landed scene is torn down.
-    expect(await Bun.file(join(dir, "src/broken.ts")).text()).toBe("export const broken = true\n")
-    expect(await Bun.file(join(dir, "docs/T-001/done.md")).exists()).toBe(false)
-    expect(JSON.parse(await unitsText(dir)).tasks["T-001"].status).toBe("blocked")
-    expect(await parkEntries()).toEqual([])
-    expect(await changedFiles(dir)).toEqual([])
-  })
-
-  test("an environment error (exit 1) stops scheduling and exits 1 with the relayed lines", async () => {
-    await schedulerProject([{ id: "T-001", title: "the widget", touches: ["src/"], file: "src/widget.ts" }])
-    setShellProfile({
-      laneLauncher: (worktree, unit) =>
-        workingStub(
-          (async () => {
-            await writeLaneReport(worktree, reportOf(unit))
-          })(),
-          1,
-        ),
-    })
-    // The worker's piped output is the relay source: a stub without streams
-    // relays nothing, so the case checks the exit and the stop, not the tail.
-    const run = await runScheduler(schedulerCtx(agentHost(), { parallel: "low" }))
-    expect(run.code).toBe(1)
-    expect(run.lines.some((line) => line.includes("lane worker failed with an environment error (exit 1)"))).toBe(true)
-    // Nothing lands on the environment path — the scene stays for the next
-    // run's preflight recovery (the report on disk tells it to land).
-    expect(await parkEntries()).toEqual(["T-001"])
-    expect(await changedFiles(dir)).toEqual([])
-  })
-
-  test("a /exit seen at a landing stops scheduling, drains the other lane, then takes effect (exit 3)", async () => {
-    await schedulerProject([
-      { id: "T-001", title: "the alpha module", touches: ["src/alpha/"], file: "src/alpha/alpha.ts" },
-      { id: "T-002", title: "the beta module", touches: ["src/beta/"], file: "src/beta/beta.ts" },
-    ])
-    const units: Record<string, SchedUnit> = {
-      "T-001": { id: "T-001", title: "the alpha module", file: "src/alpha/alpha.ts" },
-      "T-002": { id: "T-002", title: "the beta module", file: "src/beta/beta.ts" },
-    }
-    let launches = 0
-    let control: LoopCtx["control"] | undefined
-    setShellProfile({
-      laneLauncher: (worktree, unit) => {
-        launches++
-        return workingStub(
-          (async () => {
-            // T-001's landing boundary sees the /exit request; T-002 is
-            // still in flight and must land before it takes effect.
-            if (unit === "T-001") control?.requestExit()
-            await completeUnit(worktree, units[unit]!)
-            await writeLaneReport(worktree, reportOf(unit))
-          })(),
-        )
-      },
-    })
-    const ctx = schedulerCtx(agentHost(), { parallel: "low" })
-    control = ctx.control
-    let thrown: unknown
-    try {
-      await runScheduler(ctx)
-    } catch (error) {
-      thrown = error
-    }
-    expect(thrown).toBeInstanceOf(ExitRequested)
-    // The drain landed T-002 before the throw, and nothing else dispatched.
-    expect(launches).toBe(2)
-    expect(await Bun.file(join(dir, "docs/T-001/done.md")).exists()).toBe(true)
-    expect(await Bun.file(join(dir, "docs/T-002/done.md")).exists()).toBe(true)
-    expect(await parkEntries()).toEqual([])
-  })
-
-  test("D15's serial degrade: a unit touching a nested repository runs in the main tree, never as a lane", async () => {
-    await schedulerProject([{ id: "T-001", title: "the vendored piece", touches: ["vendor/lib/"], file: "src/widget.ts" }])
-    // The nested repository that makes the unit not lane-eligible.
-    await mkdir(join(dir, "vendor", "lib"), { recursive: true })
-    await git(join(dir, "vendor", "lib"), "init", "-q")
-    await Bun.write(join(dir, "vendor", "lib", "README.md"), "vendored\n")
-    await git(join(dir, "vendor", "lib"), "add", "-A")
-    await git(join(dir, "vendor", "lib"), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "vendored")
-    await git(dir, "add", "-A")
-    await git(dir, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "nested vendor")
-    // The serial degrade's sessions over the scripted fake agent: the
-    // whole-task turn writes the source, the wrap-up turn the passing report.
-    let round = 0
-    const client = fakeClient({
-      events: (sid) =>
-        (async function* () {
-          const script = [
-            async () => {
-              await Bun.write(join(dir, "src", "widget.ts"), "export const widget = 1\n")
-            },
-            async () => {
-              await Bun.write(join(dir, "docs", "T-001", "report.md"), `# T-001 report\n\n${"Delivered. ".repeat(20)}\n\nResult: PASS\n\n${EOF_MARK}\n`)
-            },
-          ][Math.min(round++, 1)]!
-          await script()
-          yield { type: "session.idle", properties: { sessionID: sid } }
-        })(),
-    })
-    const host: AgentHost = { client: client.client, syncContext: async () => {}, restart: async () => false, close: () => {} }
-    setShellProfile({
-      laneLauncher: () => {
-        throw new Error("no lane may be dispatched for a nested-repo unit")
-      },
-    })
-    const run = await runScheduler(schedulerCtx(host, { parallel: "low" }))
-    expect(run.code).toBe(0)
-    expect(run.lines.some((line) => line.includes("cannot be isolated") && line.includes("running it serially in the main tree"))).toBe(true)
-    expect(await Bun.file(join(dir, "src", "widget.ts")).text()).toBe("export const widget = 1\n")
-    expect(await Bun.file(join(dir, "docs", "T-001", "done.md")).exists()).toBe(true)
-    expect(await parkEntries()).toEqual([])
-    expect(await changedFiles(dir)).toEqual([])
-  })
-})
-
-// —— The observability surfaces (D13/§6.7, stage S4) —— //
+// —— The relay (D13's prefix relay) —— //
 
 // A worker stub whose stdout is a hand-built stream of chunks (the relay's
 // input): the chunks cross line boundaries on purpose — the relay must
@@ -1203,113 +782,6 @@ describe("relayLaneOutput (D13's prefix relay)", () => {
     } finally {
       printed.mockRestore()
     }
-  })
-})
-
-describe("the lane loop's observability (D13/§6.7, S4)", () => {
-  // Two units whose reports carry the usage detail: the booking folds into
-  // the phase/round buckets and the conclusion's roll-up can claim it.
-  const DETAIL = {
-    usage: { input: 90, output: 10, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0.01, steps: 2 },
-    models: { fake: { usage: { input: 90, output: 10, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0.01, steps: 2 }, sessions: 2, fails: 0, stuckHints: 0, reprompts: 0, probeFails: 0, lengthContinuations: 0, stepUps: 0 } },
-    tiers: { simple: { usage: { input: 90, output: 10, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0.01, steps: 2 }, sessions: 2 } },
-  }
-
-  test("a two-lane run: every relayed line is prefixed, the lane events carry the identity, both reports' usage books", async () => {
-    await schedulerProject([
-      { id: "T-001", title: "the alpha module", touches: ["src/alpha/"], file: "src/alpha/alpha.ts" },
-      { id: "T-002", title: "the beta module", touches: ["src/beta/"], file: "src/beta/beta.ts" },
-    ])
-    const units: Record<string, SchedUnit> = {
-      "T-001": { id: "T-001", title: "the alpha module", file: "src/alpha/alpha.ts" },
-      "T-002": { id: "T-002", title: "the beta module", file: "src/beta/beta.ts" },
-    }
-    startRunStatus(dir)
-    try {
-      setShellProfile({
-        laneLauncher: (worktree, unit) => ({
-          ...workingStub(completeUnit(worktree, units[unit]!).then(() => writeLaneReport(worktree, reportOf(unit, { detail: DETAIL })))),
-          stdout: streamOf([`worker of ${unit}: line one\n`, `worker of ${unit}: line two\n`]),
-          stderr: null,
-        }),
-      })
-      const run = await runScheduler(schedulerCtx(agentHost(), { parallel: "low" }))
-      expect(run.code).toBe(0)
-      // The prefix relay: every worker line reached the parent prefixed with
-      // its lane's id (four lines — two per lane).
-      const relayed = run.lines.filter((line) => line.includes("worker of T-00"))
-      expect(relayed).toHaveLength(4)
-      expect(relayed.every((line) => /^\[T-00\d\] worker of T-00\d: line (one|two)$/.test(line))).toBe(true)
-    } finally {
-      stopRunStatus()
-      setShellProfile({ laneLauncher: undefined })
-    }
-    // The 0067 bus's lane identity: dispatch → exit → landing per lane, in
-    // dispatch order, typed facts only (no terminal text parsed) — read
-    // through the journal (the daemon's own transport).
-    const events = journalOf()
-    expect(events.filter((event) => event.type === "lane-dispatch").map((event) => (event as { lane: string }).lane)).toEqual(["T-001", "T-002"])
-    for (const dispatch of events.filter((event) => event.type === "lane-dispatch")) {
-      expect(dispatch).toMatchObject({ worktree: expect.stringContaining(join(".auto", "worktrees")), pid: 4242 })
-      expect(dispatch).not.toHaveProperty("merge")
-    }
-    const exits = events.filter((event) => event.type === "lane-exit")
-    expect(exits).toHaveLength(2)
-    for (const exit of exits) expect(exit).toMatchObject({ code: 0, report: true, result: "PASS" })
-    const landings = events.filter((event) => event.type === "lane-landing")
-    expect(landings.map((landing) => (landing as { lane: string }).lane).sort()).toEqual(["T-001", "T-002"])
-    // plans/0212 D4: the landing events carry the booked detail's breakdown
-    // beside their headline figures (the run bracket's total counts it), and
-    // only where the booking ran — these two landings booked.
-    for (const landing of landings) expect(landing).toMatchObject({ outcome: "landed", tokens: 100, wallMs: 1000, sessions: 2, usage: DETAIL.usage })
-    // Both reports' usage booked: the per-unit lanes entries marked booked,
-    // the fold visible in the round bucket (sessions, usage, the model and
-    // tier records) — never in the task bucket.
-    const stats = JSON.parse(await Bun.file(join(dir, ".auto", "stats.json")).text())
-    expect(stats.lanes).toEqual({
-      "T-001": { tokens: 100, wallMs: 1000, sessions: 2, booked: true },
-      "T-002": { tokens: 100, wallMs: 1000, sessions: 2, booked: true },
-    })
-    expect(stats.roundB.sessions).toBe(4)
-    // Two bookings of DETAIL: the flat usage doubled, the model and tier
-    // records with it.
-    expect(stats.roundB.usage).toEqual({ input: 180, output: 20, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0.02, steps: 4 })
-    expect(stats.roundB.models.fake).toEqual({ usage: { input: 180, output: 20, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0.02, steps: 4 }, sessions: 4, fails: 0, stuckHints: 0, reprompts: 0, probeFails: 0, lengthContinuations: 0, stepUps: 0 })
-    expect(stats.roundB.tiers.simple).toEqual({ usage: { input: 180, output: 20, reasoning: 0, cacheRead: 0, cacheWrite: 0, cost: 0.02, steps: 4 }, sessions: 4 })
-    expect(stats.taskB.usage.input).toBe(0)
-    expect(stats.taskB.models).toBeUndefined()
-  })
-
-  test("a FAIL run: the exit, the landing of the committed work and the block all carry the lane identity", async () => {
-    await schedulerProject([{ id: "T-001", title: "the widget", touches: ["src/"], file: "src/broken.ts" }])
-    startRunStatus(dir)
-    try {
-      setShellProfile({
-        laneLauncher: (worktree, unit) =>
-          workingStub(
-            (async () => {
-              await mkdir(dirname(join(worktree, "src/broken.ts")), { recursive: true })
-              await Bun.write(join(worktree, "src/broken.ts"), "export const broken = true\n")
-              const settled = await commitTree(worktree, { id: unit, title: "the widget" }, { stage: "session", subject: `${unit} the work so far` })
-              if (!settled.ok) throw new Error("commit failed")
-              await writeLaneReport(worktree, reportOf(unit, { ok: false, result: "FAIL", blocked: "the task report concluded Result: FAIL" }))
-            })(),
-            2,
-          ),
-      })
-      const run = await runScheduler(schedulerCtx(agentHost(), { parallel: "low" }))
-      expect(run.code).toBe(2)
-    } finally {
-      stopRunStatus()
-      setShellProfile({ laneLauncher: undefined })
-    }
-    const events = journalOf()
-    expect(events.filter((event) => event.type === "lane-exit")).toHaveLength(1)
-    expect(events.find((event) => event.type === "lane-exit")).toMatchObject({ lane: "T-001", code: 2, report: true, result: "FAIL" })
-    // Failure keeps its commit: the blocked lane's committed work lands, and
-    // the block that stops the run names the lane and its reason.
-    expect(events.find((event) => event.type === "lane-landing")).toMatchObject({ lane: "T-001", outcome: "landed" })
-    expect(events.find((event) => event.type === "lane-block")).toMatchObject({ lane: "T-001", reason: expect.stringContaining("Result: FAIL") })
   })
 })
 
@@ -1625,57 +1097,6 @@ describe("recoverOrphanLanes (D14)", () => {
     }
   })
 
-  test("a stream unit's repair-merge subject carries the owning task's title (plans/0213 D3b): the never-existing docs/T-NNN.S<nn>/ read dead", async () => {
-    // The conflict-repair re-dispatch of a split's stream: the merge
-    // instruction runs ahead of everything else in the worker entry, and
-    // its title read is the unit under test. Pre-fix it read
-    // taskStatePaths("T-001.S01") — the never-existing docs/T-001.S01/
-    // directory (0156 D3's own finding shape) — found no document, and the
-    // merge commit's subject degraded to the bare unit id as its own title.
-    await schedulerProject([{ id: "T-001", title: "the widget", touches: ["src/"], file: "src/widget.ts" }])
-    const unit = "T-001.S01"
-    const park = join(dir, lanePark(unit))
-    const added = await createGitOps().addWorktree(dir, park, await laneBranch(unit, dir))
-    if (!added.ok) throw new Error(added.error)
-    await writeScaffolding(park)
-    // The stream's completion, committed on the lane branch: the
-    // re-dispatch short-circuits right after the merge ("already complete").
-    await mkdir(join(park, "docs", "T-001", "S01"), { recursive: true })
-    await Bun.write(join(park, "docs", "T-001", "S01", "todo.md"), "Touches: src/widget.ts\n\n## Scope\n\nsrc only.\n")
-    await renameTodoToDone(park, "T-001", 1)
-    const settled = await commitTree(park, { id: unit, title: "the widget" }, { stage: "done", subject: `${unit} done stream 1 of the widget` })
-    expect(settled.ok).toBe(true)
-    // The parent's main advanced after the lane branched — the repair
-    // merge has content to merge.
-    const main = (await git(dir, "rev-parse", "--abbrev-ref", "HEAD")).trim()
-    await Bun.write(join(dir, "src", "lander.ts"), "export const landed = 1\n")
-    await git(dir, "add", "-A")
-    await git(dir, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "a sibling lane landed")
-    // The re-dispatch through the real worker entry (the ctx the scheduler
-    // loop's lane children build): the owning task's document supplies the
-    // title — docs/T-001/todo.md, committed by schedulerProject at the
-    // baseline ("# T-001: the widget").
-    const holder = services()
-    const laneCtx: LoopCtx = {
-      directory: park,
-      opts: { subtask: "off", lane: { unit, merge: main } },
-      server: { ...singleHost(agentHost()), startedAgents: () => ["fake"] },
-      agentName: "auto",
-      phases: "m",
-      manual: true,
-      ran: 0,
-      router: holder.router,
-      control: holder.control,
-      git: createGitOps(),
-    }
-    expect(await runLaneUnit(laneCtx)).toBe(0)
-    const subject = (await git(park, "log", "--format=%s", "-3")).split("\n").find((line) => line.includes("merge repair"))
-    // The merge commit's subject names the OWNING task's title, never the
-    // bare unit id twice (the pre-fix degraded shape:
-    // "T-001.S01 merge repair T-001.S01").
-    expect(subject).toBe("T-001.S01 merge repair the widget")
-  })
-
   test("park stragglers with no registry entry are pruned; one holding a live run lock is left alone", async () => {
     await schedulerProject([{ id: "T-001", title: "the widget", touches: ["src/"], file: "src/widget.ts" }])
     // A straggler git knows about (the dispatch died between the worktree's
@@ -1711,19 +1132,12 @@ describe("recoverOrphanLanes (D14)", () => {
 // —— Stream lanes (plans/0068 S5: D3 stage 2, D19, §6.8) —— //
 
 // A two-stream split of T-001, the second waiting for the first (a dependent
-// stream's lane starts only after its sibling landed), and the independent
-// two-stream shape (both co-dispatched, the wrap-up left to the closing lane).
+// stream's lane starts only after its sibling landed).
 const DEPENDENT_SPLIT = [
   "- [ ] alpha: the alpha module in src/alpha.ts, verify it by reading it back Depends: none Artifacts: src/alpha.ts",
   "- [ ] beta: the beta module in src/beta.ts on alpha, verify it by reading it back Depends: S01 Artifacts: src/beta.ts",
   "",
 ].join("\n")
-const INDEPENDENT_SPLIT = [
-  "- [ ] alpha: the alpha module in src/alpha.ts, verify it by reading it back Depends: none Artifacts: src/alpha.ts",
-  "- [ ] beta: the beta module in src/beta.ts beside it, verify it by reading it back Depends: none Artifacts: src/beta.ts",
-  "",
-].join("\n")
-
 // The lead's landing shape: the checklist, the scope files and the lead's own
 // work committed, the split recorded in the given tree's registry (the real
 // lead lane writes all of this inside its worktree; a hand-built scene writes
@@ -1740,7 +1154,7 @@ async function takeSplit(root: string, text: string, task: { id: string; title: 
   const settled = await commitTree(root, task, { stage: "execute", subject: `${task.id} exec ${task.title}` })
   if (!settled.ok) throw new Error(`the lead's exec commit failed: ${settled.failures.map((failure) => failure.error).join("; ")}`)
   // The split point: every repository's HEAD right after the lead's commit,
-  // recorded in this tree's own registry (execute.ts's own order).
+  // recorded in this tree's own registry.
   const baseline = await unitBaseline(root)
   await setSplit(root, task.id, baseline)
   return { items: items.length, baseline }
@@ -1786,144 +1200,5 @@ describe("streamUnits (D3 stage 2, §6.8)", () => {
     // The record without the state files (nothing taken yet) likewise.
     await setSplit(dir, "T-001", await unitBaseline(dir))
     expect(await streamUnits(dir, task)).toBeUndefined()
-  })
-})
-
-describe("runLaneLoop with a taken split (S5, D19)", () => {
-  test("the lead lane lands its split; the dependent stream lanes run from the split baseline; the last stream's lane runs the wrap-up and closes the task", async () => {
-    await schedulerProject([{ id: "T-001", title: "the widget", root: true, file: "src/widget.ts" }])
-    const launches: string[] = []
-    const seeded: Record<string, unknown> = {}
-    let wrappedIn: string | undefined
-    setShellProfile({
-      laneLauncher: (worktree, unit) => {
-        launches.push(unit)
-        const stream = streamUnitOf(unit)
-        return workingStub(
-          (async () => {
-            if (stream === undefined) {
-              // The lead: the split taken and committed, the record in its
-              // own registry, the report carrying it (the real lane worker's
-              // lead-stop shape — its unit closes, the task goes on).
-              const split = await takeSplit(worktree, DEPENDENT_SPLIT, { id: "T-001", title: "the widget" })
-              await writeLaneReport(worktree, reportOf("T-001", { split }))
-              return
-            }
-            // A stream lane: the seeded split record (re-rooted onto this
-            // worktree) is its own registry's first fact.
-            seeded[unit] = JSON.parse(await Bun.file(join(worktree, UNITS_FILE)).text()).tasks["T-001"]?.split
-            const file = stream.index === 1 ? "src/alpha.ts" : "src/beta.ts"
-            await mkdir(dirname(join(worktree, file)), { recursive: true })
-            await Bun.write(join(worktree, file), `export const done = "${unit}"\n`)
-            await renameTodoToDone(worktree, "T-001", stream.index)
-            await tickSubtask(worktree, "T-001", stream.index)
-            const settled = await commitTree(worktree, { id: "T-001", title: "the widget" }, { stage: `subtask ${stream.index}`, subject: `T-001 S${stream.index} the widget` })
-            if (!settled.ok) throw new Error("the stream's commit failed")
-            // The last stream (every sibling done in this worktree's own
-            // merged view) runs the wrap-up and the close-out in its lane.
-            const items = await readChecklist(worktree, "T-001")
-            if (items.every((item) => item.done)) {
-              wrappedIn = unit
-              await Bun.write(join(worktree, taskDoc("T-001", "report")), `# T-001 report\n\n${"Delivered. ".repeat(20)}\n\nResult: PASS\n\n${EOF_MARK}\n`)
-              await markDone({ dir: worktree, index: join(phase.dir, "tasks.md") }, "T-001")
-              const closed = await commitTree(worktree, { id: "T-001", title: "the widget" }, { stage: "done", subject: "T-001 done the widget" })
-              if (!closed.ok) throw new Error("the close-out commit failed")
-            }
-            await writeLaneReport(worktree, reportOf(unit))
-          })(),
-        )
-      },
-    })
-    const run = await runScheduler(schedulerCtx(agentHost(), { parallel: "low" }))
-    if (run.code !== 0) process.stderr.write(`DEBUG\n${run.lines.join("\n")}\n`)
-    expect(run.code).toBe(0)
-    // The scheduling story: the lead lane first (the task unit), its landing
-    // expands the split — S02 waits for S01, so the streams run one after
-    // the other, each its own lane unit, and no task lane re-runs between
-    // them (the task is suppressed while a stream is pending).
-    expect(launches).toEqual(["T-001", "T-001.S01", "T-001.S02"])
-    expect(run.lines.some((line) => line.includes("T-001 landed (lane unit closed; the task continues in its other lanes"))).toBe(true)
-    // The split record travelled: the lead worktree's registry died at
-    // teardown, the parent re-persisted it at landing (re-rooted onto the
-    // main tree), and every stream's fresh worktree was seeded with it
-    // (re-rooted again onto that worktree) before its spawn.
-    const parent = JSON.parse(await unitsText(dir)).tasks["T-001"].split
-    expect(parent.map((line: { root: string }) => line.root)).toEqual([dir])
-    for (const unit of ["T-001.S01", "T-001.S02"]) {
-      expect((seeded[unit] as { root: string }[]).map((line) => line.root)).toEqual([join(dir, lanePark(unit))])
-    }
-    // The last stream's lane ran the wrap-up and closed the task.
-    expect(wrappedIn).toBe("T-001.S02")
-    // The end state: both streams' work landed, the checklist and the task
-    // closed, the index ticked, the park torn down, the tree clean.
-    expect(await Bun.file(join(dir, "src", "alpha.ts")).text()).toContain("T-001.S01")
-    expect(await Bun.file(join(dir, "src", "beta.ts")).text()).toContain("T-001.S02")
-    expect(await Bun.file(join(dir, "docs", "T-001", "S01", "done.md")).exists()).toBe(true)
-    expect(await Bun.file(join(dir, "docs", "T-001", "S02", "done.md")).exists()).toBe(true)
-    expect(await Bun.file(join(dir, "docs", "T-001", "done.md")).exists()).toBe(true)
-    expect(await Bun.file(join(dir, taskDoc("T-001", "report"))).text()).toContain("Result: PASS")
-    expect(await Bun.file(join(dir, phase.dir, "tasks.md")).text()).toContain("- [x] T-001 the widget")
-    expect(await parkEntries()).toEqual([])
-    expect(await changedFiles(dir)).toEqual([])
-    expect((await git(dir, "branch", "--list", "auto-lane/T-001*")).trim()).toBe("")
-  })
-
-  test("co-dispatched streams (none last at its own start) leave the wrap-up to the closing lane after the drain", async () => {
-    await schedulerProject([{ id: "T-001", title: "the widget", root: true, file: "src/widget.ts" }])
-    const launches: string[] = []
-    const streamsInFlightTogether: string[][] = []
-    let wrappedIn: string | undefined
-    setShellProfile({
-      laneLauncher: (worktree, unit) => {
-        launches.push(unit)
-        if (unit === "T-001.S02") streamsInFlightTogether.push(readdirSync(join(dir, ".auto", "worktrees")).sort())
-        const stream = streamUnitOf(unit)
-        return workingStub(
-          (async () => {
-            if (stream === undefined) {
-              const first = !await Bun.file(join(worktree, taskDoc("T-001", "subtasks"))).exists()
-              if (first) {
-                const split = await takeSplit(worktree, INDEPENDENT_SPLIT, { id: "T-001", title: "the widget" })
-                await writeLaneReport(worktree, reportOf("T-001", { split }))
-                return
-              }
-              // The closing lane: every stream done, the task unit returns as
-              // the pipeline tail — the wrap-up and the close-out, nothing
-              // else (the shape the lead's re-entry takes after the drain).
-              wrappedIn = unit
-              await Bun.write(join(worktree, taskDoc("T-001", "report")), `# T-001 report\n\n${"Delivered. ".repeat(20)}\n\nResult: PASS\n\n${EOF_MARK}\n`)
-              await markDone({ dir: worktree, index: join(phase.dir, "tasks.md") }, "T-001")
-              const closed = await commitTree(worktree, { id: "T-001", title: "the widget" }, { stage: "done", subject: "T-001 done the widget" })
-              if (!closed.ok) throw new Error("the close-out commit failed")
-              await writeLaneReport(worktree, reportOf(unit))
-              return
-            }
-            const file = stream.index === 1 ? "src/alpha.ts" : "src/beta.ts"
-            await mkdir(dirname(join(worktree, file)), { recursive: true })
-            await Bun.write(join(worktree, file), `export const done = "${unit}"\n`)
-            await renameTodoToDone(worktree, "T-001", stream.index)
-            await tickSubtask(worktree, "T-001", stream.index)
-            const settled = await commitTree(worktree, { id: "T-001", title: "the widget" }, { stage: `subtask ${stream.index}`, subject: `T-001 S${stream.index} the widget` })
-            if (!settled.ok) throw new Error("the stream's commit failed")
-            await writeLaneReport(worktree, reportOf(unit))
-          })(),
-        )
-      },
-    })
-    const run = await runScheduler(schedulerCtx(agentHost(), { parallel: "low" }))
-    if (run.code !== 0) process.stderr.write(`DEBUG\n${run.lines.join("\n")}\n`)
-    expect(run.code).toBe(0)
-    // The lead first, both streams side by side (co-dispatched — S02's launch
-    // saw S01's worktree still parked), then the closing lane after the
-    // drain; the wrap-up ran there, not in either stream.
-    expect(launches[0]).toBe("T-001")
-    expect(launches.slice(1, 3).sort()).toEqual(["T-001.S01", "T-001.S02"])
-    expect(launches[3]).toBe("T-001")
-    expect(streamsInFlightTogether).toEqual([["T-001.S01", "T-001.S02"]])
-    expect(wrappedIn).toBe("T-001")
-    expect(await Bun.file(join(dir, "docs", "T-001", "done.md")).exists()).toBe(true)
-    expect(await Bun.file(join(dir, phase.dir, "tasks.md")).text()).toContain("- [x] T-001 the widget")
-    expect(await parkEntries()).toEqual([])
-    expect(await changedFiles(dir)).toEqual([])
   })
 })

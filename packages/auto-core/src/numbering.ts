@@ -21,7 +21,7 @@ import { parseIndex } from "./document/unit"
 // sessions get no enforced numbering start — the historical shape, unchanged.
 //
 // Concurrency: the derivation needs no queue — during a task loop only a
-// formulation unit's collect validates new numbers (runner.ts), a phase holds
+// formulation unit's collect validates new numbers, a phase holds
 // at most one formulation unit (its first task unit), and every other
 // derivation belongs to planning-time moments the advance or an executor
 // grant owns before or after a session, never beside a doc lane.

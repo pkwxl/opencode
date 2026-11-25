@@ -39,8 +39,9 @@ export type TestLane = {
   surfaces: string[]
   exclusive: boolean
   // The per-edge strict form (plans/0098 D7, `Strict: yes` on a regression
-  // row only): the wrap-up's lane gate waits for the task's dependencies'
-  // complete pass before the unit's own testing runs. Absent = the
+  // row only): the strict wait's consumer — the wrap-up's lane gate — left
+  // with the push pipeline (0315); the field parses with no reader (a P13
+  // vocabulary, retiring with the session layer). Absent = the
   // wave/phase-scoped standard (the background invariant + the phase-close
   // hold).
   strict?: true
@@ -80,9 +81,10 @@ export function parseTestLanes(pack: IntentPack): TestLane[] | undefined {
     if (cost !== "cheap" && cost !== "anchor" && cost !== "regression") throw new Error(`intent pack "${pack.name}" test-lanes suite "${block.name}" Cost must be cheap, anchor or regression, got: ${cost || "(empty)"}`)
     const exclusive = block.fields.get("Exclusive")!
     if (exclusive !== "yes" && exclusive !== "no") throw new Error(`intent pack "${pack.name}" test-lanes suite "${block.name}" Exclusive must be yes or no, got: ${exclusive || "(empty)"}`)
-    // The strict option (plans/0098 D7): regression rows only, the per-edge
-    // form of the two-level pass — anything else is a grammar error, kept
-    // tight so the declared vocabulary stays reviewable at preflight.
+    // The strict option (plans/0098 D7): regression rows only; the strict
+    // wait it drove left with the push pipeline (0315) and the field parses
+    // with no reader — anything else is a grammar error, kept tight so the
+    // declared vocabulary stays reviewable at preflight.
     const strict = block.fields.get("Strict")
     if (strict !== undefined) {
       if (cost !== "regression") throw new Error(`intent pack "${pack.name}" test-lanes suite "${block.name}" Strict is a regression-row option (plans/0098 D7), but this row's Cost is ${cost}`)
@@ -277,41 +279,3 @@ export function laneTouches(surfaces: readonly string[], paths: readonly string[
   )
 }
 
-// The `## Acceptance` section of a task document's body (the charter text the
-// anchor resolution scans; "" when the body carries no such section).
-export function acceptanceSection(body: string): string {
-  const lines = body.split("\n")
-  const start = lines.findIndex((line) => /^##\s+Acceptance\s*$/.test(line.trim()))
-  if (start < 0) return ""
-  const out: string[] = []
-  for (const line of lines.slice(start + 1)) {
-    if (/^##\s/.test(line)) break
-    out.push(line)
-  }
-  return out.join("\n").trim()
-}
-
-// The unit's anchor row (plans/0096 D3): the table row the task's
-// `## Acceptance` names — the partial's wording ("a task's `## Acceptance`
-// names which row is its anchor") is the protocol both sides read, so the
-// driver scans the section's text for lane names (word-boundary; names are
-// lowercase words). The smallest honest rule: exactly one name resolves the
-// anchor; none named falls back to the table's anchor-cost rows when exactly
-// one exists; anything else (no name and zero or several anchor-cost rows, or
-// more than one name) is no pre-gate — an ambiguous anchor never gates
-// mechanically, the verify session judges the receipts by inspection.
-// Regression-cost rows never resolve and never gate (plans/0098 D1):
-// anchoring is the per-task pre-gate, exactly the critical path the class
-// exists to leave — a task naming one falls to the none-named fallback above
-// (it may still receive the table's single anchor-cost row, never the
-// regression row itself).
-export function anchorLaneOf(acceptance: string, lanes: readonly TestLane[]): TestLane | undefined {
-  const rows = lanes.filter((lane) => lane.cost !== "regression")
-  const named = rows.filter((lane) => new RegExp(`(^|[^a-z0-9-])${escapeRe(lane.name)}($|[^a-z0-9-])`).test(acceptance))
-  if (named.length === 1) return named[0]
-  if (named.length > 1) return undefined
-  const anchors = rows.filter((lane) => lane.cost === "anchor")
-  return anchors.length === 1 ? anchors[0] : undefined
-}
-
-const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")

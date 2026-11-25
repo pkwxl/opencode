@@ -10,7 +10,6 @@ import {
   commitIdentityProblem,
   commitPending,
   commitTitle,
-  nextFixSession,
   shortTitle,
   commitTree,
   deletedFiles,
@@ -24,7 +23,6 @@ import {
   statusEntries,
   statusEntriesRead,
   stashTree,
-  charterBaseline,
   suffixedTitle,
   taskChangedPaths,
   unitBaseline,
@@ -62,53 +60,6 @@ describe("shortTitle (the commit-subject title form, plans/0148 D2)", () => {
     // A title whose first clause is empty (it starts with the separator)
     // falls back to its leading words — never an empty subject tail.
     expect(shortTitle("（中文标题）的迁移任务")).toBe("（中文标题）的迁移任务")
-  })
-})
-
-describe("nextFixSession (the fix round's per-session ordinals, plans/0148 D1)", () => {
-  test("one past the highest <id> fix <round>.<n> subject across every repository root", async () => {
-    const dir = await fresh()
-    await Bun.write(join(dir, "a.txt"), "1\n")
-    await git(dir, "add", "-A")
-    await git(dir, "commit", "-qm", "T-001 exec sample")
-    await git(dir, "commit", "--allow-empty", "-qm", "T-001 fix 2.1 sample")
-    await git(dir, "commit", "--allow-empty", "-qm", "T-001 fix 2.3 sample")
-    expect(await nextFixSession(dir, "T-001", 2)).toBe(4)
-    // A different round or task starts fresh at 1; a failed read (no commits
-    // of the shape) is an empty history.
-    expect(await nextFixSession(dir, "T-001", 1)).toBe(1)
-    expect(await nextFixSession(dir, "T-002", 2)).toBe(1)
-  })
-
-  // The corpus bound (0238 D2c, enacting 0165-193's arm — the bound 0165-204
-  // assigned here): the ordinal derives from the task's OWN corpus, the same
-  // boundary taskFirstCommit and taskChangedPaths read (plans/0140) — a
-  // wipe-and-restart over retained history re-issues the id, and the old
-  // lineage's fix subjects must not number the new corpus's first session.
-  test("a re-issued id numbers from its own corpus, never after the wiped lineage's (plans/0140)", async () => {
-    const dir = await fresh()
-    // The OLD corpus: the task formulated, two fix sessions of round 1.
-    await mkdir(join(dir, "docs", "T-001"), { recursive: true })
-    await Bun.write(join(dir, "docs", "T-001", "todo.md"), "# T-001: old\n")
-    await git(dir, "add", "-A")
-    await git(dir, "commit", "-qm", "old corpus formulation")
-    await git(dir, "commit", "--allow-empty", "-qm", "T-001 fix 1.2 old title")
-    // The wipe-and-restart: the document removed, then re-issued — the
-    // newest commit ADDING todo.md is the new corpus's bound.
-    await rm(join(dir, "docs", "T-001", "todo.md"))
-    await git(dir, "add", "-A")
-    await git(dir, "commit", "-qm", "wipe")
-    await Bun.write(join(dir, "docs", "T-001", "todo.md"), "# T-001: new\n")
-    await git(dir, "add", "-A")
-    await git(dir, "commit", "-qm", "new corpus formulation")
-    await git(dir, "commit", "--allow-empty", "-qm", "T-001 fix 1.1 new title")
-    // The old lineage's fix 1.2 falls outside the new corpus: the next
-    // session of round 1 is 2, not 3.
-    expect(await nextFixSession(dir, "T-001", 1)).toBe(2)
-    // The floor: with no re-issuance every subject sits inside the corpus,
-    // and the bound changes nothing (the whole-log answer would agree).
-    await git(dir, "commit", "--allow-empty", "-qm", "T-001 fix 1.7 new title")
-    expect(await nextFixSession(dir, "T-001", 1)).toBe(8)
   })
 })
 
@@ -890,53 +841,6 @@ describe("baselineIntact (baseline verification at recovery)", () => {
       const flagged = await baselineIntact(dir, baseline, Date.now() + 60_000)
       expect(flagged.foreign[0]).toContain("[made while the driver ran")
       expect(flagged.foreign[0]).toContain(`git revert ${sha}`)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-})
-
-describe("charterBaseline (the verification charter's true start — plans/0184 D1, 0165-023)", () => {
-  test("a blocked-then-rerun task's charter range contains the execute commit: the start is the commit before the task's first unit commit, not the re-anchored HEAD", async () => {
-    const dir = await fresh()
-    try {
-      await writeFile(join(dir, "seed.txt"), "s")
-      await git(dir, "add", "-A")
-      await git(dir, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "person seed")
-      const before = (await git(dir, "rev-parse", "--short", "HEAD")).trim()
-      await writeFile(join(dir, "work.txt"), "w")
-      await commitTree(dir, task, { stage: "execute", subject: "T-001 exec sample" })
-      await writeFile(join(dir, "more.txt"), "m")
-      await commitTree(dir, task, { stage: "wrapup", subject: "T-001 wrapup sample" })
-      // The re-run re-anchors at the current HEAD; the charter derives the
-      // true start and the range holds the task's own execute commit.
-      const rerunHead = (await git(dir, "rev-parse", "--short", "HEAD")).trim()
-      const charter = await charterBaseline(task.id, [{ root: dir, sha: rerunHead }])
-      expect(charter).toEqual([{ root: dir, sha: before }])
-      const range = await git(dir, "log", "--format=%s", `${charter[0]!.sha}..HEAD`)
-      expect(range).toContain("T-001 exec sample")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("a repository where the task has no unit commit keeps the given sha; an empty input passes through (the no-range floor)", async () => {
-    const dir = await fresh()
-    try {
-      expect(await charterBaseline("T-009", [{ root: dir, sha: "abc1234" }])).toEqual([{ root: dir, sha: "abc1234" }])
-      expect(await charterBaseline("T-009", [])).toEqual([])
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("the task's first unit commit at the repository root renders the whole-history shape", async () => {
-    const dir = await fresh()
-    try {
-      await writeFile(join(dir, "a.txt"), "a")
-      await commitTree(dir, task, { stage: "execute", subject: "T-001 root sample" })
-      const head = (await git(dir, "rev-parse", "--short", "HEAD")).trim()
-      expect(await charterBaseline(task.id, [{ root: dir, sha: head }])).toEqual([{ root: dir, sha: "" }])
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

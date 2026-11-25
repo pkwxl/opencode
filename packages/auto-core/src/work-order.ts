@@ -56,8 +56,8 @@ type WorkOrderOpts = {
 
 // The work order: the constitution preamble + the fresh whole-task session's
 // prompt, rendered with the production renderer and facts under the attended
-// flag. The render flags mirror what executeWhole computes for a task that
-// starts now (the lead's first prompt under the default adaptive execution):
+// flag. The render flags are the ones a task that
+// starts now takes (the lead's first prompt under the default adaptive execution):
 //   - continuation false — a session that starts the task, not
 //     one that continues a handover document (no mode flag exists to pass:
 //     the protocol is standing for every whole-task session, plans/0130 D1);
@@ -65,13 +65,14 @@ type WorkOrderOpts = {
 //     session exactly as a driver run's lead gets it;
 //   - adaptive = the switch on and the committed checklist empty — the split
 //     clause's own condition (a checklist a person committed is a split
-//     already decided; executeWhole reads the base from HEAD, falling back to
+//     already decided; the base is read from HEAD, falling back to
 //     the disk copy only without a commit — the same read here). The export
 //     knows no fleet; a forking fleet is the default capability a driver run
 //     starts from, so the clause is offered.
 // No value here is the work order's own: every flag is what the driver
-// session would compute, so the bytes cannot drift (test/agent-fake.test.ts
-// pins the equality against the session the driver actually dispatches).
+// session would compute, so the bytes cannot drift (test/work-order.test.ts
+// pins the equality against the module's own composition; test/golden.test.ts
+// "the standalone work order" pins the bytes).
 export async function workOrder(dir: string, plan: Plan, task: Task, opts: WorkOrderOpts = {}): Promise<string> {
   const facts = promptFacts({ dir, humanQuestions: true })
   const subtasksRel = taskDoc(task.id, "subtasks")

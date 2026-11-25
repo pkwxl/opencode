@@ -23,8 +23,7 @@
 // a task may also name a completed task of another phase), and so do
 // subtasks (document/state.ts). The TASK graph is checked on load (a bad
 // graph makes the index invalid) and in the planning collect; the SUBTASK
-// graph is never checked at load — it is checked at the subtask loop entry
-// (runner.ts), the decompose collect (execute.ts), the split's plan walk
+// graph is never checked at load — it is checked at the split's plan walk
 // (split.ts) and the work-order export (work-order.ts).
 //
 // A `Plan` is the current phase's plan of work: the loaded index with its
@@ -34,7 +33,7 @@ import { dirname, join } from "node:path"
 import { EOF_MARK } from "./doccheck"
 import { taskDoc } from "./docpaths"
 import type { UnitBaseline } from "./git"
-import { checkArtifactSpecs, taskArtifactSpecs, taskTodoSpec } from "./document/spec"
+import { checkArtifactSpecs, taskTodoSpec } from "./document/spec"
 import { effectiveDone, scanSubtaskStates, subtaskId } from "./document/state"
 import { emitStatus } from "./run-status"
 import { log } from "./log"
@@ -66,7 +65,7 @@ export type Status = (typeof STATUSES)[number]
 
 // A subtask checklist item; depends / touches come from the field block at the
 // top of its S<nn>/todo.md (done.md once complete), absent without one.
-export type ChecklistItem = { text: string; done: boolean; depends?: string[] | "none"; touches?: string[] }
+type ChecklistItem = { text: string; done: boolean; depends?: string[] | "none"; touches?: string[] }
 
 export type Task = {
   id: string
@@ -477,7 +476,7 @@ export function forkBaseFor(record: Task["forkBase"], agent: string | undefined)
 // registry's other fields all sanitize at their reads (parseForkBase,
 // parseSplitPoint, parseLeadUsed, parkedOf, laneRecords) — status and
 // attempts sanitize here instead, at the one home every consumer loads
-// through (loadPlan, begin/bookAttempt's increments, unitAttempts, and
+// through (loadPlan, begin's increments, unitAttempts, and
 // updateTask's spread of the prior entry): only the two live status words
 // survive (a hand-written "done" reads pending — a task's status is done
 // exactly when done.md exists, 0047 R1, P3), and only a finite non-negative
@@ -806,7 +805,7 @@ export function next(plan: Plan): Task | undefined {
   return plan.tasks.find((task) => task.id === id)
 }
 
-export function requireTask(plan: Plan, id: string): Task {
+function requireTask(plan: Plan, id: string): Task {
   const task = plan.tasks.find((task) => task.id === id)
   if (!task) throw new Error(`${plan.index}: task ${id} not found`)
   return task
@@ -835,15 +834,6 @@ export async function begin(dir: string, id: string): Promise<void> {
   emitStatus({ type: "unit-transition", unit: id, level: "task", from, to: "in_progress" })
 }
 
-// Book one fix round of the verification loop into the task's `attempts`
-// (plans/0083 D7): the round is execution the same way a re-run attempt is,
-// and the attempts count is the unit's single "how many sessions has this
-// unit burned" figure. No status transition and no event — the task is
-// already in_progress and its bracket is open.
-export async function bookAttempt(dir: string, id: string): Promise<void> {
-  await updateTask(dir, id, (entry) => ({ ...entry, attempts: (entry.attempts ?? 0) + 1 }))
-}
-
 // Crash recovery at run start: an interrupted run (kill, crash) leaves tasks
 // in_progress although no session runs. Reset them to pending; the loop
 // resumes them through next() either way, attempts survive. The keep-set
@@ -863,24 +853,6 @@ export async function resetInProgress(dir: string, except?: ReadonlySet<string>)
   })
   for (const id of stale) emitStatus({ type: "unit-transition", unit: id, level: "task", from: "in_progress", to: "pending" })
   return stale
-}
-
-// The flatten's single-leftover reset (plans/0210 D3): resetInProgress's
-// keep-set shape is preflight's (all marks but the keep-set, before the loop
-// is entered); the doc loop's recovery flatten owns the kept marks one by
-// one as it reads them, and a leftover with no active progress record is
-// executing nothing — its mark resets to pending right there so its dispatch
-// turn comes (readyUnits reads in_progress as busy forever; the pending mark
-// is what delivers 0099 D10's stated posture, the start gate judging the
-// unit's uncommitted work at its dispatch). Same transition event as the
-// preflight reset, one unit at a time.
-export async function resetUnitInProgress(dir: string, id: string): Promise<void> {
-  await updateTask(dir, id, (entry) => {
-    const next = { ...entry }
-    delete next.status
-    return next
-  })
-  emitStatus({ type: "unit-transition", unit: id, level: "task", from: "in_progress", to: "pending" })
 }
 
 // A block only records the status; its reason is in the run log.
@@ -954,13 +926,6 @@ export async function recordSynthDigest(dir: string, id: string, digest: string 
 // The content digest of a landed formulation todo (sha256 hex).
 export function todoDigest(document: string): string {
   return new Bun.CryptoHasher("sha256").update(document).digest("hex")
-}
-
-// Reads a task's recorded landed-todo digest, if any.
-export async function unitTodoDigest(dir: string, id: string): Promise<string | undefined> {
-  const units = await readUnits(dir)
-  const value = units.tasks[id]?.todoDigest
-  return typeof value === "string" && value !== "" ? value : undefined
 }
 
 // Records (or, with undefined, drops) a task's landed-todo digest.
@@ -1190,61 +1155,6 @@ export async function newTaskProblems(
 // own markers a session must never carry (0171 D6 / 0205 D2).
 const TASK_FIELD_SCAN = ["Phase", "Depends", "Touches", "Decompose", "Artifacts", "Formulate", "Close-audit", "Closed", "Prefix", "Floor-Digest"] as const
 
-// Plan-time inversion detection (plans/0096 D6): the soft warns the
-// formulation collect logs when a task's `## Scope` references a consumable
-// (an `Artifacts:` path) of another task that depends on it — the graph
-// orders the producer after the consumer, so the consumer could only ever
-// get its input mid-flight by parking. A warn, never a block: discovery
-// mid-flight is sometimes genuine new knowledge; the planner is invited to
-// reorder, merge, or split before the inversion can ever run.
-export async function inversionWarnings(dir: string, phase: PlanPhase): Promise<string[]> {
-  const text = await Bun.file(join(dir, taskIndexPath(phase))).text().catch(() => undefined)
-  if (text === undefined) return []
-  const entries = parseIndex(text, "task").entries
-  if (entries.length < 2) return []
-  type Scoped = { id: string; depends?: string[] | "none"; artifacts: string[]; scope: string }
-  const scoped: Scoped[] = []
-  for (const entry of entries) {
-    const doc = await Bun.file(join(dir, taskStatePaths(entry.id).pending)).text().catch(() => "")
-    const unit = parseUnitDoc(doc)
-    scoped.push({ id: entry.id, depends: unit.depends, artifacts: taskArtifactSpecs(doc).map((spec) => spec.path), scope: scopeSection(taskBody(doc)) })
-  }
-  const deps = resolveDepends(scoped.map(({ id, depends }) => ({ id, ...(depends !== undefined ? { depends } : {}) })))
-  const warns: string[] = []
-  for (const consumer of scoped) {
-    for (const producer of scoped) {
-      if (producer.id === consumer.id || !producer.artifacts.length) continue
-      if (!(deps.get(producer.id) ?? []).includes(consumer.id)) continue
-      for (const path of producer.artifacts) {
-        if (consumer.scope.includes(path)) {
-          warns.push(
-            `${consumer.id}'s ## Scope references ${path}, an artifact of ${producer.id}, which depends on ${consumer.id} — a dependency inversion; reorder, merge, or split the tasks so the producer runs first`,
-          )
-          break
-        }
-      }
-    }
-  }
-  return warns
-}
-
-// The `## Scope` section of a task body (inversionWarnings' scan surface):
-// the lines between the `## Scope` heading and the next heading, the whole
-// body when the heading is absent (a malformed document is the load
-// collect's problem, not the warn's).
-function scopeSection(body: string): string {
-  const lines = body.split("\n")
-  const start = lines.findIndex((line) => line.trim() === "## Scope")
-  if (start < 0) return body
-  let end = lines.length
-  for (let i = start + 1; i < lines.length; i++) {
-    if (/^##\s/.test(lines[i]!.trim())) {
-      end = i
-      break
-    }
-  }
-  return lines.slice(start + 1, end).join("\n")
-}
 
 // Task ids already taken when a phase is planned: those listed in any other
 // phase's task index (every round) and those whose done.md exists. What the

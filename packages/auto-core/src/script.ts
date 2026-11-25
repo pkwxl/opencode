@@ -15,9 +15,9 @@ import { log } from "./log"
 // inside the working directory, sessions can read the files directly, which
 // avoids /tmp permission trouble. run/init keep tmp/ and .auto/logs/ in
 // .gitignore (see ensureGitignore), so the unified-commit rules are unaffected.
-// The serial channel's parallel sibling — the driver-run test lane set
-// (plans/0096 D5, runTestLanes below) — keeps its logs outside the tree under
-// /tmp/auto/ instead, the path the lane protocol itself prescribes.
+// The lane log directory (src/regression.ts's background slot and the round
+// close's close-time runs) keeps its logs outside the tree under /tmp/auto/,
+// the path the lane protocol itself prescribes.
 export function scriptTmpDir(dir: string): string {
   return join(resolve(dir), "tmp")
 }
@@ -160,8 +160,7 @@ export async function runScript(
 // the process (idle); maxMs > 0 adds an absolute cap measured from start,
 // the caller's run-start epoch (max). Resolves once the process exited and
 // the timer cleared, with the timeout fact the caller's result carries. The
-// multi-lane batch form (runLaneBatch) keeps its own single timer over many
-// logs. The kills are group-directed (plans/0175 D1): the callers spawn
+// kills are group-directed (plans/0175 D1): the callers spawn
 // detached, and the TERM and the SIGKILL escalation reach the whole child
 // tree, not only the direct child.
 export async function watchProcess({
@@ -222,7 +221,7 @@ export async function watchProcess({
 }
 
 // The side-effect guard's log lines (plans/0083 D11), shared by the serial
-// channel (runScript) and the lane set (runTestLanes): the restore already ran
+// channel (runScript) and the lane runs' watchers: the restore already ran
 // inside the check; the result names the violation and the caller hard-blocks
 // on a moved HEAD / steers the finding back at its own sites.
 function logGuardViolation(subject: string, violation: ScriptGuardViolation): void {
@@ -330,78 +329,6 @@ export function laneBatches(lanes: readonly TestLane[]): TestLane[][] {
   return [...(shared.length ? [shared] : []), ...exclusive.map((lane) => [lane])]
 }
 
-// Runs the table's lane set over the frozen tree. Every row of the table runs
-// (cheap first, anchors once the cheap tier greened), each subject to the
-// carry-forward rule: a lane whose last green receipt's recorded HEADs..HEAD
-// diff misses its surfaces is not launched at all — incremental execution
-// over the test graph, a phase of ten tasks with localized diffs running its
-// full gate on the intersecting minority, not ten times. Regression-cost
-// rows are not this set's to run (plans/0098 D1): the two-level pass keeps
-// them off the per-task critical path entirely — the driver's background
-// slot owns them (src/regression.ts), so they are filtered out here and
-// never read as anchors (anchorLaneOf skips them the same way).
-export async function runTestLanes(
-  dir: string,
-  taskId: string,
-  lanes: readonly TestLane[],
-  opts: { idleMs?: number; maxMs?: number; pollMs?: number; killGraceMs?: number; logDir?: string; git?: Pick<GitOps, "commitTree">; baseline?: { root: string; sha: string }[] } = {},
-): Promise<LaneSetResult> {
-  const idleMs = opts.idleMs ?? DEFAULT_SCRIPT_IDLE_MS
-  const maxMs = opts.maxMs ?? 0
-  const pollMs = opts.pollMs ?? DEFAULT_SCRIPT_POLL_MS
-  const killGraceMs = opts.killGraceMs ?? DEFAULT_KILL_GRACE_MS
-  const logDir = opts.logDir ?? laneLogDir()
-  await mkdir(logDir, { recursive: true })
-  // The set-level guard's one snapshot (taken before anything launches; the
-  // check runs after every lane exited) doubles as the receipts' recorded
-  // tree HEADs — the tree every verdict of this set vouches for.
-  const guard = await scriptGuardSnapshot(dir)
-  const heads = guard.map((shot) => ({ root: relative(dir, shot.root) || ".", sha: shot.head }))
-  // The receipts' `Tree:` bases (plans/0244 D3): the caller's unit-start SHA
-  // baseline (absolute roots, relabeled target-relative beside its heads
-  // twin) — the range each verdict of this set is valid over opens at the
-  // unit's start. A root the baseline misses keeps the writer's degenerate
-  // head..head range (valid at exactly this tree — no range claimed).
-  const bases = opts.baseline?.map(({ root, sha }) => ({ root: relative(dir, root) || ".", sha }))
-  const timing = { idleMs, maxMs, pollMs, killGraceMs, logDir }
-  const rows = lanes.filter((lane) => lane.cost !== "regression")
-  const runs: LaneRun[] = []
-  const pending: TestLane[] = []
-  for (const lane of rows) {
-    const carried = await laneCarry(dir, lane)
-    if (carried) {
-      const now = new Date().toISOString()
-      runs.push({ lane: lane.name, verdict: "green", code: 0, ms: 0, log: "", receipt: laneReceiptDoc(taskId, lane.name), start: now, end: now, carried, surfaces: lane.surfaces })
-      log(`  ↻ ${taskId} lane ${lane.name} carries its green receipt ${carried}; its surfaces are untouched since`)
-    } else pending.push(lane)
-  }
-  const cheap = pending.filter((lane) => lane.cost === "cheap")
-  const anchors = pending.filter((lane) => lane.cost === "anchor")
-  for (const batch of laneBatches(cheap)) runs.push(...(await runLaneBatch(dir, taskId, batch, timing)))
-  if (runs.every((run) => run.verdict === "green")) {
-    for (const batch of laneBatches(anchors)) runs.push(...(await runLaneBatch(dir, taskId, batch, timing)))
-  } else if (anchors.length) {
-    log(`  ⚠ ${taskId} anchor lane${anchors.length === 1 ? ` ${anchors[0]!.name}` : `s (${anchors.map((lane) => lane.name).join(", ")})`} withheld: the cheap tier ran red`)
-  }
-  const violation = await scriptGuardCheck(dir, guard)
-  if (violation) logGuardViolation("a driver-run test lane", violation)
-  // Receipts after the guard check, so the driver's own writes never meet it.
-  for (const run of runs) await writeLaneReceipt(dir, run, heads, bases)
-  // The receipts' janitor commit (plans/0171 D2): the introducing commit is a
-  // `testhands`-stage driver commit, the witness the carry rule reads — a
-  // receipt left to ride the round's unified commit would read as unprovenanced
-  // and the lane would re-run.
-  await commitLaneReceipts(
-    dir,
-    opts.git,
-    { id: taskId, title: "" },
-    runs.map((run) => run.receipt),
-    "testhands",
-    `${taskId} testhands receipts (${[...new Set(runs.map((run) => run.lane))].join(", ")})`,
-  )
-  return { runs, ...(violation ? { violation } : {}) }
-}
-
 // One green receipt's machine facts — the carry rule's and the regression
 // coverage's shared basis: its target-relative path, the tree HEADs its
 // verdict vouches for, and its End time (the newest-green ordering key).
@@ -476,91 +403,6 @@ async function laneCarry(dir: string, lane: TestLane): Promise<string | undefine
   const changed = await rangeChangedFiles(dir, best.heads)
   if (changed === undefined || !receiptCovered(lane, changed)) return undefined
   return best.path
-}
-
-// One batch's processes: every lane of the batch launches as its own
-// background process writing its log (the command's merged output plus the
-// appended `LANE_RC=$?` line — the tail the verdict is read from), the shared
-// watchdog polling each log's growth exactly as runScript's does. The batch
-// resolves only when every process exited — the dispatch order the wrap-up
-// gate needs ("the driver awaits its own pids").
-async function runLaneBatch(
-  dir: string,
-  taskId: string,
-  batch: readonly TestLane[],
-  opts: { idleMs: number; maxMs: number; pollMs: number; killGraceMs: number; logDir: string },
-): Promise<LaneRun[]> {
-  type Live = {
-    run: { lane: TestLane; log: string; start: number; outSize: number; lastProgress: number; timedOut: boolean; timeoutReason?: "idle" | "max" }
-    proc: ReturnType<typeof Bun.spawn>
-    grace?: ReturnType<typeof setTimeout>
-  }
-  const live: Live[] = []
-  const timer = setInterval(() => {
-    for (const entry of live) {
-      const { run, proc } = entry
-      const size = sizeOf(run.log)
-      if (size > run.outSize) {
-        run.outSize = size
-        run.lastProgress = Date.now()
-      }
-      if (run.timedOut) continue
-      const now = Date.now()
-      const timeoutKill = (reason: "idle" | "max"): void => {
-        run.timedOut = true
-        run.timeoutReason = reason
-        killGroup(proc, "SIGTERM")
-        // The bounded escalation (plans/0156 D7), the single watchdog's own:
-        // cleared at this child's exit, so a lane that honors TERM never
-        // reaches it.
-        entry.grace = setTimeout(() => {
-          log(`  ⚠ ${taskId} lane ${run.lane.name} ignored the timeout SIGTERM for ${opts.killGraceMs}ms; escalating to SIGKILL`)
-          killGroup(proc, "SIGKILL")
-        }, opts.killGraceMs)
-      }
-      if (opts.maxMs > 0 && now - run.start >= opts.maxMs) {
-        timeoutKill("max")
-        continue
-      }
-      if (now - run.lastProgress >= opts.idleMs) {
-        timeoutKill("idle")
-      }
-    }
-  }, opts.pollMs)
-  try {
-    await Promise.all(
-      batch.map(async (lane) => {
-        const logPath = join(opts.logDir, `${taskId}-${lane.name}-${Date.now()}.log`)
-        // bash -c receives the command and log path as positional parameters,
-        // so no shell quoting of the table's command is needed; the command
-        // runs in a subshell (its own `exit` must not kill the wrapper before
-        // the exit code lands), the inner redirection merges its stdout/stderr
-        // into the log and the trailing echo appends the exit code — the lane
-        // protocol's own line, the same one the session-side lanes write. The
-        // wrapper spawns as its own process group (plans/0175 D1): the
-        // subshell'd command is the direct child's descendant, and only the
-        // group-directed kill reaches it.
-        const proc = Bun.spawn({
-          cmd: ["bash", "-c", '( eval "$1" ) > "$2" 2>&1; echo LANE_RC=$? >> "$2"', lane.name, lane.command, logPath],
-          cwd: dir,
-          stdout: "ignore",
-          stderr: "ignore",
-          detached: true,
-          // The lane command runs the project's own tooling: the scrubbed
-          // base, like every driver-run child (plans/0180 D3).
-          env: scrubDriverEnv(),
-        })
-        const run = { lane, log: logPath, start: Date.now(), outSize: 0, lastProgress: Date.now(), timedOut: false }
-        const entry: Live = { run, proc }
-        live.push(entry)
-        await proc.exited
-        if (entry.grace !== undefined) clearTimeout(entry.grace)
-      }),
-    )
-  } finally {
-    clearInterval(timer)
-  }
-  return Promise.all(live.map(({ run }) => laneOutcome(taskId, run, dir)))
 }
 
 // The verdict read mechanically from the log tail (D1): the last LANE_RC line

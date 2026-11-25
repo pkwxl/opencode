@@ -51,7 +51,6 @@ import tplParkRelease from "../templates/prompts/park-release.md" with { type: "
 import tplPartials from "../templates/prompts/_partials.md" with { type: "file" }
 import tplPlanVerify from "../templates/prompts/plan-verify.md" with { type: "file" }
 import tplPhaseHandover from "../templates/prompts/phase-handover.md" with { type: "file" }
-import tplSplitRejected from "../templates/prompts/split-rejected.md" with { type: "file" }
 import tplStepUp from "../templates/prompts/step-up.md" with { type: "file" }
 import tplStuckHint from "../templates/prompts/stuck-hint.md" with { type: "file" }
 import tplSubtask from "../templates/prompts/subtask.md" with { type: "file" }
@@ -114,7 +113,6 @@ const embedded: Record<string, string> = {
   "park-release": tplParkRelease,
   "plan-verify": tplPlanVerify,
   "phase-handover": tplPhaseHandover,
-  "split-rejected": tplSplitRejected,
   "step-up": tplStepUp,
   "stuck-hint": tplStuckHint,
   subtask: tplSubtask,
@@ -154,7 +152,7 @@ const PROTOCOL_MARKERS: Record<string, string[]> = {
   // The execution family's handover and split protocols (plans/0220 D2): the
   // status values are what handoffStatus (document/roles.ts) parses a handover
   // document by — an override teaching none sends a due session to the
-  // handover wall with no protocol (handoverVerdict retries once, then
+  // handover wall with no protocol (the handover protocol retries once, then
   // blocks) — and {{handoffFile}} is the steer's one write target.
   "handoff-steer": ["Status: continue", "Status: done", "{{handoffFile}}"],
   // A stream of auto's split, sent alone into a fork of the lead (plans/0059
