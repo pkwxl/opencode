@@ -30,19 +30,17 @@
 // commands, tests that drive a unit below any run bracket) — byte-identical
 // behavior, the goldens the proof.
 //
-// AUTO-DECISION (the question seam is the questions concern, not askHuman):
-// the task's scope line names "where askHuman routes
-// (src/session-api.ts:364-397)". The routing of a question — human wait vs
-// auto-answer fallback vs policy denial — is decided where the question event
-// is handled (src/engine/concerns/questions.ts, the questions concern); the
-// askHuman function is the human-wait primitive the router calls, and it
-// knows neither the question text nor the request id nor the session. Emitting
-// there would double-raise every agent question that waits and miss every one
-// that does not (the default-switches auto-answer path never calls askHuman,
-// and a fixture run under default switches produces no pair at all). The pair
-// is therefore emitted at the concern, origin "agent" (every live caller
-// routes an agent question or permission event; request and session join the
-// agent stream). The vocabulary's origin "driver" stays reserved for driver
+// AUTO-DECISION (the question seam was the push-era questions concern, not
+// askHuman — both retired with plans/0316): the task's scope line named
+// "where askHuman routes (src/session-api.ts:364-397)". The routing of a
+// question — human wait vs auto-answer fallback vs policy denial — was
+// decided where the question event was handled (the questions concern,
+// src/engine/concerns/questions.ts), not in the askHuman human-wait
+// primitive, which knew neither the question text nor the request id nor
+// the session; emitting there would double-raise every agent question that
+// waits and miss every one that does not. The pair was therefore emitted at
+// the concern, origin "agent". The origin vocabulary stays (P13-pinned,
+// riding the journals' consumer census): "driver" reserved for driver
 // prompts of their own (the P3c queue, the plan unlock).
 import { closeSync, mkdirSync, openSync, writeSync } from "node:fs"
 import { join } from "node:path"

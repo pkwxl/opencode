@@ -23,10 +23,11 @@
 // | failover window clamp           | window sizes, not usage: same in every tier  |
 // ¹ also due when the hint went out, whatever the final figure (plans/0040 D6)
 //
-// Wired in MA.3 (plans/0039): watch tracks the session through usageSource
-// and decides steer / test handover here, execute decides the post-session
-// check, session-api the fork base guard. For opencode (`events`) every
-// decision equals the pre-MA.3 inline rules.
+// Wired in MA.3 (plans/0039) into the push-era drivers — watch tracked the
+// session through usageSource and decided steer / test handover here,
+// execute decided the post-session check, session-api the fork base guard;
+// those drivers retired with plans/0316, the pure decision rules remaining.
+// For opencode (`events`) every decision equals the pre-MA.3 inline rules.
 import type { AgentEvent, AgentPart, UsageTier } from "./agent/types"
 
 // A value exists while the turn runs: in-turn triggers (the steer handover
@@ -164,7 +165,8 @@ export function splitUsageReached(tier: UsageTier, used: number | undefined, wal
   return used !== undefined && used >= wall / 2
 }
 
-// Fork seeding from a base session (session-api.ts seedForkSession): forking
+// Fork seeding from a base session (the push-driver seeding, session-api.ts
+// seedForkSession — its reader retired with plans/0316): forking
 // a base whose prefix is already half the cap makes the new session start
 // near the wall. An unknown base size is treated as full: cold start.
 // `lead` = the base is auto's lead and the new session one stream of its
@@ -173,7 +175,7 @@ export function splitUsageReached(tier: UsageTier, used: number | undefined, wal
 // carry. A stream forks whatever the lead's size and runs under the usage
 // protocol instead, which hands it over when the inherited prefix leaves too
 // little room. An unknown size still starts cold.
-// AUTO-DECISION: a stream forks the lead with no size ceiling (the lead's figure is already bounded by its own hard-wall hint, and a stream starting near the wall is handed over by the same protocol at its first measurement; a ceiling at the wall would need the model window at seeding time, which only the watch learns)
+// AUTO-DECISION: a stream forks the lead with no size ceiling (the lead's figure is already bounded by its own hard-wall hint, and a stream starting near the wall is handed over by the same protocol at its first measurement; a ceiling at the wall would need the model window at seeding time, which only the watch learned — the watch driver retired with plans/0316)
 export function forkBaseAllowed(baseUsed: number | undefined, cap: number, lead = false): boolean {
   return baseUsed !== undefined && (lead || baseUsed < cap / 2)
 }

@@ -95,13 +95,14 @@ Trimmed (mixed): `agent-claude` (the
 `runSession`-driven e2e cases die; the spawn/env/profile pins stay; its
 `OPENCODE_AUTO_STEP` sample variable re-based on `OPENCODE_AUTO_ASK`), `agent-pool` and `capability` (pool and
 capability pins stay; the `seedPinFork` seeding re-expressed),
-`incident-regression` (the live-incident pins stay; the
-`OPENCODE_AUTO_RECOVERY_WAIT` key leaves its parse env), `keyring` (the
+`keyring` (the
 `walkProviderKey` cases die with their producer `attempt.ts`; the registry
 pins stay), `run-status` (the question-concern cases die; the journal pins
 stay), `golden`/`prompt-template`/`prompt-exec` (the dying renderers'
 cases), `git`/`handover`/`log`/`usage`/`document-state` (the D2 unit
-pins), `import-direction` (the dying modules' table rows and comments —
+pins), `testrun` (the dropped `testHandoverDue` unit pin — its describe
+dies with the export; the handoff-steer and `sessionHandoverDue` pins
+stay), `import-direction` (the dying modules' table rows and comments —
 the ratchet shrinks, never bypassed), `switches` (D5's goldens), and
 `agent-server` (the `OPENCODE_AUTO_STEP` sample variable), `lanes.ts`
 (the lane manifest's 28 dead entries — the ratchet shrinking),
@@ -221,7 +222,7 @@ retire with 0317, docketed there.
   the docs-truth census green (its pinned counts 19→17 parsed / 9→11
   retired updated in the same change), the README's table at seventeen
   rows and the two names in the retired-variables paragraph.
-- Diff: 159 files changed, 214 insertions, 24,232 deletions against
+- Diff: 161 files changed, 498 insertions, 24,232 deletions against
   HEAD; no file gained content except the surviving modules' tombstone
   rows, amended comments and the trims' re-based pins — the live path's
   behavior is untouched (P10), proven by the three packages' green

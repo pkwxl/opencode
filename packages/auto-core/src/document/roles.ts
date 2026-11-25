@@ -311,11 +311,13 @@ export function p1Scope(rel: string, exempt: readonly string[] = []): boolean {
 // *suggests* a handover; a session that genuinely finished needs none, so
 // `done` is a real exit and the subtask scope closes out on it. A test handover has
 // no such exit: the test result must be read by the next session, so there is
-// always work after the handover and `done` is unreachable — test-wrapup.md
-// asks only for `Status: continue`, and the driver consumes only "is the line there"
-// (handover.ts handoffComplete), never branching on the value. Parsing still
-// accepts both values: a session that wrote `done` anyway is better treated as
-// finished than sent back to rewrite a supposedly half-written file.
+// always work after the handover and `done` is unreachable — the retired
+// test-wrapup prompt asked only for `Status: continue` (its template and the
+// is-the-line-there reader, handover.ts handoffComplete, retired with
+// plans/0316; the executor's continuation checks branch on `continue` alone).
+// Parsing still accepts both values: a session that wrote `done` anyway is
+// better treated as finished than sent back to rewrite a supposedly
+// half-written file.
 type HandoffStatus = "continue" | "done"
 
 // The last `Status: continue|done` line wins. The pre-flip `状态: 继续|完成`

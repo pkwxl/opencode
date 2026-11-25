@@ -259,9 +259,6 @@ describe("constitution drift ratchet", () => {
       "agent/auto.md": "AGENTS.md carries the DRIVER's opencode-auto marker block (pointer/commit/summary/reference conventions,\nmerged into a single <!-- opencode-auto:start --> to <!-- opencode-auto:end --> block) and is not a place for notes:\nrecord anything worth keeping in docs/ documents instead.",
       // E2a's surviving instance: the contract's read-only/chmod sentence
       "agent/auto.md (chmod)": "For the duration of the session AGENTS.md and opencode.json are read-only — you must not edit them,\nand must not restore their write permission with chmod or the like.",
-      // E3 keeps: the mid-conversation test re-anchors
-      "prompts/test-continue.md": "tests still follow the protocol — put the script into the test/ directory and write the script path into tmp/test.sh for the DRIVER to run, do not run it inside the session.",
-      "prompts/test-result.md": "when you need to test again, write the same script path into tmp/test.sh once more to re-run it (the script is in the test/ directory, reusable, and may be modified before re-running).",
       // E4 keep: fanout's stream-scoped record sentence
       "prompts/fanout.md": "The DRIVER's commit is this stream's record: write no {{outputFile}} for code changes.",
       // E5/R12 keep: the dryrun highlights channel (K2 resolved on the dryrun side; the block is frozen)

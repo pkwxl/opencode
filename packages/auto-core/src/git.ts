@@ -685,8 +685,8 @@ export async function unitViolations(dir: string, baseline: UnitBaseline, exclud
       // HEAD unreadable: an empty baseline too (no commits when the unit
       // started, still none now) is the empty-repository floor; anything
       // else is an anomaly the close-out cannot certify over (plans/0155
-      // D1, baselineIntact's own shape — a failed read is never a silent
-      // pass, P12).
+      // D1, the shape carried here from the retired baselineIntact — a
+      // failed read is never a silent pass, P12).
       if (!sha) continue
       problems.push(`${relative(dir, root) || "."}: HEAD unreadable (repo missing or history corrupt), close-out check failed`)
       continue

@@ -407,8 +407,9 @@ export function claudeAgent(options: ClaudeAgentOptions): AgentClient & { close(
       }
       return done
     },
-    // Whole-session copies only (fork "session"); the driver drops `before`
-    // for this capability (session-api forkSession).
+    // Whole-session copies only (fork "session"); the prefix-fork caller
+    // (session-api forkSession) retired with plans/0316, leaving `before`
+    // without a consumer.
     async fork(session) {
       const source = known(session)
       if (!source) return fail(new Error(`session not found: ${session}`))
