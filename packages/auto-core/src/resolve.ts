@@ -324,8 +324,9 @@ export async function recordResolves(dir: string | undefined, items: ResolveItem
 // Accumulates the per-task AUTO-DECISION count. The accumulation's premise
 // is that "each scan sees only the lines added by this session" (0199 D1:
 // the scan's unit is the session's added lines — the diff against HEAD
-// plus whole untracked files; afterSession scans and then commits
-// uniformly, so committed content never re-enters later scans); under
+// plus whole untracked files; the unified commit lands right after each
+// session (the scan-then-commit GitOps.afterSession seam member retired
+// with plans/0317), so committed content never re-enters later scans); under
 // dryrun the commit is skipped and the diff against HEAD accumulates
 // across sessions, the same batch of markers is seen repeatedly, and the
 // count runs high — the AUTO-RESOLVE side absorbs this through the dedup

@@ -307,9 +307,7 @@ const CLASSIFIED: Record<string, Domain> = {
   // The driver-status emitter (the headless direction's P2b): emission of
   // the P2a vocabulary at the driver's narrative points, through the log.ts
   // setter-injection family (module-level sinks) and its own `.auto/`
-  // journal — deliberately NOT a services-holder member, so it never joins
-  // SERVICE_ENTRIES (the allowlist may only shrink); reaches the schema
-  // module's types only.
+  // journal; reaches the schema module's types only.
   "run-status": "driver",
   script: "driver",
   // The regression lane (plans/0098): the two-level pass's complete tier —

@@ -205,9 +205,10 @@ export function promptCtx(facts: PromptFacts, ctx: Ctx): Ctx {
 // `### test-lanes` rows joined into one line per suite — the template syntax
 // has no loops, so the join is the caller-side one (the resolveList
 // convention). undefined without the section: the byte-identical zero-intent
-// floor, nothing renders anywhere. The execution templates (whole/subtask/
-// fanout) frame it with the `test-lanes` shared partial's protocol, and the
-// wrap-up gates its receipts clause on the same value.
+// floor, nothing renders anywhere. The whole template frames it with the
+// `test-lanes` shared partial's protocol, and the wrap-up gates its receipts
+// clause on the same value (the subtask/fanout arms retired with their
+// templates, plans/0317).
 function laneTableText(facts: PromptFacts): string | undefined {
   const lanes = parseTestLanes(facts.pack)
   return lanes?.map((lane) => `- ${lane.name} (${lane.cost}${lane.exclusive ? ", exclusive" : ""}): \`${lane.command}\` — surfaces: ${lane.surfaces.join(", ")}`).join("\n")

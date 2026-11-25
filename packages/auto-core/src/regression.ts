@@ -20,7 +20,8 @@
 //     at close (the one place the full gate still blocks), a red routed
 //     into the 0079 repair append or the gate stop;
 //   - strict test-readiness (D7): the strict wait retired with the push
-//     pipeline, 0315 — `Strict:` stays a parsed regression-row option.
+//     pipeline, 0315 — the `Strict:` row option retired with the push
+//     session layer, 0317.
 //
 // Verdicts stay driver-parsed from log tails (`LANE_RC`), never agent
 // self-report; receipts are the durable truth, the runtime record

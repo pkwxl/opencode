@@ -121,12 +121,14 @@ export type Progress = {
   active: boolean
   phase?: Phase
   // Unit baseline (per-repository HEAD short SHA,
-  // plans/0022-session-recovery-fidelity-design.md 3.1 ③): with strict resume
-  // (OPENCODE_AUTO_STRICT_RESUME) on, attempt writes it alongside the active
-  // record; on resume it verifies each repository's HEAD == the baseline, or
-  // that every commit in baseline..HEAD carries the Auto-Stage trailer; missing
-  // in old records / with the switch off → not reusable under strict resume
-  // (rollback or a new session).
+  // plans/0022-session-recovery-fidelity-design.md 3.1 ③): the strict-resume
+  // reuse check's record — on resume each repository's HEAD == the baseline,
+  // or every commit in baseline..HEAD carries the Auto-Stage trailer, else
+  // the record is not reusable (rollback or a new session). Its writer
+  // retired: the push-era attempt module wrote it under
+  // OPENCODE_AUTO_STRICT_RESUME, both gone (the module deleted plans/0316,
+  // the switch tombstoned plans/0317) — nothing writes the field today;
+  // old records may still carry it.
   baseline?: UnitBaseline
   // The effective model (provider/model string, 3.1 ④): the actual model
   // resolved when the prompt was dispatched; on resume, a mismatch against the

@@ -259,8 +259,9 @@ describe("collectAgentResolves", () => {
   })
 
   // plans/0199 D1, enacting 0165-109 (S11-07): the scan's unit is the added
-  // line, not the changed file — in committed mode (the only mode; afterSession
-  // commits right after scanning) a later task editing a file that already
+  // line, not the changed file — in committed mode (the only mode; the
+  // unified commit lands right after each session — the afterSession seam
+  // member retired with plans/0317) a later task editing a file that already
   // carries committed markers re-booked them under the new task (the dedup key
   // carries the task id, so cross-task re-sees are new items) and inflated its
   // AUTO-DECISION count; the ⚑ highlight told the person the wrong task

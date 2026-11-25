@@ -149,8 +149,9 @@ export type Opts = {
   // task skips the wrap-up session after its subtask/whole-task execution
   // completes (renderWrapup).
   wrapup?: boolean
-  // plan's sessions (injected by the loop when RunAllOpts.stopBefore ===
-  // "execute"): non-permission questions are the human's to decide — plan
+  // plan's attended-human mode (the push loop injected it at plan's
+  // stop-before-execute gate — that loop retired with plans/0317):
+  // non-permission questions are the human's to decide — plan
   // exists precisely for human review before execution, so the driver waits
   // for the human's answer with no timeout and never proxy-answers (no
   // AUTO-RESOLVE); it blocks only when the input channel is unreachable (stdin
@@ -184,16 +185,17 @@ export type Opts = {
   // floor: guidance rides width, a level alone changes no prompt).
   // Type-only import; opts stays a pure type module.
   parallel?: import("./intent/types").ParallelLevel
-  // The lane worker's scope (plans/0068 §6.3, RunAllOpts.lane re-stated for
-  // the task pipeline): present only inside a spawned lane worker. The
-  // pipeline reads it for the lead's split stop (S5) — never set by a
-  // person's CLI. Type-only import; opts stays a pure type module.
+  // The lane worker's scope (plans/0068 §6.3): present only inside a spawned
+  // lane worker, never set by a person's CLI. Its push-era readers — the
+  // task pipeline's lead-split stop (S5) — retired with plans/0317; unread
+  // residue, docketed. Type-only import; opts stays a pure type module.
   lane?: { unit: string; merge?: string }
   // The lane unit is one stream of a split (plans/0068 S5, `T-NNN.S<nn>`):
-  // the task pipeline runs exactly that checklist item — the single-subtask
-  // path with the cold-start delta (D19) — and, when the stream is the
-  // last, the wrap-up and close-out in the same lane. Set only by the lane
-  // entry from the unit id; never by a person's CLI.
+  // its push-era reader — the task pipeline, which ran the stream's
+  // checklist item (the single-subtask path with the cold-start delta,
+  // D19) and, on the last stream, the wrap-up and close-out in the same
+  // lane — retired with plans/0317. It was set only by the lane entry from
+  // the unit id; never by a person's CLI.
   stream?: number
   // This session runs as a doc lane (plans/0099 D11's render fact carried
   // onto the session options by plans/0126 D3): a documentation-scoped unit

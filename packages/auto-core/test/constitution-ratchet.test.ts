@@ -17,9 +17,8 @@
 // allowed where the probe says so). Paraphrase drift — same rule, different
 // words — is out of the ratchet's reach by design (plans/0072 §4): it is
 // caught by the audit cadence, which any edit to a carrier reruns. The
-// sanctioned keeps (the mapping's keep rows: the contract's AGENTS.md note,
-// the mid-conversation test re-anchors, fanout's stream-scoped sentences) are
-// pinned legal below, so a probe addition is checked against them too.
+// sanctioned keeps (the mapping's keep rows) are pinned legal below, so a
+// probe addition is checked against them too.
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
@@ -259,8 +258,6 @@ describe("constitution drift ratchet", () => {
       "agent/auto.md": "AGENTS.md carries the DRIVER's opencode-auto marker block (pointer/commit/summary/reference conventions,\nmerged into a single <!-- opencode-auto:start --> to <!-- opencode-auto:end --> block) and is not a place for notes:\nrecord anything worth keeping in docs/ documents instead.",
       // E2a's surviving instance: the contract's read-only/chmod sentence
       "agent/auto.md (chmod)": "For the duration of the session AGENTS.md and opencode.json are read-only — you must not edit them,\nand must not restore their write permission with chmod or the like.",
-      // E4 keep: fanout's stream-scoped record sentence
-      "prompts/fanout.md": "The DRIVER's commit is this stream's record: write no {{outputFile}} for code changes.",
       // E5/R12 keep: the dryrun highlights channel (K2 resolved on the dryrun side; the block is frozen)
       "prompts/dryrun.md": "your final message is this run's printed highlights — the DRIVER takes it as the report's key points (the run asks for that one line, so it is not the closing summary the AGENTS.md constitution bans).",
       // wrapup's status sentence (E4's flagged instance there was the state-rule include, not this lead)

@@ -410,10 +410,12 @@ premises stand (the surviving renderers keep the same shape).
   (the extractor's closure check: direct type targets 8 → 0, transitive 31
   → 0). The module count moved 134 → 95 exactly by the 39 deletions (D2's
   export drops shaved the lines, no further module died). Tests: 2,384 →
-  1,651 `test(` declarations across 137 → 103 files (34 suites deleted
-  whole — the 33 listed in D3 plus `chain-writes.test.ts`, its retirement
-  docketed by this ruling's premise guard — and 4 fixtures).
-- The diff: 176 files changed, 1,250 insertions, 32,838 deletions; no
+  1,626 `test(` declaration lines (line-hits of `^\s*test\(` over the
+  `test/` trees, one convention on both sides) across 137 → 103 files
+  (34 suites deleted whole — the 33 listed in D3 plus
+  `chain-writes.test.ts`, its retirement docketed by this ruling's
+  premise guard — and 4 fixtures).
+- The diff: 178 files changed, 1,800 insertions, 32,838 deletions; no
   surviving module gained content except tombstone rows, re-pointed
   imports, amended comments and the trims' re-based pins — the live path's
   behavior is untouched (P10), proven by the three packages' green suites
@@ -489,6 +491,22 @@ premises stand (the surviving renderers keep the same shape).
     rather than bypassed; every other table (CLASSIFIED, SUBDOMAIN,
     SUBDOMAIN_EDGES, SEAM_POLICY_REACH, FORBIDDEN, LEAVES, RANK) only
     shrank, and the FROZEN_IMPORTS precedent is the allowance's shape.
+- Audit amendments (the follow-up commit, titled "0317: audit
+  amendments"): a fresh-session audit found the demolition itself clean
+  but seven files' comments still naming retired machinery in present
+  tense, reworded to the provenance form 7a22c2403 established —
+  `prompt.ts`'s lane-table comment (the subtask/fanout arm),
+  `resolve.ts`/`resolve.test.ts` (the afterSession clause),
+  `opts.ts` (the loop/stopBefore/task-pipeline/S5 cross-references),
+  `regression.ts` (the `Strict:` clause), `resume.ts` (the baseline
+  writer clause), `import-direction.test.ts` (the SERVICE_ENTRIES
+  clause) — and the constitution ratchet dropping its deleted
+  `prompts/fanout.md` keep row with the header's stale keep mentions
+  (P5, a ratchet only shrinks: D3's "the fanout comment goes" true of
+  the tree from this commit). The two measured lines above were
+  corrected to the landed numbers in the same commit (the diff's
+  178 files / 1,800 insertions; the test pair restated same-method,
+  2,384 → 1,626 declaration lines).
 
 ## Residuals (docketed, not this change)
 
