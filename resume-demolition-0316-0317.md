@@ -37,11 +37,11 @@ Two waves, one category-complete commit each:
 - [x] 0316 audited by a fresh session — verdict: functionally clean; 5 doc-level findings fixed by 7a22c2403 (plan-doc Diff line, D3 enumeration, 5 live-module stale comments + structure.md engine heading, 2 shrunk ratchets). The stale present-tense comments in HANGING modules (agent-pool, capability, chain-transitions, interactive, select, routing, router, agent/types, engine/contract, git-ops, test/model-step.test.ts, test/format.test.ts, test/import-direction.test.ts:729) deliberately ride 0317 — fold their rewording into wave 2.
 - [x] Wave 2 census re-run (expected: 39 dead / 13,787 lines, all type-hanging — corrected, see Wave 1 result) — validated, see Wave 2 result
 - [x] `plans/0317-retire-type-hanging-dead-set.md` drafted (uncommitted)
-- [ ] 0317 executed and committed — SHA: ________
+- [x] 0317 executed and committed — SHA: 6f493ca23 (verified: `resume-demolition-0316-0317.md` not in the commit; working tree clean after it)
 - [ ] 0317 audited by a fresh session
 - [ ] This file deleted (final cleanup commit)
 
-Last wave commit: 21712c034 (0316: retire the no-edge dead set — 161 files, 498 insertions, 24,232 deletions; auto-core 2452 pass / 137 files, auto 139 pass / 2 skip, auto-server 120 pass; census after: 134 modules / 48,341 lines, dead 39 / 13,787 all type-hanging, noEdge 0) + 7a22c2403 (0316: audit amendments — 9 files, 38/37, all green).
+Last wave commit: 6f493ca23 (0317: retire the type-hanging dead set — 178 files, 1,800 insertions, 32,838 deletions; auto-core 1685 pass / 103 files, auto 135 pass / 1 skip, auto-server 116 pass; census after: 95 modules / 33,732 lines = the whole remaining src, dead 0, noEdge 0, hanging 0, live→dead edges 0). Plan doc `plans/0317-retire-type-hanging-dead-set.md` finalized with its Measured filled and an "Amendments at execution" list (the measured deviations: resolvesOf/recordResolves stay — driver-helper's live read; the route vocabulary's live words not tombstoned (P10); GitOps.afterSession retired; setSwitchModelRegistry → resetSwitches; TEST_HANDOVER_ADVISORY a sixth steer-family export; the built-in packs' self-check-subtask/stuck-reflection sections and the bundles' subtask asserts retired in pack lockstep; a conscious DOMAIN_TYPE_EXCEPTIONS table in import-direction for the relocation's two type-only crossings). Prior waves: 21712c034 + 7a22c2403 (0316).
 
 ### Wave 1 result (census + plan draft, measured at 69157b7c8)
 
