@@ -33,7 +33,7 @@ Two waves, one category-complete commit each:
 - [x] Wave 1 census re-run and validated (gate: 160 modules / 55,460 lines / 95 reachable / 65 dead (20,391) / 26 no-edge (6,604) / 39 hanging (13,787))
 - [x] Wave 1 final set fixed (cascades + seam severs enumerated) — result recorded below
 - [x] `plans/0316-retire-no-edge-dead-set.md` drafted (uncommitted; lands with the wave commit)
-- [ ] 0316 executed and committed — SHA: ________
+- [x] 0316 executed and committed — SHA: 21712c034
 - [ ] 0316 audited by a fresh session
 - [ ] Wave 2 census re-run (expected: 39 dead / 13,787 lines, all type-hanging — corrected, see Wave 1 result)
 - [ ] `plans/0317-*.md` drafted (uncommitted)
@@ -41,7 +41,7 @@ Two waves, one category-complete commit each:
 - [ ] 0317 audited by a fresh session
 - [ ] This file deleted (final cleanup commit)
 
-Last wave commit: none yet.
+Last wave commit: 21712c034 (0316: retire the no-edge dead set — 161 files, 498 insertions, 24,232 deletions; auto-core 2452 pass / 137 files, auto 138 pass / 2 skip, auto-server 120 pass; census after: 134 modules / 48,341 lines, dead 39 / 13,787 all type-hanging, noEdge 0).
 
 ### Wave 1 result (census + plan draft, measured at 69157b7c8)
 
