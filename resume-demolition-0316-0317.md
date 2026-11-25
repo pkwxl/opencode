@@ -33,15 +33,15 @@ Two waves, one category-complete commit each:
 - [x] Wave 1 census re-run and validated (gate: 160 modules / 55,460 lines / 95 reachable / 65 dead (20,391) / 26 no-edge (6,604) / 39 hanging (13,787))
 - [x] Wave 1 final set fixed (cascades + seam severs enumerated) — result recorded below
 - [x] `plans/0316-retire-no-edge-dead-set.md` drafted (uncommitted; lands with the wave commit)
-- [x] 0316 executed and committed — SHA: 21712c034
-- [ ] 0316 audited by a fresh session
+- [x] 0316 executed and committed — SHA: 21712c034 (amendments: 7a22c2403)
+- [x] 0316 audited by a fresh session — verdict: functionally clean; 5 doc-level findings fixed by 7a22c2403 (plan-doc Diff line, D3 enumeration, 5 live-module stale comments + structure.md engine heading, 2 shrunk ratchets). The stale present-tense comments in HANGING modules (agent-pool, capability, chain-transitions, interactive, select, routing, router, agent/types, engine/contract, git-ops, test/model-step.test.ts, test/format.test.ts, test/import-direction.test.ts:729) deliberately ride 0317 — fold their rewording into wave 2.
 - [ ] Wave 2 census re-run (expected: 39 dead / 13,787 lines, all type-hanging — corrected, see Wave 1 result)
 - [ ] `plans/0317-*.md` drafted (uncommitted)
 - [ ] 0317 executed and committed — SHA: ________
 - [ ] 0317 audited by a fresh session
 - [ ] This file deleted (final cleanup commit)
 
-Last wave commit: 21712c034 (0316: retire the no-edge dead set — 161 files, 498 insertions, 24,232 deletions; auto-core 2452 pass / 137 files, auto 138 pass / 2 skip, auto-server 120 pass; census after: 134 modules / 48,341 lines, dead 39 / 13,787 all type-hanging, noEdge 0).
+Last wave commit: 21712c034 (0316: retire the no-edge dead set — 161 files, 498 insertions, 24,232 deletions; auto-core 2452 pass / 137 files, auto 139 pass / 2 skip, auto-server 120 pass; census after: 134 modules / 48,341 lines, dead 39 / 13,787 all type-hanging, noEdge 0) + 7a22c2403 (0316: audit amendments — 9 files, 38/37, all green).
 
 ### Wave 1 result (census + plan draft, measured at 69157b7c8)
 
