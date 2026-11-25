@@ -10,7 +10,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { EOF_MARK } from "../src/doccheck"
 import { checkArtifactSpecs, declaredArtifacts, subtaskStateSpec } from "../src/document/spec"
-import type { ArtifactSpec } from "../src/document/types"
+import type { ArtifactSpec } from "../src/document/spec"
 
 describe("declaredArtifacts (the Artifacts: field parser, session-boundary-hardening §4.3 D4)", () => {
   test("no declaration / a purely natural-language declaration: no artifact list", () => {

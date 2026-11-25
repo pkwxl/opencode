@@ -19,10 +19,6 @@
    - No close-out item: the task's final verification (the full suite, the build, the acceptance checks of the task description) is not an
      item of its own — the last item runs it once, after its own work;
 
-### self-check-subtask
-
-check for yourself whether this subtask is genuinely complete
-
 ### self-check-whole
 
 once the whole task is complete, check for yourself whether it is genuinely complete
@@ -43,14 +39,6 @@ once the whole task is complete, check for yourself whether it is genuinely comp
    distilled artifact (see the list above, if given) gets a one-line reference instead of an excerpt — deduplicate across documents;
 3. Do not copy session dialogue, run logs or intermediate reasoning — keep only conclusions and anchors;
 4. Attach at least one verifiable anchor to every important piece of knowledge (file path/API/design document/commit/test/report).
-
-### stuck-reflection
-
-Write these three things out in your reply before acting:
-1. what exactly you are trying to achieve;
-2. which approaches you have already tried, and at which step each one failed (quote the real error, do not go by impression);
-3. which previously untried approach you will use next, and why.
-Do not issue the same call again before you have written these out.
 
 ## phase duties
 
@@ -197,10 +185,6 @@ do not omit any of it because a handover is due, since whatever is left undone h
 This is not a loophole for omitting work — what step 1 says to finish must still be finished;
 
 ## artifact spec
-
-### subtask-output
-
-Artifact placement convention: if this item produces document/analysis/design content, write it into {{outputFile}} (a standalone file, title on the first line, not merged into another document); code artifacts go directly into the source tree.
 
 ### context-digest
 

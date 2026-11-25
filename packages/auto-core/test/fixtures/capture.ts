@@ -23,7 +23,7 @@
 // drive the phase loop alone and never freeze the snapshot.
 
 import { spyOn } from "bun:test"
-import { autoSwitches, setSwitchModelRegistry } from "../../src/switches"
+import { autoSwitches, resetSwitches } from "../../src/switches"
 
 const OPENCODE_AUTO = /^OPENCODE_AUTO_/
 
@@ -48,7 +48,7 @@ export async function captureRun(run: () => Promise<number>, opts: CaptureOption
   for (const [key] of saved) delete process.env[key]
   const planted = Object.entries(opts.plant ?? {})
   for (const [key, value] of planted) process.env[key] = value
-  setSwitchModelRegistry(undefined)
+  resetSwitches()
   const lines: string[] = []
   const printed = spyOn(console, "log").mockImplementation((...args: unknown[]) => {
     lines.push(args.map((arg) => String(arg)).join(" "))
@@ -62,7 +62,7 @@ export async function captureRun(run: () => Promise<number>, opts: CaptureOption
     // A run through the fleet freezes the switch snapshot at its start (the
     // run's own invariant): re-parse the restored environment back to an
     // unfrozen snapshot, or every later clamp in this process throws.
-    setSwitchModelRegistry(undefined)
+    resetSwitches()
     autoSwitches()
   }
 }

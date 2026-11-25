@@ -10,7 +10,7 @@
 // |                                   | deny / block → --permission-prompts none     |
 // | question tool                     | AskUserQuestion disallowed (capability off)  |
 // | AGENTS.md                         | read natively (built-in AGENTS.md support)   |
-import type { PermissionPreset } from "../types"
+import type { PermissionPreset } from "../../shell"
 
 // The process arguments of a start. Pure derivation from the preset — the
 // target directory contributes nothing (a permission posture a project wants

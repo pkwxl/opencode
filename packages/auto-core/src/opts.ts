@@ -5,42 +5,8 @@
 // bottom of the dependency graph — any module can import it without pulling
 // in the session-driving graph.
 // Split out of src/runner.ts (plans/0024-module-split-plan.md S1, pure move).
-import type { Interactive } from "./interactive"
 import type { ModeSpec } from "./mode"
-import type { AgentClient } from "./agent/types"
 import type { PhaseKey } from "./phases/registry"
-
-// The run's agent hosts under one control (plans/0055 §8.1, src/agent-pool.ts):
-// the agent pool under a model registry (one host per agent profile, started
-// lazily) or a wrapper over the one started host without one. `agent` names
-// the agent profile a call applies to — the chain's agent; undefined = the
-// run's start profile (the single host without a registry). An AgentHost is
-// assignable to this minus client/contextLimits, so a caller-supplied host
-// (`managed`) is wrapped once where the run starts (singleHost in
-// src/agent-pool.ts).
-export type ServerControl = {
-  // The client of the profile's host; under a pool the host starts here on
-  // the profile's first selection, so a profile nobody selects never spawns.
-  client(agent?: string): Promise<AgentClient>
-  syncContext(agent?: string): Promise<void>
-  restart(reason: string, agent?: string): Promise<boolean>
-  // Key-ring rotation (§4.3): replaces the config content the next spawn
-  // uses. On the pool this reaches every started host (one ring state, one
-  // config content); restart then applies to the chain's host alone.
-  setConfig?(config: Readonly<Record<string, unknown>> | undefined): void
-  // The context windows of every model the started hosts know (contextLimits
-  // merged; a model on a host that has not started is absent — an unknown
-  // window never excludes a candidate, §6.2 rule 5).
-  contextLimits(): Promise<ReadonlyMap<string, number>>
-  close(): void
-}
-
-// What the session-driving entry points accept in place of an AgentClient:
-// one client (tests, the layer-less run's single agent) or the run's pool
-// control. Every driver call that takes a client resolves it from the chain's
-// agent (src/agent-pool.ts clientOf); a plain client is returned as is,
-// whatever the agent, so a single-client caller is untouched.
-export type ClientSource = AgentClient | ServerControl
 
 // Task outcomes. dirty (plans/0021-commit-boundary-design.md) = the dedicated
 // exit for a unit-start clean-gate failure: writes no runtime state, makes no
@@ -138,22 +104,6 @@ export type Opts = {
   // --permission's four levels: the handling policy for permission requests,
   // default ask-deny (see PermissionMode).
   permission?: PermissionMode
-  // --interactive bypass: attached as every session is created/reused, human
-  // input is injected into the session through it; the ask-* human wait is now
-  // also received through it (semantics unchanged).
-  interactive?: Interactive
-  // The run's agent hosts under one control (plans/0055 §8.1): the agent pool
-  // under a model registry — one host per agent profile, each started lazily
-  // on the profile's first selection — or a wrapper over the one started host
-  // without one. Every method takes the agent profile the call applies to
-  // (the chain's agent; undefined = the run's start profile / the single
-  // host), syncContext before a new session (opencode restarts its server
-  // when AGENTS.md changed), restart on a network-class session error before
-  // retry, setConfig (opencode) before a key-ring rotation restart re-spawns
-  // with the next key's config reference (§4.3; absent on hosts that spawn
-  // without driver-supplied config — the pool fans it out to every started
-  // host, whose spawn config is one global ring state).
-  server?: ServerControl
   // Watchdog of the driver-managed scripts: the sustained-no-output judgment
   // window (default 10 minutes) and the absolute duration cap (default unset;
   // config's idleTime / idleMax are set in minutes).
@@ -207,41 +157,15 @@ export type Opts = {
   // closed). The planning templates' question-rule branch follows the same
   // policy (the render facts' humanQuestions flag, src/prompt-facts.ts).
   humanQuestions?: boolean
-  // The run's registry routing facts (plans/0055 §6): the registry with the
-  // agent filter and the default agent, built once at run start and carried by
-  // every dispatch — always defined for a run (a layer-less run carries the
-  // implicit registry the env switches synthesize). undefined stays a legal
-  // value only for a bare literal that never knew routing (a test literal
-  // below the loop); the engine resolves such a literal onto the implicit
-  // registry at its boundary. Type-only import; opts stays a pure type
-  // module.
-  routing?: import("./routing").RoutingFacts
-  // The run's router service (the routing decision state: the failback
-  // holders, the down marks), carried beside `routing` for the readers below
-  // the services' entry modules — the strict-resume checks of the commit
-  // boundary and the failback boundary hooks of the task pipeline. The loop
-  // fills it from the installed services when it builds a session's options;
-  // undefined = a run object that never knew routing state (a minimal test
-  // literal), whose holders read as unset. Type-only import; opts stays a
-  // pure type module.
-  router?: import("./router").Router
-  // The run's control service (the /exit request and its sleepers), carried
-  // beside `router` for the readers below the services' entry modules — the
-  // subtask boundary's /exit checkpoint of the task pipeline. The loop fills
-  // it from the installed services when it builds a session's options;
-  // undefined = a run object that never knew the request (a minimal test
-  // literal), whose boundary skips the checkpoint. Type-only import; opts
-  // stays a pure type module.
-  control?: import("./exit").Control
   // The run's git service (the commit-side seam: the production delegation
   // over the free commit functions, or a test's no-commit double), carried
-  // beside `router` and `control` for the readers below the services' entry
-  // modules — the commit boundary's checks and the loop family's commit
-  // calls. The loop fills it from the installed services when it builds a
-  // session's options; undefined = a run object that never knew the seam
-  // (a minimal test literal), whose holderless fallback is the production
-  // instance — committing on, exactly what such a literal did before the
-  // seam. Type-only import; opts stays a pure type module.
+  // for the readers below the services' entry modules — the commit boundary's
+  // checks and the loop family's commit calls. The loop fills it from the
+  // installed services when it builds a session's options; undefined = a run
+  // object that never knew the seam (a minimal test literal), whose
+  // holderless fallback is the production instance — committing on, exactly
+  // what such a literal did before the seam. Type-only import; opts stays a
+  // pure type module.
   git?: import("./git").GitOps
   // false = the run's agents cannot fork a session (capability.ts
   // Degradation.leadSplit, fixed at run start over the whole fleet): auto's

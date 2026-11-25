@@ -1,14 +1,12 @@
 // The driver-status emitter's suite (P2b, plans/0067 and its review): the
 // seam itself (an unstarted emitter is a no-op; a started one brackets the
 // run and appends the journal — observed through the journal itself, the
-// daemon's own transport) and the SERVICE_ENTRIES length ratchet (the emitter
-// is the log.ts setter-injection family's shape, never a services member).
-// The question lifecycle's ordering rode the questions concern and retired
-// with the push concern set (plans/0316); the journal's end-to-end
-// acceptance — one whole run's typed events, no prose parsed — rode the push
-// loop's run and retired with it (plans/0314); no live path writes a run
-// bracket today (auto-server's observe routes still read the journal —
-// plans/0256's standing journals decision).
+// daemon's own transport). The question lifecycle's ordering rode the
+// questions concern and retired with the push concern set (plans/0316); the
+// journal's end-to-end acceptance — one whole run's typed events, no prose
+// parsed — rode the push loop's run and retired with it (plans/0314); no
+// live path writes a run bracket today (auto-server's observe routes still
+// read the journal — plans/0256's standing journals decision).
 import { describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { existsSync, readFileSync } from "node:fs"
@@ -16,7 +14,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { emitStatus, endRunStatus, RUN_STATUS_FILE, startRunStatus, stopRunStatus } from "../src/run-status"
 import { RUN_STATUS_EVENT_TYPES, type RunStatusEvent } from "../src/run-status-schema"
-import { SERVICE_ENTRIES } from "../src/services"
 
 // The journal's parsed lines (the observation channel — the same stream the
 // daemon's SSE tail reads; a line's 1-based position is its id).
@@ -136,12 +133,6 @@ describe("the emitter (start/bracket/journal)", () => {
     }
   })
 
-  test("SERVICE_ENTRIES did not grow (the emitter is the log.ts family, never a services member)", () => {
-    // The seed of the consolidation's services stage, still the list's
-    // ceiling: this unit adds a driver-wide seam WITHOUT joining the holder
-    // — setter injection like log.ts, so the allowlist may only shrink.
-    expect(SERVICE_ENTRIES.length).toBeLessThanOrEqual(7)
-  })
 })
 
 // —— the question lifecycle through the routing seam ——

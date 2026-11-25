@@ -51,7 +51,6 @@ import { ANALYSIS_DOC, roundBriefPath, roundDirName } from "./docpaths"
 import { awaitingFormulation } from "./formulate"
 import { constructPhaseFloor } from "./executor-steps"
 import { changedFiles, commitTree, repoRoots, statusEntriesRead, workdirEntry } from "./git"
-import type { RunAllOpts } from "./loop-preflight"
 import { log } from "./log"
 import { acquireRunLock, lockLines } from "./lock"
 import { loadIntents, planningInputScaffold } from "./intent/load"
@@ -100,6 +99,44 @@ import { autoSwitches } from "./switches"
 import { loadPlan, type Plan } from "./tasks"
 import { validHandover } from "./document/roles"
 import { wallBoundary, wallPrecheckFindings, type WallCtx } from "./wall"
+
+// The advance's input: the config-derived options the deterministic transfer
+// reads — relocated here from loop-preflight.ts and shrunk to exactly the
+// nine fields this module and its callees consume (plans/0317; the
+// push-era type's other 24 fields died with the module). Every field is
+// config-typed and primitive; the daemon's transfer operation builds the
+// literal from the project's config.
+export type RunAllOpts = {
+  // --phases (plans/0006, config): "m" (default) = the manual single phase
+  // R-01/P01-implement; any other value runs the phase loop.
+  phases?: string
+  // config.scanExempt (plans/0059 X2): the deliverable paths the P1 scan and
+  // the terminator scan skip (the round-close checks read it).
+  scanExempt?: string[]
+  // config.build: the target's build command for the round-close report at
+  // the complete route (plans/0049 G8).
+  build?: string
+  // --test-by-driver (config.testByDriver): the execution protocol for
+  // test/compile/build commands, passed to the analysis gate and the
+  // formulation scaffold.
+  testByDriver?: boolean
+  // config.acceptanceGate: phase types gated on a human's acceptance
+  // (plans/0049 G7).
+  acceptanceGate?: string[]
+  // The active intent pack's name (plans/0079 §2): config `intent`. Absent =
+  // the built-in default pack.
+  intent?: string
+  // config.isolate (plans/0074, U-L2): the nested repositories under branch
+  // isolation (the round establishment reads it).
+  isolate?: string[]
+  // auto numbering (config.autoNumber): task numbers never repeat among the
+  // target directory's task artifacts (src/numbering.ts, plans/0150).
+  autoNumber?: boolean
+  // Reconstruct a standing plan task's formulation todo bypassing the
+  // digest-keep, so the reconstruct lands the new todo for review — the
+  // daemon transfer request's one input (plans/0288).
+  resynthesize?: boolean
+}
 
 // Apply the person's boundary under the transfer lock. Session work is
 // performed through executor grants (plans/0282).

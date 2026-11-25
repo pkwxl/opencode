@@ -12,7 +12,7 @@
 // string, the SSE → AgentEvent mapping, and opencode's own error type names
 // for the classifier.
 import type { OpencodeClient } from "@opencode-ai/sdk/v2"
-import type { AgentCapabilities, AgentClient, AgentErrorPatterns, AgentEvent, AgentResult, AgentRetryPolicy, PromptInput } from "../types"
+import type { AgentCapabilities, AgentClient, AgentErrorPatterns, AgentEvent, AgentResult, AgentRetryPolicy, PromptInput } from "../../shell"
 import { mapEvent, mapMessage } from "./events"
 
 // opencode persists sessions, forks at a message anchor, accepts prompts into

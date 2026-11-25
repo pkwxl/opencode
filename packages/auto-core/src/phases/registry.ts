@@ -11,7 +11,7 @@
 // resolved entry, so nothing depends on a process-wide install step. The
 // runtime keys a phase by its qualified id (R-NN.P<nn>) and its type, never by
 // the preset letter, so a type may occur more than once in a round.
-import type { ArtifactSpec } from "../document/types"
+import type { ArtifactSpec } from "../document/spec"
 
 // The preset letters in canonical order. The order is semantic: a preset
 // string must be a subsequence of it (see expandPhases).

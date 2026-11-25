@@ -122,14 +122,15 @@ const switchSection = (() => {
 })()
 
 // The registry's own names: the parsed switches (everything SWITCH_ENV owns
-// except the two env-only non-switches) and the retired tombstones.
-const parsedSwitches = Object.values(SWITCH_ENV).filter((name) => name !== SWITCH_ENV.models && name !== SWITCH_ENV.server)
+// except the one env-only non-switch) and the retired tombstones.
+const parsedSwitches = Object.values(SWITCH_ENV).filter((name) => name !== SWITCH_ENV.server)
 const retiredSwitches = Object.keys(RETIRED_SWITCHES)
 
-// Names the section may state that the driver never parses: the two env-only
-// registrations and opencode's own two flags (the X1 scrub passes them
-// through; src/agent/env.ts's AGENT_FLAGS).
-const NON_DRIVER_NAMES = [SWITCH_ENV.models, SWITCH_ENV.server, "OPENCODE_AUTO_SHARE", "OPENCODE_AUTO_HEAP_SNAPSHOT"]
+// Names the section may state that the driver never parses: the env-only
+// registration and opencode's own two flags (the X1 scrub passes them
+// through; src/agent/env.ts's AGENT_FLAGS). (The registry's second env-only
+// name, OPENCODE_AUTO_MODELS, retired with the registry loader — plans/0317.)
+const NON_DRIVER_NAMES = [SWITCH_ENV.server, "OPENCODE_AUTO_SHARE", "OPENCODE_AUTO_HEAP_SNAPSHOT"]
 
 // The registry's defaults as one name→value map — formatSwitches renders
 // every parsed switch's default in `NAME=value` form over an empty
@@ -184,8 +185,8 @@ describe("the switch census (0229)", () => {
   })
 
   test("the registry and the census agree on the counts", () => {
-    expect(parsedSwitches.length).toBe(17)
-    expect(retiredSwitches.length).toBe(11)
+    expect(parsedSwitches.length).toBe(6)
+    expect(retiredSwitches.length).toBe(23)
   })
 })
 

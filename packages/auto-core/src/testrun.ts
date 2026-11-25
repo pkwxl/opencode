@@ -1,102 +1,24 @@
-// File operations for --test-by-driver test execution and --handover-test
-// handover documents: consuming the test request marker, script execution and
-// output archiving, the handover document's chain cleanup and restoration.
-// **This module depends on no session-driving code** (must not import
-// session / watch / exec-session / runner) — it is where the
-// plans/0024-module-split-plan.md §D.2 import cycle is dissolved:
-// watch → testrun one-way, while the handover timing state machine lives in
-// exec-session.
+// File operations for --test-by-driver test execution: consuming the test
+// request marker, script execution and output archiving, the test-handover
+// document chain's cleanup. The steer-construction family (Steer,
+// handoffSteer, fillUsageNote, steerWall) and the handover-document
+// restoration (restoreTestHandoffs) retired with the push session layer
+// (plans/0317); what remains serves the executor path's test channel
+// (work-order's adopt step) and close's chain cleanup.
+// **This module depends on no session-driving code** — the
+// plans/0024-module-split-plan.md §D.2 boundary this split dissolved stands.
 // Split out of src/runner.ts (plans/0024-module-split-plan.md S6, pure move).
 
 import { chmod, mkdir, readdir, realpath, rm } from "node:fs/promises"
 import { join, resolve, sep } from "node:path"
-import { archivedTestHandoff, handoffFile, latestHandoffSeq, taskDoc, taskDocPaths } from "./docpaths"
-import { deletedFiles, removeIfUntracked, restoreFile } from "./git"
-import { formatTokens, log } from "./log"
+import { archivedTestHandoff, latestHandoffSeq } from "./docpaths"
+import { removeIfUntracked } from "./git"
+import { log } from "./log"
 import type { Opts } from "./opts"
 import { codeWork } from "./phases/registry"
 import type { Task } from "./tasks"
-import { renderHandoffSteer, renderUsageNoteInfo, renderUsageNoteWinddown, type TestRunInfo } from "./prompt"
-import { promptFacts } from "./prompt-facts"
+import type { TestRunInfo } from "./prompt"
 import { runScript, scriptTmpDir } from "./script"
-
-// Ondemand context management (OPENCODE_AUTO_STEER, plans/0056): the driver
-// watches a running session's context usage, steers milestone usage notices
-// into it (the `notes` bands, fractions of the effective wall), and the session
-// itself decides when to hand over at a natural boundary; the hard-wall steer
-// (`text`, fired at the wall) is the last resort. The wall itself is
-// steerWall(limit, window), computed at the watch measurement point where the
-// window is known — `limit` stays the raw 2×cap budget, and the post-session
-// check (usage.ts sessionHandoverDue) takes the larger of it and the wall the
-// session was last measured against.
-export type Steer = {
-  limit: number
-  text: string
-  // Milestone notices, ascending by `at` (a fraction of the effective wall):
-  // crossed once, steered once. The text carries literal {{used}}/{{pct}}/
-  // {{wall}} slots filled at send time (fillUsageNote).
-  notes: { at: number; text: string }[]
-}
-
-// Handover steer construction (every whole-task session since plans/0130 D1
-// — the mode that once gated it, ondemand, merged into off — auto's lead and
-// the streams of its split since plans/0059 D5, the fix rounds since
-// plans/0130 D2; exported as a pure function
-// for unit tests): not constructed while the experiment switch
-// OPENCODE_AUTO_STEER is off (on = autoSwitches().steer) — no usage notices,
-// no hard-wall hint, and the post-session handover check is disabled with it.
-// A subtask names its per-stream document docs/T-NNN/S<nn>/handoff.md
-// (plans/0068 S5: side-by-side stream lanes hand over through one document
-// each); without one the steer names the task-level file.
-export function handoffSteer(on: boolean, cap: number, task: Task, subtask?: number): Steer | undefined {
-  return on
-    ? {
-        limit: cap * 2,
-        // The steer texts and usage notes render no intent sections and no
-        // question rule, so their facts carry the built-in pack (the render
-        // exit takes facts uniformly; the values never reach these bytes).
-        text: renderHandoffSteer(promptFacts(), { ...taskDocPaths(task.id), handoff: handoffFile(task, subtask) }),
-        notes: [
-          { at: 0.5, text: renderUsageNoteInfo(promptFacts(), { ...taskDocPaths(task.id), handoff: handoffFile(task, subtask) }) },
-          { at: 0.85, text: renderUsageNoteWinddown(promptFacts(), { ...taskDocPaths(task.id), handoff: handoffFile(task, subtask) }) },
-        ],
-      }
-    : undefined
-}
-
-// Fill a usage note's figure slots at send time (the figures do not exist at
-// render time): tokens formatted like the watch log lines, pct rounded. The
-// remaining figure (plans/0130 D4) floors at zero — a jump past the wall
-// names an empty headroom, never a negative one.
-export function fillUsageNote(text: string, used: number, wall: number): string {
-  return text
-    .replaceAll("{{used}}", formatTokens(used))
-    .replaceAll("{{pct}}", String(Math.round((used / wall) * 100)))
-    .replaceAll("{{wall}}", formatTokens(wall))
-    .replaceAll("{{remaining}}", formatTokens(Math.max(0, wall - used)))
-}
-
-// The effective wall (plans/0056, raised on large windows by plans/0059 D6):
-// min(max(2×cap, window/4), 80% of the window) when the model's context window
-// is known, the 2×cap budget otherwise.
-// - The 80% ceiling: a hard-wall hint at the budget would leave no room to
-//   write the handover document on a narrow-window model.
-// - The window/4 floor: on a large window a wall at the budget forces the
-//   handover right after the session has paid for its understanding, the
-//   worst boundary, where everything it read is lost. Handing over from a
-//   quarter of a 1M window pays after a few turns; below it, carrying on in
-//   the same session is cheaper.
-// At the default 64k cap the floor changes nothing up to a 512k window
-// (128k → 102k, 200k → 128k, 512k → 128k); a 1M window rises from 128k to 250k.
-export function steerWall(limit: number, windowTokens: number | undefined): number {
-  if (windowTokens === undefined) return limit
-  return Math.min(Math.max(limit, Math.floor(windowTokens / 4)), Math.floor(windowTokens * 0.8))
-}
-
-// The two handover predicates — the post-session check (was handoverDue) and
-// the test-handover check at the test request (was testHandoverDue) — moved to
-// src/usage.ts in MA.3 (plans/0039) as sessionHandoverDue / testHandoverDue:
-// they read the usage figure, and the usage tier decides them (plans/0038).
 
 // --test-by-driver's test execution protocol state (shared by watch and
 // runExecSession, persistent across sessions and runs): tmp is the driver
@@ -163,32 +85,6 @@ export type TestRun = {
   // finish. Cleared after use (runExecSession resets it after every
   // runSession return).
   resumeWrapup?: boolean
-}
-
-// When test handovers exceed this count in a row, the continuation prompt
-// carries an assessment of "are we stuck in an unsolvable problem" (mark the
-// leftover with AUTO-FIXME and continue); no hard cap, no blocking.
-export const TEST_HANDOVER_ADVISORY = 10
-
-// Field restoration of handover documents (F3): brings back handover
-// documents that are tracked by a commit yet deleted in the worktree. A
-// previous run's stale cleanup deletes the whole in-flight document chain,
-// even though it is already posted in the freeze/close-out commits — the
-// deletion itself is a dirty area, blocking the next execution unit's clean
-// gate on the spot. git is the restoration authority: the dirty area
-// disappears with it, and the recovery state machine gets back the files its
-// decisions need.
-// Omitting task restores every task's handover documents (used at run start:
-// which task will run is not known at that moment, and before a run starts
-// there is no legitimate explanation whatsoever for a deleted, already-posted
-// handover document).
-export async function restoreTestHandoffs(dir: string, task?: Task): Promise<void> {
-  const deleted = await deletedFiles(dir, "docs")
-  for (const rel of deleted) {
-    if (!/testhandoff(-\d+)?\.md$/.test(rel)) continue
-    if (task && !rel.includes(task.id)) continue
-    if (await restoreFile(dir, rel)) log(`↻ handover document ${rel} was previously cleaned up; restored from the commit`)
-  }
 }
 
 // Remove a handover document and all its archived copies: the handover chain

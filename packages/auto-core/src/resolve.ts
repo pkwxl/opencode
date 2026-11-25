@@ -40,7 +40,6 @@
 // one driver per directory).
 import { mkdir, realpath, rename } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
-import { taskDoc } from "./docpaths"
 import { addedLines, type AddedLines } from "./git"
 
 // ===== schema (v:1, compact JSON on disk; plans/0020-auto-resolve-design.md §F) =====
@@ -60,9 +59,9 @@ export type ResolveItem = {
   file?: string // agent source: the marker's `path:line`
   malformed?: boolean // agent source: the marker lacks the arrow / the reason segment
   matched?: boolean // driver source: a paired agent marker was found
-  clamped?: boolean // agent source: already clamped by the charter check (0082 D12)
+  clamped?: boolean // agent source: clamped by the charter check (0082 D12; the clamp ledger retired with plans/0317 — legacy entries read back inert)
   clamp?: string // the clamp's default (the reading that carries under the charter), a wide grant turned into an OPEN question's option
-  checked?: boolean // agent source: the charter check has run (0082 D12) — later scans do not re-run it
+  checked?: boolean // agent source: the charter check ran (0082 D12) — legacy entries read back inert
 }
 
 // decisions: per-task AUTO-DECISION counts (no per-line detail persisted —
@@ -106,8 +105,6 @@ const MAX_HIGHLIGHT = 8
 // The truncation length for one entry's question text in messages (a
 // driver-source question may be multi-line long text, compacted to one
 // line then truncated).
-const MAX_TEXT = 80
-
 const FILE = join(".auto", "resolves.json")
 
 // AUTO-DECISION: the now injection follows stats.ts's module-level
@@ -183,20 +180,19 @@ function placeholder(text: string): boolean {
 
 // Equal after normalization, or either a substring of the other, counts as
 // the same question. Hoisted here from runner.ts (the consolidation
-// precedent: log.ts's formatter consolidation): it serves both the
-// runner's repeated-question check and the ledger's dedup and
-// driver↔agent pairing.
-export function sameIssue(a: string, b: string): boolean {
+// precedent: log.ts's formatter consolidation): it serves the ledger's
+// dedup and driver↔agent pairing (the export dropped with the push
+// callers, plans/0317; the pairing rule keeps the function private).
+function sameIssue(a: string, b: string): boolean {
   const x = normalize(a)
   const y = normalize(b)
   return x === y || x.includes(y) || y.includes(x)
 }
 
 // The one normalization home (whitespace removed, lowercased) — the pairing
-// rule's own transform, exported since plans/0198 D2 for the charter clamp's
-// exact-equality test (a write locator must prove equality, never substring
-// likeness — sameIssue stays the pairing rule, this its arithmetic).
-export function normalize(text: string): string {
+// rule's own transform (the export dropped with the charter clamp's
+// exact-equality test, plans/0317).
+function normalize(text: string): string {
   return text.replace(/\s+/g, "").toLowerCase()
 }
 
@@ -354,15 +350,6 @@ export async function recordDecisions(dir: string | undefined, task: string, cou
   })
 }
 
-// Reads back one task's accumulated AUTO-DECISION count (the highlight
-// block's last-line fold). Missing/corrupt reads as 0.
-export async function decisionsOf(dir: string | undefined, task: string): Promise<number> {
-  if (!dir || !task) return 0
-  await writing.get(dir)?.catch(() => {})
-  const doc = await readDoc(dir)
-  return doc.decisions?.[task] ?? 0
-}
-
 // ===== the session-close scan (H4) =====
 
 // Scans the **added lines** of this session's workspace changes and
@@ -495,96 +482,4 @@ export async function resolvesOf(
   return doc.items.filter((item) =>
     scope === "task" ? item.task === want : scope === "phase" ? item.phase === want : String(item.round) === want,
   )
-}
-
-// ===== the charter clamp (0082 §10 D12's ledger side) =====
-
-// Agent-source entries not yet clamped (carrying the marker's file): the
-// clamp check's input. Driver-source and fileless entries do not take
-// part — the clamp rewrites the marker line itself, and only agent-source
-// marker lines exist on disk.
-export async function pendingClampItems(dir: string | undefined): Promise<ResolveItem[]> {
-  if (!dir) return []
-  await writing.get(dir)?.catch(() => {})
-  const doc = await readDoc(dir)
-  return doc.items.filter((item) => item.source === "agent" && item.file !== undefined && !item.checked)
-}
-
-// Books a clamp result: the same-key entry is completed in place with
-// clamped/clamp (the same in-place update the driver entry's matched
-// uses); no same-key entry (the ledger was cleared) is skipped — the
-// clamp's persistent trail is first the rewritten marker line itself, the
-// ledger only the driver's highlight and dedup basis.
-export async function recordClamp(dir: string | undefined, item: ResolveItem, clamp?: string): Promise<void> {
-  if (!dir) return
-  await update(dir, (doc) => {
-    const existing = doc.items.find((entry) => key(entry) === key(item))
-    if (!existing) return
-    existing.checked = true
-    if (clamp) {
-      existing.clamped = true
-      existing.clamp = clamp
-    }
-  })
-}
-
-// ===== the highlight message (§H) =====
-
-type HighlightOpts = {
-  scope?: ResolveScope // default task
-  id?: string | number // phase label P<nn>-<type> / round number (wording when scope !== "task")
-  decisions?: number // this task's AUTO-DECISION count (folded into the last line when present)
-}
-
-// Builds the highlight block (a pure function). Empty items return an
-// empty array — no proxy answers, no space taken. The driver↔agent merge
-// happens before display: paired driver entries are dropped (the agent
-// entry is better-informed, carrying the chosen option/reason/marker
-// location), unpaired driver entries stay and are named "the session did
-// not mark as required".
-export function resolveHighlight(items: ResolveItem[], opts?: HighlightOpts): string[] {
-  const shown = items.filter((item) => !(item.source === "driver" && item.matched))
-  if (!shown.length) return []
-  const scope = opts?.scope ?? "task"
-  const unmarked = shown.filter((item) => item.source === "driver").length
-  if (scope !== "task") {
-    const subject = scope === "phase" ? `phase ${opts?.id ?? ""}` : `round ${opts?.id ?? ""}`
-    const note = unmarked ? ` (${unmarked} not marked as required)` : ""
-    return [`⚑ ${subject}: ${shown.length} questions awaiting confirmation were auto-answered${note}; see task reports for details`]
-  }
-  const report = taskDoc(shown[0]!.task || "T-NNN", "report")
-  const lines = [`⚑ this task auto-answered ${shown.length} questions that should have been confirmed by you; please review:`]
-  for (const [i, item] of shown.slice(0, MAX_HIGHLIGHT).entries()) {
-    lines.push(`  ${i + 1}. ${entryText(item)}`)
-    if (item.file) lines.push(`     ${item.file}`)
-  }
-  if (shown.length > MAX_HIGHLIGHT) {
-    lines.push(`  …and ${shown.length - MAX_HIGHLIGHT} more, all in ${report}`)
-  } else {
-    lines.push(`  full record in the "Proxy-answered questions" section of ${report}`)
-  }
-  if (opts?.decisions) lines.push(`  plus ${opts.decisions} AUTO-DECISION entries (folded, see task report)`)
-  return lines
-}
-
-// One entry's text: `<question> → <chosen option> (<reason>)`, shrinking to
-// the parts that exist; an unpaired driver source and a malformed agent
-// source each carry their own ⚠ (two different failures: the former never
-// marked at all, the latter marked but not in the format).
-function entryText(item: ResolveItem): string {
-  const question = compactText(item.question)
-  if (item.source === "driver") return `${question}  ⚠ session did not write the AUTO-RESOLVE marker as required`
-  const option = item.option ? ` → ${compactText(item.option)}` : ""
-  const reason = item.reason ? `(${compactText(item.reason)})` : ""
-  const warn = item.malformed ? "  ⚠ malformed marker" : ""
-  return `${question}${option}${reason}${warn}`
-}
-
-// Compacts to one line and truncates: a driver source's question verbatim
-// may be multi-line long text, and pasting the whole of it into the
-// conclusion line would drown the highlight block; the full text lives in
-// the ledger and the task report.
-function compactText(text: string): string {
-  const line = text.replace(/\s+/g, " ").trim()
-  return line.length > MAX_TEXT ? `${line.slice(0, MAX_TEXT)}…` : line
 }

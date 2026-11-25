@@ -57,7 +57,7 @@
 // cost is not billed rather than billing the whole history).
 // Context: input + cache reads + cache writes of the latest API message — the
 // whole prompt the model saw — measured in-turn, hence usage tier `events`.
-import type { AgentError, AgentEvent, AgentMessage, AgentPart, AgentTokens, LimitScope, LimitWindow } from "../types"
+import type { AgentError, AgentEvent, AgentMessage, AgentPart, AgentTokens, LimitScope, LimitWindow } from "../../shell"
 
 // The adapter's model-string form: "claude/<model id>". The driver's model
 // strings carry a provider prefix (switches.ts requires "prov/model"); the

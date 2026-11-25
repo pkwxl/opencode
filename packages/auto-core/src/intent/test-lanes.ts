@@ -38,13 +38,6 @@ export type TestLane = {
   cost: "cheap" | "anchor" | "regression"
   surfaces: string[]
   exclusive: boolean
-  // The per-edge strict form (plans/0098 D7, `Strict: yes` on a regression
-  // row only): the strict wait's consumer — the wrap-up's lane gate — left
-  // with the push pipeline (0315); the field parses with no reader (a P13
-  // vocabulary, retiring with the session layer). Absent = the
-  // wave/phase-scoped standard (the background invariant + the phase-close
-  // hold).
-  strict?: true
   // The lane's source-safe evidence channel (plans/0177 D2, 0165-052): the
   // repository-relative file the command writes beside its raw log — the
   // red receipt's evidence quotes this file alone and never the raw log,
@@ -55,11 +48,13 @@ export type TestLane = {
 }
 
 // The suite-header line (`lint:`); a field line (`Command: …`). A header with
-// content after the colon matches neither and is malformed. Strict and
-// Evidence are the optional fields; Strict only on a regression row.
+// content after the colon matches neither and is malformed. Evidence is
+// the optional field. (The per-edge `Strict:` option retired with the
+// push session layer — plans/0317 amending plans/0098 D7; a declared
+// Strict line is now an unknown field and errors as such.)
 const SUITE_HEAD = /^([a-z][a-z0-9-]*):\s*$/
-const FIELD_LINE = /^(Command|Cost|Surfaces|Exclusive|Strict|Evidence):[ \t]*(.*)$/
-const GRAMMAR = "grammar: <suite>: then Command:, Cost: cheap|anchor|regression, Surfaces: <comma-separated repository-relative paths>, Exclusive: yes|no, [regression rows only] Strict: yes|no, [optional] Evidence: <repository-relative path> — one block per suite"
+const FIELD_LINE = /^(Command|Cost|Surfaces|Exclusive|Evidence):[ \t]*(.*)$/
+const GRAMMAR = "grammar: <suite>: then Command:, Cost: cheap|anchor|regression, Surfaces: <comma-separated repository-relative paths>, Exclusive: yes|no, [optional] Evidence: <repository-relative path> — one block per suite"
 
 // Parse the active pack's lane table; undefined when the pack declares none
 // (or the section holds comments only — the zero-intent floor). Throws
@@ -81,15 +76,6 @@ export function parseTestLanes(pack: IntentPack): TestLane[] | undefined {
     if (cost !== "cheap" && cost !== "anchor" && cost !== "regression") throw new Error(`intent pack "${pack.name}" test-lanes suite "${block.name}" Cost must be cheap, anchor or regression, got: ${cost || "(empty)"}`)
     const exclusive = block.fields.get("Exclusive")!
     if (exclusive !== "yes" && exclusive !== "no") throw new Error(`intent pack "${pack.name}" test-lanes suite "${block.name}" Exclusive must be yes or no, got: ${exclusive || "(empty)"}`)
-    // The strict option (plans/0098 D7): regression rows only; the strict
-    // wait it drove left with the push pipeline (0315) and the field parses
-    // with no reader — anything else is a grammar error, kept tight so the
-    // declared vocabulary stays reviewable at preflight.
-    const strict = block.fields.get("Strict")
-    if (strict !== undefined) {
-      if (cost !== "regression") throw new Error(`intent pack "${pack.name}" test-lanes suite "${block.name}" Strict is a regression-row option (plans/0098 D7), but this row's Cost is ${cost}`)
-      if (strict !== "yes" && strict !== "no") throw new Error(`intent pack "${pack.name}" test-lanes suite "${block.name}" Strict must be yes or no, got: ${strict || "(empty)"}`)
-    }
     // The source-safe evidence channel (plans/0177 D2): the Surfaces path
     // discipline — repository-relative, never absolute, never `..`.
     const evidence = block.fields.get("Evidence")
@@ -99,7 +85,7 @@ export function parseTestLanes(pack: IntentPack): TestLane[] | undefined {
         throw new Error(`intent pack "${pack.name}" test-lanes suite "${block.name}" Evidence must be a repository-relative path (no absolute paths, no ..), got: ${evidence}`)
       }
     }
-    lanes.push({ name: block.name, command, cost, surfaces: parseSurfaces(pack.name, block.name, block.fields.get("Surfaces")!), exclusive: exclusive === "yes", ...(strict === "yes" ? { strict: true } : {}), ...(evidence !== undefined ? { evidence } : {}) })
+    lanes.push({ name: block.name, command, cost, surfaces: parseSurfaces(pack.name, block.name, block.fields.get("Surfaces")!), exclusive: exclusive === "yes", ...(evidence !== undefined ? { evidence } : {}) })
     block = undefined
   }
   for (const raw of text.split("\n")) {

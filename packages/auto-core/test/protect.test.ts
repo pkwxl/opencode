@@ -4,7 +4,6 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { AGENTS_BLOCK_START, ensurePointer, removePointer } from "../src/agents-block"
 import { ANALYSIS_DOC } from "../src/docpaths"
-import { MODELS_FILE } from "../src/models"
 import { protect, protectAdditional, unprotect } from "../src/protect"
 
 const writable = async (path: string) => ((await stat(path)).mode & 0o222) !== 0
@@ -38,9 +37,9 @@ describe("protect", () => {
   })
 
   // plans/0055 §4.1: the model registry's project layer is read-only during
-  // run as opencode.json is (the path is the registry's own MODELS_FILE).
+  // run as opencode.json is (the path was the registry's own .opencode/auto/models.json).
   test("the model registry's project layer goes read-only during protection and writable after", async () => {
-    const registry = join(dir, MODELS_FILE)
+    const registry = join(dir, join(".opencode", "auto", "models.json"))
     await Bun.write(registry, "{}\n")
     expect(await writable(registry)).toBe(true)
     await protect(dir)
@@ -52,7 +51,7 @@ describe("protect", () => {
 
   test("no project layer: protection skips it without creating it", async () => {
     await protect(dir)
-    expect(await Bun.file(join(dir, MODELS_FILE)).exists()).toBe(false)
+    expect(await Bun.file(join(dir, join(".opencode", "auto", "models.json"))).exists()).toBe(false)
   })
 
   // plans/0100 D1: the bundle provenance sidecar is committed driver-written

@@ -11,7 +11,7 @@ import { join } from "node:path"
 import { completePhase, currentRound, establishRound, phaseLabel, phaseTailDrift, readPhases, type PhaseUnit } from "../src/phases"
 import { planPrelude } from "../src/plan"
 import { saveProgress } from "../src/resume"
-import { setSwitchModelRegistry, SWITCH_ENV } from "../src/switches"
+import { resetSwitches, SWITCH_ENV } from "../src/switches"
 import { qualifiedPhase, renderTaskIndex } from "../src/tasks"
 import { git } from "./fixtures/runner"
 import { withDirFactory } from "./fixtures/dir"
@@ -22,14 +22,14 @@ const INPUT = { text: "Port the retry policy." }
 // with it off — their fresh dirs would otherwise route into the analysis
 // flow — and the analysis describe flips it back on per test. autoSwitches
 // parses once per process, so every flip resets the memo through the
-// exported reset (setSwitchModelRegistry clears it).
+// exported reset (resetSwitches clears it).
 function analysisOff() {
   process.env[SWITCH_ENV.analysis] = "off"
-  setSwitchModelRegistry(undefined)
+  resetSwitches()
 }
 function analysisOn() {
   delete process.env[SWITCH_ENV.analysis]
-  setSwitchModelRegistry(undefined)
+  resetSwitches()
 }
 beforeAll(analysisOff)
 // The whole suite shares one process: the last describe's afterEach may leave

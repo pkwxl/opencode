@@ -123,17 +123,6 @@ type ResolveEntry = {
   malformed?: boolean
 }
 
-// The stuck detector's hit as the render layer sees it (src/stuck.ts's
-// StuckHit satisfies it structurally).
-type StuckHitView = {
-  kind: "error" | "repeat"
-  tool: string
-  count: number
-  level: number
-  input: string
-  detail: string
-}
-
 // Pack-section injection helper: address a `### <key>` subsection of the
 // facts' intent pack and pre-render it with the session context (pack text
 // may use the template syntax, same license as mode files); absent
@@ -221,7 +210,7 @@ export function promptCtx(facts: PromptFacts, ctx: Ctx): Ctx {
 // wrap-up gates its receipts clause on the same value.
 function laneTableText(facts: PromptFacts): string | undefined {
   const lanes = parseTestLanes(facts.pack)
-  return lanes?.map((lane) => `- ${lane.name} (${lane.cost}${lane.strict ? ", strict" : ""}${lane.exclusive ? ", exclusive" : ""}): \`${lane.command}\` — surfaces: ${lane.surfaces.join(", ")}`).join("\n")
+  return lanes?.map((lane) => `- ${lane.name} (${lane.cost}${lane.exclusive ? ", exclusive" : ""}): \`${lane.command}\` — surfaces: ${lane.surfaces.join(", ")}`).join("\n")
 }
 
 // Parallelism guidance (MP.1, plans/0046 D10/D11; the decompose side since
@@ -378,156 +367,6 @@ function doneIds(plan: PlanView): string | undefined {
   return ids.length ? ids.join(", ") : undefined
 }
 
-// Subtask session: exactly one checklist item. The session implements it and
-// self-checks; ticking the checkbox is the driver's job when the session ends
-// (the unified commit after the session is likewise executed by the driver,
-// see src/git.ts).
-// handoff-steer also applies to subtask sessions: when the context reaches
-// 2x contextLimit the driver inserts the handover steer; the session writes
-// its progress into docs/<id>/handoff.md and a new session continues;
-// continuation means the previous session was interrupted by the context
-// limit and must read the handover document before continuing.
-// index/subtaskList/outputFile/warm (the fork three-stage pipeline,
-// fork-decompose design §8): inject the checklist list plus "you are
-// responsible for only item N of it this run", the standalone write-out
-// file for document-type outputs (mechanically named by the driver), and
-// warm = the session inherited the task background context from the fork
-// base (a cold start instead prompts reading the context.md digest first).
-// The list names every item by title (the view items' display titles) and
-// the session's own item follows in full (plans/0059 T1: the other items'
-// full text was half of every subtask prompt, repeated in each). digest = the base
-// is the digest base, which holds the context.md digest but none of the files
-// the decompose session read, so the warm sentence must not claim them (T2).
-// last = every other item is done: the item runs the task's full acceptance
-// verification once, after its own targeted checks (T5/T6 — no close-out
-// item re-runs it); derived from the checklist when absent.
-// When absent, index/list/output file are derived from the task checklist
-// (subtasks.md) (same convention as the runner's subtask loop); old
-// callers passing no params still render the full prompt.
-// budget: the session runs under the context-budget protocol (usage notices
-// and a self-directed handover, plans/0056) — a stream of auto's split that
-// starts without a fork of the lead, or continues from a handover (plans/0059
-// D5); the planned pipeline's subtasks never pass it (0056 D1).
-// AUTO-DECISION: the protocol is a conditional block of subtask.md rather than a separate template (the stream without a fork needs the whole subtask prompt anyway, and without the flag the prompt stays byte-identical)
-export function renderSubtask(
-  facts: PromptFacts,
-  plan: PlanView,
-  task: TaskView,
-  docs: TaskDocs,
-  subtask: string,
-  opts: Opts & { continuation?: boolean; index?: number; subtaskList?: string; outputFile?: string; warm?: boolean; digest?: boolean; last?: boolean; budget?: boolean; handoff?: string; chainAdvisory?: number; chainBound?: number } = {},
-): string {
-  const items = task.checklist ?? []
-  const at = opts.index !== undefined ? opts.index - 1 : items.findIndex((item) => !item.done && item.text === subtask)
-  const index = at >= 0 ? String(at + 1) : undefined
-  const last = opts.last ?? (at >= 0 && at < items.length && items.every((item, i) => item.done || i === at))
-  const ctx = baseCtx(facts, plan, task, docs, { ...opts, index: index !== undefined ? Number(index) : undefined })
-  const outputFile = opts.outputFile ?? (index !== undefined ? docs.subtask(at + 1).output : undefined)
-  return renderPrompt(facts, "subtask", {
-    // The derived index value is fed back into baseCtx: the test handover
-    // document naming (the test protocol section) and the "item N" injected
-    // here share one source, so under default derivation (old callers not
-    // passing index) the naming likewise lands in the subtask-level
-    // directory.
-    ...ctx,
-    subtask,
-    continuation: Boolean(opts.continuation),
-    handoffFile: opts.handoff ?? docs.handoff,
-    ...(opts.chainAdvisory !== undefined ? { chainAdvisory: String(opts.chainAdvisory), chainBound: String(opts.chainBound) } : {}),
-    // Closing self-check sentence (M1.3): (b)-class quality intent from the
-    // active pack's `## quality` / `### self-check-subtask`; the guard drops
-    // the wrap-up item cleanly when the pack omits it (zero-intent baseline).
-    selfCheck: intentText(facts, "quality", "self-check-subtask", ctx),
-    // Output-placement convention (M1.4, plans/0034 D7/D8): (b)-class artifact
-    // convention from the active pack's `## artifact spec` / `### subtask-output`,
-    // pre-rendered with the output-file slot (the convention text references
-    // {{outputFile}}). Injected only when the slot exists (index given or
-    // derived); a pack omitting the subsection drops the block cleanly.
-    artifactConvention: outputFile ? intentText(facts, "artifactSpec", "subtask-output", { ...ctx, outputFile }) : undefined,
-    // P1 discipline (M2.3, plans/0045): the deliverable must not reference
-    // process documents — `## governance` / `### process-references`; the
-    // DRIVER's prohibition scan at close-out is the mechanical side.
-    processRefs: intentText(facts, "governance", "process-references", ctx),
-    // L1 ground-state block vars (the ground-state partial): the ledger's
-    // authoritative state is injected with every subtask session;
-    // qualifiedId is given only when the number is known (old-shape tasks
-    // without a checklist have no S number).
-    taskTitle: task.title,
-    taskStatusText: STATUS_TEXT[task.status],
-    qualifiedId: index !== undefined ? `${task.id}.S${index.padStart(2, "0")}` : undefined,
-    subtaskSnapshot: subtaskSnapshot(items),
-    doneIds: doneIds(plan),
-    index,
-    subtaskList: opts.subtaskList ?? (items.length ? items.map((item, i) => `${i + 1}. ${item.title}`).join("\n") : undefined),
-    outputFile,
-    // Subtask-directory state protocol (M1.0): the scope declaration file
-    // fixed at decompose time; old-shape tasks lack the file, and the
-    // template conditions on it with "if it exists" wording.
-    todoFile: index !== undefined ? docs.subtask(Number(index)).todo : undefined,
-    warm: Boolean(opts.warm),
-    digest: Boolean(opts.digest),
-    last,
-    budget: Boolean(opts.budget),
-    // The project's test-lane table (plans/0096 D4), the subtask one: the
-    // `test-lanes` protocol block beside the Verification paragraph.
-    laneTable: laneTableText(facts),
-  })
-}
-
-// One stream of auto's taken split, sent alone into a fork of the lead
-// (plans/0059 D5): the fork already holds the task, its rules and everything
-// the lead read, so the prompt is only the delta —
-//   - the item line in full, the other streams by title (siblings, one
-//     pre-rendered line each);
-//   - changed: the files changed since the split, given to a stream whose
-//     prerequisites ran (the fork holds them as they were at the split);
-//     without it the stream is told not to re-read;
-//   - targeted verification, with the task's full acceptance verification
-//     run once by the last stream (last);
-//   - no per-item record for code changes (the commit is the record), a
-//     document output into the item's output file;
-//   - the document terminator discipline, which the lead's prompt never
-//     carried and the stream's close-out checks;
-//   - budget: the context-budget protocol, scoped to the stream.
-// cold (plans/0068 S5/D19): the stream is a lane unit that starts fresh — no
-// fork holds the task — so the delta is the whole prompt: it opens with the
-// task block, the stream's own scope file in full (scope) and the per-stream
-// handoff document (handoff, docs/T-NNN/S<nn>/handoff.md), and the template
-// words the opening for a session that inherited nothing. The serial in-lane
-// delta (no cold) is byte-identical to before.
-// AUTO-DECISION: the delta also carries the terminator rule and names the stream's own test-handover document (the lead's prompt had neither — its test handover is the task-level one — and the stream's close-out checks the terminator and reads the stream-level document)
-export function renderFanout(
-  facts: PromptFacts,
-  plan: PlanView,
-  task: TaskView,
-  docs: TaskDocs,
-  subtask: string,
-  index: number,
-  opts: Opts & { siblings: string[]; changed?: string[]; last?: boolean; budget?: boolean; cold?: boolean; scope?: string; handoff?: string },
-): string {
-  const ctx = baseCtx(facts, plan, task, docs, { ...opts, index })
-  return renderPrompt(facts, "fanout", {
-    ...ctx,
-    subtask,
-    qualifiedId: `${task.id}.S${String(index).padStart(2, "0")}`,
-    siblings: opts.siblings.map((line) => `- ${line}`).join("\n"),
-    changed: opts.changed?.length ? opts.changed.map((path) => `- ${path}`).join("\n") : undefined,
-    last: Boolean(opts.last),
-    budget: Boolean(opts.budget),
-    cold: Boolean(opts.cold),
-    scope: opts.scope,
-    handoffFile: opts.handoff ?? docs.handoff,
-    subtasksFile: docs.subtasks,
-    todoFile: docs.subtask(index).todo,
-    outputFile: docs.subtask(index).output,
-    // The stream's closing self-check (M1.3), the subtask one.
-    selfCheck: intentText(facts, "quality", "self-check-subtask", ctx),
-    // The project's test-lane table (plans/0096 D4), the stream one: the
-    // last stream runs the task's full acceptance verification over it.
-    laneTable: laneTableText(facts),
-  })
-}
-
 // Wrap-up session — the verification session since plans/0083 (D1/D2): every
 // subtask is already ticked by the driver; this one fresh session judges the
 // task's acceptance by inspection and writes the evidence-form report (or,
@@ -600,7 +439,7 @@ export function renderWrapup(facts: PromptFacts, plan: PlanView, task: TaskView,
 // documents — 0056's floor), and continuation means the round's previous
 // session handed its context over and this one must read the handover
 // document first.
-export function renderFix(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskDocs, opts: Opts & { continuation?: boolean; budget?: boolean; chainAdvisory?: number; chainBound?: number } = {}): string {
+export function renderFix(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskDocs, opts: Opts & { continuation?: boolean; budget?: boolean } = {}): string {
   const ctx = baseCtx(facts, plan, task, docs, opts)
   return renderPrompt(facts, "fix", {
     ...ctx,
@@ -608,7 +447,6 @@ export function renderFix(facts: PromptFacts, plan: PlanView, task: TaskView, do
     handoffFile: docs.handoff,
     continuation: Boolean(opts.continuation),
     budget: Boolean(opts.budget),
-    ...(opts.chainAdvisory !== undefined ? { chainAdvisory: String(opts.chainAdvisory), chainBound: String(opts.chainBound) } : {}),
     // The pack's repair discipline (plans/0080 §6): the boundary that keeps a
     // fix from re-architecting; absent subsection drops the block cleanly.
     repairDuties: intentText(facts, "governance", "repair", ctx),
@@ -673,71 +511,6 @@ export function renderPhaseHandover(facts: PromptFacts, input: {
 }
 
 
-// The hard-wall steer the driver inserts while a session is running (usage
-// reached the wall, testrun.ts steerWall: 2x contextLimit, raised to a quarter
-// of a large model window and clamped to 80% of it; every whole-task session
-// since plans/0130 D1, auto's lead and the streams of its split since
-// plans/0059 D5, the fix rounds since plans/0130 D2 — the last resort after
-// the usage notices went unacted-on, plans/0056). The v2 prompt is a steer by default, entering the
-// session at the next provider-turn boundary. The handover document path it
-// names is the task's (docs/<id>/handoff.md), read from the document-path
-// view.
-export function renderHandoffSteer(facts: PromptFacts, docs: TaskDocs): string {
-  return renderPrompt(facts, "handoff-steer", { handoffFile: docs.handoff })
-}
-
-// Usage notices steered into a running whole-task session (a stream of a
-// split, or a fix round — every session the steer is built for) at budget
-// milestones (plans/0056): the 50% band is informational, the 85% band advises
-// winding down at the next natural boundary and names the tokens remaining
-// before the wall (plans/0130 D4 — the figure a rational handover decision
-// needs beside the percentage). The figures do not exist at render time — the
-// {{used}}/{{pct}}/{{wall}}/{{remaining}} slots round-trip as literal
-// placeholders that the driver fills at send time (fillUsageNote in
-// src/testrun.ts).
-export function renderUsageNoteInfo(facts: PromptFacts, docs: TaskDocs): string {
-  return renderPrompt(facts, "usage-note-info", usageNoteCtx(docs))
-}
-
-export function renderUsageNoteWinddown(facts: PromptFacts, docs: TaskDocs): string {
-  return renderPrompt(facts, "usage-note-winddown", usageNoteCtx(docs))
-}
-
-function usageNoteCtx(docs: TaskDocs): Ctx {
-  return { handoffFile: docs.handoff, used: "{{used}}", pct: "{{pct}}", wall: "{{wall}}", remaining: "{{remaining}}" }
-}
-
-// The failure-message classifier's prompt (plans/0055 §7.1, src/classify.ts):
-// the current time in the registry's time zone (`now`, ISO 8601 with the
-// zone's offset), the zone itself, and the redacted error text — nothing
-// else leaves the driver in this session. The reply shape (one JSON line of
-// class and resetAt) is parsed by src/classify.ts parseClassifierReply.
-export function renderClassifyError(facts: PromptFacts, input: { now: string; tz: string; error: string }): string {
-  return renderPrompt(facts, "classify-error", { now: input.now, tz: input.tz, error: input.error })
-}
-
-// Stuck-loop hint (steered into a running session when the driver detects
-// repeated actions, src/stuck.ts): level sets the force of the hint — 1 switch
-// approach, 2 write the diagnosis before acting, 3 stop retrying and close out
-// (at most three per session). Injected by steer like the handover steer; the
-// two do not interfere.
-// The level-2 reflection discipline (M2.1) comes from `## quality` /
-// `### stuck-reflection`; the reminder framing stays core.
-export function renderStuckHint(facts: PromptFacts, hit: StuckHitView): string {
-  const ctx: Ctx = {
-    tool: hit.tool,
-    count: String(hit.count),
-    level: String(hit.level),
-    input: hit.input || "(no arguments)",
-    detail: hit.detail || "(empty)",
-    repeatError: hit.kind === "error",
-    level1: hit.level === 1,
-    level2: hit.level === 2,
-    level3: hit.level >= 3,
-  }
-  return renderPrompt(facts, "stuck-hint", { ...ctx, reflection: hit.level === 2 ? intentText(facts, "quality", "stuck-reflection", ctx) : undefined })
-}
-
 // --subtask off/auto: a single session completes the whole task (no subtask
 // decomposition), under the standing context-budget protocol (usage notices +
 // self-directed handover, plans/0056; standing for every whole-task session
@@ -755,7 +528,7 @@ export function renderWhole(
   plan: PlanView,
   task: TaskView,
   docs: TaskDocs,
-  opts: Opts & { continuation?: boolean; budget?: boolean; adaptive?: boolean; chainAdvisory?: number; chainBound?: number } = {},
+  opts: Opts & { continuation?: boolean; budget?: boolean; adaptive?: boolean } = {},
 ): string {
   const ctx = baseCtx(facts, plan, task, docs, opts)
   return renderPrompt(facts, "whole", {
@@ -763,16 +536,15 @@ export function renderWhole(
     continuation: Boolean(opts.continuation),
     budget: Boolean(opts.budget),
     adaptive: Boolean(opts.adaptive),
-    ...(opts.chainAdvisory !== undefined ? { chainAdvisory: String(opts.chainAdvisory), chainBound: String(opts.chainBound) } : {}),
     // The doc-lane concurrency clause (plans/0099 D11): sibling doc units
     // run beside this session; the write fence is the declared Touches.
     docLane: Boolean(opts.docLane),
     handoffFile: docs.handoff,
     subtasksFile: docs.subtasks,
-    // Closing self-check sentence (M1.3, same as renderSubtask but keyed to
+    // Closing self-check sentence (M1.3, keyed to
     // the whole-task scope): `## quality` / `### self-check-whole`.
     selfCheck: intentText(facts, "quality", "self-check-whole", ctx),
-    // P1 discipline (M2.3), same subsection as renderSubtask.
+    // P1 discipline (M2.3): `## governance` / `### process-references`.
     processRefs: intentText(facts, "governance", "process-references", ctx),
     // D18 (plans/0068 S5): the level's parallelism guidance inside the split
     // clause, so the lead's streams are arranged for the width they will
@@ -893,7 +665,7 @@ function baseCtx(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskD
     testByDriver: Boolean(opts.testByDriver) && entry.codeWork === true,
     handoverTest: Boolean(opts.handoverTest),
     // The test handover document is named per execution scope: when index
-    // (passed only by renderSubtask, the subtask ordinal) exists it lands
+    // (the subtask ordinal) exists it lands
     // in the subtask-level directory (docs/<id>/S<kk>/testhandoff.md); the
     // whole task gets task-level naming.
     testHandoffFile: opts.testByDriver ? (opts.index !== undefined ? docs.subtask(opts.index).testHandoff : docs.testHandoff) : undefined,

@@ -20,7 +20,7 @@ import { recordResolves } from "../src/resolve"
 import { saveProgress } from "../src/resume"
 import { renderRoundBrief } from "../src/round-brief"
 import { renderTaskIndex, renderTaskTodo } from "../src/tasks"
-import { setSwitchModelRegistry } from "../src/switches"
+import { resetSwitches } from "../src/switches"
 import { git, freshRepo } from "./fixtures/runner"
 
 const made: string[] = []
@@ -172,11 +172,11 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     // the switch layer is memoized, so the facts reset re-parses it).
     process.env.OPENCODE_AUTO_ANALYSIS = "off"
     try {
-      setSwitchModelRegistry(undefined)
+      resetSwitches()
       const direct = await renderHelperBrief(released, { phases: "mt" })
       expect(direct.some((line) => line.startsWith(`- opencode-auto transfer ${released} — it establishes R-01`))).toBe(true)
     } finally {
-      setSwitchModelRegistry(undefined)
+      resetSwitches()
       delete process.env.OPENCODE_AUTO_ANALYSIS
     }
   })

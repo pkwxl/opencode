@@ -76,22 +76,11 @@ export type Task = {
   // orthogonal to status; the key is set only for a closed task.
   closed?: string
   attempts: number
-  // Fork base session of the fork-decompose pipeline (plans/0003 §4.2):
-  // session mode = the decompose session id; digest mode = the base
-  // confirmation session id with a `digest:` prefix. Driver-written runtime
-  // state (.auto/units.json), persistent across runs.
-  // Under a model registry (plans/0055 §8.2, §8.4) the persisted value is a
-  // map from agent profile to that agent's base (`digest:`-prefixed): a base
-  // is agent-local like every session. A plain string is the record of the
-  // one-agent era and reads as the run's (the default) agent's base —
-  // forkBaseFor resolves one agent's entry.
-  // AUTO-DECISION: any registry writes the map, even a single-agent one (the registry's presence is the switch; keying the shape on the profile count would flip the record the moment an operator adds a profile nobody dispatches on, and the read side accepts both shapes forever)
-  forkBase?: string | Record<string, string>
   // The split point of auto's lead (plans/0059 D5): each repository's HEAD
   // right after the commit that took the lead's split ([] where nothing is
   // committed — no git, or dryrun). Its presence marks the task's checklist
-  // as the lead's streams, forked from the lead (the fork base above); the
-  // files a stream's prerequisites changed are read against it. Runtime
+  // as the lead's streams; the files a stream's prerequisites changed are
+  // read against it. Runtime
   // state, written when the split is taken, dropped when a lead starts again.
   // AUTO-DECISION: the split point is a runtime record beside the fork base, not derived from git (the commit that added S01/todo.md reads the same for the planned pipeline's decompose commit, and a non-git run has no commit at all; the record is the one fact that tells the lead's streams from any other checklist)
   split?: UnitBaseline
@@ -389,7 +378,6 @@ export const UNITS_FILE = join(".auto", "units.json")
 type Runtime = {
   status?: "in_progress" | "blocked"
   attempts?: number
-  forkBase?: string | Record<string, string>
   split?: UnitBaseline
   leadUsed?: number
   // Lane scheduling fields (plans/0068 D6; 0051 D3's registry, built at
@@ -422,23 +410,7 @@ type Runtime = {
 type Units = { tasks: Record<string, Runtime> }
 
 // The persisted fork base record sanitized for a Task: a plain string as-is,
-// an object reduced to its string-valued keys (a map from agent profile to
-// base, plans/0055 §8.4), anything else dropped — the runtime state is
-// driver-written, but a hand-edited file degrades to "no base" rather than
-// poisoning the loader.
-function parseForkBase(raw: unknown): Task["forkBase"] {
-  if (typeof raw === "string") return raw
-  if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
-    const map: Record<string, string> = {}
-    for (const [agent, value] of Object.entries(raw as Record<string, unknown>)) {
-      if (typeof value === "string") map[agent] = value
-    }
-    return Object.keys(map).length ? map : undefined
-  }
-  return undefined
-}
-
-// The persisted split point sanitized like the fork base: an array of
+// The persisted split point sanitized like every runtime read: an array of
 // { root, sha } lines (an empty one is a split taken with nothing committed),
 // anything else dropped — no split record.
 function parseSplitPoint(raw: unknown): UnitBaseline | undefined {
@@ -458,23 +430,9 @@ function parseLeadUsed(raw: unknown): number | undefined {
 const parkedOf = (entry: Runtime): string | undefined =>
   typeof entry.parked === "string" && entry.parked !== "" ? entry.parked : undefined
 
-// One agent's fork base of the persisted record (plans/0055 §8.4): under a
-// registry the record is a map from agent profile to base and only the
-// reading agent's entry applies. The plain string of the one-agent era is the
-// run's (the default) agent's base and still applies. A map read without an
-// agent (no registry) owns nothing — the base is agent-local, so the digest
-// base is simply rebuilt.
-export function forkBaseFor(record: Task["forkBase"], agent: string | undefined): string | undefined {
-  if (record === undefined) return undefined
-  if (typeof record === "string") return record
-  if (agent === undefined) return undefined
-  const value = record[agent]
-  return typeof value === "string" ? value : undefined
-}
-
 // The two fields every consumer reads raw (plans/0236 D1, 0165-042): the
-// registry's other fields all sanitize at their reads (parseForkBase,
-// parseSplitPoint, parseLeadUsed, parkedOf, laneRecords) — status and
+// registry's other fields all sanitize at their reads (parseSplitPoint,
+// parseLeadUsed, parkedOf, laneRecords) — status and
 // attempts sanitize here instead, at the one home every consumer loads
 // through (loadPlan, begin's increments, unitAttempts, and
 // updateTask's spread of the prior entry): only the two live status words
@@ -648,7 +606,6 @@ export async function loadPlan(dir: string, phase: PlanPhase): Promise<Plan> {
     // unknown value, so parseDecompose answers for every present field).
     const decompose = unit.decompose !== undefined ? parseDecompose(unit.decompose) : undefined
     const runtime = units.tasks[entry.id] ?? {}
-    const forkBase = parseForkBase(runtime.forkBase)
     const split = parseSplitPoint(runtime.split)
     const leadUsed = split !== undefined ? parseLeadUsed(runtime.leadUsed) : undefined
     plan.tasks.push({
@@ -657,7 +614,6 @@ export async function loadPlan(dir: string, phase: PlanPhase): Promise<Plan> {
       status: done ? "done" : (runtime.status ?? "pending"),
       ...(scan.closed.has(entry.id) ? { closed: scan.closed.get(entry.id)! } : {}),
       attempts: runtime.attempts ?? 0,
-      ...(forkBase !== undefined ? { forkBase } : {}),
       ...(split !== undefined ? { split } : {}),
       ...(leadUsed !== undefined ? { leadUsed } : {}),
       body: taskBody(doc),
@@ -863,22 +819,6 @@ export async function block(dir: string, id: string): Promise<void> {
     return { ...entry, status: "blocked" }
   })
   emitStatus({ type: "unit-transition", unit: id, level: "task", from, to: "blocked" })
-}
-
-// Records the task's fork base. Without an agent (no registry) the value is a
-// plain string, exactly as before. With one (under a registry, plans/0055
-// §8.4) the entry becomes a map from agent profile to base: the agent's entry
-// is set beside the other agents' entries, and a prior plain string of the
-// same run's agent is replaced — setForkBase runs only after a fresh base was
-// built, so the string it displaces was that agent's stale base.
-export async function setForkBase(dir: string, id: string, sessionID: string, agent?: string): Promise<void> {
-  await updateTask(dir, id, (entry) => {
-    const forkBase =
-      agent === undefined
-        ? sessionID
-        : { ...(typeof entry.forkBase === "object" && entry.forkBase !== null ? entry.forkBase : {}), [agent]: sessionID }
-    return { ...entry, forkBase }
-  })
 }
 
 // Records the split point of auto's lead (Task.split) with the lead's figure

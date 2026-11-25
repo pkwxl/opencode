@@ -97,9 +97,10 @@ describe("shared partial parsing", () => {
 
 describe("built-in template registry", () => {
   test("registers the remaining built-in templates", () => {
+    // The classify-error/stuck-hint/fanout/subtask/handoff-steer/usage-note
+    // templates retired with the push session layer (plans/0317).
     expect(promptTemplateNames()).toEqual([
       "_partials",
-      "classify-error",
       "close-audit",
       "decompose",
       "decompose-a",
@@ -111,17 +112,11 @@ describe("built-in template registry", () => {
       "diagnose",
       "digest-index",
       "dryrun",
-      "fanout",
       "fix",
       "formulate-synthesize",
-      "handoff-steer",
       "park-release",
       "phase-handover",
       "plan-verify",
-      "stuck-hint",
-      "subtask",
-      "usage-note-info",
-      "usage-note-winddown",
       "whole",
       "wrapup",
     ])
@@ -290,31 +285,6 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
     }
   })
 
-  test("handoff-steer override: pre-flip status literals are rejected, English loads (M3.7, open question 17)", () => {
-    const dir = mkdtempSync(join(tmpdir(), "auto-tpl-"))
-    try {
-      const overlay = join(dir, ".opencode", "auto", "prompts")
-      mkdirSync(overlay, { recursive: true })
-      writeFileSync(join(overlay, "handoff-steer.md"), "交接: 写 {{handoffFile}},末行 `状态: 继续` 或 `状态: 完成`")
-      expect(() => usePromptLibrary(dir)).toThrow(/handoff-steer\.md is missing required protocol content: Status: continue, Status: done/)
-      usePromptLibrary(undefined)
-      writeFileSync(join(overlay, "handoff-steer.md"), "handover: write {{handoffFile}}, last line `Status: continue` or `Status: done`")
-      usePromptLibrary(dir)
-      expect(renderTemplate("handoff-steer", { handoffFile: "h.md" })).toContain("Status: continue")
-      usePromptLibrary(undefined)
-      writeFileSync(join(overlay, "handoff-steer.md"), "handover without any status line")
-      expect(() => usePromptLibrary(dir)).toThrow(/handoff-steer\.md is missing required protocol content: Status: continue, Status: done/)
-      usePromptLibrary(undefined)
-      // 0220 D2: the statuses alone are not the protocol — {{handoffFile}} is
-      // the steer's one write target; keeping the strings while dropping the
-      // path teaches a handover with nowhere to land.
-      writeFileSync(join(overlay, "handoff-steer.md"), "handover: write the progress, last line `Status: continue` or `Status: done`")
-      expect(() => usePromptLibrary(dir)).toThrow(/handoff-steer\.md is missing required protocol content: \{\{handoffFile\}\}/)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
   test("a protocol-sensitive template override missing a protocol line errors and names the file", () => {
     const dir = mkdtempSync(join(tmpdir(), "auto-tpl-"))
     try {
@@ -381,12 +351,12 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
 
   // 0220 D2 (0165-045): the execution family's handover and split protocols
   // are tier-1 — whole's park/continue/done, the split grammar and paths;
-  // subtask/fix's budget-handover status pair and path; fanout's and
-  // handoff-steer's handover path (its status arm is the test above). Every
+  // fix's budget-handover status pair and path (the subtask/fanout/
+  // handoff-steer arms retired with their templates, plans/0317). Every
   // rejection lists exactly what the overlay dropped; every acceptance
   // renders the enabled branch, so the protocol appears in the composed
   // prompt, not only in the raw source.
-  test("whole/subtask/fix/fanout overrides dropping the handover or split protocol are rejected; protocol-keeping overrides render it (0220 D2)", () => {
+  test("whole/fix overrides dropping the handover or split protocol are rejected; protocol-keeping overrides render it (0220 D2)", () => {
     const dir = mkdtempSync(join(tmpdir(), "auto-tpl-"))
     try {
       const overlay = join(dir, ".opencode", "auto", "prompts")
@@ -397,24 +367,15 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       )
       usePromptLibrary(undefined)
       rmSync(join(overlay, "whole.md"))
-      // subtask keeps the status pair but drops the path
-      writeFileSync(join(overlay, "subtask.md"), "custom subtask prompt ending handovers with `Status: continue` or `Status: done`, no file named")
-      expect(() => usePromptLibrary(dir)).toThrow(/subtask\.md is missing required protocol content: \{\{handoffFile\}\}/)
-      usePromptLibrary(undefined)
-      rmSync(join(overlay, "subtask.md"))
       // fix keeps its assignment pair but drops the fix round's handover protocol
       writeFileSync(join(overlay, "fix.md"), "custom fix prompt: {{taskBlock}} against {{gapsFile}}, no handover grammar")
       expect(() => usePromptLibrary(dir)).toThrow(/fix\.md is missing required protocol content: Status: continue, Status: done, \{\{handoffFile\}\}/)
       usePromptLibrary(undefined)
       rmSync(join(overlay, "fix.md"))
-      // fanout keeps the stream line and statuses but drops the path
-      writeFileSync(join(overlay, "fanout.md"), "custom stream prompt: {{subtask}}, hand over ending `Status: continue` or `Status: done`, no file named")
-      expect(() => usePromptLibrary(dir)).toThrow(/fanout\.md is missing required protocol content: \{\{handoffFile\}\}/)
-      usePromptLibrary(undefined)
-      rmSync(join(overlay, "fanout.md"))
       // Accepted overlays keep the protocol and render it: whole with the
-      // budget/adaptive branches' strings on the record, fix and fanout with
-      // the handover branch's. All written before the one library load (the
+      // budget/adaptive branches' strings on the record, fix with the
+      // handover branch's (the fanout and usage-note arms retired with their
+      // templates, plans/0317). All written before the one library load (the
       // load is idempotent per directory).
       writeFileSync(
         join(overlay, "whole.md"),
@@ -428,10 +389,6 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
         join(overlay, "fix.md"),
         "Custom fix voice: close {{gapsFile}} gaps on {{taskBlock}}; hand over via {{handoffFile}} ending `Status: continue` or `Status: done`.",
       )
-      writeFileSync(
-        join(overlay, "fanout.md"),
-        "Custom stream voice: {{subtask}}; hand over via {{handoffFile}} ending `Status: continue` or `Status: done`.",
-      )
       usePromptLibrary(dir)
       const whole = renderTemplate("whole", { handoffFile: "docs/T-001/handover.md", subtasksFile: "docs/T-001/subtasks.md" })
       for (const anchor of ["Status: park", "Status: continue", "Status: done", "docs/T-001/handover.md", "docs/T-001/subtasks.md", "Depends:", "Artifacts:"]) {
@@ -441,15 +398,6 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       for (const anchor of ["Status: continue", "Status: done", "docs/T-001/handover.md", "docs/T-001/gaps.md"]) {
         expect(fix).toContain(anchor)
       }
-      const fanout = renderTemplate("fanout", { subtask: "S01 do the work", handoffFile: "docs/T-001/S01/handover.md" })
-      for (const anchor of ["S01 do the work", "Status: continue", "Status: done", "docs/T-001/S01/handover.md"]) {
-        expect(fanout).toContain(anchor)
-      }
-      // The winddown note's remaining figure is the notice's whole point
-      // (the finding's family note): an overlay dropping it is rejected.
-      usePromptLibrary(undefined)
-      writeFileSync(join(overlay, "usage-note-winddown.md"), "[DRIVER] context: {{used}} tokens ({{pct}}% of {{wall}}); hand over via {{handoffFile}} ending `Status: continue` or `Status: done`.")
-      expect(() => usePromptLibrary(dir)).toThrow(/usage-note-winddown\.md is missing required protocol content: \{\{remaining\}\}/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

@@ -26,7 +26,7 @@
 // only, so the headers arrive with session.error (and with the retry parts
 // older servers send).
 import type { Event, Message, Part } from "@opencode-ai/sdk/v2"
-import type { AgentError, AgentEvent, AgentMessage, AgentPart, LimitScope } from "../types"
+import type { AgentError, AgentEvent, AgentMessage, AgentPart, LimitScope } from "../../shell"
 
 // The wire pulse the typed SDK union omits: the server emits
 // `server.heartbeat` on every /event connection every 10 seconds (the

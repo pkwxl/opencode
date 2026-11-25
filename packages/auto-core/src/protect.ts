@@ -23,9 +23,11 @@ import { PROTECTED_FILES } from "./document/roles"
 // provenance sidecar (plans/0100 D1) and the project analysis (plans/0172
 // D3, 0165-093). The project layer
 // is the operator's, not driverState: the driver reads it once at run start and
-// never writes it, so it has no allowWrite path. Its path is src/models.ts MODELS_FILE,
-// spelled out because this document-domain module imports nothing from the
-// driver plane; test/protect.test.ts pins the two together. The provenance
+// never writes it, so it has no allowWrite path. Its path is
+// .opencode/auto/models.json, spelled out because this document-domain
+// module imports nothing from the driver plane (the registry reader that
+// owned the constant retired with plans/0317); test/protect.test.ts pins
+// the path together with this list. The provenance
 // sidecar is the same shape of state (committed, written only by init's
 // materialization and the person's sync — never mid-run; sync refuses under a
 // live run lock), spelled out from src/provenance.ts PROVENANCE_FILE for the

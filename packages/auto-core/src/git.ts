@@ -1,9 +1,7 @@
 import { mkdir, readdir, realpath, rm, stat } from "node:fs/promises"
 import { dirname, join, relative, resolve, sep } from "node:path"
-import type { AddedLine } from "./document/types"
 import { taskDir } from "./docpaths"
 import { log } from "./log"
-import type { PhaseKey } from "./phases/registry"
 
 // driver unified commit mechanism: revokes the commit right from AI sessions —
 // after any session ends the driver recursively commits all changes (nested
@@ -802,6 +800,13 @@ export async function unitChangedFiles(dir: string, baseline: UnitBaseline, scop
 // unreadable (plans/0176 D2, 0165-034): at least one repository's toplevel
 // or diff read failed — the map is the same partial answer as before, and
 // the release posture blocks on the flag (the round scans keep their floor).
+
+// A line a unit added to a file: 1-based line number in the current file +
+// the line's text. Produced by the driver from git (unitAddedLines below),
+// consumed by the P1 prohibition scan (process-refs.ts) — moved here from
+// document/types.ts (plans/0317), the producer's home.
+export type AddedLine = { line: number; text: string }
+
 export async function unitAddedLines(dir: string, baseline: UnitBaseline, scope?: readonly string[]): Promise<{ lines: Map<string, AddedLine[]>; unreadable: boolean }> {
   const phys = await physicalDir(dir)
   const added = new Map<string, AddedLine[]>()
@@ -1366,24 +1371,20 @@ export type WorktreeResult = { ok: boolean; error?: string }
 
 // The run's git service: the commit-side operations the kernel and the
 // session-driving engine call, behind one seam so the strategy is
-// switchable per run — the production instance (createGitOps,
-// src/git-ops.ts) delegates to the free functions of this module and the
-// lane-worktree family (src/git-worktree.ts), committing always on, while
-// a test installs the no-commit double (noCommitGit) and
-// the engine runs with committing off, answering exactly what the gates
-// these functions used to carry under `commit: false` answered then (the
-// commit halves are gone; the double is the off path now). The free
-// exports stay for the callers outside a run's services (the close
-// command, the recovery paths): they keep calling the functions directly.
+// switchable per run — the production instance (the factories' module,
+// src/git-ops.ts, retired with plans/0317) delegated to the free functions
+// of this module and the lane-worktree family (src/git-worktree.ts),
+// committing always on, while a test could install the no-commit double and
+// the engine would run with committing off. The services holder and the
+// engine retired with plans/0316/0317; the type stays for the opts.git
+// carrier and the free exports for the callers outside a run (the close
+// command, the recovery paths): they call the functions directly.
 //
 // The opts parameters carry no commit half — only the dryrun flag remains
 // (dryrun still idles the production instance's delegated gates; the
 // double overrides each method whole, so the flag is inert there).
-// afterSession keeps an options slice — dryrun plus the phase its marker
-// collection keys the ledger on; callers pass the session Opts whole,
-// which the slice accepts structurally.
 //
-// `records` is the strategy marker the strict-resume activation and the
+// `records` is the strategy marker the recovery records and the
 // baseline-reading sites consult (the commit switch's former "not false"
 // conjunct): true = this instance commits and the recovery records may
 // carry their baseline/model fields; false = the double, under which they
@@ -1395,8 +1396,8 @@ export type WorktreeResult = { ok: boolean; error?: string }
 // the type cheaply). Rejected homes: unit-commit.ts and git-ops.ts (the
 // factories' home — both import modules that read run state, unit-commit
 // even opts at runtime, which the cycle rule forbids for an opts.ts
-// type-import target). afterSession's return shape is inlined structurally
-// for the same reason: importing SessionCommit from opts.ts would close
+// type-import target). The gate return shapes are inlined structurally for
+// the same reason: importing SessionCommit from opts.ts would close
 // opts → git → opts.
 export type GitOps = {
   readonly records: boolean
@@ -1425,13 +1426,6 @@ export type GitOps = {
     info: { stage: string; subject: string },
     files: string[],
   ): Promise<"clean" | CommitResult>
-  afterSession(
-    dir: string | undefined,
-    opts: { dryrun?: boolean; phase?: PhaseKey },
-    task: { id: string; title: string },
-    info: { stage: string; subject: string },
-    baseline?: UnitBaseline,
-  ): Promise<{ type: "ok" } | { type: "failed"; question: string }>
   unitBaseline(dir: string): Promise<UnitBaseline>
   changedFiles(dir: string): Promise<string[]>
   // The carryover's admission shapes (plans/0183 D1): which dirty

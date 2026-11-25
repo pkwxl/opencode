@@ -37,23 +37,16 @@ import tplDecomposeK from "../templates/prompts/decompose-k.md" with { type: "fi
 import tplDecomposeM from "../templates/prompts/decompose-m.md" with { type: "file" }
 import tplDecomposeT from "../templates/prompts/decompose-t.md" with { type: "file" }
 import tplDecomposeV from "../templates/prompts/decompose-v.md" with { type: "file" }
-import tplClassifyError from "../templates/prompts/classify-error.md" with { type: "file" }
 import tplCloseAudit from "../templates/prompts/close-audit.md" with { type: "file" }
 import tplDiagnose from "../templates/prompts/diagnose.md" with { type: "file" }
 import tplDigestIndex from "../templates/prompts/digest-index.md" with { type: "file" }
 import tplDryrun from "../templates/prompts/dryrun.md" with { type: "file" }
-import tplFanout from "../templates/prompts/fanout.md" with { type: "file" }
 import tplFix from "../templates/prompts/fix.md" with { type: "file" }
 import tplFormulateSynthesize from "../templates/prompts/formulate-synthesize.md" with { type: "file" }
-import tplHandoffSteer from "../templates/prompts/handoff-steer.md" with { type: "file" }
 import tplParkRelease from "../templates/prompts/park-release.md" with { type: "file" }
 import tplPartials from "../templates/prompts/_partials.md" with { type: "file" }
 import tplPlanVerify from "../templates/prompts/plan-verify.md" with { type: "file" }
 import tplPhaseHandover from "../templates/prompts/phase-handover.md" with { type: "file" }
-import tplStuckHint from "../templates/prompts/stuck-hint.md" with { type: "file" }
-import tplSubtask from "../templates/prompts/subtask.md" with { type: "file" }
-import tplUsageNoteInfo from "../templates/prompts/usage-note-info.md" with { type: "file" }
-import tplUsageNoteWinddown from "../templates/prompts/usage-note-winddown.md" with { type: "file" }
 import tplWhole from "../templates/prompts/whole.md" with { type: "file" }
 import tplWrapup from "../templates/prompts/wrapup.md" with { type: "file" }
 
@@ -79,7 +72,6 @@ const embedded: Record<string, string> = {
   "decompose-m": tplDecomposeM,
   "decompose-t": tplDecomposeT,
   "decompose-v": tplDecomposeV,
-  "classify-error": tplClassifyError,
   // The close-audit unit's task body (plans/0244 D5): the due rows, the
   // measured delta and the audit artifact grammar (the findings document +
   // its `Result:` verdict) rendered into the todo the ordinary whole-task
@@ -91,7 +83,6 @@ const embedded: Record<string, string> = {
   diagnose: tplDiagnose,
   "digest-index": tplDigestIndex,
   dryrun: tplDryrun,
-  fanout: tplFanout,
   // The verification loop's fix session (plans/0083 D4): run-fix.md as driver
   // machinery — the gap list + the task document in, exactly the listed gaps
   // out, under the pack's repair discipline.
@@ -100,17 +91,12 @@ const embedded: Record<string, string> = {
   // evidential sources in, the Sources brief + obligation ledger out between
   // strict delimiters.
   "formulate-synthesize": tplFormulateSynthesize,
-  "handoff-steer": tplHandoffSteer,
   // The dependency park's release note (plans/0096 D7): the resumed task's
   // first dispatch carries it — the blocker's id, how it ended and the
   // re-merge surface (the blocker's changed paths ∩ the task's Touches:).
   "park-release": tplParkRelease,
   "plan-verify": tplPlanVerify,
   "phase-handover": tplPhaseHandover,
-  "stuck-hint": tplStuckHint,
-  subtask: tplSubtask,
-  "usage-note-info": tplUsageNoteInfo,
-  "usage-note-winddown": tplUsageNoteWinddown,
   whole: tplWhole,
   wrapup: tplWrapup,
   _partials: tplPartials,
@@ -143,16 +129,7 @@ const PROTOCOL_MARKERS: Record<string, string[]> = {
   // status values are what handoffStatus (document/roles.ts) parses a handover
   // document by — an override teaching none sends a due session to the
   // handover wall with no protocol (the handover protocol retries once, then
-  // blocks) — and {{handoffFile}} is the steer's one write target.
-  "handoff-steer": ["Status: continue", "Status: done", "{{handoffFile}}"],
-  // A stream of auto's split, sent alone into a fork of the lead (plans/0059
-  // D5): the item line is the stream's whole assignment, and its handover
-  // carries the status protocol and path like handoff-steer.
-  fanout: ["{{subtask}}", "Status: continue", "Status: done", "{{handoffFile}}"],
-  // The verification loop's fix session (plans/0083 D4): the gap list path
-  // and the task block are the session's whole assignment — an override
-  // dropping either sends the fix at nothing — and the fix round carries the
-  // same budget-handover protocol as subtask.
+  // blocks) — and {{handoffFile}} is the handover's write target.
   fix: ["{{taskBlock}}", "{{gapsFile}}", "Status: continue", "Status: done", "{{handoffFile}}"],
   // The whole-task session: every status handoffStatus parses (park is
   // whole's alone — the dependency-park directive), the handover and split
@@ -160,8 +137,6 @@ const PROTOCOL_MARKERS: Record<string, string[]> = {
   // Artifacts:, both driver-parsed from subtasks.md lines) — an override may
   // re-voice them, never silently drop the channels.
   whole: ["Status: park", "Status: continue", "Status: done", "{{handoffFile}}", "{{subtasksFile}}", "Depends:", "Artifacts:"],
-  // A subtask session's own budget-handover protocol (the close-out block).
-  subtask: ["Status: continue", "Status: done", "{{handoffFile}}"],
   // The plan-step consistency verifier (plans/0080 §5): the driver parses the
   // reply's `Consistent:` line verbatim, and an override must still show the
   // charter and the prompt under review — a verdict without both is a check
@@ -177,10 +152,6 @@ const PROTOCOL_MARKERS: Record<string, string[]> = {
   "phase-handover": ["## Key decisions", "## Constraints and pitfalls", "## Required reading for the next phase", "## Artifact index", "{{handover}}"],
   // Retained for overrides of the retired prior-knowledge session.
   "prior-knowledge": ["DONE", "{{file}}"],
-  // The failure-message classifier (plans/0055 §7.1): the driver parses the
-  // reply's one JSON line by these two keys, and an override must still show
-  // the error text and the current time the reset time is resolved against.
-  "classify-error": ['"class"', '"resetAt"', "{{error}}", "{{now}}"],
   // The blockage diagnosis session (plans/0082 §4 D5): the driver parses the
   // remediation plan's sections strictly (blockage.ts parseRemediationPlan)
   // and the charter line is the read-only discipline where the adapter
@@ -191,14 +162,6 @@ const PROTOCOL_MARKERS: Record<string, string[]> = {
   // cap notice with no data (the figure slots are filled at render time,
   // like the usage notes').
   "digest-index": ["{{index}}"],
-  // Usage notices (plans/0056): the figure slots {{used}}/{{pct}}/{{wall}} are
-  // round-tripped as literals (filled at send time by the driver, the figures
-  // do not exist at render time) — an override dropping them or the handoff
-  // path would steer a notice with no content. The wind-down band carries the
-  // full status protocol like handoff-steer, and its {{remaining}} figure is
-  // the notice's whole point (plans/0220 D2).
-  "usage-note-info": ["{{used}}", "{{pct}}", "{{wall}}", "{{handoffFile}}"],
-  "usage-note-winddown": ["Status: continue", "Status: done", "{{used}}", "{{pct}}", "{{wall}}", "{{remaining}}", "{{handoffFile}}"],
   // The wrap-up = verification session (plans/0083): the two verdict forms of
   // the single result line, plus the FAIL channel's target — an override
   // dropping gaps.md converts every FAIL verdict into a hidden blockage (the

@@ -4,22 +4,20 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
   collectAgentResolves,
-  decisionsOf,
   parseResolveLine,
   recordDecisions,
   recordResolves,
-  resolveHighlight,
   resolvesOf,
-  sameIssue,
   setResolveClock,
   type ResolveDoc,
   type ResolveItem,
 } from "../src/resolve"
 import { git } from "./fixtures/runner"
 
-// T-004 coverage: all of src/resolve.ts (marker parsing / ledger persistence / session
-// close-out scan / read-back / highlight block). Cases for the driver-side collection
-// wiring (H1..H4) are added in T-005's test/runner.test.ts.
+// T-004 coverage: all of src/resolve.ts (marker parsing / ledger persistence /
+// session close-out scan / read-back). The highlight block, the AUTO-DECISION
+// count reader, the sameIssue export and the clamp ledger retired with the
+// push session layer (plans/0317) — their describes went with them.
 
 function driverItem(question: string, over: Partial<ResolveItem> = {}): ResolveItem {
   return { at: 1, task: "T-001", phase: "m", round: 1, source: "driver", question, ...over }
@@ -80,14 +78,6 @@ describe("parseResolveLine", () => {
     expect(parseResolveLine("this line has no marker")).toBeUndefined()
     expect(parseResolveLine("AUTO-RESOLVE:")).toBeUndefined()
     expect(parseResolveLine("AUTO-RESOLVE: <question> -> <option> (<reason>)")).toBeUndefined()
-  })
-})
-
-describe("sameIssue", () => {
-  test("equal after normalization, or either a substring of the other, counts as the same question", () => {
-    expect(sameIssue("fold  it in?", "fold it in?")).toBe(true)
-    expect(sameIssue("fold it in", "please fold it in for the third formatTokens copy")).toBe(true)
-    expect(sameIssue("is depreciation clamped", "does the acceptance basis include concurrency")).toBe(false)
   })
 })
 
@@ -306,7 +296,6 @@ describe("collectAgentResolves", () => {
       decisions: 0,
     })
     expect(await readItems()).toEqual([])
-    expect(await decisionsOf(dir, "T-002")).toBe(0)
   })
 
   test("a marker line added to a tracked file is booked with its own line number (0199 D1)", async () => {
@@ -328,74 +317,13 @@ describe("collectAgentResolves", () => {
     const items = await readItems()
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({ task: "T-003", question: "keep the v1 wire format", option: "v1", file: `${join("docs", "notes.md")}:3` })
-    expect(await decisionsOf(dir, "T-003")).toBe(1)
   })
 })
 
-describe("resolveHighlight", () => {
-  test("empty list returns empty (no proxy answers, no space taken)", () => {
-    expect(resolveHighlight([])).toEqual([])
-    expect(resolveHighlight([driverItem("question", { matched: true })])).toEqual([])
-  })
-
-  test("task block: pinned title + per-item option and reason + marker location + report pointer", () => {
-    const lines = resolveHighlight([
-      agentItem("fold in the third formatTokens copy too", {
-        option: "fold it in",
-        reason: "same layer, no reverse import",
-        file: "src/prompt.ts:501",
-      }),
-    ])
-    expect(lines[0]).toBe("⚑ this task auto-answered 1 questions that should have been confirmed by you; please review:")
-    expect(lines[1]).toBe("  1. fold in the third formatTokens copy too → fold it in(same layer, no reverse import)")
-    expect(lines[2]).toBe("     src/prompt.ts:501")
-    expect(lines[3]).toBe(`  full record in the "Proxy-answered questions" section of ${join("docs", "T-001", "report.md")}`)
-  })
-
-  test("unpaired driver items and malformed agent items each carry a ⚠", () => {
-    const lines = resolveHighlight([
-      driverItem("does the acceptance basis cover concurrency"),
-      agentItem("is depreciation clamped the same way", { malformed: true }),
-    ])
-    expect(lines[1]).toContain("⚠ session did not write the AUTO-RESOLVE marker as required")
-    expect(lines[2]).toContain("⚠ malformed marker")
-  })
-
-  test("over 8 items lists only the first 8; the last line gives the remainder count and report path", () => {
-    const items = Array.from({ length: 11 }, (_, i) => agentItem(`question ${i}`, { option: "option", reason: "reason" }))
-    const lines = resolveHighlight(items)
-    expect(lines[0]).toContain("11 questions")
-    expect(lines).toHaveLength(1 + 8 + 1)
-    expect(lines.at(-1)).toBe(`  …and 3 more, all in ${join("docs", "T-001", "report.md")}`)
-  })
-
-  test("the AUTO-DECISION count folds into the last line; an over-long question is flattened to one line with an ellipsis", () => {
-    const long = "q".repeat(120)
-    const lines = resolveHighlight([agentItem(`${long}\nnewlines flatten too`, { option: "option", reason: "reason" })], {
-      decisions: 5,
-    })
-    expect(lines[1]).toContain("…")
-    expect(lines[1]).not.toContain("\n")
-    expect(lines.at(-1)).toBe("  plus 5 AUTO-DECISION entries (folded, see task report)")
-  })
-
-  test("phase/round summaries give one count line; unmarked items are called out", () => {
-    const items = [
-      agentItem("question 1", { option: "option", reason: "reason" }),
-      driverItem("question 2"),
-      agentItem("question 3", { option: "option", reason: "reason" }),
-    ]
-    expect(resolveHighlight(items, { scope: "phase", id: "m" })).toEqual([
-      "⚑ phase m: 3 questions awaiting confirmation were auto-answered (1 not marked as required); see task reports for details",
-    ])
-    expect(resolveHighlight([agentItem("question 1", { option: "option", reason: "reason" })], { scope: "round", id: 2 })).toEqual([
-      "⚑ round 2: 1 questions awaiting confirmation were auto-answered; see task reports for details",
-    ])
-  })
-})
-
-// T-006 addition: per-task AUTO-DECISION counting (the folded number on the highlight
-// block's last line). Line-level detail is never recorded — only one integer per task.
+// T-006 addition: per-task AUTO-DECISION booking (the count the highlight's
+// last line once folded — its reader retired with plans/0317, the booking
+// stays the scan's same-write half). Line-level detail is never recorded —
+// only one integer per task.
 describe("AUTO-DECISION counting", () => {
   let dir: string
 
@@ -409,18 +337,16 @@ describe("AUTO-DECISION counting", () => {
     await rm(dir, { recursive: true, force: true })
   })
 
-  test("accumulates per task without cross-talk; no-op when dir/task missing or the count is not positive", async () => {
+  test("booking is a no-op when dir/task missing or the count is not positive", async () => {
     await recordDecisions(dir, "T-001", 2)
     await recordDecisions(dir, "T-001", 3)
     await recordDecisions(dir, "T-002", 1)
-    expect(await decisionsOf(dir, "T-001")).toBe(5)
-    expect(await decisionsOf(dir, "T-002")).toBe(1)
-    expect(await decisionsOf(dir, "T-003")).toBe(0)
     await recordDecisions(dir, "T-001", 0)
     await recordDecisions(dir, "", 4)
     await recordDecisions(undefined, "T-001", 4)
-    expect(await decisionsOf(dir, "T-001")).toBe(5)
-    expect(await decisionsOf(undefined, "T-001")).toBe(0)
+    // The per-task count reader retired with the highlight (plans/0317); the
+    // booking itself is the scan's same-write half, so it stays pinned.
+    await recordDecisions(undefined, "T-001", 4)
   })
 
   test("the scan lands counts and markers in the same write", async () => {
@@ -437,13 +363,10 @@ describe("AUTO-DECISION counting", () => {
       resolves: 1,
       decisions: 2,
     })
-    expect(await decisionsOf(dir, "T-007")).toBe(2)
     expect((await resolvesOf(dir, "task", "T-007")).map((item) => item.question)).toEqual(["narrow the scope"])
     // A second scan (the same changes still uncommitted) accumulates the counts; the
-    // marker side is absorbed by the dedupe key — an inflated count under `--commit false`
-    // is an accepted boundary (plans/0020-auto-resolve-design.md §K).
+    // marker side is absorbed by the dedupe key.
     await collectAgentResolves(dir, { task: "T-007", phase: "m", round: 1 })
-    expect(await decisionsOf(dir, "T-007")).toBe(4)
     expect(await resolvesOf(dir, "task", "T-007")).toHaveLength(1)
   })
 
@@ -457,9 +380,6 @@ describe("AUTO-DECISION counting", () => {
         decisions: { "T-001": -3, "T-002": "five", "T-003": 4.7, "": 9 },
       }),
     )
-    expect(await decisionsOf(dir, "T-001")).toBe(0)
-    expect(await decisionsOf(dir, "T-002")).toBe(0)
-    expect(await decisionsOf(dir, "T-003")).toBe(4)
     expect(await resolvesOf(dir, "task", "T-001")).toHaveLength(1)
   })
 })

@@ -15,7 +15,7 @@ import { formatProjectConfig, isolateProblem, loadProjectConfig, saveProjectConf
 import { commitTree, rollbackUnit, unitBaseline, unitViolations } from "../src/git"
 import { isolateRound } from "../src/git-land"
 import { planPrelude } from "../src/plan"
-import { setSwitchModelRegistry, SWITCH_ENV } from "../src/switches"
+import { resetSwitches, SWITCH_ENV } from "../src/switches"
 import { git } from "./fixtures/runner"
 import { withDirFactory } from "./fixtures/dir"
 
@@ -24,7 +24,7 @@ import { withDirFactory } from "./fixtures/dir"
 // makes the env change take effect (autoSwitches parses once per process).
 beforeAll(() => {
   process.env[SWITCH_ENV.analysis] = "off"
-  setSwitchModelRegistry(undefined)
+  resetSwitches()
 })
 
 // The whole suite shares one process: this file's plant must not leak the
@@ -32,7 +32,7 @@ beforeAll(() => {
 // through their beforeAll and we delete the env var once at the end.
 afterAll(() => {
   delete process.env[SWITCH_ENV.analysis]
-  setSwitchModelRegistry(undefined)
+  resetSwitches()
 })
 
 const withDir = withDirFactory("auto-isolate-")

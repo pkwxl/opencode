@@ -1,71 +1,15 @@
-// Unit tests for src/testrun.ts: handover steer construction (handoffSteer)
-// and the handover criteria (since MA.3 in src/usage.ts: sessionHandoverDue,
-// asserted here against opencode's events tier), test-script
-// freezing (resolveTestScript), handover-document cleanup and restoration
-// (restoreTestHandoffs).
+// Unit tests for src/testrun.ts: test-script freezing (resolveTestScript)
+// and the driver-executed refusal path (runTestScript). The handover steer
+// construction (handoffSteer), the usage handover criteria (sessionHandoverDue)
+// and the test-handover scene restoration (restoreTestHandoffs) retired with
+// the push session layer (plans/0317) — their describes went with them.
 // Split out of test/runner.test.ts (plans/0024-module-split-plan.md S18, pure move).
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdtemp, mkdir, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { changedFiles, commitTree } from "../src/git"
-import { planOf } from "./fixtures/units"
-import {
-  handoffSteer,
-  resolveTestScript,
-  runTestScript,
-  restoreTestHandoffs,
-} from "../src/testrun"
-import { sessionHandoverDue } from "../src/usage"
-import { task } from "./fixtures/runner"
-
-// Pure-function tests of handover steer construction and the handover decision;
-// full pipeline behavior is covered by the e2e in packages/auto.
-
-describe("handoffSteer / sessionHandoverDue (OPENCODE_AUTO_STEER wiring)", () => {
-  const cap = 64_000
-
-  test("steer=on: builds a 2×cap handover steer whose text points at the handover document", () => {
-    const steer = handoffSteer(true, cap, task)!
-    expect(steer).toBeDefined()
-    expect(steer.limit).toBe(cap * 2)
-    expect(steer.text).toContain("docs/T-001/handoff.md")
-    // The notice bands (plans/0056): 50% informational, 85% wind-down, each
-    // text carrying the figure slots watch fills at send time — the wind-down
-    // also the remaining headroom since plans/0130 D4.
-    expect(steer.notes.map((note) => note.at)).toEqual([0.5, 0.85])
-    expect(steer.notes[0]!.text).toContain("{{used}}")
-    expect(steer.notes[0]!.text).toContain("{{pct}}")
-    expect(steer.notes[0]!.text).toContain("{{wall}}")
-    expect(steer.notes[1]!.text).toContain("{{remaining}}")
-    expect(steer.notes[1]!.text).toContain("docs/T-001/handoff.md")
-    expect(steer.notes[1]!.text).toContain("Status: continue")
-  })
-
-  // The steerWall and fillUsageNote tables are re-homed into the usage
-  // concern's suite (test/turn-usage.test.ts) since the concern was
-  // extracted: watch's measurement cell was their only consumer, and the
-  // policies are pinned beside the cells that apply them. handoffSteer
-  // (the steer's construction from the task) is execute's, and its cases
-  // stay here.
-
-  test("steer=off: no handover steer built (no handover hint injected into the session)", () => {
-    expect(handoffSteer(false, cap, task)).toBeUndefined()
-  })
-
-  test("steer=off: a naturally finished session simply settles — usage far beyond 2×cap still demands no handover document (handover decision disabled)", () => {
-    expect(sessionHandoverDue("events", undefined, cap * 10)).toBe(false)
-  })
-
-  test("steer=on: handover demanded only when usage reaches 2×cap; below the threshold it finishes naturally", () => {
-    const steer = handoffSteer(true, cap, task)!
-    expect(sessionHandoverDue("events", steer, steer.limit)).toBe(true)
-    expect(sessionHandoverDue("events", steer, steer.limit + 1)).toBe(true)
-    expect(sessionHandoverDue("events", steer, steer.limit - 1)).toBe(false)
-    expect(sessionHandoverDue("events", steer, 0)).toBe(false)
-  })
-})
+import { resolveTestScript, runTestScript } from "../src/testrun"
 
 // Consumption of the request marker (test-handover sequencing E1): the
 // sequential state settles the script and takes the marker away at the freeze
@@ -190,56 +134,5 @@ describe("resolveTestScript (consuming the tmp/test.sh request marker)", () => {
     await writeFile(join(tmp, "test.sh"), "echo two")
     expect((await resolveTestScript(run)).seq).toBe(2)
     expect(run.seq).toBe(2)
-  })
-})
-
-// Stale cleanup and scene restoration of test-handover documents (interruption
-// recovery F3/F4): driven against a real temp git repository — the criterion
-// itself is "tracked by git or not", which no double can cover.
-describe("restoreTestHandoffs (test-handover interruption recovery)", () => {
-  const t028 = planOf(`## T-028: land the code [in_progress]\nBody.\n`).tasks[0]!
-
-  async function fixture() {
-    const dir = await mkdtemp(join(tmpdir(), "auto-handover-runner-"))
-    const proc = Bun.spawn(["git", "-C", dir, "init", "-q"], { stdout: "ignore", stderr: "ignore" })
-    await proc.exited
-    await mkdir(join(dir, "docs", "T-028", "S03"), { recursive: true })
-    await writeFile(join(dir, "README.md"), "# README\n")
-    return dir
-  }
-
-  test("scene restoration: an archived document deleted by the previous run is retrieved and the dirty area disappears", async () => {
-    const dir = await fixture()
-    try {
-      const rel = join("docs", "T-028", "S03", "testhandoff.md")
-      await writeFile(join(dir, rel), "handover body\n\nStatus: continue\n")
-      await commitTree(dir, { id: "T-028", title: "land the code" }, { stage: "subtask 3 handoff-1", subject: "T-028 test handover #1" })
-      await rm(join(dir, rel), { force: true })
-      expect(await changedFiles(dir)).toEqual([rel])
-      await restoreTestHandoffs(dir, t028)
-      expect(await Bun.file(join(dir, rel)).text()).toContain("Status: continue")
-      expect(await changedFiles(dir)).toEqual([])
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("scene restoration recognizes only this task's handover documents", async () => {
-    const dir = await fixture()
-    try {
-      await mkdir(join(dir, "docs", "T-029"), { recursive: true })
-      const mine = join("docs", "T-028", "S03", "testhandoff.md")
-      const other = join("docs", "T-029", "testhandoff.md")
-      const report = join("docs", "T-028", "S03", "index.md")
-      for (const rel of [mine, other, report]) await writeFile(join(dir, rel), "Body.\n")
-      await commitTree(dir, { id: "T-028", title: "land the code" }, { stage: "execute", subject: "T-028 baseline" })
-      for (const rel of [mine, other, report]) await rm(join(dir, rel), { force: true })
-      await restoreTestHandoffs(dir, t028)
-      expect(await Bun.file(join(dir, mine)).exists()).toBe(true)
-      expect(await Bun.file(join(dir, other)).exists()).toBe(false)
-      expect(await Bun.file(join(dir, report)).exists()).toBe(false)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
   })
 })

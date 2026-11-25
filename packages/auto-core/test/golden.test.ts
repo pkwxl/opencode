@@ -18,14 +18,8 @@ import {
   promptCtx,
   renderDecompose,
   renderDryrun,
-  renderFanout,
   renderFix,
-  renderHandoffSteer,
   renderPhaseHandover,
-  renderStuckHint,
-  renderSubtask,
-  renderUsageNoteInfo,
-  renderUsageNoteWinddown,
   renderWhole,
   renderWrapup,
 } from "../src/prompt"
@@ -37,7 +31,6 @@ import { promptFacts } from "../src/prompt-facts"
 import { promptViews } from "../src/tasks"
 import { taskDocPaths } from "../src/docpaths"
 import type { ResolveItem } from "../src/resolve"
-import type { StuckHit } from "../src/stuck"
 import { renderTemplate, renderText } from "../src/template"
 import { phaseTypeOfLetter, planDutiesPartial, type PhaseLetter } from "../src/phases/registry"
 import { workOrder } from "../src/work-order"
@@ -92,7 +85,6 @@ const docs = taskDocPaths(task.id)
 const duties = (letter: PhaseLetter) => renderText(`{{> ${planDutiesPartial(phaseTypeOfLetter(letter))}}}`, {}).trimEnd()
 
 const resolves: ResolveItem[] = [{ at: 0, task: task.id, phase: "m", round: 1, source: "driver", question: "strategy A or B?" }]
-const stuck = (level: number): StuckHit => ({ kind: "repeat", tool: "bash", count: 3, level, input: "git status", detail: "(empty)" })
 
 // Common switch combination for task-level renders: covers the
 // testByDriver/handoverTest conditional blocks and mode injection.
@@ -165,47 +157,7 @@ describe("golden render snapshots", () => {
     )
   })
 
-  test("execution family (subtask/whole-task/wrap-up)", () => {
-    golden("subtask", renderSubtask(facts, views.plan, views.task, docs, "write the execution logic", { ...execOpts, index: 2 }))
-    // A stream of auto's split without a fork of the lead (or continuing from
-    // its handover): the full prompt with the context-budget protocol
-    // (plans/0059 D5).
-    golden("subtask-budget", renderSubtask(facts, views.plan, views.task, docs, "write the execution logic", { ...execOpts, index: 2, budget: true }))
-    // The delta a fork of the lead gets (plans/0059 D5): a dependent stream
-    // with the files changed since the split, the protocol and the test
-    // handover; then the last stream, independent, with neither.
-    golden(
-      "fanout",
-      renderFanout(facts, views.plan, views.task, docs, "write the execution logic: src/exec.ts, verify with its test Depends: S01 Artifacts: src/exec.ts", 2, {
-        ...execOpts,
-        siblings: ["S01 write the schema part (done)", "S03 write the docs"],
-        changed: ["src/schema.ts", "test/schema.test.ts"],
-        budget: true,
-      }),
-    )
-    golden(
-      "fanout-last",
-      renderFanout(facts, views.plan, views.task, docs, "write the docs: README.md, verify by reading it back Depends: none Artifacts: README.md", 3, {
-        siblings: ["S01 write the schema part (done)", "S02 write the execution logic (done)"],
-        last: true,
-      }),
-    )
-    // The cold-start delta a stream LANE gets (plans/0068 S5/D19): no fork
-    // holds the task, so the delta is the whole prompt — the task block, the
-    // stream's own scope file in full, the per-stream handoff document, and
-    // the changed files since the split for the dependent stream.
-    golden(
-      "fanout-cold",
-      renderFanout(facts, views.plan, views.task, docs, "write the execution logic: src/exec.ts, verify with its test Depends: S01 Artifacts: src/exec.ts", 2, {
-        ...execOpts,
-        siblings: ["S01 write the schema part (done)", "S03 write the docs"],
-        changed: ["src/schema.ts", "test/schema.test.ts"],
-        budget: true,
-        cold: true,
-        scope: "Depends: S01\nTouches: src/exec.ts\n\n## Scope\n\nwrite the execution logic\n\n## Artifacts\n\n- src/exec.ts\n",
-        handoff: "docs/T-002/S02/handoff.md",
-      }),
-    )
+  test("execution family (whole-task/wrap-up)", () => {
     golden("whole", renderWhole(facts, views.plan, views.task, docs, { ...execOpts }))
     golden("whole-budget", renderWhole(facts, views.plan, views.task, docs, { ...execOpts, budget: true }))
     golden("whole-adaptive", renderWhole(facts, views.plan, views.task, docs, { ...execOpts, budget: true, adaptive: true }))
@@ -217,7 +169,6 @@ describe("golden render snapshots", () => {
     // and without it — the two renders differ by exactly that clause.
     golden("whole-testlanes", renderWhole(laneFacts, views.plan, views.task, docs, { mode: migrate, budget: true, testByDriver: true }))
     golden("whole-testlanes-plain", renderWhole(laneFacts, views.plan, views.task, docs, { mode: migrate, budget: true }))
-    golden("subtask-testlanes", renderSubtask(laneFacts, views.plan, views.task, docs, "write the execution logic", { ...execOpts, index: 2 }))
     golden("wrapup", renderWrapup(facts, views.plan, views.task, docs, { mode: migrate, resolves }))
     // The wrap-up charter's receipts clause under the same table (0083's
     // inspection principle extended to lane receipts).
@@ -361,13 +312,7 @@ describe("golden render snapshots", () => {
     )
   })
 
-  test("bypass family (handover steer/stuck loop/dryrun)", () => {
-    golden("handoff-steer", renderHandoffSteer(facts, docs))
-    golden("usage-note-info", renderUsageNoteInfo(facts, docs))
-    golden("usage-note-winddown", renderUsageNoteWinddown(facts, docs))
-    golden("stuck-hint-1", renderStuckHint(facts, stuck(1)))
-    golden("stuck-hint-2", renderStuckHint(facts, stuck(2)))
-    golden("stuck-hint-3", renderStuckHint(facts, stuck(3)))
+  test("bypass family (dryrun)", () => {
     golden("dryrun", renderDryrun(facts))
   })
 

@@ -53,7 +53,7 @@
 //
 // Pure: no IO; the caller supplies the added lines and logs the findings.
 import { p1Scope } from "./roles"
-import type { AddedLine } from "./types"
+import type { AddedLine } from "../git"
 
 // Tool-owned path shapes. Each alternative refuses a preceding word/path
 // character so neighbours like `mydocs/T-1` or `x.auto/` do not match by

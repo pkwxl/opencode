@@ -17,7 +17,7 @@ import { readFile, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { createOpencodeClient, type OpencodeClient } from "@opencode-ai/sdk/v2"
 import { driverVariable } from "../env"
-import type { AgentEnv, AgentHost, AgentHostFactory } from "../types"
+import type { AgentEnv, AgentHost, AgentHostFactory } from "../../shell"
 import { opencodeAgent } from "./client"
 
 // The adapter's static capabilities, re-exported through this entry module so

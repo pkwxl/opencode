@@ -1,158 +1,69 @@
-import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
-import {
-  autoSwitches,
-  formatSwitches,
-  modelTypeProblems,
-  nonDefaultSwitches,
-  parseSwitches,
-  RETIRED_MODEL_ROLES,
-  RETIRED_SWITCHES,
-  retiredSwitchNotes,
-  setSwitchModelRegistry,
-  SWITCH_ENV,
-  type SwitchModelRegistry,
-} from "../src/switches"
-
-// The startup line reads the external server URL from the environment, so an
-// ambient OPENCODE_AUTO_SERVER (a documented invocation shape, templates/
-// README.md) must not leak into every expectation below — masked for the file,
-// restored after (same pattern as test/agent-server.test.ts).
-const ambientServer = process.env[SWITCH_ENV.server]
-beforeAll(() => {
-  delete process.env[SWITCH_ENV.server]
-})
-afterAll(() => {
-  if (ambientServer !== undefined) process.env[SWITCH_ENV.server] = ambientServer
-})
+// Unit tests for src/switches.ts: the surviving experiment switches' parse
+// domain, the startup lines, the retired-switch registry (a removed
+// mechanism's variable — the push session layer's twelve among them,
+// plans/0317), and the memoized runtime access.
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
+import { SWITCH_ENV, RETIRED_MODEL_ROLES, RETIRED_SWITCHES, autoSwitches, formatSwitches, nonDefaultSwitches, parseSwitches, phaseTypeRoleProblems, retiredSwitchNotes, resetSwitches } from "../src/switches"
 
 describe("parseSwitches (the experiment-switch environment layer)", () => {
-  test("default combination: everything unset takes the defaults (fork on / digest / steer on / stuck on / ask off / model off / strictResume on / hibernate unset)", () => {
+  test("default combination: everything unset takes the defaults (steer on / ask off / agent unset / analysis on / synthesis on / regression on)", () => {
     expect(parseSwitches({})).toEqual({
-      fork: true,
-      forkBase: "digest",
       steer: true,
-      stuck: true,
       ask: false,
-      model: { byLetter: {}, byType: {}, byRole: {}, fallback: [] },
-      modelFailbackScope: "task",
-      retryWaits: [0, 1, 2, 4, 8],
-      strictResume: true,
-      hibernate: undefined,
       agent: undefined,
-      laneIsolation: false,
       analysis: true,
       synthesis: true,
       regression: true,
-      docLanes: true,
     })
   })
 
-  test("an empty string counts as unset (all thirteen variables tested together)", () => {
-    expect(
-      parseSwitches({
-        [SWITCH_ENV.fork]: "",
-        [SWITCH_ENV.forkBase]: "",
-        [SWITCH_ENV.steer]: "",
-        [SWITCH_ENV.stuck]: "",
-        [SWITCH_ENV.ask]: "",
-        [SWITCH_ENV.model]: "",
-        [SWITCH_ENV.modelFallback]: "",
-        [SWITCH_ENV.modelFailbackScope]: "",
-        [SWITCH_ENV.retryWaits]: "",
-        [SWITCH_ENV.strictResume]: "",
-        [SWITCH_ENV.hibernate]: "",
-        [SWITCH_ENV.agent]: "",
-        [SWITCH_ENV.laneIsolation]: "",
-      }),
-    ).toEqual({
-      fork: true,
-      forkBase: "digest",
-      steer: true,
-      stuck: true,
-      ask: false,
-      model: { byLetter: {}, byType: {}, byRole: {}, fallback: [] },
-      modelFailbackScope: "task",
-      retryWaits: [0, 1, 2, 4, 8],
-      strictResume: true,
-      hibernate: undefined,
-      agent: undefined,
-      laneIsolation: false,
-      analysis: true,
-      synthesis: true,
-      regression: true,
-      docLanes: true,
-    })
+  test("an empty string counts as unset (all six variables tested together)", () => {
+    const env = {
+      [SWITCH_ENV.steer]: "",
+      [SWITCH_ENV.ask]: "",
+      [SWITCH_ENV.agent]: "",
+      [SWITCH_ENV.analysis]: "",
+      [SWITCH_ENV.synthesis]: "",
+      [SWITCH_ENV.regression]: "",
+    }
+    expect(parseSwitches(env)).toEqual(parseSwitches({}))
   })
 
   test("valid values: every switch set explicitly", () => {
-    expect(
-      parseSwitches({
-        [SWITCH_ENV.fork]: "off",
-        [SWITCH_ENV.forkBase]: "session",
-        [SWITCH_ENV.steer]: "on",
-        [SWITCH_ENV.stuck]: "off",
-        [SWITCH_ENV.ask]: "on",
-        [SWITCH_ENV.modelFailbackScope]: "subtask",
-        [SWITCH_ENV.retryWaits]: "0,3",
-        [SWITCH_ENV.strictResume]: "on",
-        [SWITCH_ENV.hibernate]: "04:00+6",
-        [SWITCH_ENV.agent]: "claude",
-      }),
-    ).toEqual({
-      fork: false,
-      forkBase: "session",
-      steer: true,
-      stuck: false,
+    const env = {
+      [SWITCH_ENV.steer]: "off",
+      [SWITCH_ENV.ask]: "on",
+      [SWITCH_ENV.agent]: "claude",
+      [SWITCH_ENV.analysis]: "off",
+      [SWITCH_ENV.synthesis]: "off",
+      [SWITCH_ENV.regression]: "off",
+    }
+    expect(parseSwitches(env)).toEqual({
+      steer: false,
       ask: true,
-      model: { byLetter: {}, byType: {}, byRole: {}, fallback: [] },
-      modelFailbackScope: "subtask",
-      retryWaits: [0, 3],
-      strictResume: true,
-      hibernate: { startMin: 240, durationMin: 360 },
       agent: "claude",
-      laneIsolation: false,
-      analysis: true,
-      synthesis: true,
-      regression: true,
-      docLanes: true,
+      analysis: false,
+      synthesis: false,
+      regression: false,
     })
   })
 
   test("explicitly setting the default values is equivalent to unset", () => {
-    expect(
-      parseSwitches({
-        [SWITCH_ENV.fork]: "on",
-        [SWITCH_ENV.steer]: "on",
-        [SWITCH_ENV.forkBase]: "digest",
-        [SWITCH_ENV.stuck]: "on",
-        [SWITCH_ENV.ask]: "off",
-        [SWITCH_ENV.modelFailbackScope]: "task",
-        [SWITCH_ENV.strictResume]: "on",
-      }),
-    ).toEqual(parseSwitches({}))
-  })
-
-  test("modelFailbackScope value domain: phase/task/subtask/session all parse, default task (= the status quo)", () => {
-    expect(parseSwitches({}).modelFailbackScope).toBe("task")
-    for (const value of ["phase", "task", "subtask", "session"] as const) {
-      expect(parseSwitches({ [SWITCH_ENV.modelFailbackScope]: value }).modelFailbackScope).toBe(value)
+    const env = {
+      [SWITCH_ENV.steer]: "on",
+      [SWITCH_ENV.ask]: "off",
+      [SWITCH_ENV.analysis]: "on",
+      [SWITCH_ENV.synthesis]: "on",
+      [SWITCH_ENV.regression]: "on",
     }
+    expect(parseSwitches(env)).toEqual(parseSwitches({}))
+    expect(parseSwitches({ [SWITCH_ENV.agent]: "opencode" })).toEqual({ ...parseSwitches({}), agent: "opencode" })
   })
 
   test("ask value domain: on/off, default off (the question-policy switch, plans/0020-auto-resolve-design.md §E)", () => {
     expect(parseSwitches({}).ask).toBe(false)
     expect(parseSwitches({ [SWITCH_ENV.ask]: "on" }).ask).toBe(true)
     expect(parseSwitches({ [SWITCH_ENV.ask]: "off" }).ask).toBe(false)
-    expect(parseSwitches({ [SWITCH_ENV.ask]: "" }).ask).toBe(false)
-  })
-
-  test("strictResume value domain: on/off, default on (promoted 2026-10 by ruling P-1 of plans/0070; off stays as the emergency-off) (the strict-resume switch, plans/0022-session-recovery-fidelity-design.md S3)", () => {
-    expect(parseSwitches({}).strictResume).toBe(true)
-    expect(parseSwitches({ [SWITCH_ENV.strictResume]: "on" }).strictResume).toBe(true)
-    expect(parseSwitches({ [SWITCH_ENV.strictResume]: "off" }).strictResume).toBe(false)
-    expect(parseSwitches({ [SWITCH_ENV.strictResume]: "" }).strictResume).toBe(true)
-    expect(() => parseSwitches({ [SWITCH_ENV.strictResume]: "yes" })).toThrow(/OPENCODE_AUTO_STRICT_RESUME/)
-    expect(() => parseSwitches({ [SWITCH_ENV.strictResume]: "yes" })).toThrow(/default on/)
   })
 
   test("agent: opencode (default) | claude, a shell profile overrides it (MA.5, plans/0041)", () => {
@@ -170,83 +81,22 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     expect(() => parseSwitches({ [SWITCH_ENV.agent]: "codex" })).toThrow(/OPENCODE_AUTO_AGENT.*expected opencode\|claude/)
   })
 
-  test("hibernate value domain: HH:MM+H (a daily UTC window, H may be fractional), default unset = no hibernation (plans/0027-hibernate-design.md)", () => {
-    expect(parseSwitches({}).hibernate).toBeUndefined()
-    expect(parseSwitches({ [SWITCH_ENV.hibernate]: "" }).hibernate).toBeUndefined()
-    expect(parseSwitches({ [SWITCH_ENV.hibernate]: "04:00+6" }).hibernate).toEqual({ startMin: 240, durationMin: 360 })
-    expect(parseSwitches({ [SWITCH_ENV.hibernate]: "22:00+8.5" }).hibernate).toEqual({ startMin: 1320, durationMin: 510 })
-    expect(parseSwitches({ [SWITCH_ENV.hibernate]: "0:30+0.5" }).hibernate).toEqual({ startMin: 30, durationMin: 30 })
-    // an invalid value: the error carries the variable name and the expected domain
-    expect(() => parseSwitches({ [SWITCH_ENV.hibernate]: "4am+6" })).toThrow(/OPENCODE_AUTO_HIBERNATE/)
-    expect(() => parseSwitches({ [SWITCH_ENV.hibernate]: "4am+6" })).toThrow(/HH:MM\+H/)
-    expect(() => parseSwitches({ [SWITCH_ENV.hibernate]: "24:00+6" })).toThrow(/HH ∈ 00\.\.23/)
-    expect(() => parseSwitches({ [SWITCH_ENV.hibernate]: "04:60+6" })).toThrow(/MM ∈ 00\.\.59/)
-    expect(() => parseSwitches({ [SWITCH_ENV.hibernate]: "04:00+0" })).toThrow(/H ∈ \(0,24\)/)
-    expect(() => parseSwitches({ [SWITCH_ENV.hibernate]: "04:00+24" })).toThrow(/H ∈ \(0,24\)/)
-    expect(() => parseSwitches({ [SWITCH_ENV.hibernate]: "04:00-6" })).toThrow(/invalid value/)
-  })
-
-  test("retry ladder: a comma-separated minutes list, off = an empty list (no automatic retry)", () => {
-    expect(parseSwitches({ [SWITCH_ENV.retryWaits]: "0,1,2,4,8" }).retryWaits).toEqual([0, 1, 2, 4, 8])
-    expect(parseSwitches({ [SWITCH_ENV.retryWaits]: " 0 , 0.5 " }).retryWaits).toEqual([0, 0.5])
-    expect(parseSwitches({ [SWITCH_ENV.retryWaits]: "off" }).retryWaits).toEqual([])
-  })
-
   test("invalid values: the error carries the variable name and the expected domain", () => {
-    expect(() => parseSwitches({ [SWITCH_ENV.fork]: "yes" })).toThrow(/OPENCODE_AUTO_FORK/)
-    expect(() => parseSwitches({ [SWITCH_ENV.fork]: "yes" })).toThrow(/on\|off/)
-    expect(() => parseSwitches({ [SWITCH_ENV.forkBase]: "hybrid" })).toThrow(/OPENCODE_AUTO_FORK_BASE/)
-    expect(() => parseSwitches({ [SWITCH_ENV.forkBase]: "hybrid" })).toThrow(/session\|digest/)
     expect(() => parseSwitches({ [SWITCH_ENV.steer]: "disable" })).toThrow(/OPENCODE_AUTO_STEER/)
-    expect(() => parseSwitches({ [SWITCH_ENV.stuck]: "1" })).toThrow(/OPENCODE_AUTO_STUCK/)
-    expect(() => parseSwitches({ [SWITCH_ENV.stuck]: "1" })).toThrow(/default on/)
     expect(() => parseSwitches({ [SWITCH_ENV.ask]: "ask" })).toThrow(/OPENCODE_AUTO_ASK/)
     expect(() => parseSwitches({ [SWITCH_ENV.ask]: "ask" })).toThrow(/on\|off/)
     expect(() => parseSwitches({ [SWITCH_ENV.ask]: "ask" })).toThrow(/default off/)
-    expect(() => parseSwitches({ [SWITCH_ENV.modelFailbackScope]: "turn" })).toThrow(/OPENCODE_AUTO_MODEL_FAILBACK_SCOPE/)
-    expect(() => parseSwitches({ [SWITCH_ENV.modelFailbackScope]: "turn" })).toThrow(/phase\|task\|subtask\|session/)
-    expect(() => parseSwitches({ [SWITCH_ENV.modelFailbackScope]: "turn" })).toThrow(/default task/)
-    expect(() => parseSwitches({ [SWITCH_ENV.retryWaits]: "1,-2" })).toThrow(/OPENCODE_AUTO_RETRY_WAITS/)
-    expect(() => parseSwitches({ [SWITCH_ENV.retryWaits]: "1,,2" })).toThrow(/non-negative minutes/)
-    expect(() => parseSwitches({ [SWITCH_ENV.retryWaits]: "soon" })).toThrow(/0,1,2,4,8/)
+    expect(() => parseSwitches({ [SWITCH_ENV.analysis]: "1" })).toThrow(/OPENCODE_AUTO_ANALYSIS/)
+    expect(() => parseSwitches({ [SWITCH_ENV.analysis]: "1" })).toThrow(/default on/)
+    expect(() => parseSwitches({ [SWITCH_ENV.synthesis]: "maybe" })).toThrow(/OPENCODE_AUTO_SYNTHESIS/)
+    expect(() => parseSwitches({ [SWITCH_ENV.regression]: "maybe" })).toThrow(/OPENCODE_AUTO_REGRESSION invalid value/)
     // the message hints at the empty-string semantics and the default value
     expect(() => parseSwitches({ [SWITCH_ENV.steer]: "disable" })).toThrow(/empty string = unset/)
   })
+})
 
-  test("model case (1): empty string = the default empty policy (unset)", () => {
-    expect(parseSwitches({ [SWITCH_ENV.model]: "" }).model).toEqual({ byLetter: {}, byType: {}, byRole: {}, fallback: [] })
-  })
-
-  test("model case (2): a bare prov/model value ⇒ the wildcard full override", () => {
-    expect(parseSwitches({ [SWITCH_ENV.model]: "kimi/k2" }).model).toEqual({
-      wildcard: "kimi/k2",
-      byLetter: {},
-      byType: {},
-      byRole: {},
-      fallback: [],
-    })
-  })
-
-  test("model case (3): an entry list ⇒ wildcard/letter/role all filled (separator =, values may contain colons)", () => {
-    expect(
-      parseSwitches({
-        [SWITCH_ENV.model]: "*=kimi/k2,m=anthropic/c-4,t=kimi/k2-lite,wrapup=kimi/k2-lite,decompose=anthropic/c-4",
-      }).model,
-    ).toEqual({
-      wildcard: "kimi/k2",
-      byLetter: { m: "anthropic/c-4", t: "kimi/k2-lite" },
-      byType: {},
-      byRole: { wrapup: "kimi/k2-lite", decompose: "anthropic/c-4" },
-      fallback: [],
-    })
-  })
-
-  test("model: every retired role word is a tombstone — the refusal names the retirement and the remedy (plans/0231)", () => {
-    // The measured set: every word that ever left MODEL_ROLES (0030 D12, 0044 D1,
-    // 0150 D2), one entry per ruling citation and teaching tail. The five words
-    // M3.6's table missed (understand, verify-generate, verify-exec,
-    // review-planfix, number-recovery) previously slipped into byType; the five it
-    // held failed the generic invalid-key line — both now the tombstone line.
+describe("the phase-type guard over the retired role words (plans/0231's tombstone table)", () => {
+  test("every word that ever left the route vocabulary lives in RETIRED_MODEL_ROLES — a permanent tombstone, never a silent disappearance", () => {
     expect(Object.keys(RETIRED_MODEL_ROLES).sort()).toEqual(
       [
         "understand",
@@ -264,87 +114,33 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
         "number-recovery",
       ].sort(),
     )
-    for (const [role, entry] of Object.entries(RETIRED_MODEL_ROLES)) {
-      expect(() => parseSwitches({ [SWITCH_ENV.model]: `${role}=kimi/k2` })).toThrow(/invalid key/)
-      expect(() => parseSwitches({ [SWITCH_ENV.model]: `${role}=kimi/k2` })).toThrow(/a retired role word/)
-      expect(() => parseSwitches({ [SWITCH_ENV.model]: `${role}=kimi/k2` })).toThrow(new RegExp(entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
-      expect(() => parseSwitches({ [SWITCH_ENV.model]: `${role}=kimi/k2` })).toThrow(/remove the entry/)
-    }
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "number-recovery=kimi/k2" })).toThrow(
-      `env ${SWITCH_ENV.model} invalid key: "number-recovery" (a retired role word, plans/0150 D2 — the numbering recovery session was removed; task numbers are derived from the surviving artifacts; remove the entry)`,
-    )
   })
 
-  test("model: a retired role word is never parsed as a phase type key (the byType slip, 0165-134)", () => {
-    // Pre-0231 the five words missing from M3.6's table matched the type-id shape
-    // and parsed into byType, failing only later at preflight under "names no
-    // phase type" — the retired word re-entering the live vocabulary.
-    for (const role of ["understand", "verify-generate", "verify-exec", "review-planfix", "number-recovery"]) {
-      expect(() => parseSwitches({ [SWITCH_ENV.model]: `${role}=kimi/k2` })).toThrow(/a retired role word/)
-    }
-  })
-
-  test("model case (4): an out-of-range key ⇒ the error names the variable and the key", () => {
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "X=kimi/k2" })).toThrow(/OPENCODE_AUTO_MODEL/)
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "X=kimi/k2" })).toThrow(/invalid key/)
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "X=kimi/k2" })).toThrow(/"X"/)
-  })
-
-  test("model type-id keys (M3.6): parsed into byType, checked against the loaded types by modelTypeProblems", () => {
-    const model = parseSwitches({ [SWITCH_ENV.model]: "m=anthropic/c-4,implement=openai/g-5,security-review=kimi/k2" }).model
-    expect(model.byLetter).toEqual({ m: "anthropic/c-4" })
-    expect(model.byType).toEqual({ implement: "openai/g-5", "security-review": "kimi/k2" })
-    expect(modelTypeProblems(model, ["implement", "security-review"])).toEqual([])
-    const problems = modelTypeProblems(model, ["implement"])
-    expect(problems).toHaveLength(1)
-    expect(problems[0]).toContain('"security-review"')
-    // The startup line renders the type keys between letters and roles
-    expect(formatSwitches(parseSwitches({ [SWITCH_ENV.model]: "m=anthropic/c-4,implement=openai/g-5,wrapup=kimi/k2" }))).toContain(
-      "OPENCODE_AUTO_MODEL=m=anthropic/c-4,implement=openai/g-5,wrapup=kimi/k2",
-    )
-  })
-
-  test("model case (5): a value missing / ⇒ error", () => {
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "*=kimik2" })).toThrow(/OPENCODE_AUTO_MODEL/)
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "*=kimik2" })).toThrow(/invalid value/)
-    // the bare form requires a slash too
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "kimik2" })).toThrow(/invalid value/)
-  })
-
-  test("modelFallback: an ordered candidate list ⇒ the fallback array keeps the order", () => {
-    expect(parseSwitches({ [SWITCH_ENV.modelFallback]: "kimi/k2,anthropic/c-4" }).model.fallback).toEqual([
-      "kimi/k2",
-      "anthropic/c-4",
-    ])
-    // empty string / unset = no failover (empty array)
-    expect(parseSwitches({ [SWITCH_ENV.modelFallback]: "" }).model.fallback).toEqual([])
-  })
-
-  test("modelFallback: a bad value (missing /) ⇒ error", () => {
-    expect(() => parseSwitches({ [SWITCH_ENV.modelFallback]: "kimi/k2,bad" })).toThrow(/OPENCODE_AUTO_MODEL_FALLBACK/)
-    expect(() => parseSwitches({ [SWITCH_ENV.modelFallback]: "kimi/k2,bad" })).toThrow(/invalid value/)
+  test("phaseTypeRoleProblems: a project type may not reuse a retired role word; unknown and freed ids pass", () => {
+    expect(phaseTypeRoleProblems(["understand", "number-recovery"])).toHaveLength(2)
+    for (const role of Object.keys(RETIRED_MODEL_ROLES)) expect(phaseTypeRoleProblems([role])).toHaveLength(1)
+    // The route vocabulary's live words retired with the machinery (plans/0317)
+    // and name no removed session — a project type may take them again.
+    expect(phaseTypeRoleProblems(["review", "wrapup", "whole", "bypass"])).toEqual([])
+    expect(phaseTypeRoleProblems(["deploy", "spec-read"])).toEqual([])
   })
 })
 
 describe("nonDefaultSwitches / formatSwitches (the startup log)", () => {
-  test("the default combination is silent: non-default items undefined; the full listing names all seventeen", () => {
+  test("the default combination is silent: non-default items undefined; the full listing names all six", () => {
     const defaults = parseSwitches({})
     expect(nonDefaultSwitches(defaults)).toBeUndefined()
     expect(formatSwitches(defaults)).toBe(
-      "OPENCODE_AUTO_FORK=on, OPENCODE_AUTO_FORK_BASE=digest, OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_STUCK=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_MODEL=, OPENCODE_AUTO_MODEL_FALLBACK=, OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=task, OPENCODE_AUTO_RETRY_WAITS=0,1,2,4,8, OPENCODE_AUTO_STRICT_RESUME=on, OPENCODE_AUTO_HIBERNATE=, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_LANE_ISOLATION=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on, OPENCODE_AUTO_DOC_LANES=on",
+      "OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on",
     )
   })
 
   test("non-default items listed one by one, defaults absent; the full listing always complete", () => {
-    const changed = parseSwitches({ [SWITCH_ENV.fork]: "off" })
-    expect(nonDefaultSwitches(changed)).toBe("OPENCODE_AUTO_FORK=off")
+    const changed = parseSwitches({ [SWITCH_ENV.steer]: "off" })
+    expect(nonDefaultSwitches(changed)).toBe("OPENCODE_AUTO_STEER=off")
     expect(formatSwitches(changed)).toBe(
-      "OPENCODE_AUTO_FORK=off, OPENCODE_AUTO_FORK_BASE=digest, OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_STUCK=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_MODEL=, OPENCODE_AUTO_MODEL_FALLBACK=, OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=task, OPENCODE_AUTO_RETRY_WAITS=0,1,2,4,8, OPENCODE_AUTO_STRICT_RESUME=on, OPENCODE_AUTO_HIBERNATE=, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_LANE_ISOLATION=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on, OPENCODE_AUTO_DOC_LANES=on",
+      "OPENCODE_AUTO_STEER=off, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on",
     )
-    const all = parseSwitches({ [SWITCH_ENV.forkBase]: "session", [SWITCH_ENV.steer]: "off" })
-    expect(nonDefaultSwitches(all)).toBe("OPENCODE_AUTO_FORK_BASE=session, OPENCODE_AUTO_STEER=off")
-    const unstuck = parseSwitches({ [SWITCH_ENV.stuck]: "off" })
-    expect(nonDefaultSwitches(unstuck)).toBe("OPENCODE_AUTO_STUCK=off")
     const asking = parseSwitches({ [SWITCH_ENV.ask]: "on" })
     expect(nonDefaultSwitches(asking)).toBe("OPENCODE_AUTO_ASK=on")
     expect(formatSwitches(asking)).toContain("OPENCODE_AUTO_ASK=on")
@@ -354,57 +150,14 @@ describe("nonDefaultSwitches / formatSwitches (the startup log)", () => {
     expect(unsynthesized.synthesis).toBe(false)
     expect(nonDefaultSwitches(unsynthesized)).toBe("OPENCODE_AUTO_SYNTHESIS=off")
     // The regression lane's kill switch (plans/0098 D8): off lists (the
-    // operator's stop — no launches, no hold, no strict wait), on (the
-    // default) is silent.
+    // operator's stop — no launches, no hold), on (the default) is silent.
     const unregressed = parseSwitches({ [SWITCH_ENV.regression]: "off" })
     expect(unregressed.regression).toBe(false)
     expect(nonDefaultSwitches(unregressed)).toBe("OPENCODE_AUTO_REGRESSION=off")
-    expect(() => parseSwitches({ [SWITCH_ENV.regression]: "maybe" })).toThrow(/OPENCODE_AUTO_REGRESSION invalid value/)
-    // Doc lanes' kill switch (plans/0099 D2): off lists (the scheduler's
-    // branch removed — a tier-0 parallel run is exactly today's serial
-    // loop), on (the default) is silent.
-    const undoc = parseSwitches({ [SWITCH_ENV.docLanes]: "off" })
-    expect(undoc.docLanes).toBe(false)
-    expect(nonDefaultSwitches(undoc)).toBe("OPENCODE_AUTO_DOC_LANES=off")
-    expect(() => parseSwitches({ [SWITCH_ENV.docLanes]: "maybe" })).toThrow(/OPENCODE_AUTO_DOC_LANES invalid value/)
-    // model in effect: the routing entries reconstruct the env value in the stable wildcard→letter→role order; the failover candidates stand as their own item
-    const routed = parseSwitches({ [SWITCH_ENV.model]: "*=kimi/k2,m=anthropic/c-4,decompose=anthropic/c-4" })
-    expect(nonDefaultSwitches(routed)).toBe("OPENCODE_AUTO_MODEL=*=kimi/k2,m=anthropic/c-4,decompose=anthropic/c-4")
-    const failed = parseSwitches({ [SWITCH_ENV.modelFallback]: "kimi/k2,anthropic/c-4" })
-    expect(nonDefaultSwitches(failed)).toBe("OPENCODE_AUTO_MODEL_FALLBACK=kimi/k2,anthropic/c-4")
-    // failback scope: default task is silent, a non-default scope stands as its own item
-    const scoped = parseSwitches({ [SWITCH_ENV.modelFailbackScope]: "session" })
-    expect(nonDefaultSwitches(scoped)).toBe("OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=session")
-    expect(formatSwitches(scoped)).toContain("OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=session")
-    const both = parseSwitches({ [SWITCH_ENV.model]: "kimi/k2", [SWITCH_ENV.modelFallback]: "b/y" })
-    expect(nonDefaultSwitches(both)).toBe("OPENCODE_AUTO_MODEL=*=kimi/k2, OPENCODE_AUTO_MODEL_FALLBACK=b/y")
-    // strict resume: default on since 2026-10 (ruling P-1 of plans/0070) is silent, the emergency-off stands as its own non-default item
-    const strict = parseSwitches({ [SWITCH_ENV.strictResume]: "off" })
-    expect(strict.strictResume).toBe(false)
-    expect(nonDefaultSwitches(strict)).toBe("OPENCODE_AUTO_STRICT_RESUME=off")
-    expect(formatSwitches(strict)).toContain("OPENCODE_AUTO_STRICT_RESUME=off")
-    // hibernate window: default unset is silent; once set it stands as its own item in the canonical HH:MM+H spelling
-    const hibernating = parseSwitches({ [SWITCH_ENV.hibernate]: "4:00+6.5" })
-    expect(nonDefaultSwitches(hibernating)).toBe("OPENCODE_AUTO_HIBERNATE=04:00+6.5")
-    expect(formatSwitches(hibernating)).toContain("OPENCODE_AUTO_HIBERNATE=04:00+6.5")
-    expect(formatSwitches(parseSwitches({}))).toContain("OPENCODE_AUTO_HIBERNATE=")
-    // lane isolation (plans/0068 D10/S2): default off is silent, on stands as
-    // its own item
-    const isolated = parseSwitches({ [SWITCH_ENV.laneIsolation]: "on" })
-    expect(isolated.laneIsolation).toBe(true)
-    expect(nonDefaultSwitches(isolated)).toBe("OPENCODE_AUTO_LANE_ISOLATION=on")
-    expect(() => parseSwitches({ [SWITCH_ENV.laneIsolation]: "maybe" })).toThrow(/OPENCODE_AUTO_LANE_ISOLATION/)
-  })
-})
-
-describe("OPENCODE_AUTO_MODELS (the model registry's operator layer path)", () => {
-  test("registered in SWITCH_ENV, but a path: parseSwitches ignores it and the switch lines never list it", () => {
-    expect(SWITCH_ENV.models).toBe("OPENCODE_AUTO_MODELS")
-    const withPath = parseSwitches({ [SWITCH_ENV.models]: "/srv/fleet/models.json" })
-    expect(withPath).toEqual(parseSwitches({}))
-    expect(nonDefaultSwitches(withPath)).toBeUndefined()
-    expect(formatSwitches(withPath)).toBe(formatSwitches(parseSwitches({})))
-    expect(formatSwitches(withPath)).not.toContain(SWITCH_ENV.models)
+    // The analysis route (plans/0084): off lists (the direct-establishment
+    // escape hatch), on (the default) is silent.
+    const unanalyzed = parseSwitches({ [SWITCH_ENV.analysis]: "off" })
+    expect(nonDefaultSwitches(unanalyzed)).toBe("OPENCODE_AUTO_ANALYSIS=off")
   })
 })
 
@@ -421,69 +174,12 @@ describe("OPENCODE_AUTO_SERVER (the external opencode server URL)", () => {
     expect(nonDefaultSwitches(parseSwitches({}), {})).toBeUndefined()
     expect(nonDefaultSwitches(parseSwitches({}), { [SWITCH_ENV.server]: "" })).toBeUndefined()
     // Beside the parsed switches' own non-default items, appended last.
-    expect(nonDefaultSwitches(parseSwitches({ [SWITCH_ENV.stuck]: "off" }), { [SWITCH_ENV.server]: "http://127.0.0.1:4096" })).toBe(
-      "OPENCODE_AUTO_STUCK=off, OPENCODE_AUTO_SERVER=http://127.0.0.1:4096",
+    expect(nonDefaultSwitches(parseSwitches({ [SWITCH_ENV.ask]: "on" }), { [SWITCH_ENV.server]: "http://127.0.0.1:4096" })).toBe(
+      "OPENCODE_AUTO_ASK=on, OPENCODE_AUTO_SERVER=http://127.0.0.1:4096",
     )
     // The full listing stays complete without it: a URL is not a parsed switch.
     expect(formatSwitches(withUrl)).toBe(formatSwitches(parseSwitches({})))
     expect(formatSwitches(withUrl)).not.toContain(SWITCH_ENV.server)
-  })
-})
-
-// OPENCODE_AUTO_MODEL under a model registry (plans/0055 §9 R7): a value is
-// an internal model name or a raw provider/model string; an unknown bare
-// name is a parse failure, and OPENCODE_AUTO_MODEL_FALLBACK is a usage error
-// naming the tier lists. Without the registry facts the bare name keeps its
-// old refusal and the fallback ring parses, byte for byte.
-describe("model values under a model registry (plans/0055 §9 R7)", () => {
-  const registry: SwitchModelRegistry = { names: new Set(["opus", "k3"]), tiers: "deep: opus, k3; simple: glm (not declared)" }
-  const NAMES = "known internal names: opus, k3"
-
-  test("a bare internal name parses, per key and as the wildcard", () => {
-    expect(parseSwitches({ [SWITCH_ENV.model]: "opus" }, registry).model).toMatchObject({ wildcard: "opus" })
-    expect(parseSwitches({ [SWITCH_ENV.model]: "wrapup=k3,m=opus" }, registry).model).toMatchObject({
-      byRole: { wrapup: "k3" },
-      byLetter: { m: "opus" },
-    })
-    // A raw provider/model string parses as before.
-    expect(parseSwitches({ [SWITCH_ENV.model]: "zai/glm-4.6" }, registry).model.wildcard).toBe("zai/glm-4.6")
-  })
-
-  test("an unknown bare name is refused listing the known internal names", () => {
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "kimik2" }, registry)).toThrow(/OPENCODE_AUTO_MODEL/)
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "kimik2" }, registry)).toThrow(/internal model name/)
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "kimik2" }, registry)).toThrow(new RegExp(NAMES))
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "*=opus,wrapup=nope" }, registry)).toThrow(/"nope"/)
-  })
-
-  test("without the registry facts the bare name keeps today's refusal", () => {
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "opus" })).toThrow(/bare value must be provider\/model with a slash/)
-    expect(() => parseSwitches({ [SWITCH_ENV.model]: "*=opus" })).toThrow(/must be provider\/model with a slash/)
-  })
-
-  test("OPENCODE_AUTO_MODEL_FALLBACK under a registry is a usage error naming the tier lists", () => {
-    expect(() => parseSwitches({ [SWITCH_ENV.modelFallback]: "kimi/k2" }, registry)).toThrow(/OPENCODE_AUTO_MODEL_FALLBACK/)
-    expect(() => parseSwitches({ [SWITCH_ENV.modelFallback]: "kimi/k2" }, registry)).toThrow(
-      /the tier lists are the failover order \(deep: opus, k3; simple: glm \(not declared\)\)/,
-    )
-    // Without a registry the ring parses exactly as before.
-    expect(parseSwitches({ [SWITCH_ENV.modelFallback]: "kimi/k2" }).model.fallback).toEqual(["kimi/k2"])
-  })
-
-  test("setSwitchModelRegistry re-parses the memoized switches when the facts change", () => {
-    const savedModel = process.env[SWITCH_ENV.model]
-    process.env[SWITCH_ENV.model] = "opus"
-    try {
-      setSwitchModelRegistry(registry)
-      expect(autoSwitches().model.wildcard).toBe("opus")
-    } finally {
-      // Restore the environment before dropping the registry facts, so the
-      // re-parse that follows cannot hit the bare value without them.
-      if (savedModel === undefined) delete process.env[SWITCH_ENV.model]
-      else process.env[SWITCH_ENV.model] = savedModel
-      setSwitchModelRegistry(undefined)
-    }
-    expect(autoSwitches().model).toEqual({ byLetter: {}, byType: {}, byRole: {}, fallback: [] })
   })
 })
 
@@ -626,6 +322,49 @@ describe("the retired-switch registry (a removed mechanism's variable)", () => {
     expect(retiredSwitchNotes({ [name]: "" })).toEqual([])
   })
 
+  test("the push session layer's twelve retirements (plans/0316/0317): the variables never parse, one notice each", () => {
+    const entries: Record<string, string> = {
+      OPENCODE_AUTO_FORK: "the fork pipeline left with the push session layer; no step reads the switch",
+      OPENCODE_AUTO_FORK_BASE: "the fork pipeline left with the push session layer; no step reads the switch",
+      OPENCODE_AUTO_STUCK: "the stuck-loop detector was removed with the push session layer; no step reads the switch",
+      OPENCODE_AUTO_HIBERNATE: "the hibernate window was removed with the push session layer; no step reads the switch",
+      OPENCODE_AUTO_MODEL: "model routing left with the push session layer; the registry loader is gone; no step reads the switch",
+      OPENCODE_AUTO_MODELS: "the model-registry loader was removed; the operator layer has no reader",
+      OPENCODE_AUTO_MODEL_FALLBACK: "quota failover left with the push session layer; no step reads the switch",
+      OPENCODE_AUTO_MODEL_FAILBACK_SCOPE: "quota failback left with the push session layer; no step reads the switch",
+      OPENCODE_AUTO_RETRY_WAITS: "the session retry ladder was removed with the push session layer; no step reads the switch",
+      // The strict-resume gate's reader died with plans/0316 — this row
+      // amends plans/0316 D5, which missed the already-readerless name.
+      OPENCODE_AUTO_STRICT_RESUME: "the strict-resume gate's reader was removed with the push session layer; no step reads the switch",
+      OPENCODE_AUTO_LANE_ISOLATION: "the lane scheduler was removed with the push session layer; no step reads the switch",
+      OPENCODE_AUTO_DOC_LANES: "the doc-lane scheduler was removed with the push session layer; no step reads the switch",
+    }
+    for (const [name, note] of Object.entries(entries)) {
+      expect(RETIRED_SWITCHES[name]).toBe(note)
+      const withRetired = parseSwitches({ [name]: "on" })
+      expect(withRetired).toEqual(parseSwitches({}))
+      expect(nonDefaultSwitches(withRetired)).toBeUndefined()
+      expect(formatSwitches(withRetired)).toBe(formatSwitches(parseSwitches({})))
+      expect(formatSwitches(withRetired)).not.toContain(name)
+      expect(retiredSwitchNotes({ [name]: "on" })).toEqual([`⚠ ${name} is retired (${note}); the variable is ignored`])
+      expect(retiredSwitchNotes({ [name]: "" })).toEqual([])
+    }
+  })
+
+  test("SWITCH_ENV lands at seven keys: the six live parsed switches plus the non-parsed server registration", () => {
+    expect(Object.values(SWITCH_ENV).sort() as string[]).toEqual(
+      [
+        "OPENCODE_AUTO_STEER",
+        "OPENCODE_AUTO_ASK",
+        "OPENCODE_AUTO_AGENT",
+        "OPENCODE_AUTO_ANALYSIS",
+        "OPENCODE_AUTO_SYNTHESIS",
+        "OPENCODE_AUTO_REGRESSION",
+        "OPENCODE_AUTO_SERVER",
+      ].sort(),
+    )
+  })
+
   test("autoSwitches prints the notice at the parse, beside the switch lines", () => {
     // Force a re-parse (the memo is process state) and scrub the ambient
     // OPENCODE_AUTO_* layer so the ⚙ line cannot join the capture.
@@ -636,14 +375,13 @@ describe("the retired-switch registry (a removed mechanism's variable)", () => {
     const printed = spyOn(console, "log").mockImplementation((...args: unknown[]) => {
       lines.push(args.map((arg) => String(arg)).join(" "))
     })
-    const registry: SwitchModelRegistry = { names: new Set(["opus"]), tiers: "deep: opus" }
     try {
-      setSwitchModelRegistry(registry)
+      resetSwitches()
       autoSwitches()
     } finally {
       printed.mockRestore()
       delete process.env[NAME]
-      setSwitchModelRegistry(undefined)
+      resetSwitches()
       for (const [key, value] of ambient) if (value !== undefined) process.env[key] = value
     }
     expect(lines).toEqual([`⚠ ${NAME} is retired (the reference check was removed); the variable is ignored`])
@@ -653,5 +391,19 @@ describe("the retired-switch registry (a removed mechanism's variable)", () => {
 describe("autoSwitches (memoized once, consistent across the whole pipeline)", () => {
   test("repeated calls return the same object", () => {
     expect(autoSwitches()).toBe(autoSwitches())
+  })
+
+  test("resetSwitches re-parses the memoized switches", () => {
+    const saved = process.env[SWITCH_ENV.ask]
+    process.env[SWITCH_ENV.ask] = "on"
+    try {
+      resetSwitches()
+      expect(autoSwitches().ask).toBe(true)
+    } finally {
+      if (saved === undefined) delete process.env[SWITCH_ENV.ask]
+      else process.env[SWITCH_ENV.ask] = saved
+      resetSwitches()
+    }
+    expect(autoSwitches().ask).toBe(false)
   })
 })

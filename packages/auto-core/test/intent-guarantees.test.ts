@@ -30,7 +30,7 @@ import { loadPhaseTypes } from "../src/phases/custom"
 import { BUILTIN_PHASE_TYPES, phaseType, resolvePhases, type PhaseTypeEntry } from "../src/phases/registry"
 import { renderFormulationTodo } from "../src/prompt-plan"
 import { promptFacts } from "../src/prompt-facts"
-import { renderFix, renderPrompt, renderSubtask, renderWhole, renderWrapup, type PromptFacts } from "../src/prompt"
+import { renderFix, renderPrompt, renderWhole, renderWrapup, type PromptFacts } from "../src/prompt"
 import { taskDocPaths } from "../src/docpaths"
 import { promptViews } from "../src/tasks"
 import { plan, task } from "./fixtures/prompt"
@@ -107,14 +107,14 @@ describe("the bundle self-ratchet (plans/0080 §7)", () => {
 
         // The execution surfaces under the bundle's mode and off stamp: whole
         // (the run's unit session — no context-budget protocol under off),
-        // subtask (a project that decomposes after all), wrap-up, and the fix
-        // session (the verification loop's repair half — the pack's `###
-        // repair` discipline rides it as {{repairDuties}}, so a `fix:` assert
-        // pins pack text on the surface that carries it, plans/0121 wave 2).
-        // The renders went through the render gate.
+        // wrap-up, and the fix session (the verification loop's repair half —
+        // the pack's `### repair` discipline rides it as {{repairDuties}}, so
+        // a `fix:` assert pins pack text on the surface that carries it,
+        // plans/0121 wave 2). The subtask surface retired with the push
+        // session layer (plans/0317). The renders went through the render
+        // gate.
         for (const [template, text] of [
           ["whole", renderWhole(b.facts, views.plan, views.task, docs, { mode: b.mode })],
-          ["subtask", renderSubtask(b.facts, views.plan, views.task, docs, "write the schema part of the migration script", { mode: b.mode })],
           ["wrapup", renderWrapup(b.facts, views.plan, views.task, docs, { solo: true, mode: b.mode })],
           ["fix", renderFix(b.facts, views.plan, views.task, docs, { mode: b.mode })],
         ] as const) {
@@ -177,12 +177,11 @@ describe("the bundle self-ratchet (plans/0080 §7)", () => {
         const verdictPlan = phasePlanOf(b, entryOf(verdictType), b.entries.findIndex((entry) => entry.type === verdictType))
         expect(verdictPlan).toContain("verdict.md")
         expect(verdictPlan).toContain("Result: PASS")
-        // The mode's boundary text reaches the whole-task and subtask
-        // surfaces (the `whole`/`subtask` asserts pin the same literals).
+        // The mode's boundary text reaches the whole-task surface (the
+        // `whole` assert pins the same literal; the subtask surface retired
+        // with plans/0317).
         const whole = renderWhole(b.facts, views.plan, views.task, docs, { mode: b.mode })
-        const sub = renderSubtask(b.facts, views.plan, views.task, docs, "write the schema part of the migration script", { mode: b.mode })
         expect(whole).toContain(modeAnchor(name))
-        expect(sub).toContain(modeAnchor(name))
       } finally {
         rmSync(b.dir, { recursive: true, force: true })
       }
@@ -190,7 +189,7 @@ describe("the bundle self-ratchet (plans/0080 §7)", () => {
   })
 })
 
-// The mode-exec anchor each bundle's `whole`/`subtask` asserts pin (a stable
+// The mode-exec anchor each bundle's `whole` assert pins (a stable
 // literal of the bundle's own mode text).
 function modeAnchor(name: string): string {
   const anchors: Record<string, string> = { cleanroom: "Clean-room boundary", faithful: "Faithful parity rule", "faithful-lean": "Lean boundary" }

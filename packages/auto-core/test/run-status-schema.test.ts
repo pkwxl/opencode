@@ -1,22 +1,16 @@
 // The run-status event table's ratchets and keying checks
-// (src/run-status-schema.ts, the schema-module precedent of
-// src/models-schema.ts): the shipped event-type set is frozen additive-only
-// — the list may grow, a name never renames or removes (the write-ratchet
-// family; test/chain-writes.test.ts is the pattern) — and the vocabulary's
-// identifiers must key into the two vocabularies it sits beside (the engine
-// seam's RunEvent, the agent layer's AgentEvent) and into the driver's own
-// records (unit model, task statuses, outcomes, stats usage, the graceful
-// exit's boundaries). The disjointness of the three event-type sets is
-// asserted too, by name, so a joined consumer never needs the channel to
-// tell two same-named facts apart.
+// (src/run-status-schema.ts): the shipped event-type set is frozen
+// additive-only — the list may grow, a name never renames or removes — and
+// the vocabulary's identifiers must key into the vocabulary it sits beside
+// (the agent layer's AgentEvent, src/shell.ts) and into the driver's own
+// records (unit model, task statuses, outcomes, the graceful exit's
+// boundaries). The disjointness of the two event-type sets is asserted too,
+// by name, so a joined consumer never needs the channel to tell two
+// same-named facts apart.
 import { describe, expect, test } from "bun:test"
-import type { AgentEvent } from "../src/agent/types"
-import type { ErrorClass } from "../src/chain"
-import type { ExitRequested } from "../src/exit"
-import type { RunEvent } from "../src/engine/events"
+import type { AgentEvent } from "../src/shell"
 import { qualifiedId, type UnitRef } from "../src/document/unit"
 import type { Outcome } from "../src/opts"
-import type { Usage } from "../src/stats"
 import { STATUSES } from "../src/tasks"
 import { join } from "node:path"
 import {
@@ -28,7 +22,6 @@ import {
   type RunStatusEvent,
   type RunStatusEventType,
   type RunExitCode,
-  type StatusErrorClass,
   type TaskOutcome,
   type UnitStatus,
 } from "../src/run-status-schema"
@@ -85,13 +78,13 @@ function ratchetProblems(shipped: readonly string[], actual: readonly string[]):
 
 type Exact<T, U> = [T] extends [U] ? ([U] extends [T] ? true : never) : never
 
-const RUN_EVENT_TYPES = ["turn-start", "input", "fx", "fx-result", "fx-reject", "settle"] as const satisfies readonly RunEvent["type"][]
 // The heartbeat joined the union by plans/0187 D1 (the transport's own
 // pulse, naming no session) — the lockstep this list exists to force.
 const AGENT_EVENT_TYPES = ["part", "message", "question", "permission", "error", "retry", "limit", "idle", "heartbeat"] as const satisfies readonly AgentEvent["type"][]
 
-// The lists are exactly their unions (a drifted seam fails the typecheck).
-const _runEventListed: Exact<RunEvent["type"], (typeof RUN_EVENT_TYPES)[number]> = true
+// The list is exactly its union (a drifted seam fails the typecheck); the
+// engine seam's RunEvent half of the former three-stream pin retired with
+// the journal's writer half (plans/0317).
 const _agentEventListed: Exact<AgentEvent["type"], (typeof AGENT_EVENT_TYPES)[number]> = true
 
 // The union and the table cannot drift (either direction fails the
@@ -171,14 +164,13 @@ describe("the compile-time keying of the vocabulary", () => {
     expect(misuse as number).toBe(4)
   })
 
-  test("session identifiers join the agent stream and the engine journal", () => {
+  test("session identifiers join the agent stream", () => {
     // The agent layer's session id and question request id flow into the
-    // vocabulary unchanged, and so does the journal's turn-start session —
-    // the three streams join on the same strings.
+    // vocabulary unchanged (the engine journal's turn-start half of this pin
+    // retired with the journal's writer half, plans/0317).
     const agentSession: Extract<AgentEvent, { type: "question" }>["session"] = "ses_1"
     const agentRequest: Extract<AgentEvent, { type: "question" }>["request"] = "req_1"
-    const turnSession: Extract<RunEvent, { type: "turn-start" }>["session"] = "ses_1"
-    const raised: Extract<RunStatusEvent, { type: "question-raised" }> = {
+    const joined: Extract<RunStatusEvent, { type: "question-raised" }> = {
       type: "question-raised",
       run: 1,
       at: 1,
@@ -187,7 +179,6 @@ describe("the compile-time keying of the vocabulary", () => {
       request: agentRequest,
       session: agentSession,
     }
-    const joined: Extract<RunStatusEvent, { type: "question-raised" }> = { ...raised, session: turnSession }
     expect(joined.session).toBe("ses_1")
   })
 
@@ -208,23 +199,11 @@ describe("the compile-time keying of the vocabulary", () => {
     expect([transition.type, end.type]).toEqual(["unit-transition", "task-end"])
   })
 
-  test("usage figures join the stats Usage shape", () => {
-    // A stats Usage value is assignable to the roll-up's figures unchanged
-    // (the restatement cannot drift from the storage shape).
-    const booked: Usage = { input: 1, output: 2, reasoning: 3, cacheRead: 4, cacheWrite: 5, cost: 0.5, steps: 6 }
-    const rollup: RunStatusEvent = { type: "usage-rollup", run: 1, at: 1, scope: "session", session: "ses_1", usage: booked }
-    expect(rollup.type).toBe("usage-rollup")
-  })
-
-  test("failure classes join the session-error classifier's words", () => {
-    const exactClasses: Exact<ErrorClass, StatusErrorClass> = true
-    expect(exactClasses).toBe(true)
-  })
-
-  test("exit-request boundaries join the graceful-exit seam", () => {
-    const boundary: ExitRequested["boundary"] = "wait"
-    const exactBoundaries: Exact<ExitRequested["boundary"], ExitBoundary> = true
-    expect(exactBoundaries).toBe(true)
+  test("exit-request boundaries construct the event", () => {
+    // The seam type the boundary words restated (ExitRequested in exit.ts)
+    // retired with the session layer (plans/0317); the restated ExitBoundary
+    // vocabulary stays frozen, and the event stays constructible from it.
+    const boundary: ExitBoundary = "wait"
     const request: RunStatusEvent = { type: "exit-request", run: 1, at: 1, boundary }
     expect(request.type).toBe("exit-request")
   })
@@ -246,14 +225,13 @@ describe("the compile-time keying of the vocabulary", () => {
     expect(crashed.result).toBeUndefined()
   })
 
-  test("the three vocabularies' event-type names are pairwise disjoint", () => {
-    // No fact name is shared with the engine seam or the agent layer, so a
-    // consumer joining the streams never needs the channel to tell two
-    // same-named facts apart (the vocabulary's `failure` exists instead of
-    // an `error` for exactly this).
+  test("the two vocabularies' event-type names are disjoint", () => {
+    // No fact name is shared with the agent layer, so a consumer joining the
+    // streams never needs the channel to tell two same-named facts apart
+    // (the vocabulary's `failure` exists instead of an `error` for exactly
+    // this; the engine seam's half of this check retired with its journal,
+    // plans/0317).
     const shared = (a: readonly string[], b: readonly string[]): string[] => a.filter((name) => b.includes(name))
-    expect(shared(RUN_STATUS_EVENT_TYPES, RUN_EVENT_TYPES)).toEqual([])
     expect(shared(RUN_STATUS_EVENT_TYPES, AGENT_EVENT_TYPES)).toEqual([])
-    expect(shared(RUN_EVENT_TYPES, AGENT_EVENT_TYPES)).toEqual([])
   })
 })

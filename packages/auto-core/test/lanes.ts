@@ -18,8 +18,6 @@ export type Lane = "unit" | "repo"
 // Files that create a repository or spawn a process.
 export const REPO_LANE: readonly string[] = [
   "test/agent-claude.test.ts",
-  "test/agent-env.test.ts",
-  "test/agent-pool.test.ts",
   "test/agent-server.test.ts",
   // The assurance family (plans/0244): the delta measurement drives real
   // git repositories (establishment anchors, nested repositories).
@@ -32,7 +30,6 @@ export const REPO_LANE: readonly string[] = [
   // boundary state over real git repositories — the commits and the handover
   // documents.
   "test/boundary.test.ts",
-  "test/capability.test.ts",
   "test/close.test.ts",
   // The close-audit unit's lifecycle (plans/0244 D5; 0278): real git
   // repositories — the construction commits, the re-opened phase, the
@@ -45,10 +42,6 @@ export const REPO_LANE: readonly string[] = [
   // The worktree cleanliness gate (0232 D2): real git repositories, a nested
   // repository's dirt included.
   "test/clean.test.ts",
-  // Doc lanes (plans/0099): the scoped evidence variants drive real git
-  // repositories (the same-tree commit boundary the decorator scopes); the
-  // pure halves need no repository, the lane is the honest one.
-  "test/doc-lanes.test.ts",
   "test/config-fix.test.ts",
   // The root-symlink external_directory stamp (plans/0122): scan and pure
   // stamp over temp directories, no repository, no spawn.
@@ -85,11 +78,6 @@ export const REPO_LANE: readonly string[] = [
   "test/protocol-doc.test.ts",
   "test/git.test.ts",
   "test/gitignore.test.ts",
-  // AUTO-DECISION (S2, plans/0068): lanes-scheduler.test.ts moved here from
-  // the unit lane — its stage-S2 half drives the dispatch/landing
-  // choreography over real git repositories (worktrees, merges); the
-  // manifest classifies a file by what it actually does at runtime.
-  "test/lanes-scheduler.test.ts",
   // Branch isolation (plans/0074 U-L1): git repositories under temp dirs —
   // the config validation probes real .git directories, the isolation
   // primitive and the establish route run branch/checkout operations.
@@ -116,8 +104,6 @@ export const REPO_LANE: readonly string[] = [
   // repositories — the bootstrap, the identity probe, the stamps — so the
   // repo lane by the manifest's runtime classification.
   "test/config-op.test.ts",
-  "test/loop-preflight.test.ts",
-  "test/models-describe.test.ts",
   "test/plan-input.test.ts",
   "test/plan.test.ts",
   // The repair-append retirement's residue (plans/0079 §4; 0283): the FAIL
@@ -157,7 +143,6 @@ export const REPO_LANE: readonly string[] = [
 
 // Pure, in-memory files.
 export const UNIT_LANE: readonly string[] = [
-  "test/agent-choice.test.ts",
   "test/agent-client.test.ts",
   "test/agent-events.test.ts",
   // The pre-round analysis document's pure grammar (plans/0084); the route
@@ -166,13 +151,10 @@ export const UNIT_LANE: readonly string[] = [
   // The project brief's direct home (plans/0215 D3): the install's write
   // discipline over a temp directory, no repository, no spawn.
   "test/brief.test.ts",
-  "test/chain.test.ts",
-  "test/chain-writes.test.ts",
   // The constitution/releases reconciliation pin (plans/0225): file reads
   // over docs/principles.md, docs/releases.md and AGENTS.md — no repository,
   // no spawn.
   "test/constitution-reconciliation.test.ts",
-  "test/classify.test.ts",
   // The glossary/registers reconciliation pin (plans/0226): file reads over
   // docs/glossary.md, docs/principles.md and docs/releases.md — no repository,
   // no spawn.
@@ -198,33 +180,19 @@ export const UNIT_LANE: readonly string[] = [
   // the caps over plain temp directories; the clamp suite over the ledger
   // (temp files, no repository, no spawn).
   "test/blockage.test.ts",
-  "test/charter-clamp.test.ts",
   "test/config.test.ts",
   "test/confirm.test.ts",
   "test/constitution-ratchet.test.ts",
-  // AUTO-DECISION (plans/0315): decompose-field.test.ts moved here from the
-  // repo lane — its run-driving half retired with the push pipeline; the
-  // surviving observability half books stats and reads the conclusion line
-  // over temp directories (no repository, no spawn).
-  "test/decompose-field.test.ts",
   "test/docpaths.test.ts",
   "test/document-spec.test.ts",
   "test/document-state.test.ts",
   "test/document-unit.test.ts",
-  // The production TurnFx's own invariants (0232 D2): the fake agent and a
-  // temp-directory journal — in-memory, no repository, no spawn.
-  "test/exit.test.ts",
-  "test/failback.test.ts",
-  // The pure agent-plane formatters (plans/0102 stage C): real-shaped part
-  // values asserted in memory (no repository, no spawn).
-  "test/format.test.ts",
   "test/formulate.test.ts",
   "test/formulate-synthesis.test.ts",
   // The plan verifier's routing and activation surface (plans/0113): pure
   // registry walks and skip reasons over temp directories, no spawn.
   "test/golden.test.ts",
   "test/handover.test.ts",
-  "test/hibernate.test.ts",
   "test/import-direction.test.ts",
   // The prompt-suite installer (plans/0093): in-memory registry guard plus
   // temp-directory installs (no git repository, no spawn).
@@ -233,25 +201,13 @@ export const UNIT_LANE: readonly string[] = [
   // built-in bundles' materialized files (no git repository, no spawn).
   "test/intent-guarantees.test.ts",
   "test/intent.test.ts",
-  "test/interactive.test.ts",
-  "test/keyring.test.ts",
   // The test-lane table (plans/0096 D3/D4): pure parse plus temp-directory
   // overlay packs and in-memory renders (no git repository, no spawn).
   "test/lane-table.test.ts",
-  // Tiered parallelism (plans/0096 D9/D10, Stage 5): the pure tier decision
-  // over injected probe facts, the sparse set, the cache-home resolution and
-  // the config surface — temp directories, no git repository, no spawn (the
-  // end-to-end lane choreography stays in the repo lane's scheduler suites).
-  "test/lanes-tier.test.ts",
   "test/lanes.test.ts",
   "test/log.test.ts",
-  "test/loop-conclusion.test.ts",
-  "test/loop-progress.test.ts",
   "test/manual-prompts-ratchet.test.ts",
-  "test/model-step.test.ts",
-  "test/model-window.test.ts",
   "test/mode.test.ts",
-  "test/models.test.ts",
   "test/numbering.test.ts",
   // The overlay loader's own laws (0232 D2): temp directories, no
   // repository, no spawn.
@@ -267,30 +223,16 @@ export const UNIT_LANE: readonly string[] = [
   // The due-cut reconciliation pin (plans/0230): file reads over
   // docs/releases.md — no repository, no spawn.
   "test/release-due-reconciliation.test.ts",
-  // The session-role registry's completeness and totality (U-R5): pure
-  // descriptor lookups over in-memory tables — the template-library check
-  // reads the embedded built-ins, no disk repository, no spawn.
-  "test/roles-registry.test.ts",
   "test/resume.test.ts",
   "test/run-status-schema.test.ts",
-  "test/routing.test.ts",
   "test/spawn-census.test.ts",
-  "test/select.test.ts",
-  "test/services.test.ts",
   "test/shell.test.ts",
-  "test/split.test.ts",
-  // The stats document's schema half (0232 D2): pure constructors, parse and
-  // aggregation laws — in-memory, no repository, no spawn.
-  "test/stats-schema.test.ts",
-  "test/stats.test.ts",
-  "test/stuck.test.ts",
   "test/switches.test.ts",
   "test/tasks.test.ts",
   // plans/0239 D3: the genericity scan over the shipped template bytes —
   // pure file reads, no git, no spawn.
   "test/template-genericity.test.ts",
   "test/template.test.ts",
-  "test/tier.test.ts",
   // The sources' own wiring invariants (0229 D4): the scenario clock's timer
   // queue and the fake agent — in-memory, no repository, no spawn.
   "test/usage.test.ts",

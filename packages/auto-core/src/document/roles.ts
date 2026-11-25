@@ -1,5 +1,5 @@
 // Document domain — the role model (M2.3, plans/0045): every path in the
-// target directory plays one DocumentRole (types.ts), and the driver's
+// target directory plays one DocumentRole (the type below), and the driver's
 // per-document policies derive from that role instead of from scattered
 // name lists. One classifier (roleOf), one policy table (ROLE_POLICIES):
 //   - the whole-unit eof terminator scan skips roles whose policy says so
@@ -57,7 +57,16 @@
 // unit close-out (process-refs.ts), and the destination scan at round close
 // belongs to M4.
 import { PHASE_ACCEPTANCE_NAME, PLAN_INPUT_NAME, REPORT_FOR_USER_NAME, ROUND_BRIEF_NAME } from "../docpaths"
-import type { DocumentRole } from "./types"
+
+// The role of a path in the target directory (classified by roleOf below) —
+// moved whole from document/types.ts (plans/0317): roles.ts is the type's
+// sole type consumer and the module its header names as the role model's
+// home. The full role catalog's commentary (driverState / ledger / handoff /
+// phaseAcceptance / roundBrief / planningInput / artifact / userReport /
+// blockage / gaps / analysisDoc / coverage / regression / freeform) is the
+// classifier's and the policy table's; the per-role policies live in
+// ROLE_POLICIES below, the path grammar in the classify arms of roleOf.
+export type DocumentRole = "driverState" | "ledger" | "handoff" | "phaseAcceptance" | "roundBrief" | "planningInput" | "artifact" | "userReport" | "blockage" | "gaps" | "analysisDoc" | "coverage" | "regression" | "freeform"
 
 type RolePolicy = {
   // Subject to the whole-unit eof terminator scan when the path is a .md

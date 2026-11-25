@@ -155,12 +155,9 @@ describe("typeNameProblem", () => {
     expect(typeNameProblem("ad")).toContain("letter preset")
   })
 
-  test("role words are rejected by the driver for project types only (phaseTypeRoleProblems)", () => {
-    expect(phaseTypeRoleProblems(["review", "wrapup", "final-plan"])).toHaveLength(2)
-    expect(phaseTypeRoleProblems(["review"])).toEqual([])
-    expect(phaseTypeRoleProblems(["wrapup"])).toEqual([
-      'phase type "wrapup" is a model-routing role word (OPENCODE_AUTO_MODEL keys); rename .opencode/auto/phases/wrapup.md',
-    ])
+  test("retired role words are rejected for project types (phaseTypeRoleProblems); the route vocabulary's live words are free again (plans/0317)", () => {
+    expect(phaseTypeRoleProblems(["review", "wrapup", "final-plan"])).toHaveLength(1)
+    expect(phaseTypeRoleProblems(["review", "wrapup"])).toEqual([])
   })
 
   test("retired role words are tombstones a project type cannot take either (plans/0231, 0165-134)", () => {

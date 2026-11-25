@@ -26,7 +26,7 @@ import { existsSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { driverVariable } from "../env"
-import type { AgentCapabilities, AgentClient, AgentEnv, AgentErrorPatterns, AgentEvent, AgentResult, AgentRetryPolicy, PermissionPreset, PromptInput } from "../types"
+import type { AgentCapabilities, AgentClient, AgentEnv, AgentErrorPatterns, AgentEvent, AgentResult, AgentRetryPolicy, PermissionPreset, PromptInput } from "../../shell"
 import { contractArgs } from "./contract"
 import { claudeStream, MODEL_PREFIX } from "./stream"
 

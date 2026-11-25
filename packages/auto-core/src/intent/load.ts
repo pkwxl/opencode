@@ -19,7 +19,8 @@
 // (packSubsection): `## phase duties` is keyed by phase letter (the M3 phase
 // registry's dutiesRef will point at these), `## quality` carries the
 // decompose criteria (`### decompose`) and the closing self-check sentences
-// (`### self-check-subtask` / `### self-check-whole`, M1.3).
+// (`### self-check-whole`, M1.3; the subtask sentence's renderer retired
+// with plans/0317).
 import { readFileSync } from "node:fs"
 import { overlayMarkdownFiles } from "../overlay"
 import { DEFAULT_INTENT, INTENT_SECTIONS, type IntentPack, type IntentSection } from "./types"

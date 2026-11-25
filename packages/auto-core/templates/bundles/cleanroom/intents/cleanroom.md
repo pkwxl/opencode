@@ -11,12 +11,6 @@ An item that depends on an earlier one comes after it; no close-out item of its 
 last item runs the task's full verification once, after its own work). An implementation
 item is kept ordered after the contract artifact it implements (`Depends:`).
 
-### self-check-subtask
-
-check that the item's behavior matches the specification's words, not the reference
-implementation's shape — check the behavior against the contract the item cites, and
-the property that proves it
-
 ### self-check-whole
 
 once the whole task is complete, check that every specified behavior is implemented and
@@ -330,9 +324,7 @@ phase-plan(audit): must "verdict.md", "Result: PASS"
 phase-plan(audit): must "paradigm conformance", "contract coverage"
 phase-plan(m): must-not "code migration"
 whole: must "Clean-room boundary"
-subtask: must "Clean-room boundary"
 whole: must "the target platform's paradigm"
-subtask: must "the target platform's paradigm"
 plan-verify: must "never an automatic plagiarism verdict"
 plan-verify: must "the same defect wearing the other coat"
 plan-verify: must "coarse risk bands", "re-scans are capped"

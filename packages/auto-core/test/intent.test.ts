@@ -93,17 +93,15 @@ describe("built-in registry and project overlay (loadIntents)", () => {
     // The decompose family's (b)-class content lives here, not in the core
     // templates: split granularity criteria (quality / ### decompose) and
     // per-phase duties; the subtask family's closing self-check sentences
-    // joined in M1.3 (quality / ### self-check-subtask + ### self-check-whole);
-    // the subtask output-placement convention joined in M1.4 (artifact spec /
-    // ### subtask-output).
+    // joined in M1.3 (quality / ### self-check-whole; the subtask sentence
+    // and the subtask output convention's renderers retired with plans/0317).
     expect(packSubsection(pack, "quality", "decompose")).toContain("Decomposition granularity criteria")
-    expect(packSubsection(pack, "quality", "self-check-subtask")).toBe("check for yourself whether this subtask is genuinely complete")
     expect(packSubsection(pack, "quality", "self-check-whole")).toBe("once the whole task is complete, check for yourself whether it is genuinely complete")
-    expect(packSubsection(pack, "artifactSpec", "subtask-output")).toContain("Artifact placement convention")
     expect(pack.phaseDuties).toContain("Vertical thin slices first")
     // M2.1: the understand/wrap-up/knowledge family — context.md layout and
-    // report forms (artifact spec), knowledge quality bars and the stuck-hint
-    // reflection (quality), question-rule's decision catalog and the wrap-up
+    // report forms (artifact spec), knowledge quality bars (quality;
+    // the stuck-hint reflection's renderer retired with plans/0317),
+    // question-rule's decision catalog and the wrap-up
     // audit scope (governance). The AGENTS.md maintenance rules retired with
     // session-maintained AGENTS.md (plans/0054 D2).
     expect(packSubsection(pack, "artifactSpec", "context-digest")).toContain("## Risks and unknowns")
@@ -111,7 +109,6 @@ describe("built-in registry and project overlay (loadIntents)", () => {
     expect(packSubsection(pack, "artifactSpec", "report-solo")).toContain("a summary of the output")
     expect(packSubsection(pack, "quality", "knowledge")).toContain("Final state first")
     expect(packSubsection(pack, "quality", "prior-knowledge")).toContain("deduplicate across documents")
-    expect(packSubsection(pack, "quality", "stuck-reflection")).toContain("Write these three things out")
     expect(packSubsection(pack, "governance", "decisions-unattended")).toContain("{{resolveFormat}}")
     expect(packSubsection(pack, "governance", "decisions-ask")).toContain("instead of deciding in the user's place")
     expect(packSubsection(pack, "governance", "wrapup-audit")).toContain("pure implementation trade-offs")

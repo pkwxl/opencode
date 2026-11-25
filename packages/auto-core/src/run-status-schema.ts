@@ -3,8 +3,8 @@
 // — a driver-level event set (RunStatusEvent) covering the run's narrative
 // the two existing vocabularies lack: run brackets, unit transitions, task
 // and subtask brackets, the question lifecycle, usage roll-ups, failures
-// and exit requests. The schema-module precedent is src/models-schema.ts:
-// types plus declaration tables, and nothing else — this module reads no
+// and exit requests. The schema-module precedent: types plus declaration
+// tables, and nothing else — this module reads no
 // file, merges nothing and judges nothing, so an importer (type-only or for
 // the tables) binds no behavior. No emission, no subscribers and no server
 // work live here; the emitter (P2) follows the log.ts setter-injection
@@ -13,13 +13,10 @@
 //
 // Derived, not invented (the review's §3a correction — the direction draft's
 // "no structured event bus" claim overlooked the journal): the vocabulary is
-// anchored to the engine seam's RunEvent (src/engine/events.ts, the
-// `.auto/run-events.jsonl` journal — the input log and the executed effects,
-// one run per truncation), the agent layer's AgentEvent (src/agent/types.ts)
-// and the driver's own on-disk state (`.auto/units.json`, `.auto/stats.json`,
-// the unit documents). Three streams, disjoint by design:
-//   - RunEvent owns the turn engine's facts: turn-start / input / fx /
-//     fx-result / fx-reject / settle;
+// anchored to the agent layer's AgentEvent (src/shell.ts, the frozen
+// interface) and the driver's own on-disk state (`.auto/units.json`,
+// `.auto/stats.json`, the unit documents). Two streams, disjoint by design
+// (the turn engine's RunEvent journal retired with plans/0317):
 //   - AgentEvent owns the agent stream's facts: part / message / question /
 //     permission / error / retry / limit / idle;
 //   - RunStatusEvent owns the driver narrative around them: which run opened
@@ -27,24 +24,23 @@
 //     subtask ran with what outcome, which question is open and how it
 //     settled, what usage accumulated, what failed at the driver's own
 //     level, and where a graceful exit was requested.
-// The three vocabularies' event-type names stay pairwise disjoint (the
+// The two vocabularies' event-type names stay pairwise disjoint (the
 // failure event is `failure`, not `error`, precisely so an AgentEvent
 // `error` and a driver failure never share a name), and a consumer joins
 // the streams on the shared identifiers: `run` (the run's start epoch ms —
 // the audit log's `run-<ISO-to-seconds>.log` name and the run lock's
 // `started` both key the same run by instants inside it), `session` (the
-// agent session id of AgentEvent and of the journal's turn-start), `unit` /
-// `task` / `subtask` (the qualified ids of the unit model,
-// src/document/unit.ts — the keys of the status read model).
+// agent session id of AgentEvent), `unit` / `task` / `subtask` (the
+// qualified ids of the unit model, src/document/unit.ts — the keys of the
+// status read model).
 //
 // THE RULE every later consumer of this vocabulary carries (the direction
 // draft §五's no-scraping constraint): SSE payloads are these typed events
 // only — never log prose. The log's lines are for humans; a machine consumer
 // that wants the narrative subscribes to this vocabulary, and one that wants
-// the engine seam tails the journal; nothing between the two is ever parsed
-// back out of prose.
+// nothing between the two is ever parsed back out of prose.
 //
-// Self-contained on purpose (the src/agent/types.ts precedent: a frozen
+// Self-contained on purpose (the frozen-interface precedent, src/shell.ts: a frozen
 // interface restates structurally the shapes its homes also declare): the
 // module imports nothing, so any module — the emitter beside log.ts, a
 // shell's SSE surface, tests — may read it without binding anything. Each
@@ -54,8 +50,7 @@
 // The shipped event-type set — the table proper. Frozen additive-only: the
 // list may grow (a new event type extends this table and the ratchet's
 // shipped list in test/run-status-schema.test.ts in one conscious change),
-// a name never renames or removes — the ratchet there is the enforcement,
-// the write-ratchet family (test/chain-writes.test.ts) the pattern.
+// a name never renames or removes — the ratchet there is the enforcement.
 export const RUN_STATUS_EVENT_TYPES = [
   "run-start",
   "run-end",

@@ -2,22 +2,17 @@
 // change of the P2 phase): emission of the RunStatusEvent vocabulary
 // (src/run-status-schema.ts, P2a) at the driver's narrative points. The seam
 // follows the log.ts setter-injection precedent — setVerbose / setInteractive
-// / setAuditLog / setInput / setLogFile — NOT the services holder: log.ts is
-// deliberately a process-level module excluded from RunServices
-// (src/services.ts:34-38), SERVICE_ENTRIES is an allowlist that may only
-// shrink (src/services.ts:111-119), and this module never calls services()
-// and never joins the list. One run per process makes a process-level module
-// the right shape (one driver, one directory, one lock), exactly like log.ts,
-// the stats handles and the run-events journal (src/engine/events.ts).
+// / setAuditLog / setInput / setLogFile — NOT a services holder: log.ts is
+// deliberately a process-level module. One run per process makes a
+// process-level module the right shape (one driver, one directory, one
+// lock), exactly like log.ts.
 //
 // One output, one entry point (emitStatus): the journal
 // `.auto/run-status.jsonl` — the typed events appended as one JSON line per
-// entry, the run-events journal's own mechanics: append-only within a run,
-// rotated (truncated) once per run start (startRunStatus, called where the
-// run's services install and the engine journal rotates), synchronous per
-// entry (writeSync), every failure caught and silenced so recording never
-// affects the run. The daemon tails this file exactly as it tails the engine
-// journal, read-only, cross-process — writes into the driver's state
+// entry: append-only within a run, rotated (truncated) once per run start
+// (startRunStatus), synchronous per entry (writeSync), every failure caught
+// and silenced so recording never affects the run. The daemon tails this
+// file read-only, cross-process — writes into the driver's state
 // directory stay driver-exclusive (the P3c question queue is daemon-owned and
 // therefore lives outside it, the constitutional difference). The designed
 // transport IS the file: an in-process sink seam was removed (0102's ruling
@@ -123,8 +118,8 @@ export function endRunStatus(code: RunExitCode): void {
 }
 
 // Stops recording and forgets the run (the test boundary between one
-// recorded run and the next, stopRunEvents' shape; a run itself records to
-// process end, like log.ts).
+// recorded run and the next; a run itself records to process end, like
+// log.ts).
 export function stopRunStatus(): void {
   if (fd !== undefined) closeSync(fd)
   fd = undefined

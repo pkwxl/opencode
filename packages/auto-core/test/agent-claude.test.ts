@@ -12,11 +12,7 @@ import { contractArgs } from "../src/agent/claude/contract"
 import { createClaudeHost } from "../src/agent/claude/host"
 import { claudeStream } from "../src/agent/claude/stream"
 import { OPENCODE_CAPABILITIES } from "../src/agent/opencode/client"
-import type { AgentEvent } from "../src/agent/types"
-import { degrade } from "../src/capability"
-import { classifySessionError } from "../src/chain"
-import { parseSwitches, SWITCH_ENV } from "../src/switches"
-import { usageSource } from "../src/usage"
+import type { AgentEvent } from "../src/shell"
 
 const SID = "11111111-2222-4333-8444-555555555555"
 
@@ -204,9 +200,6 @@ describe("claudeStream: stdout lines → AgentEvent", () => {
       const completed = events.flatMap((e) => (e.type === "message" && e.message.completed ? [e.message] : []))
       expect(completed.at(-1)).toEqual({ id: "3730a296-d489-4816-abbd-409981ab2f3d", role: "assistant", completed: true, failed: true })
       expect(events.some((e) => e.type === "message" && e.message.model?.includes("<synthetic>"))).toBe(false)
-      const source = usageSource("events")
-      for (const event of events) source.observe(event)
-      expect(source.used()).toBe(206_202)
     })
 
     test("a rejected window makes the turn's error non-retryable, which classes as quota, and carries the window (§5.2)", () => {
@@ -227,16 +220,13 @@ describe("claudeStream: stdout lines → AgentEvent", () => {
           limitReason: "five_hour/out_of_credits",
         },
       })
-      // watch folds the name into the message it classifies.
       if (error?.type !== "error") throw new Error("no error event")
-      expect(classifySessionError({ message: `rate_limit ${LIMIT_TEXT}`, statusCode: 429, isRetryable: error.error.isRetryable }, CLAUDE_ERROR_PATTERNS)).toBe("quota")
-      // Without the window line the same wording stays a throttle signal below
-      // the rate threshold: unknown, as before (rate_limit alone cannot tell
-      // a throttle from a spent window, F7).
+      // Without the window line the same wording stays a bare throttle error
+      // (the classifier that keyed it retired with the session layer,
+      // plans/0317 — the stream's shape pin stays).
       const bare = claudeStream(SID, 0)
       const plain = [syntheticLine, failedResult].flatMap((line) => bare.feed(line)).at(-1)
       expect(plain).toEqual({ type: "error", session: SID, error: { name: "rate_limit", message: LIMIT_TEXT, statusCode: 429 } })
-      expect(classifySessionError({ message: `rate_limit ${LIMIT_TEXT}`, statusCode: 429 }, CLAUDE_ERROR_PATTERNS)).toBe("unknown")
     })
 
     test("rate_limit_event is state: each becomes a limit event, and a later allowed clears a rejection", () => {
@@ -320,14 +310,6 @@ describe("claudeStream: stdout lines → AgentEvent", () => {
     expect(failed.at(-1)).toEqual({ type: "part", session: SID, part: { kind: "tool", id: "toolu_2", tool: "Read", status: "error", input: { file_path: "x" }, error: "no such file" } })
   })
 
-  test("error wording: claude's codes land in the driver's classes", () => {
-    const cls = (message: string, statusCode?: number) => classifySessionError({ message, ...(statusCode ? { statusCode } : {}) }, CLAUDE_ERROR_PATTERNS)
-    expect(cls("invalid_request Prompt is too long")).toBe("overflow")
-    expect(cls("billing_error Your credit balance is too low")).toBe("quota")
-    expect(cls("authentication_failed Invalid API key")).toBe("auth")
-    expect(classifySessionError({ message: "rate_limit", attempt: 3 }, CLAUDE_ERROR_PATTERNS)).toBe("rate")
-    expect(cls("ProcessExit claude process exited (code 1) before the turn finished")).toBe("transient")
-  })
 })
 
 describe("contract translation", () => {
@@ -511,12 +493,6 @@ describe("claudeAgent: process manager", () => {
       usage: "events",
       externalDirectory: false,
     })
-    // The run start degrades only what claude lacks (MA.4): ask off, notes for the preset and history.
-    const switches = parseSwitches({ [SWITCH_ENV.fork]: "on", [SWITCH_ENV.steer]: "on", [SWITCH_ENV.ask]: "on" })
-    const degraded = degrade(CLAUDE_CAPABILITIES, switches, { testByDriver: true })
-    expect(degraded.switches).toEqual({ ask: false })
-    expect(degraded.error).toBeUndefined()
-    expect(degraded.notes).toHaveLength(3)
   })
 
   test("first prompt starts the session with its minted id; idle at the result closes stdin; the next prompt resumes", async () => {
@@ -681,7 +657,6 @@ describe("claudeAgent: process manager", () => {
       session: id,
       error: { name: "ProcessExit", message: "claude process exited (code 1) before the turn finished: boom\nAPI connection lost" },
     })
-    expect(classifySessionError({ message: `ProcessExit ${(crashed[0] as { error: { message: string } }).error.message}` }, CLAUDE_ERROR_PATTERNS)).toBe("transient")
   })
 
   test("block preset: a denied permission ends the turn with a non-retryable error", async () => {
@@ -696,7 +671,6 @@ describe("claudeAgent: process manager", () => {
     ac.abort()
     expect(procs[0]!.killed).toBe(true)
     expect(all.find((e) => e.type === "error")).toMatchObject({ error: { name: "PermissionDenied", isRetryable: false } })
-    expect(classifySessionError({ isRetryable: false })).toBe("quota")
   })
 
   test("sessions: unknown ids fail, transcripts make them known; no history; reply calls fail; dispatch failures", async () => {

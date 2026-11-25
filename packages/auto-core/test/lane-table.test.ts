@@ -17,7 +17,7 @@ import { EOF_MARK } from "../src/doccheck"
 import { laneReceiptDoc } from "../src/docpaths"
 import { rangeChangedFiles } from "../src/git"
 import { promptFacts } from "../src/prompt-facts"
-import { renderFanout, renderSubtask, renderWhole, renderWrapup, type PromptFacts } from "../src/prompt"
+import { renderWhole, renderWrapup, type PromptFacts } from "../src/prompt"
 import { laneBatches } from "../src/script"
 import { promptViews } from "../src/tasks"
 import { plan, task } from "./fixtures/prompt"
@@ -65,7 +65,8 @@ describe("the lane-table grammar (parseTestLanes / testLanesProblem, plans/0096 
   // The third cost class (plans/0098 D1): the project's full-gate regression,
   // the row the driver's background slot owns — parsed by the same grammar,
   // excluded from the wrap-up's set and the anchor resolution below. The
-  // strict option (D7) is the one optional field, regression rows only.
+  // Evidence channel is the one optional field (the per-edge Strict option
+  // retired with plans/0317).
   test("the Evidence channel (plans/0177 D2): parses with the Surfaces path discipline, the undeclared floor keeps no key", () => {
     const withChannel = parseTestLanes(
       lanePack(["scan:", "Command: scanner", "Cost: regression", "Surfaces: .", "Exclusive: no", "Evidence: tmp/scan-evidence.md"].join("\n")),
@@ -81,19 +82,16 @@ describe("the lane-table grammar (parseTestLanes / testLanesProblem, plans/0096 
     expect(() => parseTestLanes(lanePack(["scan:", "Command: scanner", "Cost: regression", "Surfaces: .", "Exclusive: no", "Evidence:"].join("\n")))).toThrow(/Evidence must name a path/)
   })
 
-  test("a regression-cost row parses beside its peers, its Strict option with it", () => {
-    const rows = [ROWS, "", "regress:", "Command: bash test/verify_full.sh", "Cost: regression", "Surfaces: src/, include/, test/", "Exclusive: yes", "Strict: yes"].join("\n")
+  test("a regression-cost row parses beside its peers", () => {
+    const rows = [ROWS, "", "regress:", "Command: bash test/verify_full.sh", "Cost: regression", "Surfaces: src/, include/, test/", "Exclusive: yes"].join("\n")
     const parsed = parseTestLanes(lanePack(rows))
     expect(parsed).toHaveLength(3)
-    expect(parsed![2]).toEqual({ name: "regress", command: "bash test/verify_full.sh", cost: "regression", surfaces: ["src/", "include/", "test/"], exclusive: true, strict: true })
+    expect(parsed![2]).toEqual({ name: "regress", command: "bash test/verify_full.sh", cost: "regression", surfaces: ["src/", "include/", "test/"], exclusive: true })
     expect(testLanesProblem(lanePack(rows))).toBeUndefined()
-    // Absent Strict, or `no`, is the wave-scoped standard.
-    const plain = parseTestLanes(lanePack(rows.replace("\nStrict: yes", "")))
-    expect(plain![2]!.strict).toBeUndefined()
-    expect(parseTestLanes(lanePack(rows.replace("Strict: yes", "Strict: no")))![2]!.strict).toBeUndefined()
-    // Strict on a non-regression row and a bad value fail strictly.
-    expect(() => parseTestLanes(lanePack("lint:\nCommand: x\nCost: cheap\nSurfaces: src/\nExclusive: no\nStrict: yes"))).toThrow(/Strict is a regression-row option/)
-    expect(() => parseTestLanes(lanePack("regress:\nCommand: x\nCost: regression\nSurfaces: src/\nExclusive: no\nStrict: maybe"))).toThrow(/Strict must be yes or no/)
+    // The per-edge Strict option retired with the push session layer
+    // (plans/0317, amending plans/0098 D7): a Strict line is now an unknown
+    // field — the same malformed-row refusal as any other.
+    expect(() => parseTestLanes(lanePack("lint:\nCommand: x\nCost: cheap\nSurfaces: src/\nExclusive: no\nStrict: yes"))).toThrow(/malformed test-lanes line: Strict: yes/)
   })
 
   test("malformed rows fail strictly, naming the pack and the offending line", () => {
@@ -197,19 +195,6 @@ describe("session-side rendering (plans/0096 D4 — no driver machinery)", () =>
     expect(withoutChannel).not.toContain("Test execution protocol")
   })
 
-  test("the subtask and stream prompts carry the protocol beside their Verification line", () => {
-    const subtask = renderSubtask(lanes, views.plan, views.task, docs, "write the execution logic", { index: 2, testByDriver: true })
-    expect(subtask.indexOf("Test lanes")).toBeGreaterThan(subtask.indexOf("Verification: run the checks that target this subtask's own changes"))
-    expect(subtask).toContain("docs/T-002/testplan.md")
-    expect(subtask).toContain("never both channels running the anchor")
-    const stream = renderFanout(lanes, views.plan, views.task, docs, "write the execution logic: src/exec.ts Depends: S01 Artifacts: src/exec.ts", 2, { siblings: ["S01 write the schema part (done)"] })
-    expect(stream.indexOf("Test lanes")).toBeGreaterThan(stream.indexOf("Verification: run the checks that target this stream's own changes"))
-    expect(stream).toContain("docs/T-002/testhands/")
-    // The stream render carries no driver channel (fanout never renders the
-    // test protocol), so no channel clause.
-    expect(stream).not.toContain("both channels running the anchor")
-  })
-
   test("the wrap-up charter accepts inspected receipts only under a lane table (0083's principle: judged, never re-run)", () => {
     // The charter's verify item rides the pack's result-line subsection
     // (0083 D6), so the clause's pack carries both sections.
@@ -228,8 +213,6 @@ describe("session-side rendering (plans/0096 D4 — no driver machinery)", () =>
   test("the floor: without the pack section every execution render stays free of the lane anchors", () => {
     for (const text of [
       renderWhole(plain, views.plan, views.task, docs, { budget: true, adaptive: true, testByDriver: true }),
-      renderSubtask(plain, views.plan, views.task, docs, "write the execution logic", { index: 2, testByDriver: true }),
-      renderFanout(plain, views.plan, views.task, docs, "write the execution logic", 2, { siblings: ["S01 write the schema part (done)"] }),
     ]) {
       expect(text).not.toContain("Test lanes")
       expect(text).not.toContain("testplan.md")

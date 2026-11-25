@@ -21,7 +21,28 @@ import { join } from "node:path"
 import { docShapeProblems } from "../doccheck"
 import { subtaskDoc } from "../docpaths"
 import { parseUnitDoc, pathEscapesRoot } from "./unit"
-import type { ArtifactSpec } from "./types"
+import type { DocumentRole } from "./roles"
+
+// A declared artifact of a task/subtask (the structured form of the
+// `Artifacts:` line, M1.4) — moved whole from document/types.ts (plans/0317),
+// its machinery home per that file's own header. The driver derives its
+// mechanical checks from this data; the intent layer's artifactSpec section
+// declares the conventions.
+export type ArtifactSpec = {
+  // Repository-relative path of the artifact (the canonical permanent
+  // location; the write target is always this path).
+  path: string
+  // Section anchors the artifact must contain (heading strings or bare
+  // words, matched as substrings of the content); absent = no anchor check.
+  sectionAnchors?: string[]
+  // Human-readable name used in mandatory-artifact feedback (e.g.
+  // "understanding digest"); absent = messages reference the path only.
+  label?: string
+  // The role this artifact plays; drives which checks apply. The spec
+  // checker handles role "artifact"; the other roles carry their own
+  // policies in roles.ts.
+  role: DocumentRole
+}
 
 // —— 1. `Artifacts:` declaration parsing (session-boundary-hardening §4.3 D4) ——
 

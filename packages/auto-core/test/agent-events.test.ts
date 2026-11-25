@@ -7,7 +7,7 @@ import type { Event } from "@opencode-ai/sdk/v2"
 import { limitFields, mapEvent, mapMessage } from "../src/agent/opencode/events"
 import { OPENCODE_CAPABILITIES } from "../src/agent/opencode/client"
 import { CLAUDE_CAPABILITIES } from "../src/agent/claude/client"
-import type { AgentClient, AgentEvent } from "../src/agent/types"
+import type { AgentClient, AgentEvent } from "../src/shell"
 
 // Fixtures are cast from plain objects: only the fields the mapping reads matter.
 const ev = (value: unknown) => value as Event

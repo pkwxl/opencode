@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test"
 import type { OpencodeClient } from "@opencode-ai/sdk/v2"
 import { OPENCODE_CAPABILITIES, opencodeAgent } from "../src/agent/opencode/client"
-import type { AgentEvent } from "../src/agent/types"
+import type { AgentEvent } from "../src/shell"
 
 const sdk = (surface: Record<string, unknown>) => surface as unknown as OpencodeClient
 

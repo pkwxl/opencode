@@ -5,7 +5,7 @@
 // client starts one `claude -p` process per working session and lets it exit
 // at idle. The host checks the CLI is there, and kills whatever still runs at
 // close.
-import type { AgentEnv, AgentHost, AgentHostFactory } from "../types"
+import type { AgentEnv, AgentHost, AgentHostFactory } from "../../shell"
 import { displayUrl } from "../urls"
 import { claudeAgent, claudeEnv, type ClaudeSpawn } from "./client"
 

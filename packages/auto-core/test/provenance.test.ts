@@ -4,7 +4,7 @@
 // that predates the running binary's charter family reports stale with the
 // headings delta naming exactly the missing section — never a digest
 // complaint.
-import { describe, expect, spyOn, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -337,9 +337,9 @@ describe("purity", () => {
 
 // —— the detection sites (plans/0100 D3) ——
 //
-// One stale project drives all three: preflight's clause beside the intent
-// line, fix's manual finding (report-only — the write list stays empty for
-// the pack), status's row. The staleness is built exactly as the incident
+// One stale project drives both: fix's manual finding (report-only — the
+// write list stays empty for the pack), status's row (the run-start
+// preflight clause that drove the third retired with plans/0317). The staleness is built exactly as the incident
 // left it: the on-disk pack and the sidecar predate the charter family, the
 // running binary ships it — and no site blocks, exits nonzero, or writes.
 import { ensurePointer } from "../src/agents-block"
@@ -347,8 +347,6 @@ import { planFix } from "../src/config-fix"
 import { CONFIG_DEFAULTS } from "../src/config"
 import { provenanceComparison } from "../src/bundle"
 import { provenanceFindings, provenanceNoticeLine } from "../src/provenance"
-import { preflight } from "../src/loop-preflight"
-import { unprotect } from "../src/protect"
 import { renderStatus } from "../src/status"
 import { freshRepo, git } from "./fixtures/runner"
 
@@ -392,7 +390,7 @@ describe("the detection sites (plans/0100 D3)", () => {
     }
   })
 
-  test("the stale pack: the comparison names the missing charter, preflight logs one line and still passes", async () => {
+  test("the stale pack: the comparison names the missing charter and the notice line teaches sync", async () => {
     const dir = await bundleProject(true)
     try {
       const comparison = await provenanceComparison(dir)!
@@ -409,28 +407,6 @@ describe("the detection sites (plans/0100 D3)", () => {
       expect(line).toContain("intent bundle faithful")
       expect(line).toContain("### verify-plan-test")
       expect(line).toContain("sync")
-      // Preflight: the clause is a log line, never a gate — the run starts.
-      const ambient = Object.entries(process.env).filter(([key]) => key.startsWith("OPENCODE_AUTO_"))
-      for (const [key] of ambient) delete process.env[key]
-      const lines: string[] = []
-      const printed = spyOn(console, "log").mockImplementation((...args: unknown[]) => {
-        lines.push(args.map((arg) => String(arg)).join(" "))
-      })
-      try {
-        const result = await preflight(dir, { intent: "faithful" })
-        expect("exit" in result).toBe(false)
-        if (!("exit" in result)) {
-          result.progress.close()
-          result.watcher?.close()
-        }
-        expect(lines.some((logged) => logged.includes("### verify-plan-test") && logged.includes("⚠"))).toBe(true)
-      } finally {
-        printed.mockRestore()
-        for (const [key, value] of ambient) if (value !== undefined) process.env[key] = value
-        // Preflight protects the driver-state files (the sidecar among them
-        // now); the module-global guard must not leak into later suites.
-        await unprotect(dir)
-      }
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

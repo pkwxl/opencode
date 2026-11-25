@@ -11,11 +11,6 @@ the item's own external behavior against the reference's observed behavior, not 
 full suite. An item that depends on an earlier one comes after it; no close-out item of its
 own (the last item runs the task's full verification once, after its own work).
 
-### self-check-subtask
-
-check that the item's work keeps external behavior exactly as the reference exhibits it,
-and that every internal removal it made is justified in the task documents
-
 ### self-check-whole
 
 once the whole task is complete, check that external behavior is indistinguishable from
@@ -192,7 +187,6 @@ phase-plan(m): must "remove legacy debt deliberately"
 phase-plan(m): must-not "code migration"
 phase-plan(v): must "verdict.md", "Result: PASS"
 whole: must "Lean boundary"
-subtask: must "Lean boundary"
 
 ### verify-plan
 

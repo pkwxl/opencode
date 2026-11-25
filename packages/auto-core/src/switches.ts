@@ -1,17 +1,16 @@
-// OPENCODE_AUTO_* experiment-switch registry — the environment-variable layer (fork-family
-// switch design plans/0003-fork-decompose-design.md §4.6): during the experiment period every switch is injected
-// via an OPENCODE_AUTO_* env var, parsed once inside the core (memo), consistent across
-// the whole pipeline, zero CLI-shell changes (naming follows the OPENCODE_AUTO_SERVER
-// precedent, src/server.ts). Never persisted to disk: experiment semantics = this run
-// only, unlike a constitutional key's init-time fixation, and within one run the switches
-// are constant; promoting a constitutional key (once the experiment settles) is a
-// separate matter. The empty string counts as unset; an invalid value throws an error
-// message (naming the variable and its expected domain) where the switches are first
-// read, turned into exit code 1 on the CLI side — same philosophy as the
-// config's "bad file fails strictly".
+// OPENCODE_AUTO_* experiment-switch registry — the environment-variable layer: during
+// the experiment period every switch is injected via an OPENCODE_AUTO_* env var, parsed
+// once inside the core (memo), consistent across the whole pipeline, zero CLI-shell
+// changes. Never persisted to disk: experiment semantics = this run only, unlike a
+// constitutional key's init-time fixation, and within one run the switches are
+// constant; promoting a constitutional key (once the experiment settles) is a separate
+// matter. The empty string counts as unset; an invalid value throws an error message
+// (naming the variable and its expected domain) where the switches are first read,
+// turned into exit code 1 on the CLI side — same philosophy as the config's "bad file
+// fails strictly". (The fork-family half of the registry — the push session layer's
+// switches — retired with it; plans/0317's RETIRED_SWITCHES rows carry the names.)
 import { log, vlog } from "./log"
 import { displayUrl } from "./agent/urls"
-import { PHASE_LETTERS, type PhaseLetter } from "./phases/registry"
 
 // Env-var names of the switches (parsing, startup log and tests reference one source).
 // The person-facing switch reference is the shell README's switch table, which follows
@@ -19,23 +18,13 @@ import { PHASE_LETTERS, type PhaseLetter } from "./phases/registry"
 // 0229 D1/D2): a new switch lands its registry entry, its parse and its README row in
 // the same change, and a retired name's tombstone row likewise.
 export const SWITCH_ENV = {
-  fork: "OPENCODE_AUTO_FORK",
-  forkBase: "OPENCODE_AUTO_FORK_BASE",
   steer: "OPENCODE_AUTO_STEER",
-  stuck: "OPENCODE_AUTO_STUCK",
   ask: "OPENCODE_AUTO_ASK",
-  model: "OPENCODE_AUTO_MODEL",
-  modelFallback: "OPENCODE_AUTO_MODEL_FALLBACK",
-  modelFailbackScope: "OPENCODE_AUTO_MODEL_FAILBACK_SCOPE",
-  retryWaits: "OPENCODE_AUTO_RETRY_WAITS",
-  strictResume: "OPENCODE_AUTO_STRICT_RESUME",
-  hibernate: "OPENCODE_AUTO_HIBERNATE",
+  // Override of the project's coding agent (MA.5 plans/0041; M6.1): opencode
+  // or claude (the headless adapter, src/agent/claude/). undefined = unset —
+  // the project config's `agent` key decides (absent = opencode). A shell
+  // whose profile names an agent (setShellProfile `agent`) overrides both.
   agent: "OPENCODE_AUTO_AGENT",
-  // Lane isolation (plans/0068 D10/S2): force lane-per-task execution at one
-  // session — the full isolation machinery (per-unit worktree, child worker,
-  // the landing protocol) with zero concurrency. The rollout/testing answer to
-  // 0036 D13's "plan for parallelism, execute serially" trap.
-  laneIsolation: "OPENCODE_AUTO_LANE_ISOLATION",
   // The first-run project analysis (plans/0084): on a target with no rounds
   // yet, plan's prelude routes into the assisted analysis flow (the
   // docs/analysis.md stub, the AGENTS.md analysis guidance, the Fork /
@@ -50,30 +39,17 @@ export const SWITCH_ENV = {
   // pack's lane table declares a regression-cost row, the driver runs it in
   // the background against committed trees and the phase close holds on its
   // round-scoped receipts. off is the operator's emergency stop: no
-  // background launches, no hold, no strict wait — the declared rows then
-  // simply run nowhere (the pack author who wants the gate does not flip
-  // the switch), which is why the default is on and the switch can only
-  // remove the machinery, never weaken the wrap-up's own preliminary tier
-  // (the OPENCODE_AUTO_SYNTHESIS precedent).
+  // background launches and no hold — the declared rows then simply run
+  // nowhere (the pack author who wants the gate does not flip the switch),
+  // which is why the default is on and the switch can only remove the
+  // machinery, never weaken the wrap-up's own preliminary tier (the
+  // OPENCODE_AUTO_SYNTHESIS precedent).
   regression: "OPENCODE_AUTO_REGRESSION",
-  // Doc lanes (plans/0099 D2): same-tree concurrent pipelines for
-  // documentation-scoped units at tier 0 — the branch of the task loop's
-  // chain that runs the doc-lane scheduler. off removes the branch (a
-  // tier-0 parallel run is exactly today's serial loop), never the serial
-  // floor beneath it; the OPENCODE_AUTO_REGRESSION house pattern.
-  docLanes: "OPENCODE_AUTO_DOC_LANES",
-  // The operator layer of the model registry (src/models.ts): a file path, not
-  // a switch. Env-only and empty = unset, like the switches, but parseSwitches
-  // does not read it and the switch lines do not list it: the registry's own
-  // startup lines name the layers it loaded.
-  // AUTO-DECISION: OPENCODE_AUTO_MODELS is registered here but kept out of Switches, nonDefaultSwitches and formatSwitches (every entry of those lines is a parsed switch with a default; a path has neither, and leaving it out keeps the full switch line byte-identical for runs without a registry)
-  models: "OPENCODE_AUTO_MODELS",
   // The external opencode server URL (--server's env form): a URL, not a
-  // parsed switch, kept out of Switches like models above. Unlike models it
-  // has no startup lines of its own, so the non-default startup line names it
-  // when set (parseSwitches never reads it; the reads live in
-  // src/agent-pool.ts and the opencode adapter, which restates the name the
-  // way src/agent/env.ts restates the prefix, being unable to import this
+  // parsed switch, kept out of Switches. It has no startup lines of its own,
+  // so the non-default startup line names it when set (parseSwitches never
+  // reads it; the read lives in the opencode adapter, which restates the name
+  // the way src/agent/env.ts restates the prefix, being unable to import this
   // registry).
   server: "OPENCODE_AUTO_SERVER",
 } as const
@@ -133,6 +109,42 @@ export const RETIRED_SWITCHES: Readonly<Record<string, string>> = {
   // push driver's session failures; the pull path's session worker manages
   // its own renewal and shutdown (plans/0316).
   OPENCODE_AUTO_RECOVERY_WAIT: "the wait-and-probe loop was removed with the push session layer; no step reads the switch",
+  // The push session layer's remaining switches (plans/0317), each with the
+  // reader that died alongside it:
+  // - FORK / FORK_BASE (plans/0003 §4.6): the fork three-segment pipeline's
+  //   master and base-mode switches — the decompose/understand sessions that
+  //   implemented the pipeline left with the push layer.
+  OPENCODE_AUTO_FORK: "the fork pipeline left with the push session layer; no step reads the switch",
+  OPENCODE_AUTO_FORK_BASE: "the fork pipeline left with the push session layer; no step reads the switch",
+  // - STUCK (plans/0016): the repeated-action detector steered its hint into
+  //   a live push session; no session runs to hint (plans/0317).
+  OPENCODE_AUTO_STUCK: "the stuck-loop detector was removed with the push session layer; no step reads the switch",
+  // - HIBERNATE (plans/0027): the window slept the push loop at safe
+  //   boundaries; the loop that slept is gone (plans/0317).
+  OPENCODE_AUTO_HIBERNATE: "the hibernate window was removed with the push session layer; no step reads the switch",
+  // - MODEL / MODELS / MODEL_FALLBACK / MODEL_FAILBACK_SCOPE (plans/0055,
+  //   0017): staged model routing and quota failover — the routing decision
+  //   state, the candidate walk and the failback holders all died with the
+  //   session layer (plans/0316/0317); the model-registry loader itself
+  //   retired with plans/0317 and the operator layer's OPENCODE_AUTO_MODELS
+  //   path with it.
+  OPENCODE_AUTO_MODEL: "model routing left with the push session layer; the registry loader is gone; no step reads the switch",
+  OPENCODE_AUTO_MODELS: "the model-registry loader was removed; the operator layer has no reader",
+  OPENCODE_AUTO_MODEL_FALLBACK: "quota failover left with the push session layer; no step reads the switch",
+  OPENCODE_AUTO_MODEL_FAILBACK_SCOPE: "quota failback left with the push session layer; no step reads the switch",
+  // - RETRY_WAITS (plans/0015's ladder): the retry ladder fronted the
+  //   wait-and-probe loop of a push session; both retired (plans/0316/0317).
+  OPENCODE_AUTO_RETRY_WAITS: "the session retry ladder was removed with the push session layer; no step reads the switch",
+  // - STRICT_RESUME (plans/0022): the recovery-fidelity gate's reader was
+  //   unit-commit.ts, retired with plans/0316 — this row amends plans/0316
+  //   D5, which missed the already-readerless name.
+  OPENCODE_AUTO_STRICT_RESUME: "the strict-resume gate's reader was removed with the push session layer; no step reads the switch",
+  // - LANE_ISOLATION (plans/0068 D10/S2) / DOC_LANES (plans/0099 D2): the
+  //   lane schedulers' rollout switches — lanes.ts and the doc-lane branch
+  //   retired with plans/0317; concurrency rides the executor protocol's
+  //   scoped/doc lease tiers.
+  OPENCODE_AUTO_LANE_ISOLATION: "the lane scheduler was removed with the push session layer; no step reads the switch",
+  OPENCODE_AUTO_DOC_LANES: "the doc-lane scheduler was removed with the push session layer; no step reads the switch",
 }
 
 // The notice lines the retired switches produce for an environment (pure;
@@ -143,69 +155,16 @@ export function retiredSwitchNotes(env: Record<string, string | undefined>): str
     .map(([name, reason]) => `⚠ ${name} is retired (${reason}); the variable is ignored`)
 }
 
-// Failback granularity (OPENCODE_AUTO_MODEL_FAILBACK_SCOPE) value domain: after failing
-// over to a candidate model, at which boundary to return to the preferred model —
-// inclusive granularity, the chosen value and every coarser boundary all reset (see
-// src/failback.ts): phase only at phase boundaries (sticky across
-// tasks); task (default) = the status quo, the chain's per-task teardown zeroes it
-// naturally; subtask adds subtask boundaries; session retries the preferred model at
-// every new session start (a migration session forked out by failover does not trigger
-// it, to prevent flapping).
-export type FailbackScope = "phase" | "task" | "subtask" | "session"
-
-// Session role vocabulary (staged model routing, see plans/0017-model-routing-design.md
-// C.1): fixed for the experiment period, no free naming; one-to-one with the B.5
-// execution-chain roles, `bypass` as the fallback for bypass sessions given no explicit
-// role. Exported as the shared source of truth, for the later P2 (resolveModel / roleOf)
-// and the bypass rework to reuse. Every word that ever left this table lives in
-// RETIRED_MODEL_ROLES below — a permanent parse-time tombstone, never a silent
-// disappearance and never reusable as a key or a phase type id.
-export const MODEL_ROLES = [
-  "decompose",
-  "whole",
-  "subtask",
-  "wrapup",
-  "phase-plan",
-  "phase-handover",
-  "implement-scan",
-  // The blockage diagnosis session (plans/0082 §4 D4): the read-only
-  // side-channel that proposes a remediation plan over the dossier.
-  "diagnose",
-  "bypass",
-] as const
-export type ModelRole = (typeof MODEL_ROLES)[number]
-
-// Phase letter keys (the OPENCODE_AUTO_MODEL entry list's letter-key domain = the
-// phase-type registry's preset letters, see runner's opts.phase).
-const MODEL_LETTERS = PHASE_LETTERS
-type ModelLetter = PhaseLetter
-
-// Shape of a phase-type key (the phase directory grammar's type part).
-const TYPE_KEY = /^[a-z][a-z0-9-]*$/
-
-// Shape of a registry model's internal name (plans/0055 §4.2): no "/", so a
-// bare OPENCODE_AUTO_MODEL value of that shape can only be an internal name.
-// Restated here because the registry loader (src/models.ts) imports this
-// module, not the other way round.
-const INTERNAL_NAME = /^[a-z][a-z0-9.-]*$/
-
-// What parseSwitches needs to know about a loaded model registry (plans/0055
-// §9 R7): the internal names a bare OPENCODE_AUTO_MODEL value may take, and
-// the tier lists as text for the OPENCODE_AUTO_MODEL_FALLBACK refusal that
-// names them. undefined = no layer-backed registry: the switches keep the
-// env grammar (values are provider/model, OPENCODE_AUTO_MODEL_FALLBACK
-// parses) — exactly the source the implicit registry of a layer-less run
-// synthesizes from, so the run start feeds this only when layers exist.
-export type SwitchModelRegistry = { names: ReadonlySet<string>; tiers: string }
-
 // Role words of retired sessions — the route vocabulary's permanent tombstones
 // (plans/0231, enacting 0225 D3's rule: a vocabulary's tombstone IS its
 // retirement, a parse-time teaching refusal). Each entry maps the word to the
-// ruling that retired it and the teaching tail; every parse surface (registry
-// routes in src/models.ts, the OPENCODE_AUTO_MODEL entry list here) composes its
-// refusal from this one table, and custom phase type ids may not take a word
-// either — a tombstoned id never returns with a new meaning (P13). Entries are
-// never removed; a future retirement lands its row in the same lockstep change.
+// ruling that retired it and the teaching tail; the phase-type guard below
+// composes its refusal from this one table, and custom phase type ids may not
+// take a word either — a tombstoned id never returns with a new meaning (P13).
+// Entries are never removed; a future retirement lands its row in the same
+// lockstep change. (The live role vocabulary and its OPENCODE_AUTO_MODEL keys
+// retired with the model-routing machinery, plans/0317 — the tombstone table
+// and the type-id guard are what remains.)
 export const RETIRED_MODEL_ROLES: Readonly<Record<string, string>> = {
   // The knowledge extraction's routing words (plans/0283: the k-phase and
   // prior-knowledge sessions retired — no session dispatches on them).
@@ -225,79 +184,27 @@ export const RETIRED_MODEL_ROLES: Readonly<Record<string, string>> = {
   // plans/0150 D2: the numbering record and its recovery session were removed.
   "number-recovery": "plans/0150 D2 — the numbering recovery session was removed; task numbers are derived from the surviving artifacts",
 }
+// (The route vocabulary's live words — whole/subtask/wrapup/bypass and kin —
+// are not tombstones: they name no removed session, and with the routing
+// machinery gone (plans/0317) a phase type id may take them freely again.)
 
-// Custom (project) phase type ids that are role words (live or retired; the
-// builtin knowledge type shares its id with the knowledge role by design): as an
-// OPENCODE_AUTO_MODEL key such an id reads as the role, so the type could never
-// be routed by id. The driver checks this where it loads project types (config
-// load, run preflight); [] = none.
+// Custom (project) phase type ids that are retired role words: a tombstoned
+// id never returns with a new meaning (P13), so a project type may not reuse
+// one. The driver checks this where it loads project types (config load);
+// [] = none. (The live-role arm this check once carried — a custom id
+// clashing with the OPENCODE_AUTO_MODEL key vocabulary — retired with the
+// routing machinery, plans/0317.)
 export function phaseTypeRoleProblems(types: readonly string[]): string[] {
-  const lines: string[] = []
-  for (const type of types) {
-    if ((MODEL_ROLES as readonly string[]).includes(type))
-      lines.push(`phase type "${type}" is a model-routing role word (${SWITCH_ENV.model} keys); rename .opencode/auto/phases/${type}.md`)
-    else if (RETIRED_MODEL_ROLES[type] !== undefined)
-      lines.push(`phase type "${type}" is a retired model-routing role word (${RETIRED_MODEL_ROLES[type]}); rename .opencode/auto/phases/${type}.md`)
-  }
-  return lines
-}
-
-// Phase-type keys of a model policy that name no known type (run preflight,
-// after the project's custom types are loaded); [] = all known.
-export function modelTypeProblems(policy: ModelPolicy, types: readonly string[]): string[] {
-  return Object.keys(policy.byType)
-    .filter((key) => !types.includes(key))
-    .map((key) => `env ${SWITCH_ENV.model} key "${key}" names no phase type (known: ${types.join(", ")})`)
-}
-
-// The normalized model-routing policy. Defaults wildcard=undefined /
-// byLetter={} / byRole={} / fallback=[] mean "unset" — with both env vars
-// unset a run dispatches on the agent's default model (the implicit
-// registry's entry without a model). Under a layer-backed registry the
-// policy is the OPENCODE_AUTO_MODEL override that replaces candidate lists
-// (resolveModel, src/chain.ts); under no layers it is the source the
-// implicit registry synthesizes from (src/models.ts).
-export type ModelPolicy = {
-  wildcard?: string
-  byLetter: Partial<Record<ModelLetter, string>>
-  // Phase-type keys (M3.6): builtin type ids and project custom types. A key
-  // is accepted here by shape; the run preflight rejects keys that name no
-  // known type (modelTypeProblems), since custom types load per project.
-  byType: Record<string, string>
-  byRole: Partial<Record<ModelRole, string>>
-  fallback: string[]
+  return types
+    .filter((type) => RETIRED_MODEL_ROLES[type] !== undefined)
+    .map((type) => `phase type "${type}" is a retired model-routing role word (${RETIRED_MODEL_ROLES[type]}); rename .opencode/auto/phases/${type}.md`)
 }
 
 export type Switches = {
-  // Master switch of the fork three-segment pipeline: off = the status-quo pipeline (no
-  // understand session, no fork), zero behavior change. fork and forkBase
-  // govern the planned pipeline alone — the true subtask mode (plans/0059 D1).
-  fork: boolean
-  // Fork base mode (only meaningful with fork=on): session = the understand session's
-  // tail; digest = a fresh base session taking the context.md digest as input (thin
-  // prefix, persistently reused across runs once established, deterministically
-  // rebuildable from disk when invalidated).
-  forkBase: "session" | "digest"
-  // Ondemand context management (default on, plans/0056): the driver steers
-  // milestone usage notices into a live whole-task session (every mode
-  // since plans/0130 D1), auto's
-  // lead (plans/0059 D2) or a stream of its split (D5) at 50%/85% of the
-  // effective wall, and the session
-  // itself decides when to hand over at a
-  // natural boundary (a fresh handoff.md is honored whatever the figure); the
-  // hard-wall hint (at the effective wall: 2×cap, raised to a quarter of a
-  // large window and clamped to 80% of it, testrun.ts steerWall) stays as the
-  // last resort.
-  // off disables the whole mechanism — no notices, no hard-wall hint, and a
-  // handoff document no longer demanded (a natural finish just wraps up;
-  // --handover-test's test handover is an independent mechanism, unaffected).
+  // Ondemand context management's steer construction (default on, plans/0056):
+  // the budget fact a work order's whole-task render carries (the lead's own
+  // flags under the unset default). off renders no protocol.
   steer: boolean
-  // Stuck-loop detection (default on, see src/stuck.ts): when a session repeats the same
-  // action with unchanged results, the driver proactively injects a hint via steer (at
-  // most three per session, never aborts the session); off = no detection, no injection.
-  // A dryrun preflight session probes permissions by being refused over and over and is
-  // never detected (independent of this switch).
-  stuck: boolean
   // Question policy (default off, zero change from the status quo; design
   // plans/0020-auto-resolve-design.md §E): off = suppress — never call the question tool
   // for non-permission questions, decide autonomously; every divergence point that
@@ -309,57 +216,11 @@ export type Switches = {
   // complete). Question policy and marking duty advance and retreat together, toggled
   // by this one switch, not split into two independent booleans.
   ask: boolean
-  // Staged model routing + quota failover candidates (default unset = zero change from
-  // the status quo): OPENCODE_AUTO_MODEL is normalized into wildcard/byLetter/byRole,
-  // OPENCODE_AUTO_MODEL_FALLBACK's ordered candidates fold into fallback. The actual
-  // evaluation and the failover action land in P2/P4; this layer only parses, validates
-  // and logs them.
-  model: ModelPolicy
-  // Failback granularity (default task = zero change from the status quo): at which
-  // boundary to reset back to the preferred model after failover, see FailbackScope and
-  // src/failback.ts; the /failback command's runtime override does not pass through this
-  // layer (run state in the router service).
-  modelFailbackScope: FailbackScope
-  // Retry ladder for transient session errors (OPENCODE_AUTO_RETRY_WAITS, comma-separated
-  // minutes): each element is "the wait before that retry", the element count is the
-  // retry cap. Default 0,1,2,4,8 = five retries, the first immediate, then 1/2/4/8
-  // minutes. off = no retries (the first failure goes straight into the wait-and-probe
-  // loop).
-  retryWaits: number[]
-  // Strict resume (plans/0022-session-recovery-fidelity-design.md; default on since
-  // 2026-10 — promoted by ruling P-1 of plans/0070 after the gray rollout: 20-test
-  // coverage, 17+ days gray, no field incidents; the env override
-  // OPENCODE_AUTO_STRICT_RESUME=off stays as the emergency-off, retiring the knob
-  // entirely is a later, separately ruled unit): on adds the unit baseline and the
-  // effective model to the progress
-  // record and verifies them at recovery (a foreign commit mixed in goes dirty; model
-  // mismatch / dead session / --new-session rolls back to the unit baseline and reruns),
-  // converges the reused session's recovery note to a single continue sentence, and
-  // rolls back on the first invalid handover document. With the gates off (dryrun /
-  // the no-commit test double) the runner side idles it entirely (the record carries no new fields).
-  strictResume: boolean
-  // Hibernation window (avoiding LLM high-tariff hours, plans/0027-hibernate-design.md,
-  // default undefined = no hibernation, zero change from the status quo):
-  // OPENCODE_AUTO_HIBERNATE="HH:MM+H" (a daily UTC window, H hours may be fractional).
-  // "Am I inside the window now" is checked only at the three existing safe boundaries
-  // (phase/task/subtask, same hook points as step.ts) and at startup — inside the window
-  // it sleeps to the window end + a fixed random 0~600 seconds before continuing; a
-  // unit mid-execution stops only at the boundary it reaches, naturally "gracefully
-  // waiting for the current task/subtask to reach a safe exit point before pausing". It
-  // does not predict the next unit and persists nothing.
-  hibernate: HibernateWindow | undefined
   // Override of the project's coding agent (MA.5 plans/0041; M6.1): opencode
   // or claude (the headless adapter, src/agent/claude/). undefined = unset —
   // the project config's `agent` key decides (absent = opencode). A shell
   // whose profile names an agent (setShellProfile `agent`) overrides both.
   agent: AgentChoice | undefined
-  // Lane isolation (OPENCODE_AUTO_LANE_ISOLATION, plans/0068 D10/S2, default
-  // off = zero change from the status quo): on routes the task loop through
-  // one-lane-at-a-time — every task of the routed phase runs in its own
-  // worktree through its own worker process and lands through the merge
-  // protocol, still strictly serially. The isolation rollout stage of the
-  // lanes design: full machinery, zero concurrency, per-run only.
-  laneIsolation: boolean
   // The first-run project analysis (default on, plans/0084): plan's prelude
   // routes a target with no rounds into the assisted analysis flow before
   // establishing R-01. off is the direct-establishment escape hatch; it only
@@ -370,191 +231,25 @@ export type Switches = {
   // The regression lane, two-level pass (default on, plans/0098 D8): the
   // background slot and the phase-close hold activate only where the pack
   // declares a regression-cost row. off removes the machinery for one run —
-  // no launches, no hold, no strict wait; the preliminary tier is untouched.
+  // no launches and no hold; the preliminary tier is untouched.
   regression: boolean
-  // Doc lanes (default on, plans/0099 D2): a tier-0 parallel run routes
-  // its documentation-scoped units through concurrent in-process pipelines
-  // in the main tree. off removes the scheduler for one run — the serial
-  // loop runs instead; it never adds anything.
-  docLanes: boolean
 }
 
 export type AgentChoice = "opencode" | "claude"
 
-// Hibernate window (OPENCODE_AUTO_HIBERNATE's normalized shape): startMin = the UTC
-// window start (minutes into the day, ∈ [0,1440)); durationMin = the length (minutes,
-// ∈ (0,1440), fractions allowed). Crossing midnight (e.g. 22:00+8) is handled by the
-// consumer with modulo. Parsing lives in parseSwitches's hibernate section.
-export type HibernateWindow = { startMin: number; durationMin: number }
-
 const SWITCH_DEFAULTS: Switches = {
-  fork: true,
-  forkBase: "digest",
   steer: true,
-  stuck: true,
   ask: false,
-  model: { byLetter: {}, byType: {}, byRole: {}, fallback: [] },
-  modelFailbackScope: "task",
-  retryWaits: [0, 1, 2, 4, 8],
-  strictResume: true,
-  hibernate: undefined,
   agent: undefined,
-  laneIsolation: false,
   analysis: true,
   synthesis: true,
   regression: true,
-  docLanes: true,
-}
-
-// Normalize OPENCODE_AUTO_MODEL / _FALLBACK into a ModelPolicy (pure function, for unit
-// tests). Two shapes: a bare value prov/model is equivalent to a full override
-// (*=prov/model); an entry list `key=prov/model` comma-separated, keys ∈ {* ∪ phase
-// letters ∪ the role vocabulary}, the in-entry separator being = not : (a model id may
-// contain a colon). Values must contain /; the empty string counts as unset. Bad values
-// fail strictly: throws an error message (naming the variable, an example, the offending
-// key/value).
-// Under a layer-backed registry (registry info given, plans/0055 §9 R7) a
-// value is additionally allowed to be a bare internal model name: it must
-// match the internal-name shape and be one of the registry's names, and an
-// unknown bare name is refused listing the known ones. Without the registry
-// info the bare name keeps its refusal — the env values are provider/model,
-// which is what the implicit registry of a layer-less run synthesizes its
-// entries from.
-// AUTO-DECISION: the registry acceptance lives in the parse itself, not in a post-parse check (a value that parses differently depending on the registry cannot first parse "provisionally" and be validated later; the run start loads the registry before the switches are first parsed and feeds this flag through setSwitchModelRegistry)
-function parseModelPolicy(
-  rawModel: string | undefined,
-  rawFallback: string | undefined,
-  registry: SwitchModelRegistry | undefined,
-): ModelPolicy {
-  const policy: ModelPolicy = { byLetter: {}, byType: {}, byRole: {}, fallback: [] }
-  const modelExample = "*=kimi/k2,m=anthropic/c-4,wrapup=kimi/k2-lite"
-  // A value without "/": an internal name under a registry, a refusal without one.
-  const valueProblem = (value: string, key?: string): string | undefined => {
-    if (value.includes("/")) return undefined
-    if (registry === undefined)
-      return `env ${SWITCH_ENV.model} invalid value: "${value}" (${key !== undefined ? `model for key "${key}"` : "bare value"} must be provider/model with a slash${key === undefined ? ", or use entry-list key=prov/model" : ""}; example ${modelExample})`
-    if (INTERNAL_NAME.test(value) && registry.names.has(value)) return undefined
-    const known = [...registry.names].join(", ")
-    return `env ${SWITCH_ENV.model} invalid value: "${value}" (under a model registry a value is an internal model name or provider/model with a slash${known ? `; known internal names: ${known}` : "; the registry declares no models"})`
-  }
-  const modelRaw = rawModel === undefined || rawModel === "" ? undefined : rawModel
-  if (modelRaw !== undefined) {
-    if (modelRaw.includes("=")) {
-      // Entry-list shape: key=value per item.
-      for (const entry of modelRaw.split(",")) {
-        const idx = entry.indexOf("=")
-        if (idx < 0) {
-          throw new Error(
-            `env ${SWITCH_ENV.model} invalid entry: "${entry}" (entry-list form requires key=prov/model per item; example ${modelExample})`,
-          )
-        }
-        const key = entry.slice(0, idx)
-        const value = entry.slice(idx + 1)
-        const problem = valueProblem(value, key)
-        if (problem !== undefined) throw new Error(problem)
-        if (key === "*") policy.wildcard = value
-        else if ((MODEL_LETTERS as readonly string[]).includes(key)) policy.byLetter[key as ModelLetter] = value
-        else if ((MODEL_ROLES as readonly string[]).includes(key)) policy.byRole[key as ModelRole] = value
-        // A retired role word is a tombstone (plans/0231): refused here, at the
-        // surface where it appears — never silently read as a phase type id.
-        else if (RETIRED_MODEL_ROLES[key] !== undefined) {
-          throw new Error(
-            `env ${SWITCH_ENV.model} invalid key: "${key}" (a retired role word, ${RETIRED_MODEL_ROLES[key]}; remove the entry)`,
-          )
-        }
-        else if (TYPE_KEY.test(key)) policy.byType[key] = value
-        else {
-          throw new Error(
-            `env ${SWITCH_ENV.model} invalid key: "${key}" (expected *, a phase letter ${MODEL_LETTERS.join("|")}, a role word ${MODEL_ROLES.join("|")}, or a phase type id; example ${modelExample})`,
-          )
-        }
-      }
-    } else {
-      // Bare-value shape: full override.
-      const problem = valueProblem(modelRaw)
-      if (problem !== undefined) throw new Error(problem)
-      policy.wildcard = modelRaw
-    }
-  }
-  const fallbackRaw = rawFallback === undefined || rawFallback === "" ? undefined : rawFallback
-  if (fallbackRaw !== undefined) {
-    // Under a registry the tier lists are the failover order (plans/0055 §9):
-    // the global ring is a usage error naming them.
-    if (registry !== undefined) {
-      throw new Error(
-        `env ${SWITCH_ENV.modelFallback} is not used under a model registry: the tier lists are the failover order (${registry.tiers})`,
-      )
-    }
-    // Ordered candidate list prov/a,prov/b; empty/unset = no failover (empty array).
-    for (const item of fallbackRaw.split(",")) {
-      if (!item.includes("/")) {
-        throw new Error(
-          `env ${SWITCH_ENV.modelFallback} invalid value: "${item}" (candidates must be provider/model, a comma-separated ordered list; example prov/a,prov/b)`,
-        )
-      }
-      policy.fallback.push(item)
-    }
-  }
-  return policy
-}
-
-// Derive the OPENCODE_AUTO_MODEL env value back from the policy (for the startup log):
-// renders the entry list in the fixed stable order wildcard → letters → roles; with all
-// three empty it returns the empty string (counts as unset).
-function renderModelEnv(policy: ModelPolicy): string {
-  const parts: string[] = []
-  if (policy.wildcard !== undefined) parts.push(`*=${policy.wildcard}`)
-  for (const letter of MODEL_LETTERS) {
-    const value = policy.byLetter[letter]
-    if (value !== undefined) parts.push(`${letter}=${value}`)
-  }
-  for (const [type, value] of Object.entries(policy.byType)) parts.push(`${type}=${value}`)
-  for (const role of MODEL_ROLES) {
-    const value = policy.byRole[role]
-    if (value !== undefined) parts.push(`${role}=${value}`)
-  }
-  return parts.join(",")
-}
-
-// Canonical spelling of a hibernate window (startup log and unit tests share one
-// source): HH:MM+H (HH zero-padded to two digits, H is the hours, fractions render
-// as-is); undefined (unset) returns the empty string (counts as unset).
-export function formatHibernate(window: HibernateWindow | undefined): string {
-  if (window === undefined) return ""
-  const hh = String(Math.floor(window.startMin / 60)).padStart(2, "0")
-  const mm = String(window.startMin % 60).padStart(2, "0")
-  return `${hh}:${mm}+${window.durationMin / 60}`
-}
-
-// Parse OPENCODE_AUTO_HIBERNATE (pure function): "HH:MM+H" — a daily UTC window, H being
-// the hours (fractions allowed, e.g. 6.5). Empty/unset = undefined (no hibernation); bad
-// values fail strictly: throws an error message (naming the variable, the expected
-// domain and an example).
-function parseHibernate(raw: string | undefined): HibernateWindow | undefined {
-  if (raw === undefined || raw === "") return undefined
-  const match = /^(\d{1,2}):(\d{2})\+(\d+(?:\.\d+)?)$/.exec(raw)
-  if (!match) {
-    throw new Error(
-      `env ${SWITCH_ENV.hibernate} invalid value: "${raw}" (expected HH:MM+H — UTC start + hibernate hours, e.g. 04:00+6, 22:00+8.5; empty string = unset, default no hibernation)`,
-    )
-  }
-  const hour = Number(match[1])
-  const minute = Number(match[2])
-  const hours = Number(match[3])
-  if (hour > 23 || minute > 59 || !(hours > 0) || hours >= 24) {
-    throw new Error(
-      `env ${SWITCH_ENV.hibernate} invalid value: "${raw}" (HH ∈ 00..23, MM ∈ 00..59, H ∈ (0,24) hours; example 04:00+6)`,
-    )
-  }
-  return { startMin: hour * 60 + minute, durationMin: hours * 60 }
 }
 
 // Parse (pure function, for unit tests): env is process.env or a test-built record; an
 // empty-string value counts as unset (default taken), an invalid value throws an error
-// message. registry is the loaded model registry's switch-facing facts (undefined =
-// none): they widen OPENCODE_AUTO_MODEL's value grammar to internal names and refuse
-// OPENCODE_AUTO_MODEL_FALLBACK (plans/0055 §9 R7).
-export function parseSwitches(env: Record<string, string | undefined>, registry?: SwitchModelRegistry): Switches {
+// message.
+export function parseSwitches(env: Record<string, string | undefined>): Switches {
   const onOff = (name: string, raw: string | undefined, fallback: boolean): boolean => {
     const value = raw === undefined || raw === "" ? (fallback ? "on" : "off") : raw
     if (value !== "on" && value !== "off") {
@@ -562,68 +257,19 @@ export function parseSwitches(env: Record<string, string | undefined>, registry?
     }
     return value === "on"
   }
-  // Minute ladder: off = empty list (no retries); otherwise comma-separated non-negative
-  // minutes (fractions allowed, so unit tests can take sub-minute values). The empty
-  // string counts as unset.
-  const waitList = (name: string, raw: string | undefined, fallback: number[]): number[] => {
-    if (raw === undefined || raw === "") return fallback
-    if (raw === "off") return []
-    const parts = raw.split(",").map((part) => part.trim())
-    return parts.map((part) => {
-      const value = Number(part)
-      if (part === "" || !Number.isFinite(value) || value < 0) {
-        throw new Error(`env ${name} invalid value: "${raw}" (expected off or comma-separated non-negative minutes, e.g. 0,1,2,4,8; empty string = unset)`)
-      }
-      return value
-    })
-  }
-  const forkBaseRaw = env[SWITCH_ENV.forkBase]
-  const forkBase = forkBaseRaw === undefined || forkBaseRaw === "" ? SWITCH_DEFAULTS.forkBase : forkBaseRaw
-  if (forkBase !== "session" && forkBase !== "digest") {
-    throw new Error(`env ${SWITCH_ENV.forkBase} invalid value: "${forkBaseRaw}" (expected session|digest; empty string = unset, default digest)`)
-  }
-  const failbackScopeRaw = env[SWITCH_ENV.modelFailbackScope]
-  const modelFailbackScope =
-    failbackScopeRaw === undefined || failbackScopeRaw === "" ? SWITCH_DEFAULTS.modelFailbackScope : failbackScopeRaw
-  if (
-    modelFailbackScope !== "phase" &&
-    modelFailbackScope !== "task" &&
-    modelFailbackScope !== "subtask" &&
-    modelFailbackScope !== "session"
-  ) {
-    throw new Error(
-      `env ${SWITCH_ENV.modelFailbackScope} invalid value: "${failbackScopeRaw}" (expected phase|task|subtask|session; empty string = unset, default task)`,
-    )
-  }
   const agentRaw = env[SWITCH_ENV.agent]
   const agent = agentRaw === undefined || agentRaw === "" ? SWITCH_DEFAULTS.agent : agentRaw
   if (agent !== undefined && agent !== "opencode" && agent !== "claude") {
     throw new Error(`env ${SWITCH_ENV.agent} invalid value: "${agentRaw}" (expected opencode|claude; empty string = unset, the project config decides)`)
   }
   return {
-    fork: onOff(SWITCH_ENV.fork, env[SWITCH_ENV.fork], SWITCH_DEFAULTS.fork),
-    forkBase: forkBase as Switches["forkBase"],
     steer: onOff(SWITCH_ENV.steer, env[SWITCH_ENV.steer], SWITCH_DEFAULTS.steer),
-    stuck: onOff(SWITCH_ENV.stuck, env[SWITCH_ENV.stuck], SWITCH_DEFAULTS.stuck),
     ask: onOff(SWITCH_ENV.ask, env[SWITCH_ENV.ask], SWITCH_DEFAULTS.ask),
-    model: parseModelPolicy(env[SWITCH_ENV.model], env[SWITCH_ENV.modelFallback], registry),
-    modelFailbackScope: modelFailbackScope as FailbackScope,
-    retryWaits: waitList(SWITCH_ENV.retryWaits, env[SWITCH_ENV.retryWaits], SWITCH_DEFAULTS.retryWaits),
-    strictResume: onOff(SWITCH_ENV.strictResume, env[SWITCH_ENV.strictResume], SWITCH_DEFAULTS.strictResume),
-    hibernate: parseHibernate(env[SWITCH_ENV.hibernate]),
     analysis: onOff(SWITCH_ENV.analysis, env[SWITCH_ENV.analysis], SWITCH_DEFAULTS.analysis),
     synthesis: onOff(SWITCH_ENV.synthesis, env[SWITCH_ENV.synthesis], SWITCH_DEFAULTS.synthesis),
     regression: onOff(SWITCH_ENV.regression, env[SWITCH_ENV.regression], SWITCH_DEFAULTS.regression),
-    docLanes: onOff(SWITCH_ENV.docLanes, env[SWITCH_ENV.docLanes], SWITCH_DEFAULTS.docLanes),
     agent,
-    laneIsolation: onOff(SWITCH_ENV.laneIsolation, env[SWITCH_ENV.laneIsolation], SWITCH_DEFAULTS.laneIsolation),
   }
-}
-
-// Canonical spelling of the ladder (logging and default comparison share one source):
-// an empty list renders as off.
-function formatWaits(waits: number[]): string {
-  return waits.length ? waits.join(",") : "off"
 }
 
 // Non-default effective items (startup log): a comma list of `name=value` entries; the
@@ -633,28 +279,12 @@ function formatWaits(waits: number[]): string {
 // line byte-identical with a run that does not reuse a server.
 export function nonDefaultSwitches(switches: Switches, env: Record<string, string | undefined> = process.env): string | undefined {
   const items = [
-    switches.fork === SWITCH_DEFAULTS.fork ? undefined : `${SWITCH_ENV.fork}=${switches.fork ? "on" : "off"}`,
-    switches.forkBase === SWITCH_DEFAULTS.forkBase ? undefined : `${SWITCH_ENV.forkBase}=${switches.forkBase}`,
     switches.steer === SWITCH_DEFAULTS.steer ? undefined : `${SWITCH_ENV.steer}=${switches.steer ? "on" : "off"}`,
-    switches.stuck === SWITCH_DEFAULTS.stuck ? undefined : `${SWITCH_ENV.stuck}=${switches.stuck ? "on" : "off"}`,
     switches.ask === SWITCH_DEFAULTS.ask ? undefined : `${SWITCH_ENV.ask}=${switches.ask ? "on" : "off"}`,
-    (() => {
-      const routing = renderModelEnv(switches.model)
-      return routing === "" ? undefined : `${SWITCH_ENV.model}=${routing}`
-    })(),
-    switches.model.fallback.length ? `${SWITCH_ENV.modelFallback}=${switches.model.fallback.join(",")}` : undefined,
-    switches.modelFailbackScope === SWITCH_DEFAULTS.modelFailbackScope
-      ? undefined
-      : `${SWITCH_ENV.modelFailbackScope}=${switches.modelFailbackScope}`,
-    formatWaits(switches.retryWaits) === formatWaits(SWITCH_DEFAULTS.retryWaits) ? undefined : `${SWITCH_ENV.retryWaits}=${formatWaits(switches.retryWaits)}`,
-    switches.strictResume === SWITCH_DEFAULTS.strictResume ? undefined : `${SWITCH_ENV.strictResume}=${switches.strictResume ? "on" : "off"}`,
-    switches.hibernate === undefined ? undefined : `${SWITCH_ENV.hibernate}=${formatHibernate(switches.hibernate)}`,
     switches.agent === undefined ? undefined : `${SWITCH_ENV.agent}=${switches.agent}`,
-    switches.laneIsolation === SWITCH_DEFAULTS.laneIsolation ? undefined : `${SWITCH_ENV.laneIsolation}=${switches.laneIsolation ? "on" : "off"}`,
     switches.analysis === SWITCH_DEFAULTS.analysis ? undefined : `${SWITCH_ENV.analysis}=${switches.analysis ? "on" : "off"}`,
     switches.synthesis === SWITCH_DEFAULTS.synthesis ? undefined : `${SWITCH_ENV.synthesis}=${switches.synthesis ? "on" : "off"}`,
     switches.regression === SWITCH_DEFAULTS.regression ? undefined : `${SWITCH_ENV.regression}=${switches.regression ? "on" : "off"}`,
-    switches.docLanes === SWITCH_DEFAULTS.docLanes ? undefined : `${SWITCH_ENV.docLanes}=${switches.docLanes ? "on" : "off"}`,
     env[SWITCH_ENV.server] ? `${SWITCH_ENV.server}=${displayUrl(env[SWITCH_ENV.server]!)}` : undefined,
   ].filter((item): item is string => item !== undefined)
   return items.length ? items.join(", ") : undefined
@@ -664,47 +294,24 @@ export function nonDefaultSwitches(switches: Switches, env: Record<string, strin
 // list).
 export function formatSwitches(switches: Switches): string {
   return [
-    `${SWITCH_ENV.fork}=${switches.fork ? "on" : "off"}`,
-    `${SWITCH_ENV.forkBase}=${switches.forkBase}`,
     `${SWITCH_ENV.steer}=${switches.steer ? "on" : "off"}`,
-    `${SWITCH_ENV.stuck}=${switches.stuck ? "on" : "off"}`,
     `${SWITCH_ENV.ask}=${switches.ask ? "on" : "off"}`,
-    `${SWITCH_ENV.model}=${renderModelEnv(switches.model)}`,
-    `${SWITCH_ENV.modelFallback}=${switches.model.fallback.join(",")}`,
-    `${SWITCH_ENV.modelFailbackScope}=${switches.modelFailbackScope}`,
-    `${SWITCH_ENV.retryWaits}=${formatWaits(switches.retryWaits)}`,
-    `${SWITCH_ENV.strictResume}=${switches.strictResume ? "on" : "off"}`,
-    `${SWITCH_ENV.hibernate}=${formatHibernate(switches.hibernate)}`,
     `${SWITCH_ENV.agent}=${switches.agent ?? ""}`,
-    `${SWITCH_ENV.laneIsolation}=${switches.laneIsolation ? "on" : "off"}`,
     `${SWITCH_ENV.analysis}=${switches.analysis ? "on" : "off"}`,
     `${SWITCH_ENV.synthesis}=${switches.synthesis ? "on" : "off"}`,
     `${SWITCH_ENV.regression}=${switches.regression ? "on" : "off"}`,
-    `${SWITCH_ENV.docLanes}=${switches.docLanes ? "on" : "off"}`,
   ].join(", ")
 }
 
 let memo: Switches | undefined
 
-// The registry facts the run start hands the switches (plans/0055 §9 R7):
-// set once by preflight after the model registry loads and before the
-// switches are first parsed, so a run under a registry accepts internal
-// names in OPENCODE_AUTO_MODEL and refuses OPENCODE_AUTO_MODEL_FALLBACK.
-// undefined (or a run that loads no registry layer) keeps the env grammar —
-// the implicit registry of a layer-less run is synthesized FROM the switches,
-// so it must never feed them. Commands that never load a registry never call
-// this, and their parse stays exactly as before.
-let modelRegistry: SwitchModelRegistry | undefined
-
-// Resets the memo so the next autoSwitches() re-parses with the declared
-// facts. Every declaration resets: each run start parses its own snapshot
-// (a process that runs twice — tests — must never carry one run's frozen
-// snapshot into the next run's degradation clamp), and the fresh registry
-// info each preflight builds makes the reset the rule, not the guard it
-// once was (a facts-change check would let an unchanged undefined keep a
-// previous run's memo alive).
-export function setSwitchModelRegistry(registry: SwitchModelRegistry | undefined): void {
-  modelRegistry = registry
+// Resets the memo so the next autoSwitches() re-parses. Every declaration
+// resets: each run start parses its own snapshot (a process that runs twice —
+// tests — must never carry one run's frozen snapshot into the next run).
+// (Formerly setSwitchModelRegistry, the model-registry facts' plumbing —
+// the facts widened OPENCODE_AUTO_MODEL's grammar and died with the routing
+// machinery, plans/0317; the memo reset is what remains of the seam.)
+export function resetSwitches(): void {
   memo = undefined
 }
 
@@ -716,7 +323,7 @@ export function setSwitchModelRegistry(registry: SwitchModelRegistry | undefined
 // RETIRED_SWITCHES). Afterwards it always returns the same object.
 export function autoSwitches(): Switches {
   if (memo) return memo
-  memo = parseSwitches(process.env, modelRegistry)
+  memo = parseSwitches(process.env)
   const changed = nonDefaultSwitches(memo)
   if (changed) log(`⚙ experimental switches (OPENCODE_AUTO_* env vars, this run only): ${changed}`)
   vlog(`⚙ experimental switches (full): ${formatSwitches(memo)}`)
@@ -724,24 +331,12 @@ export function autoSwitches(): Switches {
   return memo
 }
 
-// Capability degradation (MA.4, src/capability.ts): the run start forces off
-// the switches whose "on" side the agent cannot serve. Mutates the memoized
-// object in place, so every holder of autoSwitches() sees the values in force;
-// like the switches themselves, nothing is persisted. The run start clamps
-// exactly once, at the agent fleet's start; the snapshot freezes right after
-// (freezeSwitches below), and a clamp on a frozen snapshot throws — a
-// programming error, never a silent no-op.
+// Runtime override for tests (the synthesis grant's off/on flip in
+// executor-synthesize's pins): mutates the memoized object in place, so every
+// holder of autoSwitches() sees the values in force; like the switches
+// themselves, nothing is persisted. (The run start's degradation clamp — the
+// capability fleet's per-flag forcing — retired with the capability machinery,
+// plans/0317.)
 export function clampSwitches(patch: Partial<Switches>): void {
   Object.assign(autoSwitches(), patch)
-}
-
-// Freezes the memoized snapshot after the run start's degradation clamp:
-// from here the run's switches are read-only (a shallow freeze — the clamp
-// patches top-level fields, the nested values are shared read-only data).
-// A later clamp attempt throws (strict-mode assignment to a frozen object);
-// a caller that genuinely needs different switches declares them —
-// setSwitchModelRegistry resets the memo, and the next autoSwitches() parse
-// builds a fresh, unfrozen snapshot.
-export function freezeSwitches(): void {
-  Object.freeze(autoSwitches())
 }

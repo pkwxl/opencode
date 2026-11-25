@@ -1254,38 +1254,32 @@ shows the full set. Switches whose `off` is an emergency exit say so.
 | `OPENCODE_AUTO_AGENT` | unset | Per-run coding-agent override (`opencode` / `claude`) over the config's `agent` key |
 | `OPENCODE_AUTO_ANALYSIS` | on | The first-run assisted project analysis; `off` establishes `docs/R-01/` directly (the scripted-flow escape hatch) |
 | `OPENCODE_AUTO_ASK` | off | Question policy: `off` decides autonomously and marks divergences AUTO-RESOLVE; `on` asks the person at decision points |
-| `OPENCODE_AUTO_DOC_LANES` | on | Doc lanes — concurrent documentation-scoped pipelines at tier 0; `off` runs the serial loop (the emergency exit) |
-| `OPENCODE_AUTO_FORK` | on | The fork pipeline behind `subtask: auto` (the understand session and the split); `off` runs each task as one whole session |
-| `OPENCODE_AUTO_FORK_BASE` | digest | The fork base: `session` (the understand session's tail) or `digest` (a fresh base session over the context digest) |
-| `OPENCODE_AUTO_HIBERNATE` | unset | A daily UTC high-tariff window `HH:MM+H`; inside it the run sleeps at the next safe boundary |
-| `OPENCODE_AUTO_LANE_ISOLATION` | off | Full worktree isolation, one lane at a time — the whole landing machinery, zero concurrency |
-| `OPENCODE_AUTO_MODEL` | unset | Model override / staged routing for this run (key syntax; internal names under a registry) |
-| `OPENCODE_AUTO_MODEL_FALLBACK` | unset | Failover candidates (no registry); under a registry a **usage error** — the tier list is the failover order |
-| `OPENCODE_AUTO_MODEL_FAILBACK_SCOPE` | task | Where failback resets to the preferred model (`phase` / `task` / `subtask` / `session`) |
 | `OPENCODE_AUTO_REGRESSION` | on | The regression lane and its phase-close hold where the pack declares a regression-cost row; `off` launches nothing (the emergency stop) |
-| `OPENCODE_AUTO_RETRY_WAITS` | 0,1,2,4,8 | The retry ladder for transient session errors, waits in minutes, the element count the cap; `off` = no retries |
-| `OPENCODE_AUTO_STEER` | on | Session-handover context management (usage notices, `docs/T-NNN/handoff.md`); `off` is the floor — no notices, no handover demand |
-| `OPENCODE_AUTO_STRICT_RESUME` | on | Interruption-recovery fidelity gates (baseline and model verified at resume); `off` is the emergency-off |
-| `OPENCODE_AUTO_STUCK` | on | Stuck-loop detection (repeated-action hints, at most three per session) |
+| `OPENCODE_AUTO_STEER` | on | The work order's context-budget fact (the budget protocol a whole-task render carries under the unset default); `off` renders no protocol |
 | `OPENCODE_AUTO_SYNTHESIS` | on | Offers a synthesize grant for a formulation with a plan charter. Set `off` to formulate from the deterministic floor. |
 
 Retired variables (permanent tombstones): `OPENCODE_AUTO_REF_CHECK`, `OPENCODE_AUTO_REUSE_SESSION`,
 `OPENCODE_AUTO_HANDOVER_CONCURRENT`, `OPENCODE_AUTO_TASK_CONTEXT`, `OPENCODE_AUTO_PLAN_VERIFY`,
 `OPENCODE_AUTO_SYNTHESIS_TIMEOUT`, `OPENCODE_AUTO_REMEDIATE`, `OPENCODE_AUTO_PARK`,
-`OPENCODE_AUTO_DECOMPOSE_FINE`, `OPENCODE_AUTO_STEP` and `OPENCODE_AUTO_RECOVERY_WAIT`. Synthesis
-runs through an executor lease; the blockage diagnosis is removed, and no step reads the remediation
-switch. The park's push session and the decompose sessions left with the push pipeline — the
-executor's park is the coordinator's own, and no session reads the decompose switch. The step mode's
-hard pauses and the wait-and-probe loop drove the push session driver, which left with the push
-session layer (plans/0316). A set retired variable prints one
-`⚠ … is retired` notice at run start and changes nothing; a notice, never a usage error, so a stale
-shell profile cannot cost an unattended run.
+`OPENCODE_AUTO_DECOMPOSE_FINE`, `OPENCODE_AUTO_STEP`, `OPENCODE_AUTO_RECOVERY_WAIT`,
+`OPENCODE_AUTO_FORK`, `OPENCODE_AUTO_FORK_BASE`, `OPENCODE_AUTO_STUCK`, `OPENCODE_AUTO_HIBERNATE`,
+`OPENCODE_AUTO_MODEL`, `OPENCODE_AUTO_MODELS`, `OPENCODE_AUTO_MODEL_FALLBACK`,
+`OPENCODE_AUTO_MODEL_FAILBACK_SCOPE`, `OPENCODE_AUTO_RETRY_WAITS`, `OPENCODE_AUTO_STRICT_RESUME`,
+`OPENCODE_AUTO_LANE_ISOLATION` and `OPENCODE_AUTO_DOC_LANES`. Synthesis runs through an executor
+lease; the blockage diagnosis is removed, and no step reads the remediation switch. The park's push
+session and the decompose sessions left with the push pipeline — the executor's park is the
+coordinator's own, and no session reads the decompose switch. The step mode's hard pauses and the
+wait-and-probe loop drove the push session driver, which left with the push session layer
+(plans/0316). The session layer's own switches — the fork pipeline, the stuck-loop detector, the
+hibernate window, the model-routing family with the registry loader behind `OPENCODE_AUTO_MODELS`,
+the retry ladder, the strict-resume gate and the lane schedulers — retired with it (plans/0317). A
+set retired variable prints one `⚠ … is retired` notice at run start and changes nothing; a notice,
+never a usage error, so a stale shell profile cannot cost an unattended run.
 
-Two registered names are not switches: `OPENCODE_AUTO_MODELS` (the registry's operator layer — a
-file path, named by the registry's own startup lines) and `OPENCODE_AUTO_SERVER` (the external
-server URL, `--server`'s env form). And two `OPENCODE_AUTO_*` names are the agent's own, not the
-driver's: `OPENCODE_AUTO_SHARE` and `OPENCODE_AUTO_HEAP_SNAPSHOT` configure the opencode server
-itself — the driver never parses them and its environment scrub passes them through.
+One registered name is not a switch: `OPENCODE_AUTO_SERVER` (the external server URL, `--server`'s
+env form). And two `OPENCODE_AUTO_*` names are the agent's own, not the driver's:
+`OPENCODE_AUTO_SHARE` and `OPENCODE_AUTO_HEAP_SNAPSHOT` configure the opencode server itself — the
+driver never parses them and its environment scrub passes them through.
 
 ## Execution pipeline
 

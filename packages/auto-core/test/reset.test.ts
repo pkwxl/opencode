@@ -4,7 +4,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { ensurePointer } from "../src/agents-block"
 import { ensureGitignore, ensureInitGitignore, removeGitignoreEntries } from "../src/gitignore"
-import { MODELS_FILE } from "../src/models"
 import { applyReset, planReset, type ResetEntry } from "../src/reset"
 
 // A minimal replica of init's output (without running the real CLI): the
@@ -170,11 +169,11 @@ describe("reset: boundary safety", () => {
     await writeFile(join(dir, ".gitignore"), "node_modules/\n")
     expect(await ensureInitGitignore(dir)).toEqual(["tmp/", ".auto/", "/.env", "/AGENTS.md"])
     const registry = '{ "models": {} }\n'
-    await writeFile(join(dir, MODELS_FILE), registry)
+    await writeFile(join(dir, join(".opencode", "auto", "models.json")), registry)
     const entries = await reset(dir)
-    expect(entries.map((entry) => entry.path)).not.toContain(MODELS_FILE)
+    expect(entries.map((entry) => entry.path)).not.toContain(join(".opencode", "auto", "models.json"))
     expect(await Bun.file(join(dir, ".gitignore")).text()).toBe("node_modules/\n")
-    expect(await Bun.file(join(dir, MODELS_FILE)).text()).toBe(registry)
+    expect(await Bun.file(join(dir, join(".opencode", "auto", "models.json"))).text()).toBe(registry)
     expect(await exists(join(dir, ".opencode", "auto", "config.json"))).toBe(false)
   })
 

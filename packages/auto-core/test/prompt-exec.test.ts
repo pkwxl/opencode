@@ -1,4 +1,4 @@
-// Unit tests for the src/prompt.ts execution-family renders: merged understand+decompose / subtask / wrap-up / repair / whole task / stuck hint / dryrun.
+// Unit tests for the src/prompt.ts execution-family renders: merged understand+decompose / wrap-up / repair / whole task / dryrun (the subtask, stream, stuck-hint, handoff-steer and usage-note renders retired with the push session layer, plans/0317).
 // Split out of test/prompt.test.ts (plans/0024-module-split-plan.md S19, pure move).
 
 import { describe, expect, test } from "bun:test"
@@ -16,12 +16,6 @@ import {
   decomposeTemplateName,
   renderDecompose,
   renderDryrun,
-  renderFanout,
-  renderHandoffSteer,
-  renderStuckHint,
-  renderSubtask,
-  renderUsageNoteInfo,
-  renderUsageNoteWinddown,
   renderWhole,
   renderWrapup,
 } from "../src/prompt"
@@ -42,14 +36,6 @@ const docs = taskDocPaths(task.id)
 const decOf = (p: Plan, t: Task, opts?: Parameters<typeof renderDecompose>[4]) => {
   const v = promptViews(p, t)
   return renderDecompose(facts(), v.plan, v.task, taskDocPaths(t.id), opts)
-}
-const subOf = (p: Plan, t: Task, text: string, opts?: Parameters<typeof renderSubtask>[5]) => {
-  const v = promptViews(p, t)
-  return renderSubtask(facts(), v.plan, v.task, taskDocPaths(t.id), text, opts)
-}
-const fanOf = (p: Plan, t: Task, text: string, index: number, opts: Parameters<typeof renderFanout>[6]) => {
-  const v = promptViews(p, t)
-  return renderFanout(facts(), v.plan, v.task, taskDocPaths(t.id), text, index, opts)
 }
 const wholeOf = (p: Plan, t: Task, opts?: Parameters<typeof renderWhole>[4]) => {
   const v = promptViews(p, t)
@@ -347,15 +333,9 @@ describe("renderDecompose (per-phase templates decompose-<phase>)", () => {
   })
 })
 
-describe("renderSubtask/renderWhole closing self-check sentence intent externalization (M1.3)", () => {
-  const subtask = "write the schema part of the migration script"
-
-  test("built-in pack: the subtask and whole-task templates each inject the self-check sentence for their own scope", () => {
-    expect(subOf(plan, task, subtask)).toContain("check for yourself whether this subtask is genuinely complete")
+describe("renderWhole closing self-check sentence intent externalization (M1.3)", () => {
+  test("built-in pack: the whole-task template injects its self-check sentence", () => {
     expect(wholeOf(plan, task)).toContain("once the whole task is complete, check for yourself whether it is genuinely complete")
-    // The two sentences differ: the subtask sentence carries no "once the whole task is complete" prefix, the whole-task sentence no "this subtask"
-    expect(subOf(plan, task, subtask)).not.toContain("once the whole task is complete, check for yourself")
-    expect(wholeOf(plan, task)).not.toContain("whether this subtask is genuinely complete")
   })
 
   test("a project override of the default pack replaces the self-check sentence; the facts load it", () => {
@@ -365,14 +345,9 @@ describe("renderSubtask/renderWhole closing self-check sentence intent externali
       mkdirSync(overlay, { recursive: true })
       writeFileSync(
         join(overlay, "default.md"),
-        "# default\n\n## quality\n\n### self-check-subtask\n\nCUSTOM-SUBTASK-CHECK\n\n### self-check-whole\n\nCUSTOM-WHOLE-CHECK\n",
+        "# default\n\n## quality\n\n### self-check-whole\n\nCUSTOM-WHOLE-CHECK\n",
       )
       factsDir = dir
-      const sub = subOf(plan, task, subtask)
-      expect(sub).toContain("CUSTOM-SUBTASK-CHECK")
-      expect(sub).not.toContain("check for yourself whether this subtask is genuinely complete")
-      // The core protocol is unaffected: the wrap-up step stays
-      expect(sub).toContain("you may add to the content of docs/ but not modify it")
       const whole = wholeOf(plan, task)
       expect(whole).toContain("CUSTOM-WHOLE-CHECK")
       expect(whole).not.toContain("once the whole task is complete, check for yourself whether it is genuinely complete")
@@ -380,7 +355,6 @@ describe("renderSubtask/renderWhole closing self-check sentence intent externali
       factsDir = undefined
       rmSync(dir, { recursive: true, force: true })
     }
-    expect(subOf(plan, task, subtask)).toContain("check for yourself whether this subtask is genuinely complete")
   })
 
   test("zero-intent baseline: an empty default pack override drops the self-check line entirely; the core protocol stays with no residue", () => {
@@ -390,282 +364,15 @@ describe("renderSubtask/renderWhole closing self-check sentence intent externali
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "default.md"), "# default\n\n## quality\n")
       factsDir = dir
-      const sub = subOf(plan, task, subtask)
-      expect(sub).not.toContain("check for yourself")
-      // The wrap-up step stays (items b/c keep their existing numbering, the numbering trade-off of 0032 D4)
-      expect(sub).toContain("3. Close-out:")
-      expect(sub).toContain("you may add to the content of docs/ but not modify it")
       const whole = wholeOf(plan, task)
       expect(whole).not.toContain("check for yourself")
       expect(whole).toContain("Constraints:")
-      for (const text of [sub, whole]) {
-        expect(text).not.toMatch(/\{\{|\}\}/)
-        expect(text).not.toMatch(/\n\n\n/)
-      }
+      expect(whole).not.toMatch(/\{\{|\}\}/)
+      expect(whole).not.toMatch(/\n\n\n/)
     } finally {
       factsDir = undefined
       rmSync(dir, { recursive: true, force: true })
     }
-  })
-})
-
-describe("renderSubtask output-placement intent externalization (M1.4, artifact spec section)", () => {
-  const subtask = "write the execution logic"
-
-  test("built-in pack: with an output-file slot (index given or derived) the convention paragraph is injected; without one the whole paragraph disappears", () => {
-    const withFile = subOf(listPlan, listTask, subtask, { index: 2 })
-    expect(withFile).toContain("Artifact placement convention")
-    expect(withFile).toContain("write it into docs/T-004/S02/index.md (a standalone file, title on the first line, not merged into another document)")
-    expect(withFile).toContain("code artifacts go directly into the source tree")
-    const noFile = subOf(plan, task, "write the migration script")
-    expect(noFile).not.toContain("Artifact placement convention")
-  })
-
-  test("a project override of the default pack replaces the convention paragraph; the facts load it; pack text may use template variables", () => {
-    const dir = mkdtempSync(join(tmpdir(), "auto-intent-"))
-    try {
-      const overlay = join(dir, ".opencode", "auto", "intents")
-      mkdirSync(overlay, { recursive: true })
-      writeFileSync(join(overlay, "default.md"), "# default\n\n## artifact spec\n\n### subtask-output\n\nCUSTOM-CONVENTION write into {{outputFile}}\n")
-      factsDir = dir
-      const text = subOf(listPlan, listTask, subtask, { index: 2 })
-      expect(text).toContain("CUSTOM-CONVENTION write into docs/T-004/S02/index.md")
-      // Whole-pack replacement (no merging): the built-in convention disappears
-      expect(text).not.toContain("Artifact placement convention")
-    } finally {
-      factsDir = undefined
-      rmSync(dir, { recursive: true, force: true })
-    }
-    // After the reset the built-in pack takes effect again
-    expect(subOf(listPlan, listTask, subtask, { index: 2 })).toContain("Artifact placement convention")
-  })
-
-  test("zero-intent baseline: an empty default pack override drops the convention paragraph; the core protocol stays with no residue", () => {
-    const dir = mkdtempSync(join(tmpdir(), "auto-intent-"))
-    try {
-      const overlay = join(dir, ".opencode", "auto", "intents")
-      mkdirSync(overlay, { recursive: true })
-      writeFileSync(join(overlay, "default.md"), "# default\n")
-      factsDir = dir
-      const text = subOf(listPlan, listTask, subtask, { index: 2 })
-      expect(text).not.toContain("Artifact placement convention")
-      // The core protocol is unaffected: the scope pointer and the completion
-      // decision stay (the tier-1 surface does not vanish with the intent
-      // pack); the state-rule restatement retired with 0072 U-B/T-131.
-      expect(text).toContain("This subtask's scope declaration is in docs/T-004/S02/todo.md")
-      expect(text).toContain("The completion decision for this subtask — whether it is done — is the DRIVER's")
-      expect(text).toContain("Constraints:")
-      expect(text).not.toMatch(/\{\{|\}\}/)
-      expect(text).not.toMatch(/\n\n\n/)
-    } finally {
-      factsDir = undefined
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-})
-
-describe("renderSubtask", () => {
-  const subtask = "write the schema part of the migration script"
-
-  test("does exactly one subtask and self-checks; no task-level acceptance or verify wording (verify retired)", () => {
-    const text = subOf(plan, task, subtask)
-    expect(text).toContain(subtask)
-    expect(text).toContain("Complete this one subtask strictly")
-    expect(text).toContain("check for yourself whether this subtask is genuinely complete")
-    expect(text).toContain("you may add to the content of docs/ but not modify it")
-    expect(text).toContain("T-002: implement the migration")
-    // 0072 U-B/T-131: the state-rule restatement retired; the role-specific
-    // completion-decision sentence survives, the DRIVER-ownership wording
-    // (the block's) does not reach the prompt.
-    expect(text).toContain("The completion decision for this subtask — whether it is done — is the DRIVER's")
-    expect(text).not.toContain("maintained by the DRIVER alone")
-    expect(text).not.toContain("change it to `- [x]`")
-    expect(text).not.toContain("verify")
-    expect(text).not.toContain("acceptance")
-    expect(text).not.toContain("the verified field")
-  })
-
-  test("no in-session commit demand: the prohibition lives in the constitution, the prompt no longer restates it", () => {
-    const text = subOf(plan, task, subtask)
-    expect(text).not.toContain("commit all uncommitted changes")
-    // 0072 U-B/T-131: state-rule retired; ground-state's "git commit
-    // records" (a keep) is the only remaining mention.
-    expect(text).not.toContain("any other commit command")
-    expect(text).not.toContain("do not make them yourself")
-  })
-
-  test("no context-handover protocol (ondemand-only, plans/0056); continuation still demands reading the handover document first", () => {
-    const text = subOf(plan, task, subtask)
-    expect(text).not.toContain("[DRIVER] This session's context")
-    expect(text).not.toContain("First read docs/T-002/handoff.md")
-    const cont = subOf(plan, task, subtask, { continuation: true })
-    expect(cont).toContain("First read docs/T-002/handoff.md")
-    expect(cont).toContain("then carry on from there")
-  })
-
-  test("test-by-DRIVER: the protocol's operational extras are injected (the principle itself is the constitution's); when not enabled the whole block disappears", () => {
-    const on = subOf(plan, task, subtask, { testByDriver: true })
-    expect(on).toContain("Test execution protocol (--test-by-driver, compilation and test runs only")
-    expect(on).toContain("tmp/test.sh")
-    // 0072 U-B/T-131 (K6): only the operational extras stayed — the wait
-    // rhythm and the re-run mechanics; the principle's wording (which
-    // commands, why, how to request a run) is the AGENTS.md block's.
-    expect(on).toContain("after writing the script path into tmp/test.sh, end your turn to wait")
-    expect(on).toContain("write the same script path into tmp/test.sh once more to re-run it")
-    expect(on).not.toContain("or similar commands directly inside the session")
-    expect(on).not.toContain("write the command as a script into the test/ directory")
-    // handover-test adds the handover-document note
-    const handover = subOf(plan, task, subtask, { testByDriver: true, handoverTest: true })
-    expect(handover).toContain("docs/T-002/testhandoff.md")
-    expect(handover).toContain("so that a new session can interpret the test result and continue")
-    // When not enabled neither the protocol nor the handover wording appears
-    const off = subOf(plan, task, subtask)
-    expect(off).not.toContain("Test execution protocol")
-    expect(off).not.toContain("tmp/test.sh")
-    expect(off).not.toContain("the established handover rhythm")
-  })
-
-  test("the test handover document is named inside the subtask-level directory: the next subtask cannot misread the previous subtask's leftover handover", () => {
-    const handover = subOf(listPlan, listTask, "write the execution logic", { index: 2, testByDriver: true, handoverTest: true })
-    expect(handover).toContain("docs/T-004/S02/testhandoff.md")
-    expect(handover).not.toContain("docs/T-004/testhandoff.md")
-    // Default index derivation (located by the body's checklist item) likewise lands in the subtask-level directory
-    const derived = subOf(listPlan, listTask, "write the docs", { testByDriver: true, handoverTest: true })
-    expect(derived).toContain("docs/T-004/S03/testhandoff.md")
-    // A task without a checklist (old shape, single subtask) keeps task-level naming
-    expect(subOf(plan, task, subtask, { testByDriver: true, handoverTest: true })).toContain("docs/T-002/testhandoff.md")
-  })
-})
-
-describe("renderSubtask (subtask list / output file / background paragraph, fork pipeline injection)", () => {
-  test("injects the checklist list (numbered in order, by title) and \"item N\"; the output file is zero-padded to two digits", () => {
-    const text = subOf(listPlan, listTask, "write the execution logic", { index: 2 })
-    expect(text).toContain("The subtask list of this task, by title (executed in order; the other items belong to other sessions, do not touch them)")
-    expect(text).toContain("1. write the schema part\n2. write the execution logic\n3. write the docs")
-    expect(text).toContain("You are responsible for item 2 of that list only")
-    expect(text).toContain("- [ ] write the execution logic")
-    // Output convention: document-type outputs go into a standalone file mechanically named by the DRIVER
-    expect(text).toContain("Artifact placement convention")
-    expect(text).toContain("write it into docs/T-004/S02/index.md (a standalone file, title on the first line, not merged into another document)")
-    expect(text).toContain("code artifacts go directly into the source tree")
-  })
-
-  test("default derivation: without an index, the same-named item is located by the body's checklist", () => {
-    const text = subOf(listPlan, listTask, "write the docs")
-    expect(text).toContain("You are responsible for item 3 of that list only")
-    expect(text).toContain("write it into docs/T-004/S03/index.md")
-  })
-
-  test("the list names every item by its title only; the session's own item follows in full (plans/0059 T1)", () => {
-    const long = planOf(
-      `## T-004: forked execution [pending]
-Whole-task description.
-
-- [x] schema: the schema part in src/schema.ts, with its migration and seed data Artifacts: src/schema.ts
-- [ ] execution: the execution logic over the schema in src/exec.ts, verified by its test Artifacts: src/exec.ts
-- [ ] docs: the README section on the new command Artifacts: README.md
-`,
-    )
-    const item = long.tasks[0]!.checklist![1]!.text
-    const text = subOf(long, long.tasks[0]!, item, { index: 2 })
-    expect(text).toContain("1. schema\n2. execution\n3. docs\n")
-    expect(text).toContain(`You are responsible for item 2 of that list only:\n\n- [ ] ${item}\n`)
-    // No other item's description reaches the prompt.
-    expect(text).not.toContain("with its migration and seed data")
-    expect(text).not.toContain("the README section on the new command")
-  })
-
-  test("verification: targeted checks for every item; the last one (every other item done) also runs the task's full acceptance verification once (plans/0059 T5/T6)", () => {
-    const middle = subOf(listPlan, listTask, "write the execution logic", { index: 2 })
-    expect(middle).toContain("Verification: run the checks that target this subtask's own changes (its tests, the typecheck or build of what it touched), not the full suite.")
-    expect(middle).not.toContain("This is the last subtask")
-    // Item 3 with item 2 still open is not the last; with item 2 done it is.
-    expect(subOf(listPlan, listTask, "write the docs", { index: 3 })).not.toContain("This is the last subtask")
-    const done = planOf(
-      `## T-004: forked execution [pending]
-Whole-task description.
-
-- [x] write the schema part
-- [x] write the execution logic
-- [ ] write the docs
-`,
-    )
-    const last = subOf(done, done.tasks[0]!, "write the docs", { index: 3 })
-    expect(last).toContain("This is the last subtask: once it is done, run the task's full acceptance verification once, for the whole task, and fix what it finds.")
-    // The caller's own answer wins over the derived one.
-    expect(subOf(listPlan, listTask, "write the execution logic", { index: 2, last: true })).toContain("This is the last subtask")
-    // A task without a checklist has no position to judge.
-    expect(subOf(plan, task, "write the migration script")).not.toContain("This is the last subtask")
-  })
-
-  test("background paragraph under the digest base: the digest is in context, the files the understanding stage read are not (plans/0059 T2)", () => {
-    const text = subOf(listPlan, listTask, "write the docs", { index: 3, warm: true, digest: true })
-    expect(text).toContain("This session has inherited the task-background digest: the text of docs/T-004/context.md is already in context, so do not re-read it. The files the understanding stage read are not in this context — read the ones this subtask needs.")
-    expect(text).not.toContain("loaded content")
-    // The digest flag means nothing without a fork: a cold start reads context.md first.
-    expect(subOf(listPlan, listTask, "write the docs", { index: 3, digest: true })).toContain("If docs/T-004/context.md exists, read it first")
-  })
-
-  test("background paragraph warm two states: inherited context means no re-reading / a cold start reads the context.md digest first", () => {
-    const warm = subOf(listPlan, listTask, "write the docs", { index: 3, warm: true })
-    expect(warm).toContain("This session has inherited the task-background context (the understanding stage's digest and loaded content), so do not re-read files that are already in context")
-    expect(warm).toContain("if background is still missing, read the docs/T-004/context.md digest")
-    expect(warm).not.toContain("read it first to learn the task background")
-    const cold = subOf(listPlan, listTask, "write the docs", { index: 3 })
-    expect(cold).toContain("If docs/T-004/context.md exists, read it first to learn the task background before starting (if it does not exist, read the source yourself as needed)")
-    expect(cold).not.toContain("inherited the task-background context")
-  })
-
-  test("task without a checklist (old shape): rendered as a single item; the list and the output-convention paragraph do not appear", () => {
-    const text = subOf(plan, task, "write the migration script")
-    expect(text).toContain("You are responsible for this single subtask of the task only")
-    expect(text).not.toContain("The subtask list of this task")
-    expect(text).not.toContain("Artifact placement convention")
-  })
-})
-
-describe("renderSubtask (L1 authoritative state grounding + L3 fully qualified ids, session-boundary-hardening §4.1)", () => {
-  test("grounding block injection: current task status + fully qualified id + tick snapshot + preceding-tasks independence declaration", () => {
-    const text = subOf(groundPlan, groundTask, "current subtask one", { index: 1 })
-    expect(text).toContain("Authoritative DRIVER ledger state")
-    expect(text).toContain("Current task: T-002 \"current task\", status: in progress")
-    expect(text).toContain("Fully qualified id of this subtask: T-002.S01")
-    expect(text).toContain("S01☐ S02☐ S03☐, done 0/3")
-    expect(text).toContain("ticks are maintained by the DRIVER once each subtask session ends")
-    expect(text).toContain("The previously completed tasks T-001 are independent of this task")
-    expect(text).toContain("say nothing about this task's progress")
-    expect(text).toContain("may be consulted only as a format/precedent reference")
-    // The grounding block sits right after the head and before the task block (the session sees the authoritative state before the task body)
-    expect(text.indexOf("Authoritative DRIVER ledger state")).toBeGreaterThan(text.indexOf("do not carry them out."))
-    expect(text.indexOf("Authoritative DRIVER ledger state")).toBeLessThan(text.indexOf("# T-002: current task"))
-  })
-
-  test("the tick snapshot reflects the ledger's ticks: S numbers and the fully qualified id are two-digit zero-padded, done k/n counts faithfully", () => {
-    const text = subOf(listPlan, listTask, "write the execution logic", { index: 2 })
-    expect(text).toContain("S01☑ S02☐ S03☐, done 1/3")
-    expect(text).toContain("Fully qualified id of this subtask: T-004.S02")
-  })
-
-  test("number-collision misread guard: the preceding task's tick state is not injected; the declaration says outright that other tasks' S numbers are unrelated to this one", () => {
-    const text = subOf(groundPlan, groundTask, "current subtask one", { index: 1 })
-    expect(text).toContain("S-numbers appearing in other tasks' documents or commit records belong to those tasks and are unrelated to this one")
-    expect(text).not.toContain("S01☑")
-    // What this guards against is reading T-001's "S01 done" as this task's state
-    expect(text).toContain("never infer whether this task is done from other tasks' documents, handovers or git commit records")
-  })
-
-  test("task without a checklist (old shape): no id or snapshot line; the status line and the declaration are still injected", () => {
-    const text = subOf(plan, task, "write the migration script")
-    expect(text).toContain("Current task: T-002 \"implement the migration\", status: blocked")
-    expect(text).not.toContain("Fully qualified id")
-    expect(text).not.toContain("Subtask tick snapshot")
-    // The preceding declaration is still present (the plan fixture has T-001 done)
-    expect(text).toContain("The previously completed tasks T-001")
-  })
-
-  test("no preceding done tasks: the preceding declaration disappears entirely", () => {
-    const text = subOf(listPlan, listTask, "write the execution logic", { index: 2 })
-    expect(text).not.toContain("The previously completed tasks")
   })
 })
 
@@ -872,19 +579,6 @@ describe("renderWhole", () => {
     expect(wholeOf(plan, task, { docLane: false })).toBe(plain)
   })
 
-  test("the usage notices carry the figure slots and the handover path; the wind-down band carries the status protocol", () => {
-    const info = renderUsageNoteInfo(facts(), docs)
-    expect(info).toContain("{{used}}")
-    expect(info).toContain("{{pct}}")
-    expect(info).toContain("{{wall}}")
-    expect(info).toContain("docs/T-002/handoff.md")
-    const winddown = renderUsageNoteWinddown(facts(), docs)
-    expect(winddown).toContain("{{used}}")
-    expect(winddown).toContain("docs/T-002/handoff.md")
-    expect(winddown).toContain("Status: continue")
-    expect(winddown).toContain("Status: done")
-  })
-
   test("no in-session commit demand (the commit principle travels in the AGENTS.md constitution, not the prompt)", () => {
     expect(wholeOf(plan, task)).not.toContain("git commit all uncommitted changes")
     // 0072 U-B/T-131: the state-rule partial (which restated the commit and
@@ -894,13 +588,6 @@ describe("renderWhole", () => {
     // infer progress from — a keep, not a restatement.)
     expect(wholeOf(plan, task)).not.toContain("any other commit command")
     expect(wholeOf(plan, task)).not.toContain("do not make them yourself")
-  })
-
-  test("the handover steer demands the status line be written", () => {
-    const steer = renderHandoffSteer(facts(), docs)
-    expect(steer).toContain("docs/T-002/handoff.md")
-    expect(steer).toContain("Status: continue")
-    expect(steer).toContain("Status: done")
   })
 
   test("test-by-DRIVER: the test execution protocol is injected (can coexist with the ondemand context-budget protocol)", () => {
@@ -913,102 +600,6 @@ describe("renderWhole", () => {
   })
 })
 
-describe("renderFanout and the stream's full prompt (plans/0059 D5)", () => {
-  const line = "write the execution logic: src/exec.ts, verify with its test Depends: S01 Artifacts: src/exec.ts"
-  const siblings = ["S01 write the schema part (done)", "S03 write the docs"]
-
-  test("the delta a fork of the lead gets: the item line in full, the siblings by title, no task block or rules", () => {
-    const text = fanOf(listPlan, listTask, line, 2, { siblings })
-    expect(text).toStartWith("[DRIVER] Your split was taken")
-    expect(text).toContain("it runs stream T-004.S02, nothing else")
-    expect(text).toContain(`- [ ] ${line}`)
-    expect(text).toContain("- S01 write the schema part (done)\n- S03 write the docs")
-    // The fork holds the task and its rules: the delta restates neither.
-    expect(text).not.toContain("Whole-task description.")
-    expect(text).not.toContain("Constraints:")
-    // No per-item record for code; the terminator discipline the lead never saw.
-    expect(text).toContain("write no docs/T-004/S02/index.md for code changes")
-    expect(text).toContain("<!-- auto: eof -->")
-    expect(text).toContain("Do not change docs/T-004/subtasks.md")
-    expect(text).toContain("check for yourself whether this subtask is genuinely complete")
-  })
-
-  test("the files changed since the split replace the do-not-re-read sentence; the last stream runs the full acceptance verification", () => {
-    const quiet = fanOf(listPlan, listTask, line, 2, { siblings })
-    expect(quiet).toContain("Do not re-read what you already read")
-    expect(quiet).not.toContain("Since the split")
-    expect(quiet).toContain("not the full suite")
-    expect(quiet).not.toContain("This is the last stream")
-    const changed = fanOf(listPlan, listTask, line, 2, { siblings, changed: ["src/schema.ts", "test/schema.test.ts"], last: true })
-    expect(changed).toContain("Since the split, the streams that ran before this one changed these files")
-    expect(changed).toContain("- src/schema.ts\n- test/schema.test.ts")
-    expect(changed).not.toContain("Do not re-read what you already read")
-    expect(changed).toContain("This is the last stream: once it is done, run the task's full acceptance verification once")
-    // An empty list reads as none.
-    expect(fanOf(listPlan, listTask, line, 2, { siblings, changed: [] })).toBe(quiet)
-  })
-
-  test("budget carries the stream's handover protocol; the test handover names the stream's own document", () => {
-    const text = fanOf(listPlan, listTask, line, 2, { siblings, budget: true, testByDriver: true, handoverTest: true })
-    expect(text).toContain("the prefix it inherited counts")
-    expect(text).toContain("write docs/T-004/handoff.md (overwriting it) for this stream alone")
-    expect(text).toContain("`Status: continue` (stream incomplete) or `Status: done` (stream fully done)")
-    expect(text).toContain("this stream's document is docs/T-004/S02/testhandoff.md")
-    const plain = fanOf(listPlan, listTask, line, 2, { siblings })
-    expect(plain).not.toContain("Status: continue")
-    expect(plain).not.toContain("testhandoff")
-  })
-
-  test("the cold delta a stream lane gets (plans/0068 S5/D19): the task block, the scope file, the per-stream handoff — and no fork wording", () => {
-    const cold = fanOf(listPlan, listTask, line, 2, {
-      siblings,
-      changed: ["src/schema.ts"],
-      budget: true,
-      cold: true,
-      scope: "Depends: S01\nTouches: src/exec.ts\n\n## Scope\n\nwrite the execution logic\n\n## Artifacts\n\n- src/exec.ts\n",
-      handoff: "docs/T-004/S02/handoff.md",
-    })
-    // The cold opening: a fresh lane session, not a fork of the lead.
-    expect(cold).toStartWith("[DRIVER] Your split was taken")
-    expect(cold).toContain("a fresh session that forks nothing")
-    expect(cold).toContain("it runs stream T-004.S02, nothing else")
-    expect(cold).not.toContain("each in a fork of you")
-    // The task and the stream's own scope file ride in full — the session
-    // inherited nothing.
-    expect(cold).toContain("The task (its document is docs/T-004/todo.md):")
-    expect(cold).toContain("Whole-task description.")
-    expect(cold).toContain("Your stream's scope file (docs/T-004/S02/todo.md) in full:")
-    expect(cold).toContain("## Scope\n\nwrite the execution logic")
-    // The handover protocol names the per-stream document, and the budget
-    // sentence drops the inherited-prefix clause.
-    expect(cold).toContain("write docs/T-004/S02/handoff.md (overwriting it) for this stream alone")
-    expect(cold).not.toContain("the prefix it inherited counts")
-    // A fresh session carries the question rule the fork inherited.
-    expect(cold).toContain("question tool")
-    // The shared delta parts stay: the item, the siblings, the changed files.
-    expect(cold).toContain(`- [ ] ${line}`)
-    expect(cold).toContain("- S01 write the schema part (done)")
-    expect(cold).toContain("- src/schema.ts")
-  })
-
-  test("the cold delta without changed files tells a fresh session to read what it needs, not to skip re-reading", () => {
-    const quiet = fanOf(listPlan, listTask, line, 2, { siblings, cold: true, scope: "" })
-    expect(quiet).toContain("read what this stream needs fresh")
-    expect(quiet).not.toContain("Do not re-read what you already read")
-    expect(quiet).not.toContain("Since the split")
-  })
-
-  test("the full subtask prompt carries the context-budget protocol only with budget; without it the prompt is unchanged", () => {
-    const text = subOf(listPlan, listTask, "write the execution logic", { index: 2, budget: true })
-    expect(text).toContain("Context-budget protocol (this session manages its own context)")
-    expect(text).toContain("write into docs/T-004/handoff.md (overwriting it) what a brand-new session continuing this subtask from that file alone needs")
-    expect(text).toContain("`Status: continue` (subtask incomplete) or `Status: done` (subtask fully done)")
-    const plain = subOf(listPlan, listTask, "write the execution logic", { index: 2 })
-    expect(plain).not.toContain("Context-budget protocol")
-    expect(subOf(listPlan, listTask, "write the execution logic", { index: 2, budget: false })).toBe(plain)
-  })
-})
-
 describe("Test execution protocol (--test-by-driver, compilation and test runs only", () => {
   test("testHandoffFile paths are named separately from the ondemand handoff; subtask-level directories (two-digit zero-padded)", () => {
     expect(testHandoffFile(task)).toBe("docs/T-002/testhandoff.md")
@@ -1016,57 +607,6 @@ describe("Test execution protocol (--test-by-driver, compilation and test runs o
     expect(testHandoffFile(task, 2)).toBe("docs/T-002/S02/testhandoff.md")
     expect(testHandoffFile(task, 12)).toBe("docs/T-002/S12/testhandoff.md")
     expect(testHandoffFile(task, 123)).toBe("docs/T-002/S123/testhandoff.md")
-  })
-})
-
-describe("renderStuckHint (stuck-loop hint)", () => {
-  const errorHit = {
-    kind: "error" as const,
-    tool: "edit",
-    count: 3,
-    level: 1,
-    input: '{"filePath":"src/a.ts"}',
-    detail: "String not found in file",
-  }
-
-  test("repeated same error: says it is the same error, listing the tool / arguments / error text", () => {
-    const text = renderStuckHint(facts(), errorHit)
-    expect(text).toContain("Loop detected")
-    expect(text).toContain("edit")
-    expect(text).toContain("has now failed 3 times with exactly the same error")
-    expect(text).toContain("src/a.ts")
-    expect(text).toContain("String not found in file")
-    expect(text).toContain("Error:")
-    expect(text).not.toContain("returned exactly the same result")
-  })
-
-  test("repeated same arguments, same result: worded differently, labeling the output rather than the error", () => {
-    const text = renderStuckHint(facts(), { ...errorHit, kind: "repeat", tool: "read", count: 4, detail: "file contents" })
-    expect(text).toContain("has now returned exactly the same result 4 times for the same arguments")
-    expect(text).toContain("Output:")
-    expect(text).not.toContain("with exactly the same error")
-  })
-
-  test("three-level escalation: change approach → write a diagnosis first → stop retrying and wrap up", () => {
-    const first = renderStuckHint(facts(), errorHit)
-    expect(first).toContain("Stop and check your premises before acting again")
-    expect(first).not.toContain("AUTO-FIXME")
-    const second = renderStuckHint(facts(), { ...errorHit, level: 2 })
-    expect(second).toContain("This is reminder number 2")
-    expect(second).toContain("which approaches you have already tried")
-    expect(second).not.toContain("AUTO-FIXME")
-    const third = renderStuckHint(facts(), { ...errorHit, level: 3 })
-    expect(third).toContain("This is the last reminder")
-    expect(third).toContain("AUTO-FIXME")
-    expect(third).toContain("end this session")
-    expect(third).not.toContain("Stop and check your premises before acting again")
-  })
-
-  test("empty arguments / empty output have placeholders; the render leaves no tags behind", () => {
-    const text = renderStuckHint(facts(), { ...errorHit, input: "", detail: "" })
-    expect(text).toContain("(no arguments)")
-    expect(text).toContain("(empty)")
-    expect(text).not.toMatch(/\{\{|\}\}/)
   })
 })
 
@@ -1082,7 +622,6 @@ describe("renderDryrun", () => {
 })
 
 describe("intent externalization, understand/wrap-up/knowledge family (M2.1)", () => {
-  const stuck = { kind: "repeat" as const, tool: "bash", count: 3, level: 2, input: "ls", detail: "x" }
   const driverResolve = resolveItem("strategy A or B?")
 
   function withPack(text: string, fn: () => void) {
@@ -1105,8 +644,6 @@ describe("intent externalization, understand/wrap-up/knowledge family (M2.1)", (
     expect(wrapup).toContain("an indexed report")
     expect(wrapup).toContain("Every item above must appear; also list any other proxy decisions you identified on your own")
     expect(wrapOf(plan, task, { solo: true })).toContain("a summary of the output (what changed, key decisions and open items), so that later sessions")
-    expect(renderStuckHint(facts(), stuck)).toContain("still going in circles. Write these three things out")
-    expect(renderStuckHint(facts(), { ...stuck, level: 1 })).not.toContain("Write these three things out")
     // The AGENTS.md block carries no maintenance rules any more (plans/0054 D2).
     expect(renderAgentsBlock()).not.toContain("maintenance rules")
   })
@@ -1145,17 +682,14 @@ describe("intent externalization, understand/wrap-up/knowledge family (M2.1)", (
       expect(wrapup).toContain("docs/T-002/report.md: so that later sessions")
       expect(wrapup).toContain("Every item above must appear.")
       expect(wrapOf(plan, task, { solo: true })).toContain("report.md: so that later sessions")
-      const hint = renderStuckHint(facts(), stuck)
-      expect(hint).toContain("still going in circles.\n")
-      expect(hint).not.toContain("Write these three things out")
       const block = renderAgentsBlock()
       expect(block).not.toContain("maintenance rules")
       expect(block).toContain("Summary principle")
       // question-rule falls back to the core minimum: protocol + marker formats
-      const subtask = subOf(plan, task, "write the schema part of the migration script")
-      expect(subtask).not.toContain("The call should have been the user's")
-      expect(subtask).toContain("AUTO-RESOLVE: <original question> -> <chosen option> (<reason>)")
-      for (const text of [decompose, wrapup, hint, subtask]) expect(text).not.toMatch(/\{\{|\}\}/)
+      const whole = wholeOf(plan, task)
+      expect(whole).not.toContain("The call should have been the user's")
+      expect(whole).toContain("AUTO-RESOLVE: <original question> -> <chosen option> (<reason>)")
+      for (const text of [decompose, wrapup, whole]) expect(text).not.toMatch(/\{\{|\}\}/)
     })
   })
 
@@ -1163,9 +697,9 @@ describe("intent externalization, understand/wrap-up/knowledge family (M2.1)", (
     withPack(
       "# default\n\n## governance\n\n### decisions-unattended\n\n   CUSTOM-CATALOG: mark user-owned calls with {{resolveFormat}}.\n\n### agents-maintenance\n\nCUSTOM-MAINT\n",
       () => {
-        const subtask = subOf(plan, task, "write the schema part of the migration script")
-        expect(subtask).toContain("   CUSTOM-CATALOG: mark user-owned calls with `AUTO-RESOLVE: <original question> -> <chosen option> (<reason>)`.")
-        expect(subtask).not.toContain("A decision of your own must leave a record in the relevant document")
+        const whole = wholeOf(plan, task)
+        expect(whole).toContain("   CUSTOM-CATALOG: mark user-owned calls with `AUTO-RESOLVE: <original question> -> <chosen option> (<reason>)`.")
+        expect(whole).not.toContain("A decision of your own must leave a record in the relevant document")
         // A leftover `### agents-maintenance` subsection has no consumer (plans/0054 D2).
         expect(renderAgentsBlock()).not.toContain("CUSTOM-MAINT")
       },
@@ -1188,16 +722,14 @@ describe("intent externalization, P1 and test-handover discipline (M2.3)", () =>
     }
   }
 
-  test("built-in pack: the P1 discipline reaches subtask and whole sessions", () => {
-    for (const text of [subOf(plan, task, "write the schema part of the migration script"), wholeOf(plan, task)]) {
-      expect(text).toContain("Process documents are the DRIVER's record of this long-running work")
-      expect(text).toContain("each line carries its own question, decision and reason and never points at a process document")
-    }
+  test("built-in pack: the P1 discipline reaches whole sessions (the subtask surface retired with plans/0317)", () => {
+    const text = wholeOf(plan, task)
+    expect(text).toContain("Process documents are the DRIVER's record of this long-running work")
+    expect(text).toContain("each line carries its own question, decision and reason and never points at a process document")
   })
 
   test("zero-intent baseline: the discipline drops out", () => {
     withPack("# default\n", () => {
-      expect(subOf(plan, task, "write the schema part of the migration script")).not.toContain("Process documents are")
       expect(wholeOf(plan, task)).not.toContain("Process documents are")
     })
   })
@@ -1228,8 +760,9 @@ describe("the render gate (plans/0080 §3, `## guarantees` / `### asserts`)", ()
       const text = wholeOf(plan, task)
       expect(text).toContain("Constraints:")
       // The gate holds on every render of the named template — and leaves
-      // renders of other templates alone (applicability is by template).
-      expect(subOf(plan, task, "write the schema part of the migration script")).toContain("Constraints:")
+      // renders of other templates alone (applicability is by template; the
+      // wrap-up render carries no such assert and must simply pass).
+      expect(() => wrapOf(plan, task)).not.toThrow()
     })
     withGuarantees('### asserts\n\nwhole: must "NO SUCH LITERAL"', () => {
       expect(() => wholeOf(plan, task)).toThrow(PromptGuaranteeError)
@@ -1270,7 +803,7 @@ describe("the render gate (plans/0080 §3, `## guarantees` / `### asserts`)", ()
     })
     withGuarantees("### asserts\n\n# nothing declared, comments only\n", () => {
       withGuarantees(undefined, () => {
-        expect(subOf(plan, task, "write the schema part of the migration script")).toBe(subOf(plan, task, "write the schema part of the migration script"))
+        expect(wrapOf(plan, task)).toBe(wrapOf(plan, task))
       })
     })
     // The built-in default pack itself declares no guarantees (the floor a
@@ -1299,17 +832,6 @@ describe("the test protocol's per-phase-type scope (0083 D9)", () => {
       const text = wholeOf(plan, task, { testByDriver: true, phase: { id: "R-01.P01", entry: entry(letter) } })
       expect(text, letter).not.toContain("Test execution protocol")
     }
-  })
-
-  test("the subtask render follows the same derivation; a gated-off session's handover path drops out with it", () => {
-    const on = subOf(plan, task, "write the execution logic", { testByDriver: true, handoverTest: true, phase: { id: "R-01.P01", entry: entry("t") } })
-    expect(on).toContain(PROTOCOL)
-    expect(on).toContain("docs/T-002/testhandoff.md")
-    const off = subOf(plan, task, "write the execution logic", { testByDriver: true, handoverTest: true, phase: { id: "R-01.P01", entry: entry("a") } })
-    expect(off).not.toContain("Test execution protocol")
-    // The protocol's handover document drops out with it (doc-layout's
-    // placement-rules mention of the testhandoff family is unrelated copy).
-    expect(off).not.toContain("write the test-related progress and next steps into")
   })
 
   test("a custom type declares the scope with Code-work beside Reasoning; the flag alone is inert without it", () => {

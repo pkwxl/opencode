@@ -15,7 +15,7 @@ import { planPrelude } from "../src/plan"
 import { establishRound, phaseKey, readPhases, type PhaseUnit } from "../src/phases"
 import { loadPlan, renderTaskIndex } from "../src/tasks"
 import { workOrder } from "../src/work-order"
-import { setSwitchModelRegistry, SWITCH_ENV } from "../src/switches"
+import { resetSwitches, SWITCH_ENV } from "../src/switches"
 import { git } from "./fixtures/runner"
 import { withDirFactory } from "./fixtures/dir"
 
@@ -28,11 +28,11 @@ import { withDirFactory } from "./fixtures/dir"
 // plan.test.ts's leaked one).
 beforeAll(() => {
   process.env[SWITCH_ENV.analysis] = "off"
-  setSwitchModelRegistry(undefined)
+  resetSwitches()
 })
 afterAll(() => {
   delete process.env[SWITCH_ENV.analysis]
-  setSwitchModelRegistry(undefined)
+  resetSwitches()
 })
 
 const withDir = withDirFactory("auto-order-")

@@ -18,7 +18,7 @@ import { renderAnalysisStub } from "../src/analysis"
 import { CLARIFIED_MARK, clarifiedMark, establishRound, phaseGateProblems, phaseGates, readPhases } from "../src/phases"
 import { briefProposal } from "../src/brief"
 import { transferDeterministic } from "../src/transfer"
-import { autoSwitches, setSwitchModelRegistry } from "../src/switches"
+import { autoSwitches, resetSwitches } from "../src/switches"
 import { renderTaskIndex } from "../src/tasks"
 import { phaseHandover, taskDoc } from "./fixtures/loop"
 import { freshRepo, git } from "./fixtures/runner"
@@ -51,7 +51,7 @@ async function capture<T>(run: () => Promise<T>): Promise<{ result: T; lines: st
 async function captureAdvance(run: () => Promise<number>): Promise<{ code: number; lines: string[] }> {
   const saved = Object.entries(process.env).filter(([key]) => /^OPENCODE_AUTO_/.test(key))
   for (const [key] of saved) delete process.env[key]
-  setSwitchModelRegistry(undefined)
+  resetSwitches()
   const lines: string[] = []
   const printed = spyOn(console, "log").mockImplementation((...args: unknown[]) => {
     lines.push(args.map((arg) => String(arg)).join(" "))
@@ -61,7 +61,7 @@ async function captureAdvance(run: () => Promise<number>): Promise<{ code: numbe
   } finally {
     printed.mockRestore()
     for (const [key, value] of saved) if (value !== undefined) process.env[key] = value
-    setSwitchModelRegistry(undefined)
+    resetSwitches()
     autoSwitches()
   }
 }

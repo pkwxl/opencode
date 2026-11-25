@@ -11,11 +11,6 @@ behavior against the reference's observed behavior, not the task's full suite. A
 depends on an earlier one comes after it; no close-out item of its own (the last item runs
 the task's full verification once, after its own work).
 
-### self-check-subtask
-
-check that the item's work matches the reference's observed behavior — parity, not
-approximation
-
 ### self-check-whole
 
 once the whole task is complete, check that every acceptance criterion is actually observed
@@ -184,7 +179,6 @@ phase-plan(m): must "the reference implementation is the working input"
 phase-plan(m): must-not "code migration"
 phase-plan(v): must "verdict.md", "Result: PASS"
 whole: must "Faithful parity rule"
-subtask: must "Faithful parity rule"
 
 ### verify-plan
 

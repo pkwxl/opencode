@@ -1,6 +1,6 @@
 // Task-unit fixtures (M3.4): tests describe a phase's tasks in a compact
 // notation — `## T-001: title [status]`, optional `  - key: value` runtime
-// lines (attempts, fork-base), a body, and `- [ ]` / `- [x]` checklist lines —
+// lines (attempts), a body, and `- [ ]` / `- [x]` checklist lines —
 // and get either an in-memory Plan (planOf) or the same tasks written to disk
 // as task units of the implicit phase R-01/P01-implement (seedUnits). The
 // notation is test-only; the driver reads nothing but the unit files.
@@ -51,7 +51,6 @@ function parseNotation(text: string): Parsed[] {
       title: m[2]!.trim(),
       status: m[3] as Status,
       attempts: Number(fields.get("attempts") ?? 0),
-      ...(fields.get("fork-base") ? { forkBase: fields.get("fork-base") } : {}),
       body: raw
         .split("\n")
         .filter((line) => !/^\s*- \[( |x|X)\]/.test(line))
@@ -90,7 +89,7 @@ export function planOf(text: string, dir = "."): Plan {
 // Write the tasks as units of R-01/P01-implement under dir (phase index and
 // directory included) and return the loaded plan. Done tasks get done.md,
 // others todo.md; a checklist goes to docs/T-NNN/subtasks.md; status /
-// attempts / fork-base go to .auto/units.json.
+// attempts go to .auto/units.json (the fork-base runtime field retired with plans/0317).
 export async function seedUnits(dir: string, text: string): Promise<Plan> {
   const [phase] = await syncPhaseIndex(dir, 1, "m")
   const tasks = parseNotation(text)
@@ -105,7 +104,6 @@ export async function seedUnits(dir: string, text: string): Promise<Plan> {
     const entry: Record<string, unknown> = {}
     if (t.status === "in_progress" || t.status === "blocked") entry.status = t.status
     if (t.attempts) entry.attempts = t.attempts
-    if (t.forkBase) entry.forkBase = t.forkBase
     if (Object.keys(entry).length) units[t.id] = entry
   }
   if (Object.keys(units).length) await Bun.write(join(dir, ".auto", "units.json"), JSON.stringify({ tasks: units }, null, 2) + "\n")
