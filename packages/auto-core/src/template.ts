@@ -39,7 +39,6 @@ import tplDecomposeT from "../templates/prompts/decompose-t.md" with { type: "fi
 import tplDecomposeV from "../templates/prompts/decompose-v.md" with { type: "file" }
 import tplClassifyError from "../templates/prompts/classify-error.md" with { type: "file" }
 import tplCloseAudit from "../templates/prompts/close-audit.md" with { type: "file" }
-import tplContextBase from "../templates/prompts/context-base.md" with { type: "file" }
 import tplDiagnose from "../templates/prompts/diagnose.md" with { type: "file" }
 import tplDigestIndex from "../templates/prompts/digest-index.md" with { type: "file" }
 import tplDryrun from "../templates/prompts/dryrun.md" with { type: "file" }
@@ -51,12 +50,8 @@ import tplParkRelease from "../templates/prompts/park-release.md" with { type: "
 import tplPartials from "../templates/prompts/_partials.md" with { type: "file" }
 import tplPlanVerify from "../templates/prompts/plan-verify.md" with { type: "file" }
 import tplPhaseHandover from "../templates/prompts/phase-handover.md" with { type: "file" }
-import tplStepUp from "../templates/prompts/step-up.md" with { type: "file" }
 import tplStuckHint from "../templates/prompts/stuck-hint.md" with { type: "file" }
 import tplSubtask from "../templates/prompts/subtask.md" with { type: "file" }
-import tplTestContinue from "../templates/prompts/test-continue.md" with { type: "file" }
-import tplTestWrapup from "../templates/prompts/test-wrapup.md" with { type: "file" }
-import tplTestResult from "../templates/prompts/test-result.md" with { type: "file" }
 import tplUsageNoteInfo from "../templates/prompts/usage-note-info.md" with { type: "file" }
 import tplUsageNoteWinddown from "../templates/prompts/usage-note-winddown.md" with { type: "file" }
 import tplWhole from "../templates/prompts/whole.md" with { type: "file" }
@@ -91,7 +86,6 @@ const embedded: Record<string, string> = {
   // session reads — the round's last task unit, constructed by the driver at
   // the close arms (src/close-audit.ts).
   "close-audit": tplCloseAudit,
-  "context-base": tplContextBase,
   // The blockage diagnosis session (plans/0082 §4 D4/D5): the mode brief +
   // dossier prompt whose reply is the strictly parsed remediation plan.
   diagnose: tplDiagnose,
@@ -113,12 +107,8 @@ const embedded: Record<string, string> = {
   "park-release": tplParkRelease,
   "plan-verify": tplPlanVerify,
   "phase-handover": tplPhaseHandover,
-  "step-up": tplStepUp,
   "stuck-hint": tplStuckHint,
   subtask: tplSubtask,
-  "test-continue": tplTestContinue,
-  "test-wrapup": tplTestWrapup,
-  "test-result": tplTestResult,
   "usage-note-info": tplUsageNoteInfo,
   "usage-note-winddown": tplUsageNoteWinddown,
   whole: tplWhole,
@@ -201,7 +191,6 @@ const PROTOCOL_MARKERS: Record<string, string[]> = {
   // cap notice with no data (the figure slots are filled at render time,
   // like the usage notes').
   "digest-index": ["{{index}}"],
-  "test-wrapup": ["{{handoffFile}}", "not dependent on this test run's result"],
   // Usage notices (plans/0056): the figure slots {{used}}/{{pct}}/{{wall}} are
   // round-tripped as literals (filled at send time by the driver, the figures
   // do not exist at render time) — an override dropping them or the handoff

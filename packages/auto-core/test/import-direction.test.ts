@@ -155,7 +155,6 @@ const CLASSIFIED: Record<string, Domain> = {
   // reads the receipts the run's records already hold; the planning loops
   // and the close arms consume it, never the reverse.
   assurance: "driver",
-  attempt: "driver",
   // Intent bundles (plans/0079 §3): the parse/materialize/register surface of
   // the named policy bundle — init-time installation machinery that validates
   // policy files (through the intent/phases/mode parsers) and writes them,
@@ -222,7 +221,7 @@ const CLASSIFIED: Record<string, Domain> = {
   // suite's files into a target directory; embedded copies, no rendering.
   "install-prompts": "driver",
   // The control modules' shared vocabulary (the Boundary and Interactive
-  // types), a types-only leaf (LEAVES): step, interactive, exit and failback
+  // types), a types-only leaf (LEAVES): interactive, exit and failback
   // all depend on it instead of on each other, which is what broke the
   // control-modules type cycle.
   "control-types": "driver",
@@ -232,87 +231,13 @@ const CLASSIFIED: Record<string, Domain> = {
   // concern / advice / arbitration types. Types only — no runtime import,
   // so any layer may depend on it without closing a cycle.
   "engine/contract": "driver",
-  // The pure dispatch plan of one prompt (plans/0061 §4.7): what a dispatch
-  // decides before anything is created — the takeover, the registry pick or
-  // its blocked outcome, the cross-agent move, the failback-scope flag.
-  // attempt is its executor; the module reaches only the selection core and
-  // the types below the session layer.
-  "engine/dispatch": "driver",
   // The run-events journal (plans/0061 R4/F1): the append-only writer of
   // `.auto/run-events.jsonl` — the input log at the engine's I/O seam (turn
   // inputs, fx results, clock readings) and the decision events (the
   // executed effects). The spine and the production fx append; the loop
   // rotates the file at the run start. Types-only reach into the contract.
   "engine/events": "driver",
-   // The production TurnFx (plans/0061 §4.2/§4.3): the one I/O path of a
-   // turn — the AgentClient calls, the testrun kernel, the git service's
-   // freeze commit, the handover record, the stats counter and the human
-   // question — built once per turn from the turn's context and driven
-   // through the spine's audit. watch is its only caller.
-   "engine/fx": "driver",
-    // The pure ladder decision of one session prompt (plans/0061 §4.7): what
-   // the session-driving loop does with a dispatch's outcome — return,
-   // window wait, recovery, the key→model escalation, the after-ladder
-   // failover or the retry. session.ts is its executor; the module reaches
-   // only the chain types and the first-line helper below the session
-   // layer.
-   "engine/ladder": "driver",
-    // The turn's result mapping (plans/0061 §4.3/§4.6): shaping the spine's
-    // settle and the final view over the slices into the Watch result each
-    // exit of the pre-engine watch body returned — the facade's second
-    // half, extracted so watch stays the entry that builds the context and
-    // runs the spine. Reaches the contract's types, the chain's result
-    // types and the recovery concern's reset fields; watch is its only
-    // caller.
-    "engine/result": "driver",
-    // The turn spine (plans/0061 §4.4): the single input queue of one watch
-    // turn, the arbitration dispatch over the concerns' slices, the fx audit
-    // (the queue discipline's runtime invariants) and the finalize
-    // procedure. Types-only reach: the contract module beside it; watch is
-    // its executor, so it sits directly under watch.
-    "engine/spine": "driver",
-    // The turn's synthetic-input sources (plans/0061 §4.2/§4.4): the probe
-    // timer and the classifier-answer feed that emit the spine queue's
-    // synthetic inputs. Reaches the contract and spine types, the router's
-    // answer type and session-api's probeSession; watch is its only caller.
-    "engine/sources": "driver",
-    // The extracted turn concerns (plans/0061 §4.5/§4.6), one file per
-    // concern under engine/concerns/: guard (the twin-idle dedup), windows
-    // (the limit row), transcript (terminal echo and billing), stuck (the
-    // loop hint), questions (the question and permission rows), failure
-    // (the error accumulator with its limit-statement helpers), recovery
-    // (the failure-message classifier's turn: the consult, the pattern
-    // verdicts, the raised settle, the final classification and the reset
-    // fields), liveness (the probe verdicts, the announced silence, the
-    // truncation continuation and the interrupted close-out), usage (the
-    // measurement point: the wall, the notice bands, the hard wall), stepUp
-    // (the context steps' live half: the step-up, the late step-up, the
-    // cache-claim observation) and test (the idle test-protocol with the
-    // kernel effects: the freeze pin, the pending-script resolution, the
-    // run-and-feedback and the handover verification). Each owns one slice
-    // of the turn state and reaches only the contract's types plus the
-    // unranked leaves below the session layer (format's describePart,
-    // isApproval and formatTokens — the runtime leaf since 0069 D10 — the
-    // stuck-hint and step-up template
-    // renders and the detector's constants, unit-commit's autoAnswer,
-    // resolve's sameIssue/compactText, chain's statedInWording and
-    // agentGaveUp, classify's ask and merge policies, the router's answer
-    // type and cache-claim service, log's formatDuration, testrun's steer
-    // helpers, usage's tier rules, model-step's pure step walk); watch
-    // installs them — every slice owned by its own concern.
-    "engine/concerns/guard": "driver",
-    "engine/concerns/windows": "driver",
-    "engine/concerns/transcript": "driver",
-    "engine/concerns/stuck": "driver",
-    "engine/concerns/questions": "driver",
-    "engine/concerns/failure": "driver",
-    "engine/concerns/recovery": "driver",
-    "engine/concerns/liveness": "driver",
-    "engine/concerns/usage": "driver",
-    "engine/concerns/step-up": "driver",
-    "engine/concerns/test": "driver",
-    "exec-session": "driver",
-  exit: "driver",
+    exit: "driver",
   failback: "driver",
   // The pure formatters over the agent plane's values (0069 §2.2 D10's
   // split, T-125): describePart, formatTokens, formatClientError and
@@ -431,9 +356,6 @@ const CLASSIFIED: Record<string, Domain> = {
   // runtime: it composes the run's process-level inputs (switches, the pack
   // loader, the template registry) for every sub-domain that renders.
   "prompt-facts": "driver",
-  // Learned quota windows persisted across runs (plans/0057 §8): read by the
-  // recovery wait's sleep only; below attempt and session.
-  "quota-windows": "driver",
   reset: "driver",
   // The router service (the consolidation's services stage, first tranche):
   // the run-wide decision state of routing and recovery — the failback
@@ -449,7 +371,6 @@ const CLASSIFIED: Record<string, Domain> = {
   // refusal. Sits with select below the session layer.
   routing: "driver",
   resolve: "driver",
-  "resume-gate": "driver",
   resume: "driver",
   // The session-role registry (U-R5, plans/0060 §5.6 / 0069 §2.3 R5): the
   // workflow-shape descriptors beside the phase registry — each work kind
@@ -504,8 +425,6 @@ const CLASSIFIED: Record<string, Domain> = {
   // their state in). The ambient accessor is allowed only in the modules
   // SERVICE_ENTRIES lists, an allowlist that may only shrink.
   services: "driver",
-  "session-api": "driver",
-  session: "driver",
   shell: "driver",
   // The lead's split (plans/0059 D3–D4): the checklist-line parser, the
   // structural guard, the driver-written S<nn>/todo.md and the taken-split
@@ -518,7 +437,6 @@ const CLASSIFIED: Record<string, Domain> = {
   // importer binds no store code.
   "stats-schema": "driver",
   status: "driver",
-  step: "driver",
   stuck: "driver",
   switches: "driver",
   // The task store (M3.4): task units + runtime state; replaced plan.ts.
@@ -559,9 +477,7 @@ const CLASSIFIED: Record<string, Domain> = {
   // Default reasoning tiers of sessions (plans/0055 §5): the role table over
   // the phase types' execute tiers; selection builds on it.
   tier: "driver",
-  "unit-commit": "driver",
   usage: "driver",
-  watch: "driver",
 }
 
 // The driver domain's logical sub-domains (R10, plans/0061 §2.2/§4.10): the
@@ -622,14 +538,12 @@ const SUBDOMAIN: Record<string, Subdomain> = {
   "executor-worktree": "kernel",
   "git-land": "kernel",
   "git-ops": "kernel",
-  "unit-commit": "kernel",
   numbering: "kernel",
   stats: "kernel",
   // The stats document's schema half (plans/0102 D7), beside the store it
   // serves — pure shapes and parsers over the document domain's vocabulary.
   "stats-schema": "kernel",
   resume: "kernel",
-  "resume-gate": "kernel",
   handover: "kernel",
   resolve: "kernel",
   testrun: "kernel",
@@ -647,44 +561,21 @@ const SUBDOMAIN: Record<string, Subdomain> = {
   // the admission reuses its machinery; the close, the predicate and the
   // sealed-channel check are pure git/file reads and writes around it.
   wall: "kernel",
-  // engine — one turn, one dispatch, one ladder: watch and the modules it
-  // drives. The concerns are policies and the contract is contract, even
-  // where they physically sit under engine/.
-  watch: "engine",
-  attempt: "engine",
-  session: "engine",
-  "exec-session": "engine",
-  "session-api": "engine",
+  // engine — the run-events journal and the chain's named transitions: the
+  // push turn engine (watch and the modules it drove) retired with the push
+  // session layer (plans/0316). The contract is contract, even where it
+  // physically sits under engine/.
   "chain-transitions": "engine",
-  "engine/dispatch": "engine",
   "engine/events": "engine",
-  "engine/fx": "engine",
-  "engine/ladder": "engine",
-  "engine/result": "engine",
-  "engine/spine": "engine",
-  "engine/sources": "engine",
-  // policies — the run's decision rules: the turn concerns, the router and
-  // everything routing, usage, recovery and control decides by.
-  "engine/concerns/failure": "policies",
-  "engine/concerns/guard": "policies",
-  "engine/concerns/liveness": "policies",
-  "engine/concerns/questions": "policies",
-  "engine/concerns/recovery": "policies",
-  "engine/concerns/step-up": "policies",
-  "engine/concerns/stuck": "policies",
-  "engine/concerns/test": "policies",
-  "engine/concerns/transcript": "policies",
-  "engine/concerns/usage": "policies",
-  "engine/concerns/windows": "policies",
+  // policies — the run's decision rules: the router and everything routing,
+  // usage, recovery and control decides by.
   router: "policies",
   usage: "policies",
-  "quota-windows": "policies",
   classify: "policies",
   stuck: "policies",
   "model-step": "policies",
   capability: "policies",
   failback: "policies",
-  step: "policies",
   hibernate: "policies",
   exit: "policies",
   interactive: "policies",
@@ -861,18 +752,16 @@ const SUBDOMAIN: Record<string, Subdomain> = {
 // fails the suite, and a listed edge the graph no longer produces is stale
 // and must be removed. Two pairs are forbidden outright, in src/ and in this
 // table alike: `contract → any other sub-domain` and `engine → pipeline`.
-// Shrunk once already: `policies → engine` (0069 §2.2 D10, T-125) died when
+// Shrunk twice: `policies → engine` (0069 §2.2 D10, T-125) died when
 // session-api's pure formatters moved into the runtime leaf src/format.ts —
 // the seven edges the pair covered were all formatter imports, so the
-// removal itself proved the pair stale. A future `policies → engine` edge
+// removal itself proved the pair stale — and `engine → kernel`/`engine →
+// policies`/`engine → runtime`/`kernel → policies` (plans/0316) died with
+// the push turn engine's modules. A future `policies → engine` edge
 // must re-earn its place as a reviewed architecture event.
 const SUBDOMAIN_EDGES: Array<[Subdomain, Subdomain]> = [
   ["engine", "contract"],
-  ["engine", "kernel"],
-  ["engine", "policies"],
-  ["engine", "runtime"],
   ["kernel", "pipeline"],
-  ["kernel", "policies"],
   ["kernel", "runtime"],
   ["pipeline", "kernel"],
   ["pipeline", "policies"],
@@ -913,117 +802,63 @@ const SEAM_POLICY_REACH: Array<{ from: string; to: string; why: string }> = [
   // modules must go strictly downward in rank.
   const RANK: Record<string, number> = {
     // chain-transitions (plans/0061 §4.2) sits below every session-driving
-    // entry: watch and attempt, session and the commit boundary's resume
-    // checks all reach the chain's transitions, and it reaches none of them.
+    // entry: the push drivers that reached it retired with the push session
+    // layer (plans/0316), and it reaches none of them.
     "chain-transitions": 0,
-    // The pure engine decisions (plans/0061 §4.7), one slot below watch:
-    // attempt executes the dispatch plan and session the ladder decision,
-    // and the engine modules the turn consolidation adds (engine/*) need
-    // the slots under watch beside them.
-    "engine/dispatch": 1,
-    "engine/ladder": 2,
-    // The turn engine's contract (plans/0061 §4.3): types only; the spine,
-    // fx and sources the turn consolidation adds take the slots between it
-    // and watch as they land.
-    "engine/contract": 3,
-    // The run-events journal (plans/0061 R4/F1), below the two modules that
-    // append to it (the spine's inputs and settles, the fx's calls and
-    // answers): it reaches the contract module's types only.
-    "engine/events": 4,
-    // The turn spine (plans/0061 §4.4), directly under its executor: it
-    // reaches the contract module's types and the journal.
-    "engine/spine": 5,
-    // The production TurnFx (plans/0061 §4.2/§4.3): beside the spine, under
-    // watch — it reaches the contract's types, the journal and the unranked
-    // leaves below the session layer (log, session-api, format, testrun, git,
-    // handover, stats).
-    "engine/fx": 6,
-    // The turn's synthetic-input sources (plans/0061 §4.2/§4.4), taking the
-    // slot beside the spine: they reach the contract and spine types, the
-    // router's answer type and session-api's probeSession.
-    "engine/sources": 7,
-    // The extracted turn concerns (plans/0061 §4.5/§4.6), in their extraction
-    // order, filling the slots up to watch: each reaches the contract's types
-    // and the unranked leaves below the session layer; watch installs them —
-    // the remainder layer that held the not-yet-extracted cells during the
-    // extraction units is deleted, every slice owned by its own concern.
-    "engine/concerns/guard": 8,
-    "engine/concerns/transcript": 9,
-    "engine/concerns/windows": 10,
-    "engine/concerns/stuck": 11,
-    "engine/concerns/questions": 12,
-    "engine/concerns/failure": 13,
-    "engine/concerns/recovery": 14,
-    "engine/concerns/liveness": 15,
-    "engine/concerns/usage": 16,
-    "engine/concerns/step-up": 17,
-    "engine/concerns/test": 18,
-    // The turn's result mapping (plans/0061 §4.6), directly under the
-    // concern it reads (recovery's reset fields) and its caller watch.
-    "engine/result": 19,
-    watch: 20,
-    attempt: 21,
-    session: 22,
-    "exec-session": 23,
+    // The turn engine's contract (plans/0061 §4.3): types only.
+    "engine/contract": 1,
+    // The run-events journal (plans/0061 R4/F1): it reaches the contract
+    // module's types only.
+    "engine/events": 2,
   }
 
 // Documented one-way invariants (0024 §D.2 and the plan §2.5 layering). Kept
 // explicit (some are implied by RANK) so the failure message carries the rationale.
 const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
   {
-    from: "testrun",
-    to: ["session", "attempt", "watch", "exec-session"],
-    why: "testrun is test execution + handoff file ops, a leaf; letting it reach the session-driving layer re-forms the watch↔runExecSession cycle the 0024 split resolved",
-  },
-  {
-    from: "unit-commit",
-    to: ["session", "attempt", "watch", "exec-session"],
-    why: "the commit boundary sits below watch; it must not depend on the session-driving layer (0024 §D.2)",
-  },
-  {
     from: "close",
-    to: ["formulate-parts", "loop-preflight", "session"],
-    why: "close is a deterministic driver command that starts no session (plans/0053 D17–D21); it must not import the loop or the session-driving layer",
+    to: ["formulate-parts", "loop-preflight"],
+    why: "close is a deterministic driver command that starts no session (plans/0053 D17–D21); it must not import the loop (the session-driving layer the rule also named retired with the push session layer, plans/0316)",
   },
   {
     from: "plan",
-    to: ["formulate-parts", "loop-preflight", "session"],
-    why: "plan's prelude decides the routes that need no AI before any agent starts (plans/0053 D4); the loop imports plan for its stop lines, never the reverse",
+    to: ["formulate-parts", "loop-preflight"],
+    why: "plan's prelude decides the routes that need no AI before any agent starts (plans/0053 D4); the loop imports plan for its stop lines, never the reverse (the session-driving layer the rule also named retired with the push session layer, plans/0316)",
   },
   // AUTO-DECISION: driver-helper gets a one-way rule beside its classification row (plans/0105 D4 — the read-only command renders the person-proxy brief and does nothing else: no writes, no lock, no services, no session)
   {
     from: "driver-helper",
-    to: ["formulate-parts", "loop-preflight", "session", "exec-session", "attempt", "watch"],
-    why: "the person-proxy brief is read-only rendering over the existing predicates (plans/0105 D1/D4): it must not import the loops, the session-driving layer or the task pipeline — the stop lines reach it through plan.ts's lines-returning twins, never the loop",
+    to: ["formulate-parts", "loop-preflight"],
+    why: "the person-proxy brief is read-only rendering over the existing predicates (plans/0105 D1/D4): it must not import the loops or the task pipeline — the stop lines reach it through plan.ts's lines-returning twins, never the loop (the session-driving layer the rule also named retired with the push session layer, plans/0316)",
   },
   // AUTO-DECISION: models gets a one-way rule besides its classification row (selection and preflight will import it from below the session layer, so an upward import would form a cycle; the rule states that before the first consumer lands)
   {
     from: "models",
-    to: ["formulate-parts", "loop-preflight", "session", "attempt", "watch", "agent-choice"],
+    to: ["formulate-parts", "loop-preflight", "agent-choice"],
     why: "the model registry is read-only data loaded at run start (plans/0055 §4.1); selection, preflight and the models command build on it, so it must not import the loop, the session-driving layer or the agent start",
   },
   // AUTO-DECISION: tier gets a one-way rule besides its classification row (like models, it will be imported by selection below the session layer, so an upward import would form a cycle; the rule states that before the first consumer lands)
   {
     from: "tier",
-    to: ["formulate-parts", "loop-preflight", "session", "attempt", "watch", "agent-choice", "models"],
+    to: ["formulate-parts", "loop-preflight", "agent-choice", "models"],
     why: "a session's default tier is a pure function of its role and the phase type (plans/0055 §5); it must not import the loop, the session-driving layer, the agent start or the operator's model registry, which never decides a tier (§3)",
   },
   // AUTO-DECISION: model-route gets a one-way rule besides its classification row (selection will import it from below the session layer, as it does models and tier, so an upward import would form a cycle)
   {
     from: "model-route",
-    to: ["formulate-parts", "loop-preflight", "session", "attempt", "watch", "agent-choice", "models-describe"],
+    to: ["formulate-parts", "loop-preflight", "agent-choice", "models-describe"],
     why: "a session's candidate list is a pure function of the loaded registry, its role and the phase type (plans/0055 §6.1); selection and the models command build on it, so it must not import the loop, the session-driving layer, the agent start or the models command's data",
   },
   // AUTO-DECISION: models-describe gets a one-way rule besides its classification row (the models command must start no agent and write nothing, plans/0055 §9; forbidding the agent start and the session-driving layer states that in the table)
   {
     from: "models-describe",
-    to: ["formulate-parts", "loop-preflight", "session", "attempt", "watch", "agent-choice", "agent/opencode/server", "agent/claude/host"],
+    to: ["formulate-parts", "loop-preflight", "agent-choice", "agent/opencode/server", "agent/claude/host"],
     why: "the models command prints the registry without starting any agent (plans/0055 §9); preflight imports its shared refusal, so it must not import the loop, the session-driving layer, the agent start or an agent host",
   },
   // AUTO-DECISION: agent-env gets a one-way rule besides its classification row (the agent start and preflight import it, and the agent pool will, so an upward import would form a cycle; it may read the registry's types but never start an agent)
   {
     from: "agent-env",
-    to: ["formulate-parts", "loop-preflight", "session", "attempt", "watch", "agent-choice", "agent/opencode/server", "agent/claude/host"],
+    to: ["formulate-parts", "loop-preflight", "agent-choice", "agent/opencode/server", "agent/claude/host"],
     why: "a profile's env is resolved for the host the agent start builds, and preflight reads the proxy warning (plans/0055 §4.2, §8.10); it must not import the loop, the session-driving layer, the agent start or an agent host",
   },
   // AUTO-DECISION: select gets a one-way rule besides its classification row (it is the resolver behind every dispatch under a registry — attempt, session, unit-commit and the failback override — so an upward import would form a cycle; §12 places it below the session layer and above the agent domain)
@@ -1032,15 +867,12 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     to: [
       "formulate-parts",
       "loop-preflight",
-      "session",
-      "attempt",
-      "watch",
       "agent-choice",
       "agent/opencode/server",
       "agent/claude/host",
       "models-describe",
     ],
-    why: "selection is the pure resolver behind every dispatch under a registry (plans/0055 §6, §12): attempt, session, unit-commit and the failback override call it, so it must not import the loop, the session-driving layer, the agent start, an agent host or the models command's data",
+    why: "selection is the pure resolver behind every dispatch under a registry (plans/0055 §6, §12): the failback override calls it, so it must not import the loop, the agent start, an agent host or the models command's data (the session-driving callers the rule also named retired with the push session layer, plans/0316)",
   },
   // AUTO-DECISION: routing gets a one-way rule besides its classification row (it injects the run state around selection and is imported by the dispatch resolvers and the loop, so an upward import would form a cycle)
   {
@@ -1048,18 +880,13 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     to: [
       "formulate-parts",
       "loop-preflight",
-      "session",
-      "attempt",
-      "watch",
-      "exec-session",
-      "unit-commit",
       "interactive",
       "agent-choice",
       "agent/opencode/server",
       "agent/claude/host",
       "models-describe",
     ],
-    why: "the run's routing facts wrap selection for every dispatch under a registry (plans/0055 §6): attempt, session, unit-commit, the loop and preflight call it, so it must not import the loop, the session-driving layer, the commit boundary, the interactive sideband, the agent start, an agent host or the models command's data",
+    why: "the run's routing facts wrap selection for every dispatch under a registry (plans/0055 §6): the loop and preflight call it, so it must not import the loop, the interactive sideband, the agent start, an agent host or the models command's data (the session-driving and commit-boundary callers the rule also named retired with the push session layer, plans/0316)",
   },
   // AUTO-DECISION: keyring gets a one-way rule besides its classification row (selection's context, the routing block, the agent start and the session escalation all read it from below the session layer, so an upward import would form a cycle; §12 places it below session, above the agent domain)
   {
@@ -1067,11 +894,6 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     to: [
       "formulate-parts",
       "loop-preflight",
-      "session",
-      "attempt",
-      "watch",
-      "exec-session",
-      "unit-commit",
       "interactive",
       "routing",
       "select",
@@ -1080,7 +902,7 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
       "agent/claude/host",
       "models-describe",
     ],
-    why: "key rings are run state over the loaded registry (plans/0055 §4.3): selection's ring predicate, the run-start routing block, the agent start (activation and spawn config) and the session escalation read them, so the module must not import the loop, the session-driving layer, selection or its context wrapper, the agent start or an agent host — it only holds references and never logs",
+    why: "key rings are run state over the loaded registry (plans/0055 §4.3): selection's ring predicate, the run-start routing block and the agent start (activation and spawn config) read them, so the module must not import the loop, selection or its context wrapper, the agent start or an agent host — it only holds references and never logs (the session-driving readers the rule also named retired with the push session layer, plans/0316)",
   },
   // AUTO-DECISION: classify gets a one-way rule besides its classification row (watch asks it from the bottom of the session-driving chain, so an upward import would form a cycle; §12 places it beside watch's retry branch, reading the registry, the marks and the rings below it)
   {
@@ -1088,18 +910,13 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     to: [
       "formulate-parts",
       "loop-preflight",
-      "session",
-      "attempt",
-      "watch",
-      "exec-session",
-      "unit-commit",
       "interactive",
       "agent-choice",
       "agent/opencode/server",
       "agent/claude/host",
       "models-describe",
     ],
-    why: "the classifier answers watch's retry branch from below it (plans/0055 §7.1): it reads the registry, the down marks and the rings and runs one tool-less session on the client it is handed, so it must not import the loop, the session-driving layer, the commit boundary, the interactive sideband, the agent start, an agent host or the models command's data",
+    why: "the classifier reads the registry, the down marks and the rings and runs one tool-less session on the client it is handed (plans/0055 §7.1), so it must not import the loop, the interactive sideband, the agent start, an agent host or the models command's data (the session-driving asker the rule also named retired with the push session layer, plans/0316)",
   },
   // AUTO-DECISION: router gets a one-way rule besides its classification row (every dispatch-side module reads the routing decision state — the entries through the installed services, the rest through the routing facts, the session options or a leading parameter — so an upward import would form a cycle; the later tranches that give it the key rings and the routing fence keep the same shape)
   {
@@ -1107,11 +924,6 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     to: [
       "formulate-parts",
       "loop-preflight",
-      "session",
-      "attempt",
-      "watch",
-      "exec-session",
-      "unit-commit",
       "interactive",
       "agent-choice",
       "agent/opencode/server",
@@ -1126,16 +938,11 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     to: [
       "formulate-parts",
       "loop-preflight",
-      "session",
-      "attempt",
-      "watch",
-      "exec-session",
-      "unit-commit",
       "interactive",
       "classify",
       "models-describe",
     ],
-    why: "the agent pool holds the run's agent hosts (plans/0055 §8.1, §12): the loop starts it, the session layer resolves every client through it and preflight checks its bins, so it must not import the loop, the session-driving layer, the commit boundary, the interactive sideband, the classifier or the models command's data",
+    why: "the agent pool holds the run's agent hosts (plans/0055 §8.1, §12): the loop starts it and preflight checks its bins, so it must not import the loop, the interactive sideband, the classifier or the models command's data (the session-driving resolvers the rule also named retired with the push session layer, plans/0316)",
   },
   // AUTO-DECISION: lanes gets a one-way rule besides its classification row (plans/0068 §6.2: the scheduler is pure readiness over the loaded plan and the registry — so nothing in it may reach a loop or the session-driving layer)
   {
@@ -1143,25 +950,15 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
     to: [
       "formulate-parts",
       "loop-preflight",
-      "session",
-      "attempt",
-      "watch",
-      "exec-session",
     ],
     why: "the lane scheduler decides readiness from the plan, the merged unit states and the registry (plans/0068 §6.2, D5) — pure over injected facts in select.ts's shape — so it must not import the loops or the session-driving layer",
   },
-  {
-    from: "watch",
-    to: ["attempt", "session", "exec-session"],
-    why: "watch is the bottom of the session-driving chain (plan §2.5); lower layers must not import upward",
-  },
 ]
-
 // Leaf modules import no src module at all (type-only imports included), so
 // any layer may depend on them without forming a cycle or reaching upward.
 const LEAVES: Record<string, string> = {
   "model-window": "the window grammar and wall-clock arithmetic of the model registry are pure (injected clock); the registry loader, the models command and selection all build on them",
-  "control-types": "the control modules' shared vocabulary (the Boundary and Interactive types) is types only; step, interactive, exit and failback all depend on it, so it must not depend on anything",
+  "control-types": "the control modules' shared vocabulary (the Boundary and Interactive types) is types only; interactive, exit and failback all depend on it, so it must not depend on anything",
 }
 
 // The core does not know shells (shell-contract): never import shell packages,

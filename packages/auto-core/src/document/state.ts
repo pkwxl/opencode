@@ -36,7 +36,7 @@
 // the top of S<nn>/todo.md (a subtask scope file has no title line), and
 // selection is nextReady over the positional ids; without fields the default
 // serial order is the old "first unticked item".
-import { nextReady, renameUnitDone, resolveDepends, restoreUnitPending, scanUnitStates, unitProblems, type UnitDecl, type UnitRef } from "./unit"
+import { renameUnitDone, resolveDepends, restoreUnitPending, scanUnitStates, unitProblems, type UnitDecl, type UnitRef } from "./unit"
 
 type SubtaskState = { index: number; todo: boolean; done: boolean }
 
@@ -52,15 +52,6 @@ const checklistDecls = (items: readonly DeclaredItem[]): UnitDecl[] =>
     ...(item.depends !== undefined ? { depends: item.depends } : {}),
     ...(item.touches !== undefined ? { touches: item.touches } : {}),
   }))
-
-// 0-based index of the next subtask to run (nextReady over the positional
-// ids); -1 = nothing ready (all done, or a dependency problem that
-// checklistProblems reports).
-export function nextChecklistIndex(items: readonly DeclaredItem[]): number {
-  const done = new Set(items.flatMap((item, i) => (item.done ? [subtaskId(i + 1)] : [])))
-  const id = nextReady(checklistDecls(items), done)
-  return id === undefined ? -1 : Number(id.slice(1)) - 1
-}
 
 // The effective prerequisites (S<nn> ids) of the 1-based item n: its
 // `Depends:` ids, none for `none`, else the item before it (G3).

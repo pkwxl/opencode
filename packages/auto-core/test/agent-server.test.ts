@@ -394,11 +394,11 @@ describe("spawnOpencodeServer: the driver's own opencode serve", () => {
     process.env.OPENCODE_AUTO_SHARE = "true"
     process.env.OPENCODE_AUTO_TEST_KEY = "a key the ring names"
     const config = { provider: { zhipuai: { options: { apiKey: "{env:OPENCODE_AUTO_TEST_KEY}" } } } }
-    await started({ bin: join(fake.dir, "opencode-b"), env: { OPENCODE_AUTO_STEP: "task" }, config, port: 0 })
+    await started({ bin: join(fake.dir, "opencode-b"), env: { OPENCODE_AUTO_ASK: "on" }, config, port: 0 })
     const { env } = await fake.record(1)
-    expect([...env.keys()].filter((key) => key.startsWith("OPENCODE_AUTO_")).sort()).toEqual(["OPENCODE_AUTO_SHARE", "OPENCODE_AUTO_STEP", "OPENCODE_AUTO_TEST_KEY"])
+    expect([...env.keys()].filter((key) => key.startsWith("OPENCODE_AUTO_")).sort()).toEqual(["OPENCODE_AUTO_ASK", "OPENCODE_AUTO_SHARE", "OPENCODE_AUTO_TEST_KEY"])
     expect(env.get("OPENCODE_AUTO_TEST_KEY")).toBe("a key the ring names")
-    expect(env.get("OPENCODE_AUTO_STEP")).toBe("task")
+    expect(env.get("OPENCODE_AUTO_ASK")).toBe("on")
   })
 
   test("the profile's bin, the env overlay (null removes an inherited variable) and the config content", async () => {

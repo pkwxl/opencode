@@ -583,11 +583,8 @@ function entryText(item: ResolveItem): string {
 // Compacts to one line and truncates: a driver source's question verbatim
 // may be multi-line long text, and pasting the whole of it into the
 // conclusion line would drown the highlight block; the full text lives in
-// the ledger and the task report. Exported for the runner's in-session
-// immediate line (H1) to share the one compaction rule — both places
-// display the same question text, and the truncation length should not be
-// written twice.
-export function compactText(text: string): string {
+// the ledger and the task report.
+function compactText(text: string): string {
   const line = text.replace(/\s+/g, " ").trim()
   return line.length > MAX_TEXT ? `${line.slice(0, MAX_TEXT)}…` : line
 }

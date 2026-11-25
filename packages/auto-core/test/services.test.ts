@@ -61,26 +61,24 @@ const ringRegistry = (): ModelRegistry => ({
 // The no-raw-clock ratchet
 // ---------------------------------------------------------------------------
 
-// The engine modules: the session-driving entries and every pure decision
-// under src/engine/. A raw clock call here would escape the run's services —
-// a steered clock must steer the whole engine, and a sleep on wall time
-// blocks the run for real.
+// The engine modules under src/engine/ (the session-driving entries the
+// ratchet also scanned — watch, attempt, session — retired with the push
+// session layer, plans/0316). A raw clock call here would escape the run's
+// services — a steered clock must steer the whole engine, and a sleep on
+// wall time blocks the run for real.
 const ENGINE_DIR = join(import.meta.dir, "..", "src", "engine")
 const BANNED = ["Date.now", "Bun.sleep", "setTimeout"]
 
 function engineFiles(): string[] {
-  return [
-    ...["watch", "attempt", "session"].map((name) => `src/${name}.ts`),
-    ...readdirSync(ENGINE_DIR)
-      .filter((name) => name.endsWith(".ts"))
-      .map((name) => `src/engine/${name}`),
-  ]
+  return readdirSync(ENGINE_DIR)
+    .filter((name) => name.endsWith(".ts"))
+    .map((name) => `src/engine/${name}`)
 }
 
 describe("the no-raw-clock ratchet (the engine reads time only through the services)", () => {
-  test("no raw Date.now, Bun.sleep or setTimeout in watch, attempt, session or engine/*", () => {
+  test("no raw Date.now, Bun.sleep or setTimeout in engine/*", () => {
     const files = engineFiles()
-    expect(files.length).toBeGreaterThanOrEqual(5) // watch/attempt/session + the engine decisions
+    expect(files.length).toBeGreaterThanOrEqual(2) // the surviving engine decisions
     const problems: string[] = []
     for (const file of files) {
       const text = readFileSync(join(import.meta.dir, "..", file), "utf8")

@@ -3,7 +3,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { log, setAuditLog, setInteractive, setLogFile, setVerbose, vlog } from "../src/log"
-import { formatCacheHit, formatCost, formatDuration, formatDurationCompact, formatTokens, formatUsageLine } from "../src/log"
+import { formatCacheHit, formatDuration, formatTokens, formatUsageLine } from "../src/log"
 
 describe("log", () => {
   let dir: string
@@ -95,37 +95,12 @@ describe("formatter (stats-message consolidation, STATS_PLAN §5)", () => {
     expect(formatDuration(2 * 3600_000 + 5 * 60_000 + 30_000)).toBe("2h 5m")
   })
 
-  test("formatDurationCompact compact style: rounds to whole seconds before splitting — never a value in a unit it has outgrown (plans/0237 D7)", () => {
-    expect(formatDurationCompact(0)).toBe("0ms")
-    expect(formatDurationCompact(999)).toBe("999ms")
-    expect(formatDurationCompact(1000)).toBe("1.0s")
-    expect(formatDurationCompact(12_400)).toBe("12.4s")
-    expect(formatDurationCompact(59_400)).toBe("59.4s")
-    // The unit inversion the old toFixed arms produced ("60.0s" at 59_950,
-    // "1m60s" at 119_600) is gone: the half-second at a boundary carries
-    // into the next tier, exactly the verbose sibling's pinned convention.
-    expect(formatDurationCompact(59_500)).toBe("1m")
-    expect(formatDurationCompact(59_950)).toBe("1m")
-    expect(formatDurationCompact(60_000)).toBe("1m")
-    expect(formatDurationCompact(100_000)).toBe("1m40s")
-    expect(formatDurationCompact(119_600)).toBe("2m")
-    expect(formatDurationCompact(3600_000)).toBe("60m")
-  })
-
   test("formatTokens: below the ten-thousands place as-is, from there on N.Nk", () => {
     expect(formatTokens(0)).toBe("0")
     expect(formatTokens(9999)).toBe("9999")
     expect(formatTokens(10_000)).toBe("10.0k")
     expect(formatTokens(35_200)).toBe("35.2k")
     expect(formatTokens(1_000_000)).toBe("1000.0k")
-  })
-
-  test("formatCost: 0/falsy → undefined (the cost item is omitted), positive values with adaptive precision", () => {
-    expect(formatCost(0)).toBeUndefined()
-    expect(formatCost(0.041)).toBe("$0.041")
-    expect(formatCost(0.31)).toBe("$0.31")
-    expect(formatCost(1.5)).toBe("$1.5")
-    expect(formatCost(0.00012)).toBe("$0.0001") // truncated at the 4-digit precision cap
   })
 
   test("formatCacheHit: hit = cacheRead/(cacheRead+input) with one decimal, denominator 0 → —", () => {

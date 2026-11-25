@@ -1,19 +1,13 @@
 // MA.2 (plans/0038): the usage-source tiers and the behavior matrix of the
 // usage-driven mechanisms. The `events` rows are checked against the pre-MA.3
-// inline rules (testrun.ts handoverDue/testHandoverDue,
+// inline rules (testrun.ts handoverDue,
 // seedForkSession's guard — all restated here since MA.3 replaced them with
 // these functions), so the swap is behavior-preserving for opencode.
+// (steerDue/testHandoverDue retired with the push watch, plans/0316 — the
+// matrix keeps the sessionHandoverDue rows they fed.)
 import { describe, expect, test } from "bun:test"
 import type { AgentEvent } from "../src/agent/types"
-import {
-  estimateTokens,
-  forkBaseAllowed,
-  liveUsage,
-  sessionHandoverDue,
-  steerDue,
-  testHandoverDue,
-  usageSource,
-} from "../src/usage"
+import { estimateTokens, forkBaseAllowed, sessionHandoverDue, usageSource } from "../src/usage"
 
 const message = (id: string, contextUsed: number | undefined, completed = true): AgentEvent => ({
   type: "message",
@@ -60,37 +54,21 @@ describe("usage source", () => {
     expect(estimateTokens("上下文")).toBe(3)
   })
 
-  test("liveness per tier", () => {
-    expect([liveUsage("events"), liveUsage("reported"), liveUsage("estimated"), liveUsage("none")]).toEqual([true, false, true, false])
-  })
 })
 
-// Pre-MA.3 testrun.ts predicates, verbatim.
+// Pre-MA.3 testrun.ts predicate, verbatim.
 const todayHandoverDue = (steer: { limit: number } | undefined, used: number) => steer !== undefined && used >= steer.limit
-const todayTestHandoverDue = (test: { handover: boolean; limit: number; startUsed: number }, used: number) =>
-  test.handover && (used > 0 ? used : test.startUsed) >= test.limit
 
 describe("behavior matrix: events row equals today", () => {
   const cap = 64_000
   const grid = [0, 1, cap / 2 - 1, cap / 2, cap - 1, cap, 2 * cap - 1, 2 * cap, 5 * cap]
 
-  test("steer and post-session handover check", () => {
+  test("post-session handover check", () => {
     const steer = { limit: 2 * cap, text: "hint" }
     for (const used of grid) {
-      // watch.ts: used >= steer.limit
-      expect(steerDue("events", used, steer.limit)).toBe(used >= steer.limit)
       expect(sessionHandoverDue("events", steer, used)).toBe(todayHandoverDue(steer, used))
       expect(sessionHandoverDue("events", undefined, used)).toBe(todayHandoverDue(undefined, used))
     }
-  })
-
-  test("test handover incl. the startUsed fallback", () => {
-    for (const handover of [true, false])
-      for (const startUsed of grid)
-        for (const used of grid) {
-          const t = { handover, limit: cap, startUsed }
-          expect(testHandoverDue(t, used)).toBe(todayTestHandoverDue(t, used))
-        }
   })
 
   test("fork base guard", () => {
@@ -110,21 +88,16 @@ describe("behavior matrix: other tiers", () => {
   const cap = 64_000
   const steer = { limit: 2 * cap, text: "hint" }
 
-  test("reported: no in-turn steer and no handover demand, turn-end figure still drives the rest", () => {
-    expect(steerDue("reported", 10 * cap, steer.limit)).toBe(false)
+  test("reported: no handover demand on a turn-end figure alone", () => {
     expect(sessionHandoverDue("reported", steer, 10 * cap)).toBe(false)
-    expect(testHandoverDue({ handover: true, limit: cap, startUsed: 0 }, cap)).toBe(true)
   })
 
-  test("estimated: in-turn triggers fire on the estimate", () => {
-    expect(steerDue("estimated", steer.limit, steer.limit)).toBe(true)
+  test("estimated: the handover trigger fires on the estimate", () => {
     expect(sessionHandoverDue("estimated", steer, steer.limit)).toBe(true)
   })
 
   test("none: unknown never carries context forward and never ends a session", () => {
-    expect(steerDue("none", undefined, steer.limit)).toBe(false)
     expect(sessionHandoverDue("none", steer, undefined)).toBe(false)
-    expect(testHandoverDue({ handover: true, limit: cap, startUsed: undefined }, undefined)).toBe(false)
     expect(forkBaseAllowed(undefined, cap)).toBe(false)
   })
 })

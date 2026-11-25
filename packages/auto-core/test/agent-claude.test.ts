@@ -1,8 +1,7 @@
 // claude headless adapter (MA.5, plans/0041): the stdout → AgentEvent parser
 // against lines shaped like real `claude -p --output-format stream-json`
 // output (captured with claude 2.1.278, trimmed), the contract translation,
-// and the process manager over a scripted subprocess double — including one
-// session driven end to end through runSession / watch.
+// and the process manager over a scripted subprocess double.
 
 import { describe, expect, spyOn, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
@@ -16,12 +15,8 @@ import { OPENCODE_CAPABILITIES } from "../src/agent/opencode/client"
 import type { AgentEvent } from "../src/agent/types"
 import { degrade } from "../src/capability"
 import { classifySessionError } from "../src/chain"
-import { createServices, installServices, uninstallServices } from "../src/services"
-import { runSession } from "../src/session"
 import { parseSwitches, SWITCH_ENV } from "../src/switches"
 import { usageSource } from "../src/usage"
-import { manualClock } from "./fixtures/clock"
-import { task } from "./fixtures/runner"
 
 const SID = "11111111-2222-4333-8444-555555555555"
 
@@ -802,7 +797,7 @@ describe("claudeAgent: process manager", () => {
 
   test("the driver's own OPENCODE_AUTO_* variables never reach the child (plans/0059 X1); a profile may still set one", async () => {
     const { spawn, procs } = spawner(echo)
-    const vars = ["OPENCODE_AUTO_AGENT", "OPENCODE_AUTO_STEER", "OPENCODE_AUTO_SERVER", "OPENCODE_AUTO_STEP", "OPENCODE_AUTO_SHARE"]
+    const vars = ["OPENCODE_AUTO_AGENT", "OPENCODE_AUTO_STEER", "OPENCODE_AUTO_SERVER", "OPENCODE_AUTO_SHARE"]
     const saved = Object.fromEntries(vars.map((key) => [key, process.env[key]]))
     process.env.OPENCODE_AUTO_AGENT = "claude"
     process.env.OPENCODE_AUTO_STEER = "on"
@@ -816,10 +811,10 @@ describe("claudeAgent: process manager", () => {
       expect(Object.keys(env).filter((key) => key.startsWith("OPENCODE_AUTO_"))).toEqual(["OPENCODE_AUTO_SHARE"])
       expect(env.PATH).toBe(process.env.PATH)
       // The overlay comes after the scrub.
-      const profiled = agentWith(spawn, { env: { OPENCODE_AUTO_STEP: "task" } })
+      const profiled = agentWith(spawn, { env: { OPENCODE_AUTO_ASK: "proxy" } })
       const other = ((await profiled.create({ title: "t" })) as { ok: true; value: { id: string } }).value.id
       await profiled.prompt({ session: other, text: "x" })
-      expect(procs[1]!.env.OPENCODE_AUTO_STEP).toBe("task")
+      expect(procs[1]!.env.OPENCODE_AUTO_ASK).toBe("proxy")
       expect(procs[1]!.env.OPENCODE_AUTO_AGENT).toBeUndefined()
     } finally {
       for (const [key, value] of Object.entries(saved)) {
@@ -856,102 +851,6 @@ describe("claudeAgent: process manager", () => {
     }
   })
 
-  test("driven end to end: runSession over the adapter settles on idle with the closing words", async () => {
-    const { spawn, procs } = spawner(echo)
-    const agent = agentWith(spawn)
-    const chain = { pct: 100, used: 0, at: 0 }
-    const outcome = await runSession(agent, task, "do the task", {}, chain)
-    expect(outcome).toEqual({ type: "idle", lastText: "re: do the task", testHandover: false })
-    expect(procs).toHaveLength(1)
-    // Measured in-turn (events tier): the chain carries the figure and the window.
-    expect(chain.used).toBe(20206)
-    expect(chain.pct).toBe(10)
-  })
-
-  // The first session's turn ends on the given lines after 206.2k of work;
-  // every later prompt (probe, retry, re-dispatch) is answered normally. The
-  // wait polls at once unless the caller's switches say otherwise.
-  const interruptedRun = async (ending: object[], switches = parseSwitches({ [SWITCH_ENV.recoveryWait]: "0" })) => {
-    const interrupt = (proc: Fake, text: string) => {
-      queueMicrotask(() => {
-        proc.print({ type: "system", subtype: "init", model: "claude-haiku-4-5" })
-        proc.print({ type: "user", isReplay: true, message: { role: "user", content: [{ type: "text", text }] } })
-        for (const line of [...workBeforeLimit, ...ending]) proc.print(line)
-      })
-    }
-    const { spawn, procs } = spawner((proc, text) => (procs.length === 1 ? interrupt : echo)(proc, text))
-    const lines: string[] = []
-    const printed = spyOn(console, "log").mockImplementation((...args: unknown[]) => {
-      lines.push(args.map((arg) => String(arg)).join(" "))
-    })
-    try {
-      const outcome = await runSession(agentWith(spawn), task, "do the task", {}, { pct: 100, used: 0, at: 0 }, undefined, undefined, switches)
-      expect(outcome.type).toBe("idle")
-    } finally {
-      printed.mockRestore()
-    }
-    const argOf = (proc: Fake, flag: string) => proc.args[proc.args.indexOf(flag) + 1]
-    return { procs, log: lines.join("\n"), interrupted: argOf(procs[0]!, "--session-id"), argOf }
-  }
-
-  // plans/0057 §1.1 as it ran on 2026-09-25, minus the defects: the limit
-  // strikes mid-turn. No retry ladder of blank stub sessions (F7); the
-  // wait-and-probe loop takes over at once, and after the probe the task
-  // continues on a fork of the interrupted session with its real figure
-  // (F21), where the field run restarted blank.
-  test("a spent window mid-turn: no ladder, and the recovery forks the interrupted session", async () => {
-    const { procs, log, interrupted, argOf } = await interruptedRun([rateLimit("rejected"), syntheticLine, failedResult])
-    // The interrupted session, the probe, the re-dispatch on a fork.
-    expect(procs).toHaveLength(3)
-    expect(procs[2]!.args).toContain("--fork-session")
-    expect(argOf(procs[2]!, "--resume")).toBe(interrupted)
-    // The escalation's exhaustion line names the marks (the registry form);
-    // the wait itself and the fork re-dispatch are unchanged.
-    expect(log).toContain("quota restricted and every candidate of the tier list is down")
-    expect(log).not.toContain("retrying with a new session")
-    expect(log).toContain(`forked copy of the original session ${interrupted} (206.2k tokens)`)
-    expect(log).toContain("context 21% (206.2k/1000.0k tokens)")
-    expect(log).not.toContain("<synthetic>")
-  })
-
-  // plans/0057 §6: the same event with its reset still ahead. The wait
-  // sleeps to the stated reset (plus hibernate's jitter, zero here) where the
-  // field run polled every 30 minutes. The recovery sleep runs on the run
-  // services' clock, so a manual holder sleeps the second to the reset
-  // instantly instead of waiting on wall time.
-  test("a spent window whose reset is ahead: the wait sleeps to the reset, not the poll", async () => {
-    const now = Date.now()
-    const resetsAt = Math.ceil(now / 1000) + 1
-    const ahead = { ...rateLimit("rejected"), rate_limit_info: { status: "rejected", ...WINDOW, resetsAt } }
-    const mc = manualClock(now)
-    installServices(createServices({ clock: mc.clock }))
-    const random = spyOn(Math, "random").mockReturnValue(0)
-    try {
-      const { procs, log } = await interruptedRun([ahead, syntheticLine, failedResult], parseSwitches({}))
-      expect(procs).toHaveLength(3)
-      // The timeline advanced across the whole second to the reset; the
-      // reason names the registry form (the marked-down entry's return).
-      expect(mc.at).toBeGreaterThanOrEqual(resetsAt * 1000)
-      expect(log).toContain(`default is usable again at ${new Date(resetsAt * 1000).toISOString().slice(0, 19)}+00:00, sleeping until about `)
-      expect(log).not.toContain("waiting 30 minutes")
-    } finally {
-      random.mockRestore()
-      uninstallServices()
-    }
-  })
-
-  // Any API error the CLI gave up on arrives as the same synthetic message
-  // (F21 is not limited to quota): a retryable one takes the ladder, whose
-  // first retry forks the failed session with its real figure.
-  test("an API error after real work: the ladder's retry forks the failed session", async () => {
-    const overloaded = { ...syntheticLine, error: "overloaded", api_error_status: 529, message: { ...syntheticLine.message, content: [{ type: "text", text: "API Error: overloaded" }] } }
-    const { procs, log, interrupted, argOf } = await interruptedRun([overloaded, { ...failedResult, result: "API Error: overloaded", api_error_status: 529 }])
-    expect(procs).toHaveLength(2)
-    expect(procs[1]!.args).toContain("--fork-session")
-    expect(argOf(procs[1]!, "--resume")).toBe(interrupted)
-    expect(log).toContain(`retrying from a forked copy of the failed session ${interrupted} (206.2k tokens) (1/5)`)
-    expect(log).not.toContain("<synthetic>")
-  })
 })
 
 describe("claude host", () => {

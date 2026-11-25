@@ -3,17 +3,14 @@ import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
-  baselineIntact,
   beginUnit,
   bootstrapRepository,
   changedFiles,
   commitIdentityProblem,
   commitPending,
-  commitTitle,
   shortTitle,
   commitTree,
   deletedFiles,
-  fileCommitted,
   fileTracked,
   pendingChanges,
   removeIfUntracked,
@@ -23,7 +20,6 @@ import {
   statusEntries,
   statusEntriesRead,
   stashTree,
-  suffixedTitle,
   taskChangedPaths,
   unitBaseline,
   unitViolations,
@@ -758,95 +754,6 @@ describe("taskChangedPaths (the release note's re-merge surface, plans/0096 D7; 
   })
 })
 
-describe("baselineIntact (baseline verification at recovery)", () => {
-  test("HEAD == baseline / a range of only driver commits → passes; an external commit is detected as readable drift; **uncommitted dirty areas are not reported**", async () => {
-    const dir = await fresh()
-    try {
-      await writeFile(join(dir, "a.txt"), "a")
-      await commitTree(dir, task, { stage: "execute", subject: "T-001: pre-baseline commit" })
-      const baseline = await unitBaseline(dir)
-      // ① HEAD == baseline
-      expect(await baselineIntact(dir, baseline)).toEqual({ foreign: [], unreadable: [] })
-      // ② baseline..HEAD is all driver commits (with the Auto-Stage trailer)
-      await writeFile(join(dir, "b.txt"), "b")
-      await commitTree(dir, task, { stage: "subtask 1", subject: "T-001: subtask 1" })
-      expect(await baselineIntact(dir, baseline)).toEqual({ foreign: [], unreadable: [] })
-      // ③ a mid-way dirty area is exactly what recovery handles: the check
-      // ignores uncommitted changes (the key difference from unitViolations)
-      await writeFile(join(dir, "c.txt"), "c")
-      expect(await baselineIntact(dir, baseline)).toEqual({ foreign: [], unreadable: [] })
-      expect((await unitViolations(dir, baseline)).some((problem) => problem.includes("uncommitted changes"))).toBe(true)
-      // ④ an external commit (no Auto-Stage trailer) mixed in → the recovered
-      // picture is wrong: a readable drift, the ladder's adoption class
-      // (plans/0183 D3, 0165-114)
-      await git(dir, "add", "-A")
-      await git(dir, "commit", "-qm", "manual commit")
-      const problems = await baselineIntact(dir, baseline)
-      expect(problems.foreign).toHaveLength(1)
-      expect(problems.foreign[0]).toContain("non-driver commit")
-      expect(problems.unreadable).toEqual([])
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("an empty baseline always passes; a baseline on record but an unreadable repository → unreadable (the ladder's stop class, not adoption — 0183 D3)", async () => {
-    const dir = await fresh()
-    try {
-      expect(await baselineIntact(dir, [])).toEqual({ foreign: [], unreadable: [] })
-      const problems = await baselineIntact(dir, [{ root: join(dir, "missing"), sha: "abc1234" }])
-      expect(problems.unreadable).toHaveLength(1)
-      expect(problems.unreadable[0]).toContain("HEAD unreadable")
-      expect(problems.foreign).toEqual([])
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("an empty-repository baseline (no commits yet when the unit started): driver commits pass, an external commit is detected", async () => {
-    const dir = await fresh()
-    try {
-      const baseline = await unitBaseline(dir)
-      expect(baseline).toEqual([{ root: dir, sha: "" }])
-      expect(await baselineIntact(dir, baseline)).toEqual({ foreign: [], unreadable: [] })
-      await writeFile(join(dir, "a.txt"), "a")
-      await commitTree(dir, task, { stage: "execute", subject: "T-001: first commit inside the unit" })
-      expect(await baselineIntact(dir, baseline)).toEqual({ foreign: [], unreadable: [] })
-      await writeFile(join(dir, "b.txt"), "b")
-      await git(dir, "add", "-A")
-      await git(dir, "commit", "-qm", "manual commit")
-      expect((await baselineIntact(dir, baseline)).foreign[0]).toContain("non-driver commit")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("the foreign line names each adopted commit, and ranUntil flags the while-the-driver-ran ones with the P4 judgment (plans/0184 D2, 0165-024)", async () => {
-    const dir = await fresh()
-    try {
-      await writeFile(join(dir, "a.txt"), "a")
-      await commitTree(dir, task, { stage: "execute", subject: "T-001: seed" })
-      const baseline = await unitBaseline(dir)
-      await writeFile(join(dir, "b.txt"), "b")
-      await git(dir, "add", "-A")
-      await git(dir, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "agent commit")
-      const sha = (await git(dir, "rev-parse", "--short", "HEAD")).trim()
-      // Without ranUntil (the non-ladder callers): the name, never the flag.
-      const plain = await baselineIntact(dir, baseline)
-      expect(plain.foreign).toHaveLength(1)
-      expect(plain.foreign[0]).toContain(`(no Auto-Stage trailer): ${sha} `)
-      expect(plain.foreign[0]).not.toContain("made while the driver ran")
-      // With ranUntil after the commit (the record's last write postdates it —
-      // the commit was made while the driver ran): the P4 flag and remedy.
-      const flagged = await baselineIntact(dir, baseline, Date.now() + 60_000)
-      expect(flagged.foreign[0]).toContain("[made while the driver ran")
-      expect(flagged.foreign[0]).toContain(`git revert ${sha}`)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-})
-
 describe("rollbackUnit (the rollback protocol when fidelity cannot be kept)", () => {
   const info = { task: "T-001", unit: "subtask 1" }
 
@@ -983,7 +890,6 @@ describe("scene restoration of handover documents (test-handover interruption re
       await writeFile(join(dir, rel), "handover body\n\nStatus: continue\n")
       await commitTree(dir, task, { stage: "subtask 3 handoff-1", subject: "T-001 test handover #1" })
       expect(await fileTracked(dir, rel)).toBe(true)
-      expect(await fileCommitted(dir, rel)).toBe(true)
       expect(await deletedFiles(dir, "docs")).toEqual([])
 
       // A previous run's stale cleanup deleted the in-flight document: the
@@ -1000,13 +906,12 @@ describe("scene restoration of handover documents (test-handover interruption re
     }
   })
 
-  test("an untracked file: not counted as committed, not counted as deleted", async () => {
+  test("an untracked file: not tracked, not counted as deleted", async () => {
     const dir = await fresh()
     try {
       await mkdir(join(dir, "docs"), { recursive: true })
       await writeFile(join(dir, "docs", "stray.md"), "leftover")
       expect(await fileTracked(dir, join("docs", "stray.md"))).toBe(false)
-      expect(await fileCommitted(dir, join("docs", "stray.md"))).toBe(false)
       expect(await deletedFiles(dir, "docs")).toEqual([])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -1036,14 +941,13 @@ describe("scene restoration of handover documents (test-handover interruption re
     }
   })
 
-  test("tracked but modified in the worktree: not counted as committed (commit #2 has not happened yet)", async () => {
+  test("tracked but modified in the worktree: still tracked (tracked-ness reads the index, not the worktree)", async () => {
     const dir = await fresh()
     try {
       await writeFile(join(dir, "a.md"), "one")
       await commitTree(dir, task, { stage: "execute", subject: "T-001 execute" })
       await writeFile(join(dir, "a.md"), "two")
       expect(await fileTracked(dir, "a.md")).toBe(true)
-      expect(await fileCommitted(dir, "a.md")).toBe(false)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -1054,34 +958,10 @@ describe("scene restoration of handover documents (test-handover interruption re
     try {
       expect(await deletedFiles(dir, "docs")).toEqual([])
       expect(await fileTracked(dir, "a.md")).toBe(false)
-      expect(await fileCommitted(dir, "a.md")).toBe(false)
       expect(await restoreFile(dir, "a.md")).toBe(false)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
-  })
-})
-
-describe("suffixedTitle (handover commit title = unit title + handover marker)", () => {
-  test("a short title is concatenated as-is", () => {
-    expect(suffixedTitle("T-028 S3 finalize parameters and implement the main chain family", "test handover #1 freeze")).toBe("T-028 S3 finalize parameters and implement the main chain family test handover #1 freeze")
-  })
-
-  test("when over-long the body is truncated and the suffix kept, the total stays within commitTitle's limit (no second truncation)", () => {
-    const base = `T-028 S3 ${"x".repeat(120)}`
-    const title = suffixedTitle(base, "test handover #2 freeze")
-    expect(title.endsWith("… test handover #2 freeze")).toBe(true)
-    expect(title.length).toBeLessThanOrEqual(100)
-    // Key point: #n and "freeze" are the only information distinguishing one
-    // subtask's repeated handover commits, they must not be cut off
-    expect(commitTitle(title)).toBe(title)
-  })
-
-  test("exactly at the limit: not truncated", () => {
-    const suffix = "test handover #1"
-    const base = "x".repeat(100 - suffix.length - 1)
-    expect(suffixedTitle(base, suffix)).toBe(`${base} ${suffix}`)
-    expect(suffixedTitle(base, suffix).length).toBe(100)
   })
 })
 
@@ -1768,9 +1648,6 @@ describe("the audited range (plans/0173 D3, 0165-141)", () => {
       const baseline = [{ root: dir, sha: base }]
       const line = `.: history rewritten below the unit baseline (HEAD ${head} does not contain ${base})`
       expect(await unitViolations(dir, baseline)).toEqual([line])
-      // A readable drift the ladder keeps adopting (plans/0183 D3): the
-      // person's acted state, not a failed read.
-      expect(await baselineIntact(dir, baseline)).toEqual({ foreign: [line], unreadable: [] })
       const rolled = await rollbackUnit(dir, baseline, { task: "T-001", unit: "T-001" })
       expect(rolled.ok).toBe(false)
       expect(rolled.failures[0]!.error).toContain("history rewritten below the unit baseline")

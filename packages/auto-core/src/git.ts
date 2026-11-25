@@ -84,24 +84,6 @@ export function shortTitle(title: string): string {
 }
 
 
-// Commit title with a suffix: base (the execution unit's title, possibly
-// long) + suffix (e.g. `test handover #2 freeze`). When over length it is
-// the **base** that gets truncated — the suffix is the only information
-// distinguishing a unit's several commits; delegating to commitTitle, which
-// truncates the tail, would shave off `#n`/`freeze` and make one subtask's
-// successive handover commits indistinguishable.
-export function suffixedTitle(base: string, suffix: string): string {
-  // fit = the length available when the base is not truncated (one character
-  // kept for the separator space); truncating must also leave one for the
-  // ellipsis.
-  const fit = TITLE_MAX - suffix.length - 1
-  if (base.length <= fit) return `${base} ${suffix}`
-  // The suffix alone exhausts the budget (should not happen): fall back to
-  // the uniform truncation — at least it produces no over-long title.
-  if (fit - 1 <= 0) return commitTitle(`${base} ${suffix}`)
-  return `${base.slice(0, fit - 1)}… ${suffix}`
-}
-
 // Unified-commit result (plans/0021-commit-boundary-design.md P1): with
 // ok=false, failures lists the repositories whose commit failed (path
 // relative to the target directory + the error's first line). An empty array
@@ -1052,91 +1034,6 @@ export async function driverBaseline(root: string): Promise<string> {
 }
 
 // —— Recovery fidelity (plans/0022-session-recovery-fidelity-design.md) ——
-
-// Baseline check on recovery (design 3.1 ③): every repository's HEAD ==
-// baseline, or the whole baseline..HEAD range is driver commits (Auto-Stage
-// trailer) — only driver commits happened in between, so the session
-// context's view of the present still holds. Unlike unitViolations: **it does
-// not check uncommitted changes** — a half-finished session's dirty area is
-// precisely the thing being recovered. The problems are typed (plans/0183
-// D3, 0165-114): `foreign` holds every readable drift line (the person's
-// commits since the interruption — and a rewound history, a fact read off a
-// readable repository all the same), which the recovery ladder adopts as the
-// scene (plans/0145 D1); `unreadable` holds the lines whose cause is a read
-// that failed (a missing or corrupt repository, an unresolvable or
-// unjudgeable range) — 0145's adoption never covered them, and the ladder
-// stops on them instead of running a unit toward a commit that cannot land
-// (0155 D1's direction). Both lists empty = baseline intact.
-export type BaselineProblems = { foreign: string[]; unreadable: string[] }
-
-// ranUntil (plans/0184 D2, 0165-024): the progress record's last write, epoch
-// ms — a foreign commit whose committer time precedes it was made while the
-// driver ran (the record is rewritten at every dispatch and boundary, so a
-// live person's mid-run commit can postdate it only by landing between the
-// act and the next write — the window the flag honestly admits). Those
-// commits carry the P4 flag in the line: adoption still proceeds (the
-// committed state is the scene either way — 0145 D1), but the person reads
-// which commits the driver never made and judges them with the revert
-// remedy. Absent = the names without the flag (the non-ladder callers).
-export async function baselineIntact(dir: string, baseline: UnitBaseline, ranUntil?: number): Promise<BaselineProblems> {
-  const problems: BaselineProblems = { foreign: [], unreadable: [] }
-  for (const { root, sha } of baseline) {
-    const rel = relative(dir, root) || "."
-    const got = await git(root, ["rev-parse", "--short", "HEAD"]).catch(() => undefined)
-    const head = got?.code === 0 ? got.out.trim() : ""
-    if (!head) {
-      // HEAD unreadable: an empty baseline too (no commits when the unit
-      // started, still none now) is normal; anything else is an anomaly.
-      if (!sha) continue
-      problems.unreadable.push(`${rel}: HEAD unreadable (repo missing or history corrupt), baseline check failed`)
-      continue
-    }
-    if (head === sha) continue
-    // The same ancestry gate as unitViolations (plans/0173 D3): a rewound
-    // HEAD makes the range meaningless — the factual line says so, and the
-    // recovery ladder interprets (plans/0145 D1). An empty baseline (the
-    // unit started from no commits) has nothing to contain.
-    if (sha) {
-      const ancestry = await baselineAncestry(root, sha)
-      if (ancestry !== true) {
-        // A rewound history is a fact read off a readable repository —
-        // today's adoption stance keeps it (0145 D1's "the person acted");
-        // an unresolvable baseline is a failed read.
-        if (ancestry === false) problems.foreign.push(`${rel}: history rewritten below the unit baseline (HEAD ${head} does not contain ${sha})`)
-        else problems.unreadable.push(`${rel}: the baseline ${sha} cannot be resolved against HEAD, baseline check failed`)
-        continue
-      }
-    }
-    const foreign = await foreignCommitRecords(root, sha)
-    if (foreign === undefined) {
-      problems.unreadable.push(`${rel}: the baseline..HEAD range cannot be judged (git log failed), baseline check failed`)
-      continue
-    }
-    if (foreign.length > 0) {
-      // Factual line only; the interpretation (adoption, no reuse, no
-      // rollback) is the recovery ladder's (plans/0145 D1). Each commit
-      // named (plans/0184 D2, 0165-024): the person reads exactly what was
-      // adopted — an agent's own commit is no longer laundered as "the
-      // person's commits" (bounded at five, the count naming the rest).
-      problems.foreign.push(`${rel}: ${foreign.length} non-driver commit(s) since the recorded baseline (no Auto-Stage trailer): ${namedForeignCommits(foreign, ranUntil)}`)
-    }
-  }
-  return problems
-}
-
-// The named-commit list of an adoption line: `<short sha> <author>, <committer
-// date>` per commit, the while-the-driver-ran ones flagged with the P4
-// judgment and its remedy (plans/0184 D2).
-function namedForeignCommits(commits: readonly ForeignCommit[], ranUntil: number | undefined): string {
-  const named = commits.slice(0, 5).map((commit) => {
-    const whileDriverRan = ranUntil !== undefined && commit.date !== "" && !Number.isNaN(Date.parse(commit.date)) && Date.parse(commit.date) < ranUntil
-    return (
-      `${commit.sha} ${commit.author}, ${commit.date}` +
-      (whileDriverRan ? ` [made while the driver ran — P4: the commit right is the driver's; judge whether to keep it, git revert ${commit.sha} reclaims it]` : "")
-    )
-  })
-  return commits.length > 5 ? `${named.join("; ")}; … +${commits.length - 5} more` : named.join("; ")
-}
 
 // Rollback result (design 3.3): non-empty failures = some repository could
 // not be rolled back (the caller hands it to a human as dirty); stashes is
@@ -2337,17 +2234,4 @@ export async function headText(dir: string, rel: string): Promise<string | undef
   if (head?.code !== 0) return undefined
   const shown = await git(dir, ["show", `HEAD:./${rel}`]).catch(() => undefined)
   return shown?.code === 0 ? shown.out : ""
-}
-
-// Whether a single file is "already posted": tracked by git and the worktree
-// copy equals the commit. Test-handover recovery judges by this whether
-// commit #2 has already happened (the archived copy posted = the handover
-// close-out complete), and by it also certifies the content whole (F2: the
-// file was whole at the moment of the commit; a missing status line is a
-// historical-format problem, not a truncated file).
-export async function fileCommitted(dir: string, rel: string): Promise<boolean> {
-  if (!(await fileTracked(dir, rel))) return false
-  const status = await git(dir, ["status", "--porcelain", "-z", "--", rel]).catch(() => undefined)
-  if (!status || status.code !== 0) return false
-  return status.out.split("\0").filter(Boolean).length === 0
 }

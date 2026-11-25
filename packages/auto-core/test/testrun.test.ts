@@ -1,6 +1,6 @@
 // Unit tests for src/testrun.ts: handover steer construction (handoffSteer)
-// and the handover criteria (since MA.3 in src/usage.ts: sessionHandoverDue /
-// testHandoverDue, asserted here against opencode's events tier), test-script
+// and the handover criteria (since MA.3 in src/usage.ts: sessionHandoverDue,
+// asserted here against opencode's events tier), test-script
 // freezing (resolveTestScript), handover-document cleanup and restoration
 // (restoreTestHandoffs).
 // Split out of test/runner.test.ts (plans/0024-module-split-plan.md S18, pure move).
@@ -10,7 +10,6 @@ import { mkdtemp, mkdir, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { changedFiles, commitTree } from "../src/git"
-import { saveHandover } from "../src/handover"
 import { planOf } from "./fixtures/units"
 import {
   handoffSteer,
@@ -18,7 +17,7 @@ import {
   runTestScript,
   restoreTestHandoffs,
 } from "../src/testrun"
-import { sessionHandoverDue, testHandoverDue } from "../src/usage"
+import { sessionHandoverDue } from "../src/usage"
 import { task } from "./fixtures/runner"
 
 // Pure-function tests of handover steer construction and the handover decision;
@@ -65,36 +64,6 @@ describe("handoffSteer / sessionHandoverDue (OPENCODE_AUTO_STEER wiring)", () =>
     expect(sessionHandoverDue("events", steer, steer.limit + 1)).toBe(true)
     expect(sessionHandoverDue("events", steer, steer.limit - 1)).toBe(false)
     expect(sessionHandoverDue("events", steer, 0)).toBe(false)
-  })
-})
-
-// Test-handover criteria (handover-trigger decoupling, D1): sits beside
-// handoverDue — two thresholds, two semantics; the former is the ondemand
-// context handover's 2×cap, this one is the single --handover-test contextLimit
-// condition, and the decision point is fixed at "the moment the AI initiates
-// the test".
-describe("testHandoverDue (--handover-test criteria)", () => {
-  const test64k = { handover: true, limit: 64_000, startUsed: 0 }
-
-  test("decoupled: test success or failure is irrelevant; context reaching contextLimit alone triggers the handover", () => {
-    expect(testHandoverDue(test64k, 64_000)).toBe(true)
-    expect(testHandoverDue(test64k, 64_001)).toBe(true)
-    expect(testHandoverDue(test64k, 63_999)).toBe(false)
-  })
-
-  test("switch off (--handover-test not enabled): no handover however high the usage", () => {
-    expect(testHandoverDue({ ...test64k, handover: false }, 640_000)).toBe(false)
-  })
-
-  test("when live usage is unavailable it falls back to the start value: a reused session already over the limit at start is detected on the first test request", () => {
-    const resumed = { handover: true, limit: 64_000, startUsed: 120_000 }
-    expect(testHandoverDue(resumed, 0)).toBe(true)
-    // As soon as a live value arrives it wins (monotonic; the fallback only acts in the used=0 window).
-    expect(testHandoverDue(resumed, 1_000)).toBe(false)
-  })
-
-  test("a fresh/forked session's start value resets to zero: the previous session's leftover value must not be misjudged as over the limit", () => {
-    expect(testHandoverDue(test64k, 0)).toBe(false)
   })
 })
 

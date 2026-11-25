@@ -19,7 +19,6 @@ export type Lane = "unit" | "repo"
 export const REPO_LANE: readonly string[] = [
   "test/agent-claude.test.ts",
   "test/agent-env.test.ts",
-  "test/agent-fake.test.ts",
   "test/agent-pool.test.ts",
   "test/agent-server.test.ts",
   // The assurance family (plans/0244): the delta measurement drives real
@@ -59,7 +58,6 @@ export const REPO_LANE: readonly string[] = [
   // git repository (the stop states' committed fixtures), and the live-lock
   // case spawns a holder process for the lock to name.
   "test/driver-helper.test.ts",
-  "test/exec-session.test.ts",
   // The restriction catalog's derivation proof (plans/0269), the formulate
   // grant kind's lifecycle (plans/0276), the distill grant kind's
   // (plans/0277) and the audit grant kind's (plans/0278): the fixture tests
@@ -87,7 +85,6 @@ export const REPO_LANE: readonly string[] = [
   "test/protocol-doc.test.ts",
   "test/git.test.ts",
   "test/gitignore.test.ts",
-  "test/incident-regression.test.ts",
   // AUTO-DECISION (S2, plans/0068): lanes-scheduler.test.ts moved here from
   // the unit lane — its stage-S2 half drives the dispatch/landing
   // choreography over real git repositories (worktrees, merges); the
@@ -149,15 +146,9 @@ export const REPO_LANE: readonly string[] = [
   // committed nested destinations — the clean-tree and containment checks.
   "test/release.test.ts",
   "test/script.test.ts",
-  "test/session-api.test.ts",
-  "test/session.test.ts",
   "test/subtask-shape.test.ts",
   "test/task-add.test.ts",
   "test/testrun.test.ts",
-  "test/turn-test-protocol.test.ts",
-  "test/turn-trace.test.ts",
-  "test/unit-commit.test.ts",
-  "test/watch.test.ts",
   // The standalone work-order routes (plans/0076, T-137): the adopt fixtures
   // drive the unified commit and the test handover's script execution over
   // real git repositories under temp dirs.
@@ -216,14 +207,12 @@ export const UNIT_LANE: readonly string[] = [
   // surviving observability half books stats and reads the conclusion line
   // over temp directories (no repository, no spawn).
   "test/decompose-field.test.ts",
-  "test/dispatch.test.ts",
   "test/docpaths.test.ts",
   "test/document-spec.test.ts",
   "test/document-state.test.ts",
   "test/document-unit.test.ts",
   // The production TurnFx's own invariants (0232 D2): the fake agent and a
   // temp-directory journal — in-memory, no repository, no spawn.
-  "test/engine-fx.test.ts",
   "test/exit.test.ts",
   "test/failback.test.ts",
   // The pure agent-plane formatters (plans/0102 stage C): real-shaped part
@@ -246,7 +235,6 @@ export const UNIT_LANE: readonly string[] = [
   "test/intent.test.ts",
   "test/interactive.test.ts",
   "test/keyring.test.ts",
-  "test/ladder.test.ts",
   // The test-lane table (plans/0096 D3/D4): pure parse plus temp-directory
   // overlay packs and in-memory renders (no git repository, no spawn).
   "test/lane-table.test.ts",
@@ -276,16 +264,13 @@ export const UNIT_LANE: readonly string[] = [
   "test/prompt-phase.test.ts",
   "test/prompt-template.test.ts",
   "test/protect.test.ts",
-  "test/quota-windows.test.ts",
   // The due-cut reconciliation pin (plans/0230): file reads over
   // docs/releases.md — no repository, no spawn.
   "test/release-due-reconciliation.test.ts",
-  "test/replay.test.ts",
   // The session-role registry's completeness and totality (U-R5): pure
   // descriptor lookups over in-memory tables — the template-library check
   // reads the embedded built-ins, no disk repository, no spawn.
   "test/roles-registry.test.ts",
-  "test/resume-gate.test.ts",
   "test/resume.test.ts",
   "test/run-status-schema.test.ts",
   "test/routing.test.ts",
@@ -298,7 +283,6 @@ export const UNIT_LANE: readonly string[] = [
   // aggregation laws — in-memory, no repository, no spawn.
   "test/stats-schema.test.ts",
   "test/stats.test.ts",
-  "test/step.test.ts",
   "test/stuck.test.ts",
   "test/switches.test.ts",
   "test/tasks.test.ts",
@@ -307,20 +291,8 @@ export const UNIT_LANE: readonly string[] = [
   "test/template-genericity.test.ts",
   "test/template.test.ts",
   "test/tier.test.ts",
-  "test/turn-arbitration.test.ts",
-  "test/turn-failure.test.ts",
-  "test/turn-guard.test.ts",
-  "test/turn-liveness.test.ts",
-  "test/turn-questions.test.ts",
-  "test/turn-recovery.test.ts",
-  "test/turn-stuck.test.ts",
-  "test/turn-step-up.test.ts",
   // The sources' own wiring invariants (0229 D4): the scenario clock's timer
   // queue and the fake agent — in-memory, no repository, no spawn.
-  "test/turn-sources.test.ts",
-  "test/turn-transcript.test.ts",
-  "test/turn-usage.test.ts",
-  "test/turn-windows.test.ts",
   "test/usage.test.ts",
   // The regression lane (plans/0098): the two-level pass's receipts and
   // coverage over real git repositories, the runner in both modes (in-tree

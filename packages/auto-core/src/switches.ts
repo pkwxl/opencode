@@ -1,6 +1,5 @@
 // OPENCODE_AUTO_* experiment-switch registry — the environment-variable layer (fork-family
-// switch design plans/0003-fork-decompose-design.md §4.6, the step switch
-// plans/0012-step-mode-design.md): during the experiment period every switch is injected
+// switch design plans/0003-fork-decompose-design.md §4.6): during the experiment period every switch is injected
 // via an OPENCODE_AUTO_* env var, parsed once inside the core (memo), consistent across
 // the whole pipeline, zero CLI-shell changes (naming follows the OPENCODE_AUTO_SERVER
 // precedent, src/server.ts). Never persisted to disk: experiment semantics = this run
@@ -23,14 +22,12 @@ export const SWITCH_ENV = {
   fork: "OPENCODE_AUTO_FORK",
   forkBase: "OPENCODE_AUTO_FORK_BASE",
   steer: "OPENCODE_AUTO_STEER",
-  step: "OPENCODE_AUTO_STEP",
   stuck: "OPENCODE_AUTO_STUCK",
   ask: "OPENCODE_AUTO_ASK",
   model: "OPENCODE_AUTO_MODEL",
   modelFallback: "OPENCODE_AUTO_MODEL_FALLBACK",
   modelFailbackScope: "OPENCODE_AUTO_MODEL_FAILBACK_SCOPE",
   retryWaits: "OPENCODE_AUTO_RETRY_WAITS",
-  recoveryWait: "OPENCODE_AUTO_RECOVERY_WAIT",
   strictResume: "OPENCODE_AUTO_STRICT_RESUME",
   hibernate: "OPENCODE_AUTO_HIBERNATE",
   agent: "OPENCODE_AUTO_AGENT",
@@ -128,6 +125,14 @@ export const RETIRED_SWITCHES: Readonly<Record<string, string>> = {
   // that read the switch left with the push pipeline — the `Decompose:`
   // field's grammar and its observability stay (plans/0075).
   OPENCODE_AUTO_DECOMPOSE_FINE: "the decompose sessions left with the push pipeline; no session reads the switch",
+  // The step mode's master switch (plans/0012): the hard pauses at
+  // phase/task/subtask boundaries drove the push session driver; the pull
+  // executor surface has no driver to pause (plans/0316).
+  OPENCODE_AUTO_STEP: "the step mode's driver was removed with the push session layer; no step reads the switch",
+  // The wait-and-probe loop's interval (plans/0015): the loop waited out the
+  // push driver's session failures; the pull path's session worker manages
+  // its own renewal and shutdown (plans/0316).
+  OPENCODE_AUTO_RECOVERY_WAIT: "the wait-and-probe loop was removed with the push session layer; no step reads the switch",
 }
 
 // The notice lines the retired switches produce for an environment (pure;
@@ -138,15 +143,10 @@ export function retiredSwitchNotes(env: Record<string, string | undefined>): str
     .map(([name, reason]) => `⚠ ${name} is retired (${reason}); the variable is ignored`)
 }
 
-// Step mode (OPENCODE_AUTO_STEP) value domain: off never pauses; phase/task/subtask are
-// inclusive granularities — the chosen value and every coarser boundary all pause
-// (see src/step.ts).
-export type StepMode = "off" | "phase" | "task" | "subtask"
-
 // Failback granularity (OPENCODE_AUTO_MODEL_FAILBACK_SCOPE) value domain: after failing
 // over to a candidate model, at which boundary to return to the preferred model —
-// inclusive granularity, the chosen value and every coarser boundary all reset (same RANK
-// idea as step, see src/failback.ts): phase only at phase boundaries (sticky across
+// inclusive granularity, the chosen value and every coarser boundary all reset (see
+// src/failback.ts): phase only at phase boundaries (sticky across
 // tasks); task (default) = the status quo, the chain's per-task teardown zeroes it
 // naturally; subtask adds subtask boundaries; session retries the preferred model at
 // every new session start (a migration session forked out by failover does not trigger
@@ -292,9 +292,6 @@ export type Switches = {
   // handoff document no longer demanded (a natural finish just wraps up;
   // --handover-test's test handover is an independent mechanism, unaffected).
   steer: boolean
-  // Step mode: phase/task/subtask hard-pause at the matching (and coarser) boundaries,
-  // waiting for Enter to proceed.
-  step: StepMode
   // Stuck-loop detection (default on, see src/stuck.ts): when a session repeats the same
   // action with unchanged results, the driver proactively injects a hint via steer (at
   // most three per session, never aborts the session); off = no detection, no injection.
@@ -329,14 +326,6 @@ export type Switches = {
   // minutes. off = no retries (the first failure goes straight into the wait-and-probe
   // loop).
   retryWaits: number[]
-  // Wait-and-probe loop interval in minutes (OPENCODE_AUTO_RECOVERY_WAIT): session
-  // failures (the non-retryable quota class, the transient class with its ladder
-  // exhausted, failover candidates used up) are never a blocked exit anymore; instead
-  // they wait indefinitely at this interval, each round dispatching a minimal probe
-  // prompt in a fresh temporary session; once a probe succeeds (service recovered) the
-  // interrupted session is forked to continue. During the wait two consecutive Ctrl+C
-  // force-quit (130) via the process-level SIGINT handler.
-  recoveryWait: number
   // Strict resume (plans/0022-session-recovery-fidelity-design.md; default on since
   // 2026-10 — promoted by ruling P-1 of plans/0070 after the gray rollout: 20-test
   // coverage, 17+ days gray, no field incidents; the env override
@@ -402,13 +391,11 @@ const SWITCH_DEFAULTS: Switches = {
   fork: true,
   forkBase: "digest",
   steer: true,
-  step: "off",
   stuck: true,
   ask: false,
   model: { byLetter: {}, byType: {}, byRole: {}, fallback: [] },
   modelFailbackScope: "task",
   retryWaits: [0, 1, 2, 4, 8],
-  recoveryWait: 30,
   strictResume: true,
   hibernate: undefined,
   agent: undefined,
@@ -590,25 +577,10 @@ export function parseSwitches(env: Record<string, string | undefined>, registry?
       return value
     })
   }
-  const minutes = (name: string, raw: string | undefined, fallback: number): number => {
-    if (raw === undefined || raw === "") return fallback
-    const value = Number(raw)
-    if (!Number.isFinite(value) || value < 0) {
-      throw new Error(`env ${name} invalid value: "${raw}" (expected non-negative minutes, 0 = no wait; empty string = unset, default ${fallback})`)
-    }
-    return value
-  }
   const forkBaseRaw = env[SWITCH_ENV.forkBase]
   const forkBase = forkBaseRaw === undefined || forkBaseRaw === "" ? SWITCH_DEFAULTS.forkBase : forkBaseRaw
   if (forkBase !== "session" && forkBase !== "digest") {
     throw new Error(`env ${SWITCH_ENV.forkBase} invalid value: "${forkBaseRaw}" (expected session|digest; empty string = unset, default digest)`)
-  }
-  const stepRaw = env[SWITCH_ENV.step]
-  const step = stepRaw === undefined || stepRaw === "" ? SWITCH_DEFAULTS.step : stepRaw
-  if (step !== "off" && step !== "phase" && step !== "task" && step !== "subtask") {
-    throw new Error(
-      `env ${SWITCH_ENV.step} invalid value: "${stepRaw}" (expected off|phase|task|subtask; empty string = unset, default off)`,
-    )
   }
   const failbackScopeRaw = env[SWITCH_ENV.modelFailbackScope]
   const modelFailbackScope =
@@ -632,13 +604,11 @@ export function parseSwitches(env: Record<string, string | undefined>, registry?
     fork: onOff(SWITCH_ENV.fork, env[SWITCH_ENV.fork], SWITCH_DEFAULTS.fork),
     forkBase: forkBase as Switches["forkBase"],
     steer: onOff(SWITCH_ENV.steer, env[SWITCH_ENV.steer], SWITCH_DEFAULTS.steer),
-    step: step as StepMode,
     stuck: onOff(SWITCH_ENV.stuck, env[SWITCH_ENV.stuck], SWITCH_DEFAULTS.stuck),
     ask: onOff(SWITCH_ENV.ask, env[SWITCH_ENV.ask], SWITCH_DEFAULTS.ask),
     model: parseModelPolicy(env[SWITCH_ENV.model], env[SWITCH_ENV.modelFallback], registry),
     modelFailbackScope: modelFailbackScope as FailbackScope,
     retryWaits: waitList(SWITCH_ENV.retryWaits, env[SWITCH_ENV.retryWaits], SWITCH_DEFAULTS.retryWaits),
-    recoveryWait: minutes(SWITCH_ENV.recoveryWait, env[SWITCH_ENV.recoveryWait], SWITCH_DEFAULTS.recoveryWait),
     strictResume: onOff(SWITCH_ENV.strictResume, env[SWITCH_ENV.strictResume], SWITCH_DEFAULTS.strictResume),
     hibernate: parseHibernate(env[SWITCH_ENV.hibernate]),
     analysis: onOff(SWITCH_ENV.analysis, env[SWITCH_ENV.analysis], SWITCH_DEFAULTS.analysis),
@@ -666,7 +636,6 @@ export function nonDefaultSwitches(switches: Switches, env: Record<string, strin
     switches.fork === SWITCH_DEFAULTS.fork ? undefined : `${SWITCH_ENV.fork}=${switches.fork ? "on" : "off"}`,
     switches.forkBase === SWITCH_DEFAULTS.forkBase ? undefined : `${SWITCH_ENV.forkBase}=${switches.forkBase}`,
     switches.steer === SWITCH_DEFAULTS.steer ? undefined : `${SWITCH_ENV.steer}=${switches.steer ? "on" : "off"}`,
-    switches.step === SWITCH_DEFAULTS.step ? undefined : `${SWITCH_ENV.step}=${switches.step}`,
     switches.stuck === SWITCH_DEFAULTS.stuck ? undefined : `${SWITCH_ENV.stuck}=${switches.stuck ? "on" : "off"}`,
     switches.ask === SWITCH_DEFAULTS.ask ? undefined : `${SWITCH_ENV.ask}=${switches.ask ? "on" : "off"}`,
     (() => {
@@ -678,7 +647,6 @@ export function nonDefaultSwitches(switches: Switches, env: Record<string, strin
       ? undefined
       : `${SWITCH_ENV.modelFailbackScope}=${switches.modelFailbackScope}`,
     formatWaits(switches.retryWaits) === formatWaits(SWITCH_DEFAULTS.retryWaits) ? undefined : `${SWITCH_ENV.retryWaits}=${formatWaits(switches.retryWaits)}`,
-    switches.recoveryWait === SWITCH_DEFAULTS.recoveryWait ? undefined : `${SWITCH_ENV.recoveryWait}=${switches.recoveryWait}`,
     switches.strictResume === SWITCH_DEFAULTS.strictResume ? undefined : `${SWITCH_ENV.strictResume}=${switches.strictResume ? "on" : "off"}`,
     switches.hibernate === undefined ? undefined : `${SWITCH_ENV.hibernate}=${formatHibernate(switches.hibernate)}`,
     switches.agent === undefined ? undefined : `${SWITCH_ENV.agent}=${switches.agent}`,
@@ -699,14 +667,12 @@ export function formatSwitches(switches: Switches): string {
     `${SWITCH_ENV.fork}=${switches.fork ? "on" : "off"}`,
     `${SWITCH_ENV.forkBase}=${switches.forkBase}`,
     `${SWITCH_ENV.steer}=${switches.steer ? "on" : "off"}`,
-    `${SWITCH_ENV.step}=${switches.step}`,
     `${SWITCH_ENV.stuck}=${switches.stuck ? "on" : "off"}`,
     `${SWITCH_ENV.ask}=${switches.ask ? "on" : "off"}`,
     `${SWITCH_ENV.model}=${renderModelEnv(switches.model)}`,
     `${SWITCH_ENV.modelFallback}=${switches.model.fallback.join(",")}`,
     `${SWITCH_ENV.modelFailbackScope}=${switches.modelFailbackScope}`,
     `${SWITCH_ENV.retryWaits}=${formatWaits(switches.retryWaits)}`,
-    `${SWITCH_ENV.recoveryWait}=${switches.recoveryWait}`,
     `${SWITCH_ENV.strictResume}=${switches.strictResume ? "on" : "off"}`,
     `${SWITCH_ENV.hibernate}=${formatHibernate(switches.hibernate)}`,
     `${SWITCH_ENV.agent}=${switches.agent ?? ""}`,

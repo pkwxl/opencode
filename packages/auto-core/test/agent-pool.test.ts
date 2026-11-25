@@ -12,18 +12,14 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { checkAgentBins, singleHost, startPool } from "../src/agent-pool"
 import type { AgentHost } from "../src/agent/types"
-import type { SessionChain } from "../src/chain"
 import { loadModels } from "../src/models"
 import type { ModelRegistry } from "../src/models-schema"
 import type { Opts } from "../src/opts"
 import { routingFacts, type RoutingFacts } from "../src/routing"
 import { services } from "../src/services"
-import { runSession } from "../src/session"
 import { registerAgentAdapter, resetShellAdapters, setShellProfile, shellAdapter, shellProfile } from "../src/shell"
 import { autoSwitches, clampSwitches, parseSwitches } from "../src/switches"
-import { WORKTREE_CHECK } from "../src/session-api"
-import { ev, fakeAgent, fakeAgentHost, FULL_CAPABILITIES, type FakeAgent, type FakeAgentOptions } from "./fixtures/agent"
-import { task } from "./fixtures/runner"
+import { fakeAgent, fakeAgentHost, FULL_CAPABILITIES, type FakeAgent, type FakeAgentOptions } from "./fixtures/agent"
 
 const PHASE_TYPES = ["analysis", "design", "implement", "test", "acceptance", "knowledge"]
 const DEFAULTS = parseSwitches({})
@@ -89,19 +85,6 @@ async function fleet(optionsA: FakeAgentOptions = {}, optionsB: FakeAgentOptions
   }
 }
 
-const deepChain = (): SessionChain => ({ pct: 100, used: 0, at: 0, role: "decompose" })
-
-// A quota failure on the first prompt (0-token stubs never fork well, so the
-// failed turn also measures 5000 tokens).
-const quotaTurn = (ctx: { session: string; n: number }) =>
-  ctx.n === 1
-    ? [
-        ev.message(ctx.session, `msg_fail_${ctx.n}`, 5000),
-        ev.error(ctx.session, { name: "APIError", message: "insufficient_quota", isRetryable: false }),
-        ev.idle(ctx.session),
-      ]
-    : undefined
-
 // The env-parsed values the suite's clamps restore: undefined is no Switches
 // value for ask, and a later file's autoSwitches() would read it.
 const { ask: envAsk, agent: envAgent } = autoSwitches()
@@ -130,31 +113,26 @@ afterAll(async () => {
 
 describe("the agent pool: lazy hosts per profile (§8.1)", () => {
   test("no host starts at run start; the first selection starts only its own profile's host", async () => {
-    const { a, b, hosts, pool, facts } = await fleet()
+    const { b, hosts, pool } = await fleet()
     try {
       expect(pool.startedAgents()).toEqual([])
-      const opts: Opts = { routing: facts, server: pool }
-      // A deep dispatch picks a1 (agent a): only a's host starts.
-      await runSession(pool, task, "p", opts, deepChain(), undefined, undefined, DEFAULTS)
+      // The first client request for profile a starts only a's host.
+      await pool.client("a")
       expect(pool.startedAgents()).toEqual(["a"])
       expect(hosts.a.starts()).toBe(1)
       expect(hosts.b.starts()).toBe(0)
-      expect(a.prompts[0]!.model).toBe("prov/a")
       expect(b.calls).toHaveLength(0)
     } finally {
       pool.close()
     }
   })
 
-  test("a dispatch on the second agent starts its host too; close closes every started host", async () => {
-    const { b, hosts, pool, facts } = await fleet()
+  test("a selection on the second agent starts its host too; close closes every started host", async () => {
+    const { hosts, pool } = await fleet()
     try {
-      const opts: Opts = { routing: facts, server: pool }
-      // simple routes b1 only (no borrowing): the dispatch lands on agent b.
-      const chain: SessionChain = { pct: 100, used: 0, at: 0, role: "bypass" }
-      await runSession(pool, task, "p", opts, chain, undefined, undefined, DEFAULTS)
+      // The second profile's first client request starts its host too.
+      await pool.client("b")
       expect(pool.startedAgents()).toEqual(["b"])
-      expect(b.prompts[0]!.model).toBe("other/b")
     } finally {
       // The drain is async (starts in flight are awaited); the closed-count
       // assertions below read a drained pool.
@@ -238,112 +216,6 @@ describe("the agent pool: lazy hosts per profile (§8.1)", () => {
     // A start past the close fails loudly: no fresh server nothing will
     // close.
     await expect(pool.client("s")).rejects.toThrow("the agent pool is closed")
-  })
-})
-
-describe("cross-agent moves (§8.3, §7 step 2)", () => {
-  test("a quota failure with the next candidate on another agent: a new session there with the worktree note, no fork", async () => {
-    const { a, b, pool, facts } = await fleet({ turn: quotaTurn })
-    const chain = deepChain()
-    try {
-      const opts: Opts = { routing: facts, server: pool }
-      const result = await runSession(pool, task, "p", opts, chain, undefined, undefined, DEFAULTS)
-      expect(result.type).toBe("idle")
-      // a1 marked down, the failover picked b1 on agent b — as a blank new
-      // session: agent b's client saw create and no fork, and the prompt
-      // carries the worktree-check note.
-      expect(chain.agent).toBe("b")
-      expect(chain.modelEntry).toBe("b1")
-      expect(b.argsOf("fork")).toHaveLength(0)
-      expect(b.argsOf("create")).toHaveLength(1)
-      const moved = b.prompts.find((prompt) => prompt.text.includes("moving to agent b"))
-      expect(moved).toBeDefined()
-      expect(moved!.text).toContain(WORKTREE_CHECK.trim())
-      expect(moved!.model).toBe("other/b")
-      // Agent a's failed session was never forked onto agent b, and its own
-      // fork (the same-agent attempt at context carry-over) never ran: the
-      // move skips the fork entirely.
-      expect(a.argsOf("fork")).toHaveLength(0)
-      const move = lines.find((line) => line.includes("moving to agent b"))
-      expect(move).toContain("a session never crosses agents")
-    } finally {
-      pool.close()
-    }
-  })
-
-  test("an exhausted ring falls through to the same cross-agent move (§7 step 1 → step 2)", async () => {
-    // Key rings are opencode-only, so the ringed entry runs on an
-    // opencode-adapter profile — and the shell profile's own factory serves
-    // the chosen agent's adapter (T-026's rule), which is how the fake host
-    // stands in for the opencode server here.
-    const a = fakeAgent({ turn: quotaTurn, limits: { "prov/a": 100_000 } })
-    const b = fakeAgent({ limits: { "other/b": 100_000 } })
-    const hosts = { a: fakeAgentHost(a), b: fakeAgentHost(b) }
-    registerAgentAdapter("fake-b", { host: hosts.b.factory, capabilities: { ...FULL_CAPABILITIES } })
-    const saved = { ...shellProfile() }
-    setShellProfile({ agent: { name: "opencode", host: hosts.a.factory } })
-    const dir = await temp("auto-agent-pool-ring-")
-    const file = join(dir, "models.json")
-    await writeFile(
-      file,
-      JSON.stringify({
-        agents: { oc: { adapter: "opencode" }, b: { adapter: "fake-b" } },
-        models: {
-          a1: { agent: "oc", model: "prov/a", keys: ["{env:PROV_KEY}"] },
-          b1: { agent: "b", model: "other/b" },
-        },
-        tiers: { deep: ["a1", "b1"], simple: ["b1"] },
-      }),
-    )
-    const registry = (await loadModels(dir, { phaseTypes: PHASE_TYPES, env: { OPENCODE_AUTO_MODELS: file, PROV_KEY: "set-for-the-reference-check" } }))!
-    const started = await startPool(dir, { registry })
-    try {
-      // The run's start profile is the registry's opencode profile; the
-      // shell's fake factory serves it.
-      expect(started.profileName).toBe("oc")
-      const facts: RoutingFacts = { ...routingFacts(registry, undefined, services().clock, services().router, started.profileName), agentFilter: undefined, filterSource: undefined }
-      const chain = deepChain()
-      const result = await runSession(started.pool!, task, "p", { routing: facts, server: started.pool! }, chain, undefined, undefined, DEFAULTS)
-      expect(result.type).toBe("idle")
-      // The single-key ring is exhausted by the quota failure (its key marked
-      // down, no rotation possible), §6.2 rule 4 keeps a1 out, and the model
-      // failover moves to b1 on agent b as a blank new session.
-      expect(chain.agent).toBe("b")
-      expect(a.argsOf("fork")).toHaveLength(0)
-      expect(b.argsOf("fork")).toHaveLength(0)
-      const moved = b.prompts.find((prompt) => prompt.text.includes("moving to agent b"))
-      expect(moved).toBeDefined()
-      expect(moved!.text).toContain(WORKTREE_CHECK.trim())
-    } finally {
-      started.pool?.close()
-      // The merge never drops a key: the touched keys are named (the saved
-      // snapshot plus agent: undefined to drop the shell's fake agent).
-      setShellProfile({ ...saved, agent: undefined })
-    }
-  })
-
-  test("a resumed takeover whose model died under it moves too: the pending/old session is dropped", async () => {
-    const { a, b, pool, facts } = await fleet()
-    const chain = deepChain()
-    try {
-      const opts: Opts = { routing: facts, server: pool }
-      // A first prompt on agent a binds the chain.
-      await runSession(pool, task, "one", opts, chain, undefined, undefined, DEFAULTS)
-      expect(chain.agent).toBe("a")
-      // The recorded model goes down and the chain holds a live session with
-      // a resume note: the pick moves to b1, so the takeover cannot reuse the
-      // a-session — the §8.3 discard opens a blank session with the note.
-      services().router.markModelDown("a1")
-      chain.note = "[DRIVER] resume note"
-      const result = await runSession(pool, task, "two", opts, chain, undefined, undefined, DEFAULTS)
-      expect(result.type).toBe("idle")
-      expect(chain.agent).toBe("b")
-      const moved = b.prompts.find((prompt) => prompt.text.includes("moved to agent b"))
-      expect(moved).toBeDefined()
-      expect(a.prompts).toHaveLength(1)
-    } finally {
-      pool.close()
-    }
   })
 })
 

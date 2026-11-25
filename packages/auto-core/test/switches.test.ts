@@ -26,18 +26,16 @@ afterAll(() => {
 })
 
 describe("parseSwitches (the experiment-switch environment layer)", () => {
-  test("default combination: everything unset takes the defaults (fork on / digest / steer on / step off / stuck on / ask off / model off / strictResume on / hibernate unset)", () => {
+  test("default combination: everything unset takes the defaults (fork on / digest / steer on / stuck on / ask off / model off / strictResume on / hibernate unset)", () => {
     expect(parseSwitches({})).toEqual({
       fork: true,
       forkBase: "digest",
       steer: true,
-      step: "off",
       stuck: true,
       ask: false,
       model: { byLetter: {}, byType: {}, byRole: {}, fallback: [] },
       modelFailbackScope: "task",
       retryWaits: [0, 1, 2, 4, 8],
-      recoveryWait: 30,
       strictResume: true,
       hibernate: undefined,
       agent: undefined,
@@ -49,20 +47,18 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     })
   })
 
-  test("an empty string counts as unset (all fifteen variables tested together)", () => {
+  test("an empty string counts as unset (all thirteen variables tested together)", () => {
     expect(
       parseSwitches({
         [SWITCH_ENV.fork]: "",
         [SWITCH_ENV.forkBase]: "",
         [SWITCH_ENV.steer]: "",
-        [SWITCH_ENV.step]: "",
         [SWITCH_ENV.stuck]: "",
         [SWITCH_ENV.ask]: "",
         [SWITCH_ENV.model]: "",
         [SWITCH_ENV.modelFallback]: "",
         [SWITCH_ENV.modelFailbackScope]: "",
         [SWITCH_ENV.retryWaits]: "",
-        [SWITCH_ENV.recoveryWait]: "",
         [SWITCH_ENV.strictResume]: "",
         [SWITCH_ENV.hibernate]: "",
         [SWITCH_ENV.agent]: "",
@@ -72,13 +68,11 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
       fork: true,
       forkBase: "digest",
       steer: true,
-      step: "off",
       stuck: true,
       ask: false,
       model: { byLetter: {}, byType: {}, byRole: {}, fallback: [] },
       modelFailbackScope: "task",
       retryWaits: [0, 1, 2, 4, 8],
-      recoveryWait: 30,
       strictResume: true,
       hibernate: undefined,
       agent: undefined,
@@ -96,12 +90,10 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
         [SWITCH_ENV.fork]: "off",
         [SWITCH_ENV.forkBase]: "session",
         [SWITCH_ENV.steer]: "on",
-        [SWITCH_ENV.step]: "subtask",
         [SWITCH_ENV.stuck]: "off",
         [SWITCH_ENV.ask]: "on",
         [SWITCH_ENV.modelFailbackScope]: "subtask",
         [SWITCH_ENV.retryWaits]: "0,3",
-        [SWITCH_ENV.recoveryWait]: "5",
         [SWITCH_ENV.strictResume]: "on",
         [SWITCH_ENV.hibernate]: "04:00+6",
         [SWITCH_ENV.agent]: "claude",
@@ -110,13 +102,11 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
       fork: false,
       forkBase: "session",
       steer: true,
-      step: "subtask",
       stuck: false,
       ask: true,
       model: { byLetter: {}, byType: {}, byRole: {}, fallback: [] },
       modelFailbackScope: "subtask",
       retryWaits: [0, 3],
-      recoveryWait: 5,
       strictResume: true,
       hibernate: { startMin: 240, durationMin: 360 },
       agent: "claude",
@@ -134,19 +124,12 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
         [SWITCH_ENV.fork]: "on",
         [SWITCH_ENV.steer]: "on",
         [SWITCH_ENV.forkBase]: "digest",
-        [SWITCH_ENV.step]: "off",
         [SWITCH_ENV.stuck]: "on",
         [SWITCH_ENV.ask]: "off",
         [SWITCH_ENV.modelFailbackScope]: "task",
         [SWITCH_ENV.strictResume]: "on",
       }),
     ).toEqual(parseSwitches({}))
-  })
-
-  test("step value domain: phase/task/subtask all parse", () => {
-    for (const value of ["phase", "task", "subtask"] as const) {
-      expect(parseSwitches({ [SWITCH_ENV.step]: value }).step).toBe(value)
-    }
   })
 
   test("modelFailbackScope value domain: phase/task/subtask/session all parse, default task (= the status quo)", () => {
@@ -207,9 +190,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     expect(parseSwitches({ [SWITCH_ENV.retryWaits]: "0,1,2,4,8" }).retryWaits).toEqual([0, 1, 2, 4, 8])
     expect(parseSwitches({ [SWITCH_ENV.retryWaits]: " 0 , 0.5 " }).retryWaits).toEqual([0, 0.5])
     expect(parseSwitches({ [SWITCH_ENV.retryWaits]: "off" }).retryWaits).toEqual([])
-    expect(parseSwitches({ [SWITCH_ENV.recoveryWait]: "0" }).recoveryWait).toBe(0)
-    expect(parseSwitches({ [SWITCH_ENV.recoveryWait]: "90" }).recoveryWait).toBe(90)
-    expect(parseSwitches({ [SWITCH_ENV.recoveryWait]: "0.5" }).recoveryWait).toBe(0.5)
   })
 
   test("invalid values: the error carries the variable name and the expected domain", () => {
@@ -218,8 +198,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     expect(() => parseSwitches({ [SWITCH_ENV.forkBase]: "hybrid" })).toThrow(/OPENCODE_AUTO_FORK_BASE/)
     expect(() => parseSwitches({ [SWITCH_ENV.forkBase]: "hybrid" })).toThrow(/session\|digest/)
     expect(() => parseSwitches({ [SWITCH_ENV.steer]: "disable" })).toThrow(/OPENCODE_AUTO_STEER/)
-    expect(() => parseSwitches({ [SWITCH_ENV.step]: "step" })).toThrow(/OPENCODE_AUTO_STEP/)
-    expect(() => parseSwitches({ [SWITCH_ENV.step]: "Step" })).toThrow(/off\|phase\|task\|subtask/)
     expect(() => parseSwitches({ [SWITCH_ENV.stuck]: "1" })).toThrow(/OPENCODE_AUTO_STUCK/)
     expect(() => parseSwitches({ [SWITCH_ENV.stuck]: "1" })).toThrow(/default on/)
     expect(() => parseSwitches({ [SWITCH_ENV.ask]: "ask" })).toThrow(/OPENCODE_AUTO_ASK/)
@@ -231,11 +209,8 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     expect(() => parseSwitches({ [SWITCH_ENV.retryWaits]: "1,-2" })).toThrow(/OPENCODE_AUTO_RETRY_WAITS/)
     expect(() => parseSwitches({ [SWITCH_ENV.retryWaits]: "1,,2" })).toThrow(/non-negative minutes/)
     expect(() => parseSwitches({ [SWITCH_ENV.retryWaits]: "soon" })).toThrow(/0,1,2,4,8/)
-    expect(() => parseSwitches({ [SWITCH_ENV.recoveryWait]: "-1" })).toThrow(/OPENCODE_AUTO_RECOVERY_WAIT/)
-    expect(() => parseSwitches({ [SWITCH_ENV.recoveryWait]: "soon" })).toThrow(/non-negative minutes/)
     // the message hints at the empty-string semantics and the default value
     expect(() => parseSwitches({ [SWITCH_ENV.steer]: "disable" })).toThrow(/empty string = unset/)
-    expect(() => parseSwitches({ [SWITCH_ENV.step]: "1" })).toThrow(/default off/)
   })
 
   test("model case (1): empty string = the default empty policy (unset)", () => {
@@ -352,11 +327,11 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
 })
 
 describe("nonDefaultSwitches / formatSwitches (the startup log)", () => {
-  test("the default combination is silent: non-default items undefined; the full listing names all nineteen", () => {
+  test("the default combination is silent: non-default items undefined; the full listing names all seventeen", () => {
     const defaults = parseSwitches({})
     expect(nonDefaultSwitches(defaults)).toBeUndefined()
     expect(formatSwitches(defaults)).toBe(
-      "OPENCODE_AUTO_FORK=on, OPENCODE_AUTO_FORK_BASE=digest, OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_STEP=off, OPENCODE_AUTO_STUCK=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_MODEL=, OPENCODE_AUTO_MODEL_FALLBACK=, OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=task, OPENCODE_AUTO_RETRY_WAITS=0,1,2,4,8, OPENCODE_AUTO_RECOVERY_WAIT=30, OPENCODE_AUTO_STRICT_RESUME=on, OPENCODE_AUTO_HIBERNATE=, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_LANE_ISOLATION=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on, OPENCODE_AUTO_DOC_LANES=on",
+      "OPENCODE_AUTO_FORK=on, OPENCODE_AUTO_FORK_BASE=digest, OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_STUCK=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_MODEL=, OPENCODE_AUTO_MODEL_FALLBACK=, OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=task, OPENCODE_AUTO_RETRY_WAITS=0,1,2,4,8, OPENCODE_AUTO_STRICT_RESUME=on, OPENCODE_AUTO_HIBERNATE=, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_LANE_ISOLATION=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on, OPENCODE_AUTO_DOC_LANES=on",
     )
   })
 
@@ -364,12 +339,10 @@ describe("nonDefaultSwitches / formatSwitches (the startup log)", () => {
     const changed = parseSwitches({ [SWITCH_ENV.fork]: "off" })
     expect(nonDefaultSwitches(changed)).toBe("OPENCODE_AUTO_FORK=off")
     expect(formatSwitches(changed)).toBe(
-      "OPENCODE_AUTO_FORK=off, OPENCODE_AUTO_FORK_BASE=digest, OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_STEP=off, OPENCODE_AUTO_STUCK=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_MODEL=, OPENCODE_AUTO_MODEL_FALLBACK=, OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=task, OPENCODE_AUTO_RETRY_WAITS=0,1,2,4,8, OPENCODE_AUTO_RECOVERY_WAIT=30, OPENCODE_AUTO_STRICT_RESUME=on, OPENCODE_AUTO_HIBERNATE=, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_LANE_ISOLATION=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on, OPENCODE_AUTO_DOC_LANES=on",
+      "OPENCODE_AUTO_FORK=off, OPENCODE_AUTO_FORK_BASE=digest, OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_STUCK=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_MODEL=, OPENCODE_AUTO_MODEL_FALLBACK=, OPENCODE_AUTO_MODEL_FAILBACK_SCOPE=task, OPENCODE_AUTO_RETRY_WAITS=0,1,2,4,8, OPENCODE_AUTO_STRICT_RESUME=on, OPENCODE_AUTO_HIBERNATE=, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_LANE_ISOLATION=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on, OPENCODE_AUTO_DOC_LANES=on",
     )
     const all = parseSwitches({ [SWITCH_ENV.forkBase]: "session", [SWITCH_ENV.steer]: "off" })
     expect(nonDefaultSwitches(all)).toBe("OPENCODE_AUTO_FORK_BASE=session, OPENCODE_AUTO_STEER=off")
-    const stepped = parseSwitches({ [SWITCH_ENV.step]: "task" })
-    expect(nonDefaultSwitches(stepped)).toBe("OPENCODE_AUTO_STEP=task")
     const unstuck = parseSwitches({ [SWITCH_ENV.stuck]: "off" })
     expect(nonDefaultSwitches(unstuck)).toBe("OPENCODE_AUTO_STUCK=off")
     const asking = parseSwitches({ [SWITCH_ENV.ask]: "on" })
@@ -448,8 +421,8 @@ describe("OPENCODE_AUTO_SERVER (the external opencode server URL)", () => {
     expect(nonDefaultSwitches(parseSwitches({}), {})).toBeUndefined()
     expect(nonDefaultSwitches(parseSwitches({}), { [SWITCH_ENV.server]: "" })).toBeUndefined()
     // Beside the parsed switches' own non-default items, appended last.
-    expect(nonDefaultSwitches(parseSwitches({ [SWITCH_ENV.step]: "task" }), { [SWITCH_ENV.server]: "http://127.0.0.1:4096" })).toBe(
-      "OPENCODE_AUTO_STEP=task, OPENCODE_AUTO_SERVER=http://127.0.0.1:4096",
+    expect(nonDefaultSwitches(parseSwitches({ [SWITCH_ENV.stuck]: "off" }), { [SWITCH_ENV.server]: "http://127.0.0.1:4096" })).toBe(
+      "OPENCODE_AUTO_STUCK=off, OPENCODE_AUTO_SERVER=http://127.0.0.1:4096",
     )
     // The full listing stays complete without it: a URL is not a parsed switch.
     expect(formatSwitches(withUrl)).toBe(formatSwitches(parseSwitches({})))
@@ -581,6 +554,25 @@ describe("the retired-switch registry (a removed mechanism's variable)", () => {
     expect(formatSwitches(withRetired)).not.toContain(name)
     expect(retiredSwitchNotes({ [name]: "off" })).toEqual([`⚠ ${name} is retired (${note}); the variable is ignored`])
     expect(retiredSwitchNotes({ [name]: "" })).toEqual([])
+  })
+
+  test("the step and wait-and-probe switches are retired with the push session layer (plans/0316): the variables never parse", () => {
+    const entries: Record<string, string> = {
+      OPENCODE_AUTO_STEP: "the step mode's driver was removed with the push session layer; no step reads the switch",
+      OPENCODE_AUTO_RECOVERY_WAIT: "the wait-and-probe loop was removed with the push session layer; no step reads the switch",
+    }
+    for (const [name, note] of Object.entries(entries)) {
+      expect(RETIRED_SWITCHES[name]).toBe(note)
+      const withRetired = parseSwitches({ [name]: "on" })
+      expect(withRetired).toEqual(parseSwitches({}))
+      expect("step" in withRetired).toBe(false)
+      expect("recoveryWait" in withRetired).toBe(false)
+      expect(nonDefaultSwitches(withRetired)).toBeUndefined()
+      expect(formatSwitches(withRetired)).toBe(formatSwitches(parseSwitches({})))
+      expect(formatSwitches(withRetired)).not.toContain(name)
+      expect(retiredSwitchNotes({ [name]: "on" })).toEqual([`⚠ ${name} is retired (${note}); the variable is ignored`])
+      expect(retiredSwitchNotes({ [name]: "" })).toEqual([])
+    }
   })
 
   test("the fine-decompose switch is retired with the push pipeline (plans/0315): the variable never parses", () => {

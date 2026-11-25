@@ -1,4 +1,4 @@
-// Unit tests for the src/prompt.ts execution-family renders: merged understand+decompose / context base / subtask / wrap-up / repair / whole task / test execution protocol / stuck hint / dryrun.
+// Unit tests for the src/prompt.ts execution-family renders: merged understand+decompose / subtask / wrap-up / repair / whole task / stuck hint / dryrun.
 // Split out of test/prompt.test.ts (plans/0024-module-split-plan.md S19, pure move).
 
 import { describe, expect, test } from "bun:test"
@@ -14,21 +14,16 @@ import { PromptGuaranteeError } from "../src/intent/guarantees"
 import { usePromptLibrary } from "../src/template"
 import {
   decomposeTemplateName,
-  renderContextBase,
   renderDecompose,
   renderDryrun,
   renderFanout,
   renderHandoffSteer,
   renderStuckHint,
   renderSubtask,
-  renderTestContinue,
-  renderTestResult,
-  renderTestWrapup,
   renderUsageNoteInfo,
   renderUsageNoteWinddown,
   renderWhole,
   renderWrapup,
-  type TestRunInfo,
 } from "../src/prompt"
 import { promptFacts } from "../src/prompt-facts"
 import { taskDocPaths, testHandoffFile } from "../src/docpaths"
@@ -466,21 +461,6 @@ describe("renderSubtask output-placement intent externalization (M1.4, artifact 
       factsDir = undefined
       rmSync(dir, { recursive: true, force: true })
     }
-  })
-})
-
-describe("renderContextBase (fork pipeline ①′ digest base session)", () => {
-  test("the digest is injected verbatim in full + one acknowledgement sentence + no reading, no writing, no expanding", () => {
-    const digest = "## Relevant files and key symbols\n- src/x.ts: data model\n\n## Constraints and premises\n- read-only target directory"
-    const text = renderContextBase(facts(), task, digest)
-    expect(text).toContain("task T-002's understanding phase")
-    expect(text).toContain("docs/T-002/context.md). This session")
-    expect(text).toContain("established by the DRIVER")
-    expect(text).toContain(digest)
-    expect(text).toContain("a short acknowledgement reply is enough")
-    expect(text).toContain("do not expand any analysis")
-    expect(text).toContain("do not modify anything")
-    expect(text).toContain("once you have acknowledged it")
   })
 })
 
@@ -1030,77 +1010,12 @@ describe("renderFanout and the stream's full prompt (plans/0059 D5)", () => {
 })
 
 describe("Test execution protocol (--test-by-driver, compilation and test runs only", () => {
-  const run: TestRunInfo = {
-    seq: 3,
-    script: "/tmp/pkg/test/build.sh",
-    code: 1,
-    ms: 1234,
-    timedOut: false,
-    out: "/tmp/pkg/tmp/test.3.out",
-  }
-
   test("testHandoffFile paths are named separately from the ondemand handoff; subtask-level directories (two-digit zero-padded)", () => {
     expect(testHandoffFile(task)).toBe("docs/T-002/testhandoff.md")
     expect(testHandoffFile(task)).not.toBe("docs/T-002/handoff.md")
     expect(testHandoffFile(task, 2)).toBe("docs/T-002/S02/testhandoff.md")
     expect(testHandoffFile(task, 12)).toBe("docs/T-002/S12/testhandoff.md")
     expect(testHandoffFile(task, 123)).toBe("docs/T-002/S123/testhandoff.md")
-  })
-
-  test("result feedback: exit code / duration / script and output paths; demands judging by reading the file directly and states how to request another run", () => {
-    const text = renderTestResult(facts(), run)
-    expect(text).toContain("run number 3")
-    expect(text).toContain("/tmp/pkg/test/build.sh")
-    expect(text).toContain("Exit code: 1")
-    expect(text).toContain("1234ms")
-    expect(text).toContain("/tmp/pkg/tmp/test.3.out")
-    expect(text).toContain("judge by reading the file directly")
-    expect(text).toContain("write the same script path into tmp/test.sh once more")
-    const timeout = renderTestResult(facts(), { ...run, timedOut: true, timeoutReason: "idle" })
-    expect(timeout).toContain("no output throughout")
-  })
-
-  test("wrap-up + handover requirements: persist the remaining work not dependent on the test + the handover document is mandatory", () => {
-    const text = renderTestWrapup(facts(), { handoffFile: "/tmp/pkg/docs/T-002/testhandoff.md" })
-    // Neutral about test timing: the test runs after the handover close-out, and the session does not need to know when.
-    expect(text).toContain("will be run by the DRIVER")
-    expect(text).not.toContain("in parallel")
-    expect(text).toContain("not dependent on this test run's result")
-    // Unfinished items must travel with the handover: otherwise the new session has no way to know, treats them as done, and they are permanently missed
-    expect(text).toContain("what is still unfinished in this execution scope")
-    expect(text).toContain("/tmp/pkg/docs/T-002/testhandoff.md")
-    expect(text).toContain("End the session as soon as the file is written")
-    // The status line (interruption recovery F1): with it the DRIVER tells apart "written completely" from "a half file left behind because the DRIVER died mid-write"
-    expect(text).toContain("Status: continue")
-    // The test result is always judged by the next session; there is always work after the handover — the test handover has no "done" state
-    // (handoff.md does: its handover is only advisory; with the work finished no handover happens naturally)
-    expect(text).not.toContain("Status: done")
-  })
-
-  // Hard copy constraints (test-handover front-loading design D2): the wrap-up prompt must not let the session know "the context is running low"
-  // — field evidence shows that once a session knows, it judges the remaining budget insufficient on its own and skips disk work it should
-  // have finished; it also does not say "do not modify source" (in the sequential mode the wrap-up changes land in commit #2 anyway and are covered by the test).
-  test("the wrap-up prompt must contain no context/limit wording, nor do the no-source-modification ban's job", () => {
-    const text = renderTestWrapup(facts(), { handoffFile: "docs/T-002/testhandoff.md" })
-    for (const banned of ["context", "limit", "cap", "token", "Token", "do not modify", "do not change"]) {
-      expect(text).not.toContain(banned)
-    }
-  })
-
-  test("continuation note: read the handover document and the latest output first; past the threshold of consecutive handovers it prompts an AUTO-FIXME review", () => {
-    const plain = renderTestContinue(facts(), { handoffFile: "docs/T-002/testhandoff.md", run })
-    expect(plain).toContain("docs/T-002/testhandoff.md")
-    expect(plain).toContain("/tmp/pkg/tmp/test.3.out")
-    expect(plain).toContain("tmp/test.sh")
-    expect(plain).not.toContain("AUTO-FIXME")
-    const stuck = renderTestContinue(facts(), { handoffFile: "docs/T-002/testhandoff.md", run, stuck: 11 })
-    expect(stuck).toContain("has now happened 11 times in a row")
-    expect(stuck).toContain("AUTO-FIXME")
-    // Without run info the latest-test paragraph is omitted; it still renders
-    const bare = renderTestContinue(facts(), { handoffFile: "docs/T-002/testhandoff.md" })
-    expect(bare).toContain("docs/T-002/testhandoff.md")
-    expect(bare).not.toContain("test.3.out")
-    expect(bare).not.toMatch(/\{\{|\}\}/)
   })
 })
 
@@ -1273,27 +1188,17 @@ describe("intent externalization, P1 and test-handover discipline (M2.3)", () =>
     }
   }
 
-  test("built-in pack: the P1 discipline reaches subtask and whole sessions; test-wrapup keeps its wording", () => {
+  test("built-in pack: the P1 discipline reaches subtask and whole sessions", () => {
     for (const text of [subOf(plan, task, "write the schema part of the migration script"), wholeOf(plan, task)]) {
       expect(text).toContain("Process documents are the DRIVER's record of this long-running work")
       expect(text).toContain("each line carries its own question, decision and reason and never points at a process document")
     }
-    const wrap = renderTestWrapup(facts(), { handoffFile: "docs/T-002/testhandoff.md" })
-    expect(wrap).toContain("(code, documents, artifacts) — do not omit any of it because a handover is due")
-    expect(wrap).toContain("handover notes. This is not a loophole for omitting work — what step 1 says to finish must still be finished; remaining work that you do not list here")
   })
 
-  test("zero-intent baseline: the discipline drops out, the handover protocol stays", () => {
+  test("zero-intent baseline: the discipline drops out", () => {
     withPack("# default\n", () => {
       expect(subOf(plan, task, "write the schema part of the migration script")).not.toContain("Process documents are")
       expect(wholeOf(plan, task)).not.toContain("Process documents are")
-      const wrap = renderTestWrapup(facts(), { handoffFile: "docs/T-002/testhandoff.md" })
-      expect(wrap).toContain("(code, documents, artifacts);\n")
-      expect(wrap).toContain("handover notes. Remaining work that you do not list here")
-      expect(wrap).not.toContain("loophole")
-      expect(wrap).toContain("docs/T-002/testhandoff.md")
-      expect(wrap).toContain("Status: continue")
-      expect(wrap).not.toMatch(/\{\{|\}\}/)
     })
   })
 })

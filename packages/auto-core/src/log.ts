@@ -129,10 +129,9 @@ export function unreadableStopLines(what: string, files: readonly string[]): str
 // ===== Stats/message formatters (pure functions, not interfering with the
 // output machinery above) =====
 // Serving the stats messages (plans/0019 §F) and the consolidation
-// of the existing runner/loop private copies: high-frequency lines (progress
-// heartbeats, session-end lines) use the compact formatDurationCompact,
-// conclusion lines (task/phase/round close-out) use the verbose
-// formatDuration — the dual scheme matches the status quo (plans/0019 §F).
+// of the existing runner/loop private copies: conclusion lines (task/phase/
+// round close-out) use the verbose formatDuration (the compact
+// formatDurationCompact retired with the push session lines, plans/0316).
 // The wiring (deleting the runner.ts:79-88 and loop.ts:879-884 private
 // copies, changing imports) belongs to T-002/T-003; this consolidation only
 // adds functions, changing no existing call site.
@@ -151,26 +150,6 @@ export function formatDuration(ms: number): string {
   return `${hours}h ${minutes % 60}m`
 }
 
-// Compact duration (the runner.ts:79-88 consolidation, its rounding fixed
-// by plans/0237 D7 — the toFixed arms once crossed their own unit, "60.0s"
-// and "1m60s"):
-// "Nms" / "N.Ns" / "Nm" / "NmNs". Used in session-end lines, reuse hints
-// and other high-frequency lines. Like the verbose sibling, the value is
-// rounded to whole seconds before splitting — a half-second at a unit
-// boundary carries into the next tier (59_500 → "1m", formatDuration's
-// pinned convention) — while the sub-minute arm keeps its tenth from the
-// raw value (the rounded total stays ≤ 59 inside the arm, so the tenth
-// never crosses).
-export function formatDurationCompact(ms: number): string {
-  if (ms < 1000) return `${ms}ms`
-  const totalSeconds = Math.round(ms / 1000)
-  if (totalSeconds < 60) return `${(ms / 1000).toFixed(1)}s`
-  const minutes = Math.floor(totalSeconds / 60)
-  const remainingSeconds = totalSeconds % 60
-  if (remainingSeconds === 0) return `${minutes}m`
-  return `${minutes}m${remainingSeconds}s`
-}
-
 // Compact token-count rendering (runner.ts:2806 / prompt.ts:501 versions
 // kept verbatim): ≥10000 → "N.Nk".
 export function formatTokens(n: number): string {
@@ -187,7 +166,7 @@ export function formatTokens(n: number): string {
 // fixed-length; the alternative of a fixed 3 digits (toFixed(3)) would
 // yield trailing-zero forms like "$0.310", contradicting the draft —
 // rejected.
-export function formatCost(cost: number): string | undefined {
+function formatCost(cost: number): string | undefined {
   if (!cost) return undefined
   return `$${parseFloat(cost.toFixed(4))}`
 }

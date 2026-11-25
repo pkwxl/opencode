@@ -15,11 +15,7 @@ import {
   renderDryrun,
   renderFanout,
   renderHandoffSteer,
-  renderStepUp,
   renderSubtask,
-  renderTestContinue,
-  renderTestResult,
-  renderTestWrapup,
   renderWhole,
   renderWrapup,
 } from "../src/prompt"
@@ -345,32 +341,13 @@ describe("Template render completeness", () => {
       wrapOf(plan, task, { resolves: [resolveItem("Should the third implementation be closed out as well?")] }),
       wholeOf(plan, task, { continuation: true, mode: migrate }),
       renderHandoffSteer(facts(), taskDocPaths(task.id)),
-      renderTestResult(facts(), { script: "/s", code: 0, ms: 9, timedOut: false, out: "/o", seq: 1 }),
-      renderTestWrapup(facts(), { handoffFile: "/h" }),
-      renderTestContinue(facts(), { handoffFile: "docs/T-002/testhandoff.md", run: { script: "/s", code: 1, ms: 9, timedOut: false, out: "/o", seq: 2 }, stuck: 11 }),
       renderDryrun(facts()),
       decOf(plan, solo),
       renderHandoffSteer(facts(), taskDocPaths(solo.id)),
-      renderStepUp(facts(), { from: "prov/model-256k", next: "prov/model" }),
     ]
     for (const text of texts) expect(text).not.toMatch(/\{\{|\}\}/)
   })
 
-})
-
-describe("step-up template (plans/0055 §4.5)", () => {
-  test("one-line note names both step ids, renders with no leftover tags, and the file ends with the terminator", async () => {
-    const text = renderStepUp(facts(), { from: "moonshotai/kimi-k3-256k", next: "moonshotai/kimi-k3" })
-    expect(text).toContain("moonshotai/kimi-k3-256k")
-    expect(text).toContain("moonshotai/kimi-k3")
-    expect(text).not.toMatch(/\{\{|\}\}/)
-    // The note is one line: the session needs to know only that nothing else
-    // changed, and nothing in it is a driver-parsed protocol marker.
-    expect(text.split("\n")).toHaveLength(1)
-    const raw = await Bun.file(join(import.meta.dir, "..", "templates", "prompts", "step-up.md")).text()
-    expect(raw.trimEnd().endsWith("<!-- auto: eof -->")).toBe(true)
-    expect(renderTemplate("step-up", { from: "a/b", next: "a/c" })).not.toContain("<!-- auto: eof -->")
-  })
 })
 
 describe("classify-error template (plans/0055 §7.1)", () => {

@@ -1,25 +1,22 @@
 // The driver-status emitter's suite (P2b, plans/0067 and its review): the
 // seam itself (an unstarted emitter is a no-op; a started one brackets the
 // run and appends the journal — observed through the journal itself, the
-// daemon's own transport), the question lifecycle's ordering through the
-// questions concern (the routing seam the emitter hangs on), the
-// SERVICE_ENTRIES length ratchet (the emitter is the log.ts
-// setter-injection family's shape, never a services member). The journal's
-// end-to-end acceptance — one whole run's typed events, no prose parsed —
-// rode the push loop's run and retired with it (plans/0314); no live path
-// writes a run bracket today (auto-server's observe routes still read the
-// journal — plans/0256's standing journals decision).
+// daemon's own transport) and the SERVICE_ENTRIES length ratchet (the emitter
+// is the log.ts setter-injection family's shape, never a services member).
+// The question lifecycle's ordering rode the questions concern and retired
+// with the push concern set (plans/0316); the journal's end-to-end
+// acceptance — one whole run's typed events, no prose parsed — rode the push
+// loop's run and retired with it (plans/0314); no live path writes a run
+// bracket today (auto-server's observe routes still read the journal —
+// plans/0256's standing journals decision).
 import { describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { existsSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { questionsConcern } from "../src/engine/concerns/questions"
 import { emitStatus, endRunStatus, RUN_STATUS_FILE, startRunStatus, stopRunStatus } from "../src/run-status"
 import { RUN_STATUS_EVENT_TYPES, type RunStatusEvent } from "../src/run-status-schema"
 import { SERVICE_ENTRIES } from "../src/services"
-import { defaultTurn, ev } from "./fixtures/agent"
-import { fakeTurnFx, turnContext, viewOver } from "./fixtures/turn"
 
 // The journal's parsed lines (the observation channel — the same stream the
 // daemon's SSE tail reads; a line's 1-based position is its id).
@@ -148,66 +145,3 @@ describe("the emitter (start/bracket/journal)", () => {
 })
 
 // —— the question lifecycle through the routing seam ——
-
-describe("the question lifecycle events (the questions concern routes them)", () => {
-  test("an agent question under default switches: raised then answered by the driver, in order, correlatable with the agent stream", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "run-status-question-"))
-    try {
-      startRunStatus(dir)
-      const own = questionsConcern.initial(turnContext())
-      const ctx = turnContext()
-      const fx = fakeTurnFx()
-      const advice = await questionsConcern.handle(
-        { kind: "event", event: ev.question("ses_1", "q1", "which db?") },
-        own,
-        viewOver({}),
-        fx,
-        ctx,
-      )
-      expect(advice).toBe("consumed")
-      // No human waited (default switches): the driver answered outright.
-      expect(fx.humanAsks).toEqual([])
-      const seen = journalOf(dir)
-      const raised = seen.find((event) => event.type === "question-raised")
-      const answered = seen.find((event) => event.type === "question-answered")
-      expect(raised).toMatchObject({ type: "question-raised", origin: "agent", question: "which db?", request: "q1", session: "ses_1" })
-      expect(answered).toMatchObject({ type: "question-answered", by: "driver", request: "q1", session: "ses_1" })
-      // The lifecycle ordering: the raise precedes its settlement.
-      expect(seen.findIndex((event) => event.type === "question-raised")).toBeLessThan(seen.findIndex((event) => event.type === "question-answered"))
-      // Outside a run the same concern emits nothing (the emitter no-ops).
-      stopRunStatus()
-      await questionsConcern.handle({ kind: "event", event: ev.question("ses_1", "q2", "again?") }, questionsConcern.initial(turnContext()), viewOver({}), fakeTurnFx(), turnContext())
-      expect(journalOf(dir).filter((event) => event.type === "question-raised")).toHaveLength(1)
-    } finally {
-      stopRunStatus()
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("a permission under --wait-answer with no human: settled by timeout; a human reply settles by human with the answer", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "run-status-permission-"))
-    // Each drive's events alone: the journal lines past the previous
-    // drive's (the file is append-only within the run).
-    const eventsOf = async (human: string | undefined): Promise<RunStatusEvent[]> => {
-      const before = journalOf(dir).length
-      await questionsConcern.handle(
-        { kind: "event", event: ev.permission("ses_1", "p1", "bash", "rm -rf /tmp/x") },
-        questionsConcern.initial(turnContext()),
-        viewOver({}),
-        fakeTurnFx({ human }),
-        turnContext({ opts: { waitAnswer: 5 } }),
-      )
-      return journalOf(dir).slice(before)
-    }
-    try {
-      startRunStatus(dir)
-      const timedOut = await eventsOf(undefined)
-      expect(timedOut.map((event) => `${event.type}:${(event as { by?: string }).by ?? ""}`).join(",")).toContain("question-answered:timeout")
-      const human = (await eventsOf("allow")).find((event) => event.type === "question-answered")!
-      expect(human).toMatchObject({ by: "human", answer: "allow" })
-    } finally {
-      stopRunStatus()
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-})

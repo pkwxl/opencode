@@ -299,108 +299,6 @@ export type ScriptRun = {
 // output file directly to judge.
 export type TestRunInfo = ScriptRun & { seq: number }
 
-// One side-effect violation as one line for the steered-back result (the
-// caller-side join the template syntax has no loops for, plans/0083 D11 —
-// dynamic driver feedback, the renderer-owned class P15's named boundary
-// covers, plans/0221 D2).
-function scriptViolationLine(violation: ScriptViolation): string {
-  if (violation.kind === "head") {
-    return `the script ran a git state command and moved HEAD (${violation.moved.map((move) => `${move.root}: ${move.from} → ${move.to}`).join("; ")}) — a driver-run script is an observation, never that`
-  }
-  const restored = `the script modified or deleted tracked files, and DRIVER restored them from the pre-run snapshot: ${violation.restored.join(", ") || "(none)"}`
-  const unrestorable = violation.unrestorable?.length
-    ? `; paths the restore could not put back (handle them yourself): ${violation.unrestorable.map((entry) => `${entry.path} (${entry.error})`).join(", ")}`
-    : ""
-  return `${restored}${unrestorable}`
-}
-
-// Test execution result feedback (steered into the executing session): exit code
-// and output file path; the AI reads the file directly to judge.
-export function renderTestResult(facts: PromptFacts, run: TestRunInfo): string {
-  return renderPrompt(facts, "test-result", {
-    seq: String(run.seq),
-    script: run.script,
-    code: String(run.code),
-    ms: String(run.ms),
-    runTimeout: run.timedOut
-      ? `yes (terminated by the driver${run.timeoutReason === "max" ? ": absolute duration limit exceeded" : ": no output throughout, the watchdog judged no progress"})`
-      : "no",
-    out: run.out,
-    violation: run.violation ? scriptViolationLine(run.violation) : undefined,
-  })
-}
-
-// --handover-test wrap-up + handover demands (steered into the executing
-// session): at the moment the AI initiates the test the driver has already
-// decided a handover is needed — the commit is frozen and the script
-// settled — and this prompt asks the session to finish writing out the
-// remaining work that does not depend on the test result, write the
-// handover document, then end the session; the test result is left for the
-// next session to judge. The wording stays neutral about the test's timing
-// ("will be executed by the driver"): the test runs only after the handover
-// close-out, and the session does not need to know when.
-//
-// Hard copy constraint (test-handover front-loading design D2): **must not
-// mention "context / over the limit / limit / tokens"** — once a session
-// knows its context is tight, it judges the remaining budget insufficient
-// itself and skips the write-out work it should have completed
-// (field-verified); state only the fact that "a handover is needed and the
-// session must switch". Likewise it never says "do not modify source": the
-// session's wrap-up changes land in commit #2
-// anyway and are covered by the test, so saying it would instead hint that
-// this is a boundary it may dispose of freely.
-// The document's content checklist carries one more item, "work not yet
-// finished within this execution scope": step 1 asks to finish the
-// remaining work not depending on the test result, but the session cannot
-// always finish it (it does not know why it is handing over either);
-// remaining work that is not listed silently disappears at the handover —
-// the new session cannot read it, does not know it exists, and treats it
-// as done: permanently missed.
-// The only input is the handover document path — at this moment the test
-// has not produced a result yet, so exit code/output do not exist.
-//
-// The completeness discipline is split out (M2.3, plans/0045 D9): the
-// protocol — what to write, where, the status line — stays in the template;
-// the two sentences that forbid leaving work undone come from the active
-// pack's `## governance` / `### test-handover-finish` and
-// `### test-handover-leftover`, and drop out cleanly when a pack omits them.
-export function renderTestWrapup(facts: PromptFacts, info: { handoffFile: string }): string {
-  const ctx: Ctx = { handoffFile: info.handoffFile }
-  return renderPrompt(facts, "test-wrapup", {
-    ...ctx,
-    finishRule: intentText(facts, "governance", "test-handover-finish", ctx),
-    leftoverRule: intentText(facts, "governance", "test-handover-leftover", ctx),
-  })
-}
-
-// Continuation instructions for the new session after a test handover
-// (appended to the execution prompt): read the handover document (the
-// archived copy testhandoff-<n>.md) and this run's test output before
-// continuing — judging the test result is precisely this session's first
-// job. stuck is the reminder when consecutive handovers exceed the
-// threshold (10) — assess whether the session is stuck in a temporarily
-// unsolvable problem; it may continue after marking the leftover with
-// AUTO-FIXME.
-export function renderTestContinue(facts: PromptFacts, input: { handoffFile: string; run?: TestRunInfo; stuck?: number }): string {
-  return renderPrompt(facts, "test-continue", {
-    handoffFile: input.handoffFile,
-    runScript: input.run?.script,
-    runCode: input.run ? String(input.run.code) : undefined,
-    runOut: input.run?.out,
-    violation: input.run?.violation ? scriptViolationLine(input.run.violation) : undefined,
-    stuck: input.stuck ? String(input.stuck) : undefined,
-  })
-}
-
-// digest base session (①′, driver-led, fork-decompose design §7): the
-// full digest text + one confirmation sentence; when the session ends it
-// becomes the prefix fork base for every fork (subtask) of the task.
-export function renderContextBase(facts: PromptFacts, task: { id: string }, digest: string): string {
-  return renderPrompt(facts, "context-base", { taskId: task.id, digest })
-}
-
-
-
 // Template chosen per phase: decompose-<phase> (default m; the granularity
 // criteria take the task description as their baseline, fine turns on the
 // fine-grained tier), falling back to the generic decompose when the
@@ -807,16 +705,6 @@ export function renderUsageNoteWinddown(facts: PromptFacts, docs: TaskDocs): str
 
 function usageNoteCtx(docs: TaskDocs): Ctx {
   return { handoffFile: docs.handoff, used: "{{used}}", pct: "{{pct}}", wall: "{{wall}}", remaining: "{{remaining}}" }
-}
-
-// Context step-up note (steered into the same session when its context
-// reaches the current step's step-up point, plans/0055 §4.5): the session
-// continues in place on the next step's id — same history, shared prompt
-// cache — and the steer itself names that id, so the next provider turn
-// runs on it. One line: the session needs to know only that nothing else
-// changed.
-export function renderStepUp(facts: PromptFacts, input: { from: string; next: string }): string {
-  return renderPrompt(facts, "step-up", { fromModel: input.from, toModel: input.next })
 }
 
 // The failure-message classifier's prompt (plans/0055 §7.1, src/classify.ts):

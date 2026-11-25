@@ -16,7 +16,6 @@ import { loadModes } from "../src/mode"
 import { planOf } from "./fixtures/units"
 import {
   promptCtx,
-  renderContextBase,
   renderDecompose,
   renderDryrun,
   renderFanout,
@@ -25,14 +24,10 @@ import {
   renderPhaseHandover,
   renderStuckHint,
   renderSubtask,
-  renderTestContinue,
-  renderTestResult,
-  renderTestWrapup,
   renderUsageNoteInfo,
   renderUsageNoteWinddown,
   renderWhole,
   renderWrapup,
-  type ScriptRun,
 } from "../src/prompt"
 import { renderFormulationTodo } from "../src/prompt-plan"
 import { formulationAcceptance } from "../src/formulate"
@@ -96,7 +91,6 @@ const docs = taskDocPaths(task.id)
 // fixture): a builtin type's shared partial.
 const duties = (letter: PhaseLetter) => renderText(`{{> ${planDutiesPartial(phaseTypeOfLetter(letter))}}}`, {}).trimEnd()
 
-const run: ScriptRun = { script: "test/check.sh", code: 1, ms: 1234, timedOut: false, out: "/repo/tmp/test.1.out" }
 const resolves: ResolveItem[] = [{ at: 0, task: task.id, phase: "m", round: 1, source: "driver", question: "strategy A or B?" }]
 const stuck = (level: number): StuckHit => ({ kind: "repeat", tool: "bash", count: 3, level, input: "git status", detail: "(empty)" })
 
@@ -122,11 +116,6 @@ const laneFacts: typeof facts = {
 }
 
 describe("golden render snapshots", () => {
-  test("fork-base session", () => {
-    golden("context-base", renderContextBase(facts, task, "Prior distillation summary (fixed input)."))
-  })
-
-
   test("decompose family (six phases + generic fallback)", () => {
     for (const phase of ["a", "d", "m", "t", "v", "k"] as PhaseLetter[]) {
       golden(`decompose-${phase}`, renderDecompose(facts, views.plan, views.task, docs, { ...execOpts, phase: { id: "R-01.P02", entry: phaseTypeOfLetter(phase) } }))
@@ -382,9 +371,4 @@ describe("golden render snapshots", () => {
     golden("dryrun", renderDryrun(facts))
   })
 
-  test("test-handover family", () => {
-    golden("test-result", renderTestResult(facts, { ...run, seq: 1 }))
-    golden("test-wrapup", renderTestWrapup(facts, { handoffFile: "docs/T-002/testhandoff.md" }))
-    golden("test-continue", renderTestContinue(facts, { handoffFile: "docs/T-002/testhandoff-1.md", run: { ...run, seq: 1 } }))
-  })
 })

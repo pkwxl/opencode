@@ -5,25 +5,12 @@
 // also shows which calls never reach the agent.
 
 import { describe, expect, test } from "bun:test"
-import type { AgentCapabilities, AgentClient } from "../src/agent/types"
+import type { AgentCapabilities } from "../src/agent/types"
 import { CLAUDE_CAPABILITIES } from "../src/agent/claude/client"
 import { OPENCODE_CAPABILITIES } from "../src/agent/opencode/client"
-import { attempt } from "../src/attempt"
 import { degrade, degradeAgents, permissionPreset } from "../src/capability"
-import type { SessionChain } from "../src/chain"
-import { seedPinFork } from "../src/exec-session"
-import { implicitRegistry } from "../src/models"
-import { createRouter } from "../src/router"
-import { forkSession, seedForkSession, sessionAlive, sessionUsage, sessionUsed } from "../src/session-api"
-import { runSession } from "../src/session"
 import { parseSwitches, SWITCH_ENV } from "../src/switches"
-import { sessionHandoverDue } from "../src/usage"
-import { fakeClient, task } from "./fixtures/runner"
-
-const without = (client: AgentClient, caps: Partial<AgentCapabilities>): AgentClient => ({
-  ...client,
-  capabilities: { ...client.capabilities, ...caps },
-})
+import { BARE_CAPABILITIES } from "./fixtures/agent"
 
 // A heavily degraded headless profile (no steer, turn-end usage) that exercises
 // every degradation row; the real claude adapter measured more (plans/0041 D2).
@@ -204,144 +191,20 @@ describe("permissionPreset: --permission for an agent without permission events"
   })
 })
 
-describe("helper guards", () => {
-  test("fork none: no fork request, the new-session fallback", async () => {
-    const { client, calls } = fakeClient()
-    expect(await forkSession(without(client, { fork: "none" }), "ses_a", "T-001 S1")).toBeUndefined()
-    expect(calls.forks).toEqual([])
-  })
-
-  test("fork session: the message anchor is dropped (whole-session copy)", async () => {
-    const { client, calls } = fakeClient()
-    expect(await forkSession(without(client, { fork: "session" }), "ses_a", "T-001 S1", "msg_2")).toBe("ses_fork_1")
-    expect(await forkSession(client, "ses_a", "T-001 S1", "msg_2")).toBe("ses_fork_2")
-    expect(calls.forkAnchors).toEqual([undefined, "msg_2"])
-  })
-
-  test("no resume: no remembered session is alive", async () => {
-    let gets = 0
-    const { client } = fakeClient({ get: (id) => (gets++, { data: { id } }) })
-    expect(await sessionAlive(without(client, { resume: false }), "ses_a")).toBe(false)
-    expect(gets).toBe(0)
-    expect(await sessionAlive(client, "ses_a")).toBe(true)
-  })
-
-  test("no history: usage unknown, no messages request; the fork base starts cold", async () => {
-    let reads = 0
-    const { client, calls } = fakeClient({ messages: () => (reads++, { data: [] }) })
-    const blind = without(client, { history: false })
-    expect(await sessionUsed(blind, "ses_base")).toBeUndefined()
-    expect(await sessionUsage(blind, "ses_base")).toEqual({ used: 0, pct: 100, errorStub: false })
-    expect(reads).toBe(0)
-    const chain: SessionChain = { pct: 100, used: 0, at: 0 }
-    expect(await seedForkSession(blind, {}, chain, { id: "ses_base", used: await sessionUsed(blind, "ses_base") }, "T-001 S1")).toBe(false)
-    expect(calls.forks).toEqual([])
-    expect(chain.pending).toBeUndefined()
-  })
-
-  test("no history: the handover pin fork copies the whole session", async () => {
-    let reads = 0
-    const { client, calls } = fakeClient({ messages: () => (reads++, { data: [] }) })
-    const chain: SessionChain = { pct: 100, used: 0, at: 0 }
-    const record = { task: "T-001", scope: "docs/T-001/testhandoff.md", unit: "execute", n: 1, pinSession: "ses_pin", pinMessage: "msg_1" }
-    // The routing facts of a layer-less run (the implicit registry): the pin
-    // fork reads only the agent verdicts' slice of them.
-    expect(
-      await seedPinFork(without(client, { history: false }), chain, record, "T-001 wrapup", {
-        registry: implicitRegistry("opencode", parseSwitches({}).model),
-        agentFilter: undefined,
-        defaultAgent: "opencode",
-        runAgent: "opencode",
-        router: createRouter(),
-        clock: { now: () => 0 },
-      }),
-    ).toBe(true)
-    expect(reads).toBe(0)
-    expect(calls.forkAnchors).toEqual([undefined])
-  })
-})
-
-describe("session driving without a capability", () => {
-  const stepFinish = (sid: string, id: string, reason: string) => ({
-    type: "message.part.updated",
-    properties: {
-      part: {
-        id,
-        sessionID: sid,
-        messageID: "msg_1",
-        type: "step-finish",
-        reason,
-        cost: 0,
-        tokens: { input: 100, output: 10, reasoning: 0, cache: { read: 0, write: 0 } },
-        time: { created: 1 },
-      },
-    },
-  })
-  const idle = (sid: string) => ({ type: "session.idle", properties: { sessionID: sid } })
-  const message = (sid: string, id: string, input: number) => ({
-    type: "message.updated",
-    properties: {
-      info: {
-        id,
-        sessionID: sid,
-        role: "assistant",
-        time: { completed: Date.now() },
-        tokens: { input, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-        providerID: "zai",
-        modelID: "glm",
-      },
-    },
-  })
-
-  test("no steer: a length-truncated turn is not continued", async () => {
-    const { client, calls } = fakeClient({
-      events: (sid) =>
-        (async function* () {
-          yield stepFinish(sid, "pt_1", "length")
-          yield idle(sid)
-        })(),
+describe("the barest agent's clamp (carried from the driver's suite, plans/0316)", () => {
+  test("degrade clamps every switch it can over a bare client: fork/steer/stuck/ask all off, no error", () => {
+    const on = parseSwitches({
+      [SWITCH_ENV.fork]: "on",
+      [SWITCH_ENV.steer]: "on",
+      [SWITCH_ENV.stuck]: "on",
+      [SWITCH_ENV.ask]: "on",
     })
-    const result = await runSession(without(client, { steer: false }), task, "p", {}, { pct: 100, used: 0, at: 0 })
-    expect(result.type).toBe("idle")
-    expect(calls.steers).toEqual([])
+    const degraded = degrade(BARE_CAPABILITIES, on, {})
+    expect(degraded.switches).toEqual({ fork: false, steer: false, stuck: false, ask: false })
+    expect(degraded.error).toBeUndefined()
   })
 
-  test("no resume: an interrupted session on the chain is not resumed", async () => {
-    const { client, calls } = fakeClient()
-    const chain: SessionChain = { id: "ses_old", note: "resume note", pct: 10, used: 100, at: Date.now() }
-    const result = await attempt(without(client, { resume: false }), task, "p", {}, chain, undefined, undefined, parseSwitches({}))
-    expect(result.type).toBe("idle")
-    expect(calls.creates).toBe(1)
-    expect(calls.prompts[0]!.sessionID).toBe("ses_new_1")
-  })
-
-  test("hint sent: the chain records it, so a compacted session still owes its handover", async () => {
-    // The hint fires at 2000 >= limit, then the session compacts and ends at 500.
-    const { client, calls } = fakeClient({
-      events: (sid) =>
-        (async function* () {
-          yield message(sid, "msg_1", 2000)
-          yield message(sid, "msg_2", 500)
-          yield idle(sid)
-        })(),
-    })
-    const chain: SessionChain = { pct: 100, used: 0, at: 0 }
-    const steer = { limit: 1000, text: "hand over", notes: [] }
-    await runSession(client, task, "p", {}, chain, steer)
-    expect(calls.steers).toEqual(["hand over"])
-    expect(chain.used).toBe(500)
-    expect(chain.hinted).toBe(true)
-    // The final figure alone says "natural finish"; the hint says otherwise.
-    expect(sessionHandoverDue("events", steer, chain.used)).toBe(false)
-    expect(sessionHandoverDue("events", steer, chain.used, chain.hinted)).toBe(true)
-    // No steer configured: never due, hinted or not.
-    expect(sessionHandoverDue("events", undefined, chain.used, true)).toBe(false)
-  })
-
-  test("no hint: chain.hinted stays false", async () => {
-    const { client } = fakeClient()
-    const chain: SessionChain = { pct: 100, used: 0, at: 0, hinted: true }
-    await runSession(client, task, "p", {}, chain, { limit: 1000, text: "hand over", notes: [] })
-    expect(chain.hinted).toBe(false)
+  test("--test-by-driver needs steer: the one configuration without a fallback", () => {
+    expect(degrade(BARE_CAPABILITIES, parseSwitches({}), { testByDriver: true }).error).toContain("--test-by-driver")
   })
 })

@@ -1,17 +1,16 @@
 // File operations for --test-by-driver test execution and --handover-test
 // handover documents: consuming the test request marker, script execution and
-// output archiving, the handover document's fill-in status line / archive /
-// chain cleanup and restoration. **This module depends on no session-driving
-// code** (must not import session / watch / exec-session / runner) — it is
-// where the plans/0024-module-split-plan.md §D.2 import cycle is dissolved:
+// output archiving, the handover document's chain cleanup and restoration.
+// **This module depends on no session-driving code** (must not import
+// session / watch / exec-session / runner) — it is where the
+// plans/0024-module-split-plan.md §D.2 import cycle is dissolved:
 // watch → testrun one-way, while the handover timing state machine lives in
 // exec-session.
 // Split out of src/runner.ts (plans/0024-module-split-plan.md S6, pure move).
 
-import { chmod, mkdir, readdir, realpath, rename, rm } from "node:fs/promises"
-import { dirname, join, resolve, sep } from "node:path"
+import { chmod, mkdir, readdir, realpath, rm } from "node:fs/promises"
+import { join, resolve, sep } from "node:path"
 import { archivedTestHandoff, handoffFile, latestHandoffSeq, taskDoc, taskDocPaths } from "./docpaths"
-import { handoffStatus } from "./document/roles"
 import { deletedFiles, removeIfUntracked, restoreFile } from "./git"
 import { formatTokens, log } from "./log"
 import type { Opts } from "./opts"
@@ -171,30 +170,6 @@ export type TestRun = {
 // leftover with AUTO-FIXME and continue); no hard cap, no blocking.
 export const TEST_HANDOVER_ADVISORY = 10
 
-// Handover document fill-in status line (F2): reached only when the content
-// is already posted to git or already carries a status line — a missing line
-// just means the content was written before the status-line convention. Fills
-// in `Status: continue` — the test result has not been read yet, this
-// execution scope is definitely not finished.
-export async function fillHandoffStatus(path: string): Promise<void> {
-  const text = await Bun.file(path).text().catch(() => "")
-  if (!text.trim() || handoffStatus(text)) return
-  await Bun.write(path, `${text.trimEnd()}\n\nStatus: continue\n`)
-}
-
-// The newest execution snapshot under tmp/, tmp/test.<n>.sh: the fallback
-// when the in-flight record is missing (field leftovers from before this
-// mechanism went live) — the script consumed at the freeze was materialized
-// right there. Returns undefined when the directory is missing or there is no
-// snapshot.
-export async function latestTestScript(tmp: string): Promise<string | undefined> {
-  let max = 0
-  for (const file of await readdir(tmp).catch(() => [] as string[])) {
-    max = Math.max(max, Number(/^test\.(\d+)\.sh$/.exec(file)?.[1] ?? 0))
-  }
-  return max > 0 ? join(tmp, `test.${max}.sh`) : undefined
-}
-
 // Field restoration of handover documents (F3): brings back handover
 // documents that are tracked by a commit yet deleted in the worktree. A
 // previous run's stale cleanup deletes the whole in-flight document chain,
@@ -214,15 +189,6 @@ export async function restoreTestHandoffs(dir: string, task?: Task): Promise<voi
     if (task && !rel.includes(task.id)) continue
     if (await restoreFile(dir, rel)) log(`↻ handover document ${rel} was previously cleaned up; restored from the commit`)
   }
-}
-
-// Handover document archive: the current copy is renamed to
-// testhandoff-<n>.md in the same directory, so numbering continuation only
-// needs to scan that directory.
-export async function archiveHandoff(dir: string, handoff: string, n: number): Promise<void> {
-  const target = join(dir, archivedTestHandoff(handoff, n))
-  await mkdir(dirname(target), { recursive: true })
-  await rename(join(dir, handoff), target)
 }
 
 // Remove a handover document and all its archived copies: the handover chain
@@ -285,8 +251,7 @@ function testChannelOffFor(opts: Pick<Opts, "testByDriver" | "dryrun" | "phase">
 }
 
 // The unservable marker's consume and its one wording (plans/0142 D1; the
-// split for the adopt step, plans/0206 D1): the run flows log the line and
-// keep the reason (consumeDeadTestMarker below); the adopt step carries the
+// split for the adopt step, plans/0206 D1): the adopt step carries the
 // line in its own outcome lines — the command's result output, not the run's
 // log stream, is its canonical surface. One wording, two presentations, no
 // double print. Returns undefined when there is nothing to drop.
@@ -304,28 +269,6 @@ export async function dropDeadTestMarker(
     why,
     line: `⚠ ${label} left tmp/test.sh — a driver-test request — but ${why}, so the channel will never serve it; the request was not executed and the marker was consumed (a leftover would read as wiring for later sessions)`,
   }
-}
-
-// Consume a test-request marker no machinery will serve. Returns the reason
-// the channel is off (for the caller's own surfaces — the fix round blocks on
-// it, 0142 D2), undefined when there is nothing to drop.
-export async function consumeDeadTestMarker(dir: string, opts: Pick<Opts, "testByDriver" | "dryrun" | "phase">, label: string): Promise<string | undefined> {
-  const dropped = await dropDeadTestMarker(dir, opts, label)
-  if (dropped === undefined) return undefined
-  log(dropped.line)
-  return dropped.why
-}
-
-// --test-by-driver's single test execution = consume the request marker +
-// execute. Split into two steps because a test handover must consume the
-// marker and pin the script down at the very moment of the freeze; execution
-// is postponed until after the handover close-out.
-// stdout+stderr are merged and written whole to tmp/test.<n>.out (sharing the
-// idleTime/idleMax watchdog); a non-zero exit code is not judged here — the
-// verdict belongs to the AI.
-export async function executeTest(test: TestRun, opts: Opts): Promise<TestRunInfo> {
-  const pending = await resolveTestScript(test)
-  return runTestScript(test, opts, pending.script, pending.seq, pending.refused)
 }
 
 // Consumption of the request marker (pins down the script to run this time,
@@ -405,10 +348,11 @@ export async function resolveTestScript(test: Pick<TestRun, "dir" | "tmp" | "seq
   return { script, seq, ...(refused ? { refused } : {}) }
 }
 
-// The execution kernel for a known script path (called by executeTest after
-// consuming the request marker; a test handover also calls it directly to
-// execute the test.pending consumed at the freeze — the marker was taken
-// away long before, there is no second read). Every execution takes a new
+// The execution kernel for a known script path (the caller consumes the
+// request marker first — resolveTestScript — then runs the pinned script; a
+// test handover calls it directly to execute the test.pending consumed at the
+// freeze — the marker was taken away long before, there is no second read).
+// Every execution takes a new
 // archive sequence number; the output is always tmp/test.<n>.out. A refused
 // resolution (plans/0171 D1) renders its reason as the run's whole output
 // with exit code 125 and executes nothing — the request is answered, not

@@ -9,8 +9,6 @@
 // labels the logs show. The ring run state lives in the router service;
 // every test reads the fresh instance the preload installed.
 import { describe, expect, test } from "bun:test"
-import { walkProviderKey } from "../src/attempt"
-import type { Opts } from "../src/opts"
 import { buildRings, ringKeyLabel, UNSTATED_KEY_HOLD_MS, type RingRotation } from "../src/keyring"
 import type { ModelEntry, ModelReference, ModelRegistry } from "../src/models-schema"
 import { createServices, installServices, services } from "../src/services"
@@ -313,63 +311,6 @@ describe("the new-session walk (plans/0163 D2)", () => {
     bare.requestFailback()
     bare.consumeFailback()
     expect(bare.rekeyOwed()).toBe(false)
-  })
-})
-
-describe("the walk's act (plans/0178 D2/D3/D4 — the shared-host gates)", () => {
-  const hostDouble = () => {
-    const state = { configs: [] as (Record<string, unknown> | undefined)[], restarts: [] as string[] }
-    const server = {
-      setConfig: (config: Record<string, unknown> | undefined) => void state.configs.push(config),
-      restart: async (reason: string) => {
-        state.restarts.push(reason)
-        return true
-      },
-    }
-    return { server, state }
-  }
-  const optsOf = (server: unknown, docLane = false) => ({ server, docLane }) as unknown as Opts
-
-  test("a recovered earlier key restarts the managed host onto the landed key", async () => {
-    const { server, state } = hostDouble()
-    router().activateRings(registry(), false)
-    router().commitRotation(router().ringRotation("zhipuai", NOW)!, NOW + UNSTATED_KEY_HOLD_MS)
-    await walkProviderKey(optsOf(server), router(), "zhipuai", NOW + UNSTATED_KEY_HOLD_MS + 1, undefined)
-    expect(state.restarts.length).toBe(1)
-    expect(state.restarts[0]).toContain("an earlier key's hold passed")
-    expect(router().currentKey("zhipuai")?.ref).toBe(KEY_A.ref)
-    expect(state.configs.length).toBe(1)
-  })
-
-  test("a doc-lane session never re-keys the shared host: the walk defers, the position keeps the serving key (plans/0178 D3, S17-02)", async () => {
-    const { server, state } = hostDouble()
-    router().activateRings(registry(), false)
-    router().commitRotation(router().ringRotation("zhipuai", NOW)!, NOW + UNSTATED_KEY_HOLD_MS)
-    await walkProviderKey(optsOf(server, true), router(), "zhipuai", NOW + UNSTATED_KEY_HOLD_MS + 1, undefined)
-    expect(state.restarts).toEqual([])
-    expect(state.configs).toEqual([])
-    expect(router().currentKey("zhipuai")?.ref).toBe(KEY_B.ref)
-  })
-
-  test("the failback rewind's owed re-key rides the walk moment: the restart names it and the debt is consumed", async () => {
-    const { server, state } = hostDouble()
-    router().activateRings(registry(), false)
-    router().commitRotation(router().ringRotation("zhipuai", NOW)!, NOW + UNSTATED_KEY_HOLD_MS)
-    router().requestFailback()
-    router().consumeFailback()
-    expect(router().rekeyOwed()).toBe(true)
-    await walkProviderKey(optsOf(server), router(), "zhipuai", NOW, undefined)
-    expect(state.restarts).toEqual(["/failback applied: re-keying the managed server onto the rewound key rings"])
-    expect(router().rekeyOwed()).toBe(false)
-  })
-
-  test("a host without setConfig (an external server shape) answers nothing", async () => {
-    const state = { restarts: [] as string[] }
-    const server = { restart: async (reason: string) => void state.restarts.push(reason) }
-    router().activateRings(registry(), false)
-    router().commitRotation(router().ringRotation("zhipuai", NOW)!, NOW + UNSTATED_KEY_HOLD_MS)
-    await walkProviderKey(optsOf(server), router(), "zhipuai", NOW + UNSTATED_KEY_HOLD_MS + 1, undefined)
-    expect(state.restarts).toEqual([])
   })
 })
 

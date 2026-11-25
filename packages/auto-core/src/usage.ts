@@ -31,7 +31,7 @@ import type { AgentEvent, AgentPart, UsageTier } from "./agent/types"
 
 // A value exists while the turn runs: in-turn triggers (the steer handover
 // hint) can fire. `reported` learns the value only at turn end.
-export function liveUsage(tier: UsageTier): boolean {
+function liveUsage(tier: UsageTier): boolean {
   return tier === "events" || tier === "estimated"
 }
 
@@ -121,7 +121,7 @@ function partTokens(part: AgentPart): number {
 // hard-wall hint, both keyed on the effective wall = testrun.ts
 // steerWall(steer.limit, window), plans/0056 and plans/0059 D6). Needs a live
 // figure: under `reported` the turn is over before the value exists.
-export function steerDue(tier: UsageTier, used: number | undefined, limit: number): boolean {
+function steerDue(tier: UsageTier, used: number | undefined, limit: number): boolean {
   return liveUsage(tier) && used !== undefined && used >= limit
 }
 
@@ -151,24 +151,6 @@ export function sessionHandoverDue(
   wall?: number,
 ): boolean {
   return steer !== undefined && (hinted || steerDue(tier, used, Math.max(steer.limit, wall ?? 0)))
-}
-
-// Test handover at the moment the session requests a test run (watch.ts; was
-// testrun.ts testHandoverDue; plans/0023 D1): context at the cap alone
-// decides, no longer combined with a failing test, and the moment is fixed at
-// the test request (tmp/test.sh appears) — the one naturally clean cut, as
-// requesting a test usually means the related work is done. The request is
-// read at idle, so a turn-end figure is already in (`reported` works). Before
-// any figure arrives the session's starting occupancy decides; both unknown →
-// no handover.
-export function testHandoverDue(
-  test: { handover: boolean; limit: number; startUsed: number | undefined },
-  used: number | undefined,
-): boolean {
-  if (!test.handover) return false
-  // Today a measured 0 means "nothing arrived yet"; keep that reading.
-  const basis = used !== undefined && used > 0 ? used : test.startUsed
-  return basis !== undefined && basis >= test.limit
 }
 
 // The usage condition of the lead's split guard (plans/0059 D4):
