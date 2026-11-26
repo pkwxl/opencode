@@ -146,7 +146,7 @@ import { provenanceFindings } from "./provenance"
 import { peekProgress } from "./resume"
 import { roundBriefText } from "./round-brief"
 import { roundCloseProblems } from "./round-close"
-import { shellProfile, surfaceOf } from "./shell"
+import { advanceChannel, shellProfile, surfaceOf } from "./shell"
 import { autoSwitches } from "./switches"
 import { usePromptLibrary } from "./template"
 import { loadPlan } from "./tasks"
@@ -215,6 +215,10 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
   const { bin } = shellProfile()
   const manual = opts.phases === "m"
   const advance = manual ? "plan" : "transfer"
+  // The advance's channel renders through the served surface (plans/0318):
+  // bare where a line mentions it, with the directory where it addresses one.
+  const advanceMention = advanceChannel(opts.phases)
+  const advanceAt = advanceChannel(opts.phases, dir)
 
   const facts: string[] = []
   const stopLines: string[] = []
@@ -280,7 +284,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
   }
 
   facts.push(
-    `mode: ${manual ? "m — the manual single phase (plan plans, run executes; no boundary vocabulary applies)" : `phased — config phases "${opts.phases}" (transfer advances, plan dispatches, run executes)`}`,
+    `mode: ${manual ? "m — the manual single phase (the plan operation plans, execute grants execute; no boundary vocabulary applies)" : `phased — config phases "${opts.phases}" (the transfer operation advances, the formulate grant dispatches, execute grants execute)`}`,
   )
 
   // Row 14 — the live lock: reported, never refused on (D1). It rides first
@@ -315,7 +319,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
       const raw = await Bun.file(join(dir, ANALYSIS_DOC)).text().catch(() => undefined)
       if (raw === undefined) {
         // The stop before the stub: the first advance opens the flow.
-        facts.push(`no ${ANALYSIS_DOC} yet — the first ${advance} opens the assisted project analysis`)
+        facts.push(`no ${ANALYSIS_DOC} yet — the first act, ${advanceMention}, opens the assisted project analysis`)
         // The order notice (plans/0133 D7): a brief on disk with no analysis
         // at all — the aster-mig features shape — reads here the same way.
         facts.push(...(await analysisOrderLines(dir)))
@@ -332,13 +336,13 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
         else {
           // Released, not yet established: the next advance installs the
           // approved brief and opens R-01 under the roadmap's line.
-          stopLines.push(`✓ the project analysis is released; the next ${advance} installs the approved \`## Project brief\` proposal and opens round R-01 under the roadmap's line, stopping at the round-start gate`)
+          stopLines.push(`✓ the project analysis is released; the next act, ${advanceMention}, installs the approved \`## Project brief\` proposal and opens round R-01 under the roadmap's line, stopping at the round-start gate`)
         }
       }
       channels.push(
         `${ANALYSIS_DOC} — its sections (\`## Analysis\`, \`## Goals\`, \`## Project brief\`, \`## Roadmap\`) and one \`Fork:\` line per open decision; release by adding the whole line \`Clarified: yes\` and committing — the person's commit`,
       )
-      recovery.push(`${bin} ${advance} ${dir}`)
+      recovery.push(advanceAt)
     } else {
       // The switch off, a later round, or an interrupted start: the previous
       // round's close checks gate the opening, else the establishment rhythm.
@@ -346,14 +350,14 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
         // row 6 rendered
       } else {
         uncommittedByDesign = true
-        recovery.push(`${bin} ${advance} ${dir} — it establishes ${roundDirName(round)} and stops at the round-start gate (the setup stays uncommitted; the person's round-brief commit lands it)`)
-        channels.push(`after that ${advance}: ${roundBriefChannel(round)}`)
+        recovery.push(`${advanceAt} — it establishes ${roundDirName(round)} and stops at the round-start gate (the setup stays uncommitted; the person's round-brief commit lands it)`)
+        channels.push(`after that act: ${roundBriefChannel(round)}`)
       }
     }
   } else {
     const state = await readPhases(dir).catch(() => undefined)
     if (state) facts.push(`round ${roundDirName(round)}: ${formatPhases(state)}`)
-    const route = state ? await routePhase(dir, { loadPlan, bin, phases: opts.phases }) : undefined
+    const route = state ? await routePhase(dir, { loadPlan, advance: advanceMention }) : undefined
     if (route?.type === "blocked") {
       stopLines.push(phaseFlowBlockedLine(route.reason))
       channels.push("none until the index is fixed by hand — the blocked line above names what and how")
@@ -454,7 +458,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
         } else {
           // Row 13 — the rhythm brief: transfer's own refusal line verbatim.
           stopLines.push(nothingToAdvanceLine(dir, phase, route.plan.tasks.filter((task) => task.status !== "done").length))
-          channels.push("none — the next act is execution (`run` executes; the boundary follows)")
+          channels.push("none — the next act is execution (execute grants run the phase's tasks; the boundary follows)")
           recovery.push(`${surfaceOf().run(dir)}`)
         }
       } else if (route.type === "handover") {
@@ -516,7 +520,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
   for (const doc of await readBlockageDocs(dir, round)) {
     if (choiceMark(doc.text) === undefined && !rejectedMark(doc.text)) {
       channels.push(`${doc.file} — the blockage dossier awaiting the person's decision: add exactly one \`Choice: <option letter>\` line (the lettered options are listed in the document); the next advance's remediation executor applies it`)
-      recovery.push(`the next advance executes the Choice: ${bin} ${manual ? "plan" : "transfer"} ${dir}`)
+      recovery.push(`the next advance executes the Choice: ${advanceAt}`)
     }
   }
 

@@ -22,11 +22,13 @@ import { setShellProfile, type ShellProfile } from "@opencode-ai/auto-core/shell
 //   the worker refuses every non-executor payload, so no launcher is
 //   registered; concurrency rides the executor protocol's scoped/doc lease
 //   tiers, external workers claiming grants.
-// - surface (plans/0193 D3, re-keyed by plans/0282/0283): the run, plan,
-//   transfer and task-entry channels are HTTP operations of the daemon (or
-//   the executor protocol itself), never subcommands of this binary, so the
-//   core's teachings name them with their routes. The CLI-grammar tails are
-//   dropped: a daemon client never spells a flag.
+// - surface (plans/0193 D3, re-keyed by plans/0282/0283; the clarify channel
+//   joined with plans/0318 — the release lines 0283's re-key never reached):
+//   the run, plan, transfer, task-entry and release channels are HTTP
+//   operations of the daemon (or the executor protocol itself), never
+//   subcommands of this binary, so the core's teachings name them with their
+//   routes. The CLI-grammar tails are dropped: a daemon client never spells
+//   a flag.
 export const SERVER_PROFILE: Partial<ShellProfile> = {
   program: "opencode-auto-server",
   bin: "opencode-auto-server",
@@ -37,6 +39,7 @@ export const SERVER_PROFILE: Partial<ShellProfile> = {
     plan: () => "the plan operation (POST /projects/<p>/plan)",
     transfer: () => "the transfer operation (POST /projects/<p>/transfer)",
     tasks: () => "the task-add operation (POST /projects/<p>/tasks)",
+    clarify: () => "the clarify operation (POST /projects/<p>/clarify)",
   },
 }
 

@@ -102,6 +102,13 @@ export type ShellSurface = {
   // adding one task the caller names, no session. The default renders the
   // CLI's plan --new-task route; a daemon renders its tasks operation.
   tasks: (dir?: string, flags?: string) => string
+  // The release channel (plans/0318): the person's gate release — the act
+  // that writes `Clarified: yes` and commits it. A CLI command until
+  // plans/0283 retired it with the other push commands; no shell serves it
+  // as a subcommand today, and both shells render their daemon's clarify
+  // operation. The default renders the historical `<bin> clarify <dir>`
+  // wording, like the other channels.
+  clarify: (dir?: string, flags?: string) => string
 }
 
 export type AgentProfile = {
@@ -149,8 +156,20 @@ export function surfaceOf(): ShellSurface {
     plan: render("plan"),
     transfer: render("transfer"),
     tasks: render("plan"),
+    clarify: render("clarify"),
     ...profile.surface,
   }
+}
+
+// The channel that advances a round in this shell — the rounds' opening
+// command of plans/0053 D31, re-keyed by plans/0101 D4: a phased project
+// advances through transfer, m mode keeps plan (transfer refuses it). One
+// home for the mode split the served lines share (plans/0318), so no caller
+// builds the channel from the bin; `dir` is passed where the line addresses
+// the project.
+export function advanceChannel(phases: string, dir?: string): string {
+  const surface = surfaceOf()
+  return phases === "m" ? surface.plan(dir) : surface.transfer(dir)
 }
 
 // An agent adapter a shell registers (plans/0055 §8.8): the host factory that

@@ -4,9 +4,9 @@
 // task unit — one delta-scoped adjudication task in the round's terminal
 // phase, judging exactly the close-due rows at the closing tree. Modeled on
 // addTask (plans/0058) and the constructFormulation pattern (plans/0095 D1):
-// the DRIVER constructs the unit (never a session), it dispatches through the
-// ordinary session pipeline (`run` finds it in the phase's task index like
-// every task), its prompt copy lives in the registered `close-audit`
+// the DRIVER constructs the unit (never a session), an executor claims it
+// over the protocol (the `audit` grant, its row in the phase's task index
+// like every task), its prompt copy lives in the registered `close-audit`
 // template (P15), and its green adjudication updates the table's cited
 // baselines — the table stays the single memory (P5), the update a
 // mechanical rewrite of the citation cells (P7). Direction: a planning-side
@@ -21,6 +21,7 @@ import { beginUnit, commitTree, git } from "./git"
 import { dirtyStopLines, unreadableStopLines } from "./log"
 import { taskNumberFloor } from "./numbering"
 import { phaseHandoverDoc, phaseIndexPath, phaseRef, phaseTitle, readPhases, type PhaseUnit } from "./phases"
+import { surfaceOf } from "./shell"
 import { qualifiedPhase, renderTaskIndex, renderTaskTodo, taskIndexPath, taskStatePaths } from "./tasks"
 import { renderTemplate } from "./template"
 
@@ -81,9 +82,9 @@ export type EnsureCloseAudit =
 // derived, never persisted: uncovered `close-due` rows at the closing tree +
 // no audit phase + no standing unit. A ticked terminal phase (a phased
 // round's completed close) is re-opened for the unit — its state file
-// restored pending and its index line un-ticked — so the ordinary pipeline
-// (`run`) can dispatch into it and the phase completes again at its own
-// boundary; an open round's never-ticked phase needs nothing.
+// restored pending and its index line un-ticked — so an executor can claim
+// it (the `audit` grant) and the phase completes again at its own boundary;
+// an open round's never-ticked phase needs nothing.
 export async function ensureCloseAudit(dir: string, round: number): Promise<EnsureCloseAudit> {
   let rows: readonly CoverRow[]
   let deltaBlock: string | undefined
@@ -148,9 +149,9 @@ export async function ensureCloseAudit(dir: string, round: number): Promise<Ensu
   )
   // The re-open (a phased round's ticked terminal phase): the state file
   // back to pending and the index line back to un-ticked, so routing makes
-  // the phase current again and `run` dispatches the unit through the
-  // ordinary pipeline; the phase completes again at its own boundary. An
-  // open round's phase never ticked — both writes no-op.
+  // the phase current again and the unit is claimable as an `audit` grant;
+  // the phase completes again at its own boundary. An open round's phase
+  // never ticked — both writes no-op.
   const reopened = await restoreUnitPending(dir, phaseRef(terminal))
   if (reopened) await untickIndexLine(join(dir, phaseIndexPath(round)), terminal.id)
   const settled = await commitTree(dir, task, { stage: "close-audit", subject: `PLAN close-audit ${id} (${roundName(round)})` })
@@ -163,9 +164,12 @@ export async function ensureCloseAudit(dir: string, round: number): Promise<Ensu
   const lines = [
     `✓ close-audit unit ${id} constructed in ${terminal.dir} — the round's close-due assurance rows (${ASSURANCE_DOC}) are adjudicated by an ordinary task unit at the closing tree`,
     ...(handoverRemoved ? [`the terminal phase's stale handover removed (the phase distills again after the unit runs)`] : []),
+    // The execution channel renders through the served surface (plans/0318)
+    // with the grant kind named beside it: an executor claims the unit as an
+    // `audit` grant (docs/protocol.md).
     ...(reopened
-      ? [`the terminal phase ${phaseTitle(terminal)} re-opened for it (its completion restored pending) — execute the unit with \`run\`; the phase completes again at its own boundary`]
-      : [`execute it with \`run\`, then re-run this close`]),
+      ? [`the terminal phase ${phaseTitle(terminal)} re-opened for it (its completion restored pending) — execute the unit with: ${surfaceOf().run(dir)} (the \`audit\` grant); the phase completes again at its own boundary`]
+      : [`execute it with: ${surfaceOf().run(dir)} (the \`audit\` grant), then re-run this close`]),
   ]
   return { type: "constructed", id, phase: terminal, reopened, lines }
 }

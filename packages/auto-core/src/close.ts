@@ -49,7 +49,7 @@ import {
 } from "./phases"
 import type { PhaseGate } from "./phases/registry"
 import { forgetProgress, peekProgress } from "./resume"
-import { shellProfile } from "./shell"
+import { surfaceOf } from "./shell"
 import { forgetUnits, loadPlan, qualifiedPhase, type Plan, type Task } from "./tasks"
 import { removeHandoffChain } from "./testrun"
 
@@ -328,17 +328,18 @@ export async function closeUnit(dir: string, ref: string, opts: CloseOptions): P
   if (violations.length) {
     return { type: "failed", lines: [...lines, `⏸ the close commit landed but the close-out check failed: ${violations.join("; ")}`] }
   }
-  const { bin } = shellProfile()
+  const surface = surfaceOf()
   lines.push(`to undo before anything else runs: git revert ${await headSha(dir)}`)
-  // The closing pointer (plans/0101 D4): a task close continues with run or
-  // plan in both modes; a phase or round close — phased only, m mode refuses
-  // those targets above — points at transfer, which owns the boundary and
-  // constructs the next phase's plan task (plan's rows refuse those states
-  // naming it).
+  // The closing pointer (plans/0101 D4): a task close continues with the
+  // run or the plan channel in both modes; a phase or round close — phased
+  // only, m mode refuses those targets above — points at transfer, which
+  // owns the boundary and constructs the next phase's plan task (plan's rows
+  // refuse those states naming it). Every channel renders through the served
+  // surface (plans/0318): the commands 0101 named retired with the push CLI.
   lines.push(
     taskMatch
-      ? `next: ${bin} run ${dir} to continue, or ${bin} plan ${dir}`
-      : `next: ${bin} run ${dir} to continue, or ${bin} transfer ${dir} — it advances the boundary and constructs the next phase's plan task`,
+      ? `next: ${surface.run(dir)} to continue, or ${surface.plan(dir)}`
+      : `next: ${surface.run(dir)} to continue, or ${surface.transfer(dir)} — it advances the boundary and constructs the next phase's plan task`,
   )
   return { type: "closed", lines }
 }

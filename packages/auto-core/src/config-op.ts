@@ -238,7 +238,7 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
     } catch (error) {
       refuse([
         `${textOf(error)}. A mid-round phases change must keep the current round's completed phases and the phase directories that hold work; ` +
-          "once the current round is complete, any value applies to the next round plan establishes",
+          "once the current round is complete, any value applies to the next round the advance opens",
       ])
     }
   }

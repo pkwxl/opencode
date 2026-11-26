@@ -117,7 +117,9 @@ describe("forkTask (plans/0128: the fork command core)", () => {
         expect(await git(path, "status", "--porcelain")).toBe("")
         expect(outcome.lines[0]).toBe(`✓ fork of T-002 second migration created at ${path} on auto-fork/T-002`)
         expect(outcome.lines).toContain(`  .: ${before.slice(0, 7)} — the state before T-002 first started`)
-        expect(outcome.lines).toContain(`run it: opencode-auto run ${path} --stop-after T-002`)
+        // The work hint names the shell's run channel and the unit to claim
+        // (plans/0318 — `run --stop-after` retired with the push CLI).
+        expect(outcome.lines).toContain(`run it: opencode-auto run ${path} — T-002 is the unit to claim`)
         expect(outcome.lines).toContain(`cleanup when done: opencode-auto remove-fork ${path} ${dir} — removes every worktree of the fork and deletes auto-fork/T-002 in each of its repositories`)
         // The main tree is untouched: still at its own HEAD, no checkout.
         expect(await fullShaOf(dir, "HEAD")).not.toBe(before)
@@ -141,7 +143,9 @@ describe("forkTask (plans/0128: the fork command core)", () => {
         const path = forks.at("exp")
         expect(await fullShaOf(path, "HEAD")).toBe(after)
         expect(await hasBranch(dir, `auto-fork/${after.slice(0, 7)}`)).toBe(true)
-        expect(outcome.lines).not.toContain(`run it: opencode-auto run ${path} --stop-after T-001`)
+        expect(outcome.lines).toContain(`run it: opencode-auto run ${path}`)
+        // The sha form names no unit: there is no single task to claim.
+        expect(outcome.lines).not.toContain("is the unit to claim")
         // The root commit is a valid fork point for the sha form.
         const atRoot = await forkTask(dir, init.slice(0, 10), forks.at("root"))
         expect(atRoot.type).toBe("forked")

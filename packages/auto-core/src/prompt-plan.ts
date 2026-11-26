@@ -365,7 +365,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
         "## Input: pre-existing tasks of this phase (fixed prefix)",
         "",
         "This phase's task index already lists the task(s) below beside this task's own row — hand-added",
-        "(`plan --new-task` or a person's commit), never this session's output. Their index lines and documents",
+        "(the task-add operation or a person's commit), never this session's output. Their index lines and documents",
         "are fixed: keep every line unchanged and in place, plan this phase's tasks after the last of them, and",
         "never replace, renumber, or rewrite one — their numbers are taken, and the numbering start below",
         "already sits past them:",

@@ -94,7 +94,7 @@ import {
 } from "./plan"
 import { roundCloseLines, roundCloseProblems } from "./round-close"
 import { closeStep, openStep } from "./resume"
-import { shellProfile, surfaceOf } from "./shell"
+import { advanceChannel, shellProfile, surfaceOf } from "./shell"
 import { autoSwitches } from "./switches"
 import { loadPlan, type Plan } from "./tasks"
 import { validHandover } from "./document/roles"
@@ -154,7 +154,6 @@ export async function transferDeterministic(directory: string, opts: RunAllOpts)
 }
 
 async function transferAdvance(directory: string, opts: RunAllOpts): Promise<number> {
-  const { bin } = shellProfile()
   // m mode keeps today's shape entirely (plans/0101 D8): the single implicit
   // phase, the formulation riding run, the planning input the person's lever
   // — no boundary vocabulary applies, so transfer refuses rather than
@@ -177,7 +176,7 @@ async function transferAdvance(directory: string, opts: RunAllOpts): Promise<num
   // / resumed establishment (the switch off, a later round, an interrupted
   // round start).
   if (!(await Bun.file(join(directory, phaseIndexPath(round))).exists())) return await projectStart(directory, round, opts)
-  const route = await routePhase(directory, { loadPlan, bin, phases: opts.phases ?? "m" })
+  const route = await routePhase(directory, { loadPlan, advance: advanceChannel(opts.phases ?? "m") })
   if (route.type === "blocked") {
     log(phaseFlowBlockedLine(route.reason))
     return 1
@@ -273,12 +272,11 @@ async function transferAdvance(directory: string, opts: RunAllOpts): Promise<num
 // The phase completes after its distill handover lands. The next phase's
 // formulation floor is constructed for review before any executor claims it.
 async function advanceDeterministic(directory: string, round: number, opts: RunAllOpts): Promise<number> {
-  const { bin } = shellProfile()
   const stop = await rederiveTail(directory, round, opts)
   if (stop !== undefined) return stop
   await applyReleasedBrief(directory, round)
   for (;;) {
-    const route = await routePhase(directory, { loadPlan, bin, phases: opts.phases ?? "m" })
+    const route = await routePhase(directory, { loadPlan, advance: advanceChannel(opts.phases ?? "m") })
     if (route.type === "blocked") {
       log(phaseFlowBlockedLine(route.reason))
       return 1
@@ -299,8 +297,8 @@ async function advanceDeterministic(directory: string, round: number, opts: RunA
     }
     if (route.plan.tasks.some((task) => task.status !== "done")) {
       log(
-        `⏸ the phase still holds pending work — its tasks are claimable over the executor protocol (POST /projects/<project>/executor/claim); ` +
-          `the boundary advances on the next ${bin}-server transfer once the phase completes`,
+        `⏸ the phase still holds pending work — its tasks are claimable over ${surfaceOf().run(directory)}; ` +
+          `the boundary advances on the next transfer operation once the phase completes`,
       )
       return 2
     }
@@ -319,7 +317,7 @@ async function advanceDeterministic(directory: string, round: number, opts: RunA
     if (!validHandover(handoverText)) {
       log(
         `⏸ the handover distillation ${handover} is missing or incomplete — claimable distill work over the executor protocol ` +
-          `(claim with kind \"distill\"); the advance completes on the next transfer once it lands`,
+          `(claim with kind \"distill\"); the advance completes on the next transfer operation once it lands`,
       )
       return 2
     }
@@ -411,7 +409,6 @@ async function constructAndStopDeterministic(directory: string, phase: PhaseUnit
 // checks gating the stop, the baselines committed — the deterministic whole
 // of it.
 async function roundCloseDeterministic(directory: string, round: number, opts: RunAllOpts): Promise<number> {
-  const { bin } = shellProfile()
   const audit = await ensureCloseAudit(directory, round)
   for (const line of closeAuditStopLines(audit)) log(line)
   const close = await roundCloseProblems(directory, round, { build: opts.build, scanExempt: opts.scanExempt })
@@ -569,7 +566,6 @@ async function openRoundAdvance(
 // citations (plans/0244 D5: the table stays the single memory) land on their
 // own commit ahead of the transition, every kill point re-derivable.
 async function openRoundClose(directory: string, round: number, phase: PhaseUnit, opts: RunAllOpts): Promise<number> {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   for (const line of closeAuditStopLines(await ensureCloseAudit(directory, round))) log(line)
   const close = await roundCloseProblems(directory, round, { build: opts.build, scanExempt: opts.scanExempt })
@@ -686,7 +682,6 @@ async function projectStart(directory: string, round: number, opts: RunAllOpts):
 // carry the install), and the next step is the open channels, never a
 // construction.
 async function establishStop(directory: string, round: number, opts: RunAllOpts, before: string[]): Promise<number> {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   const setup = await establishRoundSetup(directory, round, { phases: opts.phases!, isolate: opts.isolate, testByDriver: opts.testByDriver })
   const ok = setup.type === "ok" ? setup : undefined
@@ -794,7 +789,6 @@ async function establishStop(directory: string, round: number, opts: RunAllOpts,
 // config round; a project with no released roadmap keeps falling back to
 // config `phases` (D5), today's behavior.
 async function roundOpen(directory: string, round: number, opts: RunAllOpts): Promise<number> {
-  const { bin } = shellProfile()
   // An open round's interrupted close settles first (plans/0243 B): the
   // checks below read a committed state.
   await settleOpenClose(directory, round)

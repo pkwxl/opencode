@@ -641,6 +641,10 @@ test("an open round accepts a task, constructs its close audit, and closes after
     await daemon.stop()
     daemon = await start()
     expect(await file(`docs/${auditUnit}/todo.md`).exists()).toBe(false)
+    // (The advance's own lines — the close-audit unit's among them — ride
+    // the daemon's console and log channel, not this body; the unit's
+    // execution channel is pinned under the service profile in the core's
+    // transfer suite, plans/0318.)
     expect(await post("transfer", control, {}, 409)).toMatchObject({ code: 2 })
     expect(await file(`docs/${auditUnit}/todo.md`).text()).toContain("Close-audit: R-01")
     expect(await file("docs/R-01/P01-implement/done.md").exists()).toBe(false)

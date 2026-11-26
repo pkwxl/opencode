@@ -37,19 +37,21 @@ import { renderStatus } from "@opencode-ai/auto-core/status"
 import { roundDirName } from "@opencode-ai/auto-core/docpaths"
 import { SUBTASK_MODES, type PermissionMode, type SubtaskMode } from "@opencode-ai/auto-core/opts"
 import { parseIntentBundle, resolveIntentBundle, type IntentBundle } from "@opencode-ai/auto-core/bundle"
-import { setShellProfile, shellProfile } from "@opencode-ai/auto-core/shell"
+import { setShellProfile, shellProfile, surfaceOf } from "@opencode-ai/auto-core/shell"
 
 // The shell profile (shell-contract §E.2: set once at shell-entry startup):
 // the run/plan/transfer/clarify channels are no longer subcommands of this
 // binary (plans/0283's tombstones) — they are a daemon's operations and the
 // executor protocol, so the core's served teachings render them through the
-// surface seam instead of naming dead commands.
+// surface seam instead of naming dead commands. The clarify channel joined
+// the seam with plans/0318: the release lines 0283's re-key never reached.
 setShellProfile({
   surface: {
     run: () => "the executor protocol (POST /projects/<project>/executor/claim over a daemon — opencode-auto-server serve)",
     plan: () => "the plan operation of a daemon (POST /projects/<project>/plan — opencode-auto-server serve)",
     transfer: () => "the transfer operation of a daemon (POST /projects/<project>/transfer — opencode-auto-server serve)",
     tasks: () => "the task-add operation of a daemon (POST /projects/<project>/tasks — opencode-auto-server serve)",
+    clarify: () => "the clarify operation of a daemon (POST /projects/<project>/clarify — opencode-auto-server serve)",
   },
 })
 
@@ -481,7 +483,7 @@ const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
     "fork",
     "fork <T-NNN | sha> <worktree-path> (auto-core plans/0128): build an experiment environment in a new directory and retry a task from its beginning — or experiment at any exact commit — without the main tree, its branches or its history being touched. " +
       "A task target T-NNN forks at the state before the task first started (the parent of its oldest Auto-Task commit of the current corpus — a task number re-issued after a wipe-and-restart never forks at the state before the restart, plans/0140; the success line names the older lineage when one exists); a sha target forks at that commit itself. Nested repositories are reconstructed alongside, aligned at the state the fork commit records. " +
-      "The environment is self-resetting (no .auto/ runtime state rides over; the task documents at that commit already read pending); run it with opencode-auto run <path> [--stop-after T-NNN], bring work back with plain git, clean up with remove-fork. " +
+      "The environment is self-resetting (no .auto/ runtime state rides over; the task documents at that commit already read pending); work it through the executor protocol over a daemon serving the fork (the success lines name the channel), bring work back with plain git, clean up with remove-fork. " +
       "It takes no run lock (plans/0129 — its only writes in the source repositories are the auto-fork/* branches and worktree registrations, nothing a running driver reads), so it runs beside a live run there. " +
       "Exit codes: 0 forked / 1 the target or path cannot give what was asked / 2 a git failure midway, the partial state named",
   ],
@@ -520,7 +522,7 @@ const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
   ],
   [
     "continue-retired",
-    `continue is retired: once the round is complete, fill in ## Close of docs/R-NN/round.md, commit, and run ${shellProfile().bin} transfer <dir> — it runs the round-close checks and opens the next round`,
+    `continue is retired: once the round is complete, fill in ## Close of docs/R-NN/round.md, commit, and advance with ${surfaceOf().transfer("<dir>")} — it runs the round-close checks and opens the next round`,
   ],
   ["check-retired", `check is retired: the principle scan and the reference check were removed; ${shellProfile().bin} fix --dryrun <dir> lists the configuration findings`],
   [

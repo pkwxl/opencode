@@ -225,6 +225,10 @@ export const UNIT_LANE: readonly string[] = [
   "test/release-due-reconciliation.test.ts",
   "test/resume.test.ts",
   "test/run-status-schema.test.ts",
+  // The served-channel ratchet (plans/0318): a source scan over src plus
+  // pure line renders under a service shell's profile and one temp
+  // directory for the router's refusal — no repository, no spawn.
+  "test/served-channels.test.ts",
   "test/spawn-census.test.ts",
   "test/shell.test.ts",
   "test/switches.test.ts",

@@ -62,17 +62,17 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 ### Planning and the person's boundaries
 
 - plan's prelude → `src/plan.ts` (0053; 0095; 0101; 0206; 0314)
-- Person-bracketed boundaries (`transfer` the single advance command; the round-brief proposal channel) → `src/transfer.ts` + `src/round-brief.ts` + `src/analysis.ts` + `src/roadmap.ts` + `src/plan.ts` (0101; 0114; 0115; 0136; 0158; 0206; 0207; 0209; 0311)
+- Person-bracketed boundaries (`transfer` the single advance command; the round-brief proposal channel) → `src/transfer.ts` + `src/round-brief.ts` + `src/analysis.ts` + `src/roadmap.ts` + `src/plan.ts` (0101; 0114; 0115; 0136; 0158; 0206; 0207; 0209; 0311; 0318)
 - Open rounds and the maintenance mode family (the `open` roadmap-line kind; the scenario modes `debug`/`fix`/`fork`/`pr`) → `src/roadmap.ts` + `src/analysis.ts` + `src/phases.ts` + `src/phases/registry.ts` + `src/round-brief.ts` + `src/transfer.ts` + `src/plan.ts` + `src/mode.ts` + `templates/modes/` (0243)
-- The clarify command (`Clarified: yes`, the person's release act) → `src/clarify.ts` + `src/phases.ts` (0116; 0204; 0207)
+- The clarify command (`Clarified: yes`, the person's release act) → `src/clarify.ts` + `src/phases.ts` (0116; 0204; 0207; 0318)
 - Survey phase and the human gate (`Gate: human`, `Fork:` holding for the person's scoped `Clarified: yes`) → `src/phases/registry.ts` + `src/phases.ts` + `src/analysis.ts` + `src/clarify.ts` + `src/transfer.ts` + `templates/bundles/*/phases/survey.md` (0081; 0085; 0169)
 - Assisted planning preparation (the AGENTS.md block's guidance states; `Clarified: yes` releases the analysis) → `src/agents-block.ts` + `src/analysis.ts` + `src/plan.ts` + `src/transfer.ts` + `src/brief.ts` + `src/protect.ts` + `src/switches.ts` (0084; 0085; 0101; 0172)
 - Planning input `docs/R-NN/P<nn>-<type>/plan-input.md` → `src/plan-input.ts` + `src/plan.ts` + `src/executor-steps.ts` (0053; 0235); its scaffold → `src/intent/types.ts` + `src/intent/load.ts` (0081; 0158)
 - Formulation task (the phase's planning as its first task unit) → `src/formulate.ts` + `src/prompt-plan.ts` + `src/tasks.ts` (`taskBody`) (0095; 0131; 0205; 0208; 0217; 0221)
-- No-session task add (the daemon's `POST /projects/<project>/tasks`) → `src/task-add.ts` + `src/plan.ts` (0058; 0207)
+- No-session task add (the daemon's `POST /projects/<project>/tasks`) → `src/task-add.ts` + `src/plan.ts` (0058; 0207; 0318)
 - Standalone work orders (`--export`/`--adopt`) → `src/work-order.ts` + `src/plan.ts` + `src/testrun.ts` (`dropDeadTestMarker`) (0076; 0206; 0207)
 - The round user report (optional) → `src/docpaths.ts` + `src/document/roles.ts` + `src/driver-helper.ts` (0081; 0109)
-- The person-proxy brief (`driver-helper [dir]`) → `src/driver-helper.ts` + `src/plan.ts` + `src/phases.ts` + `src/round-close.ts` + `../auto/src/index.ts` (the `driver-helper` row) (0105; 0106; 0107; 0109; 0209)
+- The person-proxy brief (`driver-helper [dir]`) → `src/driver-helper.ts` + `src/plan.ts` + `src/phases.ts` + `src/round-close.ts` + `../auto/src/index.ts` (the `driver-helper` row) (0105; 0106; 0107; 0109; 0209; 0318)
 
 ### Project surfaces and the person's commands
 
@@ -80,24 +80,24 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - The `fix` rule table (fixable/manual/info) → `src/config-fix.ts` (0052; 0135; 0136; 0215)
 - The shared shell-seam surfaces (the run banner and phases line, the init/amend sequence `runConfigSequence`) → `src/banner.ts` + `src/config.ts`/`src/config-op.ts` (0193)
 - External-directory allows and the working-directory knowledge boundary → `src/external-dirs.ts` (0122; 0147; 0155; 0188)
-- The sealed reference wall (the close held to transfer's advance) → `src/wall.ts` + `src/phases/custom.ts` + `src/protect.ts` (0132; 0155; 0189; 0190; 0266; 0288)
+- The sealed reference wall (the close held to transfer's advance) → `src/wall.ts` + `src/phases/custom.ts` + `src/protect.ts` (0132; 0155; 0189; 0190; 0266; 0288; 0318)
 - The project brief (its install committing exactly the brief and its approved source document) → `src/brief.ts` (0081; 0133; 0158; 0207; 0209; 0215; 0236)
 - The AGENTS.md block (the driver's only content in the target's AGENTS.md, read-only during run) → `src/agents-block.ts` + `src/protect.ts` (0054; 0158)
 - Bundle provenance, sync, and charter key ids → `src/provenance.ts` + `src/sync.ts` + `src/bundle.ts` + `src/intent/guarantees.ts` + `../auto/src/index.ts` (the `sync` row) (0100; 0158; 0214; 0215)
 - The release gate (clean-tree check + destination scan, read-only) → `src/release.ts` + `src/document/process-refs.ts` + `../auto/src/index.ts` (the `release` row) (0103; 0119; 0173; 0176)
-- Close and force-close → `src/close.ts` (0053; 0207)
+- Close and force-close → `src/close.ts` (0053; 0207; 0318)
 - Branch isolation and landing (config `isolate`, `land`) → `src/land.ts` + `src/git-land.ts` + `../auto/src/index.ts` (the `land` row) (0073; 0074; 0155; 0192)
-- The task retry fork (`fork`/`remove-fork`) → `src/fork.ts` + `src/git.ts` + `src/git-worktree.ts` + `../auto/src/index.ts` (the `fork`/`remove-fork` rows) (0128; 0129; 0139; 0140; 0191)
+- The task retry fork (`fork`/`remove-fork`) → `src/fork.ts` + `src/git.ts` + `src/git-worktree.ts` + `../auto/src/index.ts` (the `fork`/`remove-fork` rows) (0128; 0129; 0139; 0140; 0191; 0318)
 - Run lock (`.auto/run.lock`; one driver per directory) → `src/lock.ts` (0053; 0183)
 - Auto numbering → `src/numbering.ts` (0001; 0150)
 - Stable references and round directories (`docs/R-NN`) → `src/docpaths.ts` (0010)
-- The shell profile (`setShellProfile`; the `surface`/`surfaceOf` renderers) → `src/shell.ts`
+- The shell profile (`setShellProfile`; the `surface`/`surfaceOf` renderers and `advanceChannel` — every served channel teaching renders through them, `test/served-channels.test.ts` the ratchet holding it) → `src/shell.ts` (0193 D3; 0283; 0318)
 
 ### Task units, pipeline and sessions
 
 - Task store (the phase's `tasks.md` index, the `docs/T-NNN/` units, the `.auto/units.json` runtime) → `src/tasks.ts` (0047; 0158; 0236)
 - Phase types → `src/phases/registry.ts`; the survey release's brief install → `src/transfer.ts` + `src/phases.ts` (0236)
-- `status` tree (`supersedingPhases`) → `src/status.ts` (0209)
+- `status` tree (`supersedingPhases`) → `src/status.ts` (0209; 0318)
 - Driver-status events and the run-status journal → `src/run-status-schema.ts` + `src/run-status.ts`; the run-events journal's writer half retired with the push session layer (0317), `RUN_EVENTS_FILE` the observe channel's surviving constant (0067; 0061; 0212; 0236)
 - Experiment switches (the `OPENCODE_AUTO_*` layer; the fork-family half retired with the push session layer, 0317 — twelve tombstones in `RETIRED_SWITCHES`) → `src/switches.ts` (0003; 0316; 0317)
 
@@ -106,7 +106,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Completion side (`Result: PASS|FAIL` the only verdict) → `src/document/roles.ts` (`parseResult`) + `src/executor-coordinator.ts` (the verify and audit grants' verdict read) + `src/work-order.ts` (`adoptUnit`) (0044)
 - The driver script runner → `src/script.ts` + `src/testrun.ts`
 - Task verification loop and test-channel contract → `src/testrun.ts` + `src/phases/registry.ts` + `src/git.ts`/`src/script.ts` + `templates/prompts/wrapup.md`/`fix.md` + `test/verify-loop.test.ts` (0083; 0142)
-- The assurance family (the assurance table `docs/assurance.md`; the cover-set gate at round close) → `src/assurance.ts` + `src/close-audit.ts` + `src/round-close.ts` + `src/round-brief.ts` (0244)
+- The assurance family (the assurance table `docs/assurance.md`; the cover-set gate at round close) → `src/assurance.ts` + `src/close-audit.ts` + `src/round-close.ts` + `src/round-brief.ts` (0244; 0318)
 - Test lanes, the dependency park → `src/intent/test-lanes.ts` + `src/script.ts` + `src/git.ts` (0096; 0171; 0317)
 - The regression lane, two-level pass → `src/regression.ts` + `src/intent/test-lanes.ts` + `src/script.ts` (0098)
 - Doc lanes (same-tree concurrency for documentation-scoped units — the scheduler retired with the push session layer, 0317; the render facts and the write fence stay) → `src/git.ts` + `src/prompt.ts` + `src/opts.ts` (0099; 0156; 0175; 0237)

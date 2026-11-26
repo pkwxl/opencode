@@ -68,14 +68,15 @@ import {
 import { loadPhaseTypes } from "./phases/custom"
 import { phaseRefText } from "./plan"
 import { roadmapRounds } from "./roadmap"
-import { shellProfile, surfaceOf } from "./shell"
+import { advanceChannel, surfaceOf } from "./shell"
 import { loadPlan } from "./tasks"
 
 export type ClarifyResult = { type: "released" | "held" | "error"; lines: string[] }
 
 // `phases` is the project's config value: the analysis gate is
-// mode-independent, but the command that consumes a released analysis is
-// plan's in m mode (transfer refuses it), so the next-step lines say so.
+// mode-independent, but the channel that consumes a released analysis is
+// the plan channel's in m mode (transfer refuses it), so the next-step
+// lines say so.
 export type ClarifyOptions = { phases: string }
 
 // The refusal's analysis bullet (plans/0204 D1): the document's state beside
@@ -119,9 +120,10 @@ export function clarifyGate(directory: string, opts: ClarifyOptions): Promise<Cl
 }
 
 async function evaluateClarification(directory: string, opts: ClarifyOptions, apply: ClarificationEffect): Promise<ClarifyResult> {
-  const { bin } = shellProfile()
-  const manual = opts.phases === "m"
-  const advance = `${bin} ${manual ? "plan" : "transfer"} ${directory}`
+  const surface = surfaceOf()
+  // The channel that consumes the release, rendered through the served
+  // surface (plans/0318): the plan channel in m mode, transfer's otherwise.
+  const advance = advanceChannel(opts.phases, directory)
 
   // —— 1. The analysis gate, at its own moment (plans/0204 D1): the branch is
   // taken only while no round is established — the project-start condition
@@ -147,7 +149,7 @@ async function evaluateClarification(directory: string, opts: ClarifyOptions, ap
         lines: [
           `⏸ ${ANALYSIS_DOC} has problems that hold its release:`,
           ...problems.map((problem) => `  ${problem}`),
-          `fix them with your agent (this state's guidance is in AGENTS.md), then re-run: ${bin} clarify ${directory} — or write \`${CLARIFIED_MARK}\` yourself once they are fixed`,
+          `fix them with your agent (this state's guidance is in AGENTS.md), then re-run: ${surface.clarify(directory)} — or write \`${CLARIFIED_MARK}\` yourself once they are fixed`,
         ],
       }
     }
@@ -195,7 +197,7 @@ async function evaluateClarification(directory: string, opts: ClarifyOptions, ap
   // teaching as one appended ℹ line (plans/0204 D1 — one statement per
   // output).
   const analysis: AnalysisBullet = raw === undefined ? "absent" : unreleased ? "unreleased-past" : "released"
-  const survey = await surveyGate(directory, opts, bin, advance, analysis, apply)
+  const survey = await surveyGate(directory, opts, advance, analysis, apply)
   if (survey.refusal || survey.result.type === "error" || !unreleased) return survey.result
   return {
     ...survey.result,
@@ -214,7 +216,6 @@ async function evaluateClarification(directory: string, opts: ClarifyOptions, ap
 async function surveyGate(
   directory: string,
   opts: ClarifyOptions,
-  bin: string,
   advance: string,
   analysis: AnalysisBullet,
   apply: ClarificationEffect,
@@ -226,7 +227,7 @@ async function surveyGate(
     return { result: { type: "error", lines: [`⏸ phase flow blocked: ${error instanceof Error ? error.message : String(error)}`] }, refusal: false }
   }
   if (state === undefined) return { result: generalRefusal(directory, advance, analysis, "no round is established"), refusal: true }
-  const route = await routePhase(directory, { loadPlan, bin, phases: opts.phases })
+  const route = await routePhase(directory, { loadPlan, advance: advanceChannel(opts.phases) })
   if (route.type === "blocked") return { result: { type: "error", lines: [`⏸ phase flow blocked: ${route.reason}`] }, refusal: false }
   if (route.type === "handover" && phaseGates(route.phase).includes("human")) {
     const doc = phaseSurveyDoc(route.phase)
@@ -279,7 +280,7 @@ async function surveyGate(
         result: {
           type: "held",
           lines: [
-            `⏸ ${doc} carries ${nearMiss.length} near-miss Fork line(s) the release scan cannot read — normalize them to start with \`Fork:\` (or remove them), then re-run: ${bin} clarify ${directory}`,
+            `⏸ ${doc} carries ${nearMiss.length} near-miss Fork line(s) the release scan cannot read — normalize them to start with \`Fork:\` (or remove them), then re-run: ${surfaceOf().clarify(directory)}`,
             ...nearMiss.map((line) => `  ${line.trim().slice(0, 120)}`),
           ],
         },
@@ -294,7 +295,7 @@ async function surveyGate(
             type: "held",
             lines: [
               `⏸ ${doc} has ${bare} Fork: line(s) without a \`Recommend:\` default — the person decides from consequences plus one default; ` +
-                `have your agent add the missing defaults, then re-run: ${bin} clarify ${directory}`,
+                `have your agent add the missing defaults, then re-run: ${surfaceOf().clarify(directory)}`,
             ],
           },
           refusal: false,

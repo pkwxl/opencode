@@ -20,9 +20,12 @@ import { withDirFactory } from "./fixtures/dir"
 const withDir = withDirFactory("auto-banner-")
 
 // The service shell's profile shape (packages/auto-server/src/profile.ts —
-// the fields this suite renders through, never the shell itself).
+// the fields this suite renders through, never the shell itself). Kept
+// partial on purpose: the suite also pins a channel the shell leaves to the
+// default. The run wording follows the real profile since plans/0283 (the
+// executor protocol — POST /runs is a retired route).
 const SERVER_SURFACE = {
-  run: () => "the run operation (POST /runs)",
+  run: () => "the executor protocol (POST /projects/<p>/executor/claim — execute grants)",
   plan: () => "the plan operation (POST /projects/<p>/plan)",
 }
 
@@ -107,17 +110,22 @@ describe("surfaceOf: the served-surface renderers (S30-04, plans/0193 D3)", () =
     expect(surface.plan("/tmp/proj", "-p <text> | --file <path>")).toBe("opencode-auto plan /tmp/proj -p <text> | --file <path>")
     expect(surface.plan()).toBe("opencode-auto plan")
     expect(surface.transfer("/tmp/proj")).toBe("opencode-auto transfer /tmp/proj")
+    // The release channel joined the seam with plans/0318: the default is
+    // the historical CLI wording, like every other channel.
+    expect(surface.clarify("/tmp/proj")).toBe("opencode-auto clarify /tmp/proj")
+    expect(surface.clarify()).toBe("opencode-auto clarify")
   })
 
   test("a service shell's override replaces only its channels; the flags tail is the renderer's to drop", () => {
     setShellProfile({ program: "opencode-auto-server", bin: "opencode-auto-server", surface: SERVER_SURFACE })
     try {
       const surface = surfaceOf()
-      expect(surface.run("/tmp/proj")).toBe("the run operation (POST /runs)")
+      expect(surface.run("/tmp/proj")).toBe("the executor protocol (POST /projects/<p>/executor/claim — execute grants)")
       expect(surface.plan("/tmp/proj", "--append -p <text>")).toBe("the plan operation (POST /projects/<p>/plan)")
-      // transfer not overridden: the default subcommand shape over the
-      // profile's bin.
+      // transfer and clarify not overridden: the default subcommand shape
+      // over the profile's bin.
       expect(surface.transfer("/tmp/proj")).toBe("opencode-auto-server transfer /tmp/proj")
+      expect(surface.clarify("/tmp/proj")).toBe("opencode-auto-server clarify /tmp/proj")
     } finally {
       setShellProfile({ program: "opencode-auto run", bin: "opencode-auto", surface: undefined })
     }

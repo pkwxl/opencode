@@ -20,7 +20,7 @@ import { awaitingFormulation } from "./formulate"
 import { loadProjectConfig } from "./config"
 import { provenanceFindings } from "./provenance"
 import { supersedingPhases } from "./roadmap"
-import { shellAdapter, shellProfile } from "./shell"
+import { shellAdapter, shellProfile, surfaceOf } from "./shell"
 import { autoSwitches } from "./switches"
 import { checklistTitle, laneRecords, loadPlan, type Task } from "./tasks"
 import { wallDeclared } from "./wall"
@@ -133,7 +133,7 @@ export async function renderStatus(dir: string): Promise<string[]> {
   // of reading as a stalled round.
   lines.push(
     state.open
-      ? `${roundDirName(round)} (open round — absorbs tasks through task-add, executes with run, closes at its round.md ## Close via transfer)`
+      ? `${roundDirName(round)} (open round — absorbs tasks through task-add, executes with execute grants, closes at its round.md ## Close via the transfer operation)`
       : `${roundDirName(round)} (${state.done.size}/${state.phases.length} phases done)`,
   )
   for (const phase of state.phases) {
@@ -158,9 +158,10 @@ export async function renderStatus(dir: string): Promise<string[]> {
     // never the person's — 0081 D14 — so an unstarted survey phase renders
     // plain, and the tasks-all-done condition keeps the in-writing survey
     // quiet too). Beside it the review-seam note (plans/0101 D3/D4): the
-    // current phase's plan task stands constructed and not yet run — the
-    // round waits on the person's dispatch (plan) or its rejection (fix the
-    // todo's inputs, re-run transfer).
+    // current phase's plan task stands constructed and not yet dispatched —
+    // the round waits on the formulate grant's dispatch or its rejection
+    // (fix the todo's inputs, re-run the transfer operation). Both channels
+    // render through the served surface (plans/0318).
     const surveyPresent = await Bun.file(join(dir, phaseSurveyDoc(phase))).exists()
     const awaiting =
       !state.done.has(phase.id) &&
@@ -170,8 +171,9 @@ export async function renderStatus(dir: string): Promise<string[]> {
       (await phaseGateProblems(dir, phase, phaseGates(phase))).some((problem) => problem.startsWith("clarification:"))
     const awaitingPlan = phase === current ? awaitingFormulation(tasks, phase) !== undefined : false
     const reshapeNote = `where the findings reshape the round, move or add its \`${roundDirName(round)} <phases> — <goal>\` line in ${ANALYSIS_DOC} (the unstarted phases re-derive at the next transfer)`
+    const surface = surfaceOf()
     lines.push(
-      `  [${mark}] ${phaseLabel(phase)}${awaiting ? ` (awaiting your clarification — resolve the Fork: lines of its survey.md, or accept their \`Recommend:\` defaults with \`Clarified: yes\` (${shellProfile().bin} clarify ${dir} writes and commits the line); ${reshapeNote})` : ""}${awaitingPlan ? " (plan task awaiting your review — dispatch with \`plan\`, or fix the todo's inputs and re-run \`transfer\`)" : ""}`,
+      `  [${mark}] ${phaseLabel(phase)}${awaiting ? ` (awaiting your clarification — resolve the Fork: lines of its survey.md, or accept their \`Recommend:\` defaults with \`Clarified: yes\`: ${surface.clarify(dir)} writes and commits the line; ${reshapeNote})` : ""}${awaitingPlan ? ` (plan task awaiting your review — the formulate grant dispatches it, or fix the todo's inputs and re-run: ${surface.transfer(dir)})` : ""}`,
     )
     for (const task of tasks) {
       const checklist = task.checklist ?? []

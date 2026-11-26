@@ -36,8 +36,12 @@ describe("round brief (plans/0049 G2/G3)", () => {
     expect(closeSection(stub)).toBe("")
     // 0106: the Close hint names the post-0101 enforcer (transfer; m mode
     // keeps plan) and carries the depth clause the field round showed a
-    // proxy session needed to fill the section properly.
-    expect(stub).toContain("`transfer` (m mode: `plan`) refuses to open the")
+    // proxy session needed to fill the section properly. Since plans/0318
+    // the enforcer is named as the daemon's operations, never the retired
+    // CLI commands.
+    expect(stub).toContain("what it cost. The transfer operation (in m mode the plan")
+    expect(stub).toContain("operation) refuses to open the next round while this section is empty. -->")
+    expect(stub).not.toContain("`transfer` (m mode: `plan`)")
     expect(stub).toContain("each restated decision names")
     await withDir(async (dir) => {
       mkdirSync(join(dir, "docs/R-03"), { recursive: true })

@@ -50,7 +50,7 @@ import { addWorktreeAt } from "./git-worktree"
 import { localBranches, revSha } from "./git-land"
 import { liveRunLock, lockLines } from "./lock"
 import { parseUnitDoc } from "./document/unit"
-import { shellProfile } from "./shell"
+import { shellProfile, surfaceOf } from "./shell"
 
 export type ForkOutcome = { type: "forked" | "removed" | "usage" | "blocked"; lines: string[] }
 
@@ -292,9 +292,11 @@ export async function forkTask(dir: string, target: string, worktreePath: string
       ])
     }
   }
-  // The success lines: what each repository sits at, how to run the
-  // experiment, how to clean it up. The run hint names --stop-after for the
-  // task form only — the sha form has no single task to stop after.
+  // The success lines: what each repository sits at, how to work the
+  // experiment, how to clean it up. The work hint names the shell's run
+  // channel through the served surface (plans/0318 — the `run` command and
+  // its --stop-after retired with the push CLI, plans/0283): the task form
+  // names the unit to claim, the sha form has no single task.
   const lines: string[] = []
   if (task !== undefined) {
     const title = await taskTitle(root, task)
@@ -308,7 +310,7 @@ export async function forkTask(dir: string, target: string, worktreePath: string
   }
   for (const repo of nested) lines.push(`  ${repo.rel}: ${repo.sha.slice(0, 7)} (${repo.named ? "aligned as named" : "aligned at the fork point"})`)
   for (const rel of absentRecorded) lines.push(`  ℹ ${rel}: recorded at the fork point but absent from the tree today — not forked; no worktree of the fork holds it`)
-  lines.push(`run it: ${bin} run ${path}${task !== undefined ? ` --stop-after ${task}` : ""}`)
+  lines.push(`run it: ${surfaceOf().run(path)}${task !== undefined ? ` — ${task} is the unit to claim` : ""}`)
   lines.push(`cleanup when done: ${bin} remove-fork ${path} ${root} — removes every worktree of the fork and deletes ${branch} in each of its repositories`)
   return { type: "forked", lines }
 }

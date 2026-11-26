@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { releasedRoadmapRounds } from "../src/roadmap"
+import { setShellProfile } from "../src/shell"
 import { transferDeterministic } from "../src/transfer"
 import { openExecutorCoordinator } from "../src/executor-coordinator"
 import { readExecutorPreview } from "../src/executor-steps"
@@ -30,6 +31,18 @@ afterEach(() => {
 // transferDeterministic's own capture (the fixture's run wraps the loop alone): the
 // scrubbed switch layer and the terminal, the fixtures/capture.ts wrapper.
 const capture = captureRun
+
+// A service shell's surface, in the shape packages/auto-server's profile
+// carries (plans/0318): the profile under which a hard-built channel shows
+// — the default profile renders the historical wording, so a default-profile
+// pin cannot tell a seam-routed line from a hand-built one.
+const SERVER_SURFACE = {
+  run: () => "the executor protocol (POST /projects/<p>/executor/claim — execute grants)",
+  plan: () => "the plan operation (POST /projects/<p>/plan)",
+  transfer: () => "the transfer operation (POST /projects/<p>/transfer)",
+  tasks: () => "the task-add operation (POST /projects/<p>/tasks)",
+  clarify: () => "the clarify operation (POST /projects/<p>/clarify)",
+}
 
 async function repo(): Promise<string> {
   const dir = await freshRepo()
@@ -954,7 +967,10 @@ describe("transfer: the assurance cover-set gate (plans/0244 D4/D5, S4)", () => 
   const S_BLOCKS = row(["S-21", "suite green at close", "mechanical", "src, test", "every-round", "blocks", ""])
   const S_ACCRUE = row(["S-22", "interface parity", "mechanical", "include", "every-round", "accrue", ""])
 
-  test("the phased close arm names uncovered rows and constructs the close-audit unit in the re-opened terminal phase", async () => {
+  // A phased round whose terminal phase is ticked, its close listing filled
+  // and an uncovered close-due assurance row declared: the first advance
+  // constructs the close-audit unit and holds the close on it.
+  async function closeAuditFixture(): Promise<string> {
     const dir = await repo()
     await establishRound(dir, { phases: "implement", round: 1 })
     const state = (await readPhases(dir, 1))!
@@ -966,6 +982,11 @@ describe("transfer: the assurance cover-set gate (plans/0244 D4/D5, S4)", () => 
     await Bun.write(join(dir, state.phases[0]!.dir, "handover.md"), phaseHandover(state.phases[0]!.dir))
     await git(dir, "add", "-A")
     await git(dir, "commit", "-qm", "phase done, the assurance table declared")
+    return dir
+  }
+
+  test("the phased close arm names uncovered rows and constructs the close-audit unit in the re-opened terminal phase", async () => {
+    const dir = await closeAuditFixture()
     const out = await capture(() => transferDeterministic(dir, { phases: "implement" }))
     expect(out.code).toBe(2)
     expect(out.lines.some((line) => line.includes("round R-01 does not pass its round-close checks, so it cannot close yet — fix them, commit, then re-run the transfer"))).toBe(true)
@@ -975,7 +996,7 @@ describe("transfer: the assurance cover-set gate (plans/0244 D4/D5, S4)", () => 
       out.lines.some(
         (line) =>
           line ===
-          `  ✗ assurance cover set: S-20 (clean-room independence) is due at this close and uncovered — an adjudication receipt (an audit findings document naming S-20 with Result: PASS) covers it; the close-audit unit T-002 stands (docs/T-002/todo.md) — execute it with: opencode-auto run ${dir}, then re-run this close`,
+          `  ✗ assurance cover set: S-20 (clean-room independence) is due at this close and uncovered — an adjudication receipt (an audit findings document naming S-20 with Result: PASS) covers it; the close-audit unit T-002 stands (docs/T-002/todo.md) — execute it with: opencode-auto run ${dir} (the \`audit\` grant), then re-run this close`,
       ),
     ).toBe(true)
     expect(out.lines.some((line) => line === "  ✗ assurance cover set: S-21 (suite green at close) is due at this close and uncovered — a green lane receipt at the closing tree deciding src, test covers it")).toBe(true)
@@ -1007,6 +1028,28 @@ describe("transfer: the assurance cover-set gate (plans/0244 D4/D5, S4)", () => 
     expect(again.code).toBe(2)
     expect(again.lines.some((line) => line.includes("✓ close-audit unit T-003 constructed"))).toBe(false)
     expect(existsSync(join(dir, "docs/T-003"))).toBe(false)
+  })
+
+  test("the same close arm under a service shell's profile: the unit's remedy names the shell's run channel and the `audit` grant (plans/0318)", async () => {
+    // The default-profile pin above reads as the historical wording — the
+    // seam renders it byte-for-byte there — so it cannot tell a seam-routed
+    // line from the hand-built `<bin> run <dir>` this line carried before.
+    const dir = await closeAuditFixture()
+    setShellProfile({ program: "opencode-auto-server", bin: "opencode-auto-server", surface: SERVER_SURFACE })
+    try {
+      const served = await capture(() => transferDeterministic(dir, { phases: "implement" }))
+      expect(served.code).toBe(2)
+      expect(
+        served.lines.some((line) =>
+          line.endsWith(
+            "the close-audit unit T-002 stands (docs/T-002/todo.md) — execute it with: the executor protocol (POST /projects/<p>/executor/claim — execute grants) (the `audit` grant), then re-run this close",
+          ),
+        ),
+      ).toBe(true)
+      expect(served.lines.join("\n")).not.toContain("opencode-auto-server run")
+    } finally {
+      setShellProfile({ program: "opencode-auto run", bin: "opencode-auto", surface: undefined })
+    }
   })
 
   test("the open close arm: the uncovered close-due row holds the open close, the unit constructed in the open phase, the accrue row riding unnamed", async () => {

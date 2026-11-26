@@ -28,11 +28,13 @@ export const ROUND_CLOSE_HEADING = "## Close"
 // loss names what it cost. The heading stays the protocol; this text is a
 // stripped comment hint only. Shared by the stub and the installed brief —
 // the round-close gate reads the heading wherever the file came from.
+// Since plans/0318 the hint names the daemon's operations by name: the
+// `transfer`/`plan` commands retired with the push CLI (plans/0283).
 const CLOSE_HINT = [
   "<!-- Fill in before the next round: list the decisions of this round that were restated into the target's own",
   "     documentation, and the ones accepted as lost with the process documents — each restated decision names",
-  "     where it landed, each accepted loss names what it cost. `transfer` (m mode: `plan`) refuses to open the",
-  "     next round while this section is empty. -->",
+  "     where it landed, each accepted loss names what it cost. The transfer operation (in m mode the plan",
+  "     operation) refuses to open the next round while this section is empty. -->",
 ]
 
 // The stub: four sections, each holding only a comment hint, so an untouched

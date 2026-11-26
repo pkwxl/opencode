@@ -76,7 +76,7 @@ import { unitArtifactSpecs } from "./phases/registry"
 import { parseTestLanes } from "./intent/test-lanes"
 import { log } from "./log"
 import { promptFacts } from "./prompt-facts"
-import { shellProfile } from "./shell"
+import { surfaceOf } from "./shell"
 import {
   commitPendingReceipts,
   newestGreenReceipt,
@@ -578,7 +578,6 @@ async function closeWall(ctx: WallCtx, phase: PhaseUnit, sealing: PhaseUnit): Pr
   // mutates nothing and the door stands for a re-run under a carrying
   // agent.
   if (ctx.externalDirectory === false) {
-    const { bin } = shellProfile()
     return [
       `⏸ the wall cannot close under this run's agent fleet: the standing deny the close records in ${OPENCODE_CONFIG_FILE} reaches sessions only through an agent that carries permission.external_directory into them, ` +
         `and this run's fleet carries it nowhere (plans/0190 — the claude adapter translates no external_directory rule today) — the seal would be a record with no session-side enforcement. ` +
@@ -743,7 +742,7 @@ export async function wallBoundary(ctx: WallCtx, phase: PhaseUnit): Promise<stri
   if (sealing === undefined) return []
   if (ctx.opts.stopBefore !== "formulate") {
     return [
-      `⏸ the sealed reference wall is due to close at ${phaseTitle(sealing)}'s handover, and only the person's advance closes it — run: ${shellProfile().bin} transfer ${dir}; ` +
+      `⏸ the sealed reference wall is due to close at ${phaseTitle(sealing)}'s handover, and only the person's advance closes it — run: ${surfaceOf().transfer(dir)}; ` +
         `this handover path does not seal: the phase stays on its handover route, nothing was renamed`,
     ]
   }

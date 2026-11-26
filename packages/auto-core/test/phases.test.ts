@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { roundDir } from "../src/docpaths"
 import { validHandover } from "../src/document/roles"
+import { advanceChannel } from "../src/shell"
 import { loadPlan, renderTaskIndex, renderTaskTodo } from "../src/tasks"
 import {
   completePhase,
@@ -248,10 +249,12 @@ describe("routePhase (phase routing, D.2)", () => {
     rmSync(join(dir, "docs/T-001", done ? "todo.md" : "done.md"), { force: true })
     writeFileSync(join(dir, "docs/T-001", done ? "done.md" : "todo.md"), renderTaskTodo({ id: "T-001", title: "task" }))
   }
-  // The driver-side inputs routePhase takes since 0061 E3: the task-index read
-  // (tasks.ts's loadPlan), the bin name (the shell profile's) and the project's
-  // phases value (the rounds' opening command branches on it, plans/0101 D4).
-  const deps = { loadPlan, bin: "opencode-auto", phases: "m" }
+  // The driver-side inputs routePhase takes since 0061 E3: the task-index
+  // read (tasks.ts's loadPlan) and the advance channel — rendered by the
+  // shell seam's advanceChannel, where the rounds' opening command branches
+  // on the phases value (plans/0101 D4); since plans/0318 the domain takes
+  // the rendered channel and never builds a command from the bin.
+  const deps = { loadPlan, advance: advanceChannel("m") }
   const route = async (dir: string) => {
     const r = await routePhase(dir, deps)
     return r.type === "plan" || r.type === "execute" || r.type === "handover" ? { type: r.type, phase: r.phase, tasks: r.plan.tasks.length } : r
@@ -292,7 +295,7 @@ describe("routePhase (phase routing, D.2)", () => {
       // (plans/0101 D4, like status.ts's missing-index row): m mode keeps
       // plan, a phased project names transfer.
       if (missing.type === "blocked") expect(missing.reason).toContain("establish the round with opencode-auto plan first")
-      const phasedMissing = await routePhase(dir, { ...deps, phases: "am" })
+      const phasedMissing = await routePhase(dir, { loadPlan, advance: advanceChannel("am") })
       if (phasedMissing.type === "blocked") expect(phasedMissing.reason).toContain("establish the round with opencode-auto transfer first")
       const [first] = await syncPhaseIndex(dir, 1, "am")
       writeFileSync(join(dir, first!.dir, "tasks.md"), "- [ ] T-001 lost\n")

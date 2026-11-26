@@ -50,7 +50,12 @@ describe("addTask: what lands on disk", () => {
     // The title doubles as the Goal; Scope / Acceptance state honestly that
     // the person restricted neither.
     expect(doc).toContain(`## Goal\n\n${TITLE}\n`)
-    expect(doc).toContain("Added by `plan --new-task`")
+    // The provenance names the adding operation and the claiming side,
+    // never a retired CLI command (plans/0318).
+    expect(doc).toContain("Added by the task-add operation: nothing restricted here — narrow it before a grant claims it if needed.")
+    expect(doc).toContain("Added by the task-add operation: judged by this task's report `Result:` line — pin criteria here if needed.")
+    expect(doc).not.toContain("plan --new-task")
+    expect(doc).not.toContain("`run`")
     expect(doc.trimEnd().split("\n").at(-1)).toBe("<!-- auto: eof -->")
   })
 

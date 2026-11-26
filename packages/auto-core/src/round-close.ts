@@ -48,7 +48,7 @@ import { processReferenceScan } from "./document/process-refs"
 import { nestedRepoPrefixes, repoRoots, unitAddedLines, driverBaseline, type UnitBaseline } from "./git"
 import { closeSection, ROUND_CLOSE_HEADING } from "./round-brief"
 import { DEFAULT_SCRIPT_POLL_MS, readLogTail, scriptTmpDir, watchProcess } from "./script"
-import { shellProfile } from "./shell"
+import { surfaceOf } from "./shell"
 
 // The build's wall-clock cap: generous for a real target build, but a hung
 // build must not hang the round start forever.
@@ -151,7 +151,10 @@ async function coverSetProblems(dir: string, round: number): Promise<string[]> {
   const dueClose = blocking.some((cover) => cover.due.row.close === "close-due")
   const auditPhase = dueClose ? await roundCarriesAuditPhase(dir, round) : false
   const standing = dueClose && !auditPhase ? await standingCloseAudit(dir, round) : undefined
-  const { bin } = shellProfile()
+  const surface = surfaceOf()
+  // The standing unit's execution channel renders through the served
+  // surface (plans/0318) and the grant kind is named beside it: the unit is
+  // claimed as an `audit` grant (docs/protocol.md), never as a plain run.
   return blocking.map((cover) => {
     const row = cover.due.row
     const lead = `assurance cover set: ${row.id} (${row.invariant}) is due at this close and uncovered`
@@ -161,9 +164,9 @@ async function coverSetProblems(dir: string, round: number): Promise<string[]> {
     const clause = `${lead} — an adjudication receipt (an audit findings document naming ${row.id} with Result: PASS) covers it`
     if (row.close !== "close-due") return clause
     if (auditPhase) return `${clause}; the round's audit phase produces the findings`
-    if (standing?.pending) return `${clause}; the close-audit unit ${standing.id} stands (docs/${standing.id}/todo.md) — execute it with: ${bin} run ${dir}, then re-run this close`
+    if (standing?.pending) return `${clause}; the close-audit unit ${standing.id} stands (docs/${standing.id}/todo.md) — execute it with: ${surface.run(dir)} (the \`audit\` grant), then re-run this close`
     if (standing) return `${clause}; the close-audit unit ${standing.id} already ran — its findings document is the adjudication to read (a FAIL is a finding for the person, never repaired in-round)`
-    return `${clause}; the close-audit unit is constructed at the round's close attempt (transfer), then executed with: ${bin} run ${dir}`
+    return `${clause}; the close-audit unit is constructed at the round's close attempt (the transfer operation), then executed with: ${surface.run(dir)} (the \`audit\` grant)`
   })
 }
 

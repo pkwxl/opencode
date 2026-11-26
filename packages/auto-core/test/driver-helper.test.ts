@@ -19,6 +19,7 @@ import { completePhase, establishRound, readPhases, renderPhaseTodo, type PhaseU
 import { recordResolves } from "../src/resolve"
 import { saveProgress } from "../src/resume"
 import { renderRoundBrief } from "../src/round-brief"
+import { setShellProfile } from "../src/shell"
 import { renderTaskIndex, renderTaskTodo } from "../src/tasks"
 import { resetSwitches } from "../src/switches"
 import { git, freshRepo } from "./fixtures/runner"
@@ -135,6 +136,9 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     expect(noticed.some((line) => line.startsWith("ℹ a project brief is already on disk (.opencode/auto/brief.md); the analysis still comes first") && line.includes("replaces the whole brief on release"))).toBe(true)
     expect(lines.some((line) => line.startsWith("- docs/analysis.md — its sections"))).toBe(true)
     expect(lines).toContain(`- opencode-auto transfer ${dir}`)
+    // The mode fact names the pull channels, never the retired commands
+    // (plans/0318: "transfer advances, plan dispatches, run executes" before).
+    expect(lines).toContain('- mode: phased — config phases "mt" (the transfer operation advances, the formulate grant dispatches, execute grants execute)')
     // The held variant: grammar problems hold the release, the held lines verbatim.
     write(dir, ANALYSIS_DOC, ["# no sections at all", "", "Clarified: yes", ""].join("\n"))
     const held = await renderHelperBrief(dir, { phases: "mt" })
@@ -144,6 +148,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     write(manual, ANALYSIS_DOC, ANALYSIS(["- R-01 m — port the core"]))
     const mLines = await renderHelperBrief(manual, { phases: "m" })
     expect(mLines).toContain(`then re-run: opencode-auto plan ${manual} — the approved \`## Project brief\` proposal is installed and round R-01 opens`)
+    expect(mLines).toContain("- mode: m — the manual single phase (the plan operation plans, execute grants execute; no boundary vocabulary applies)")
   })
 
   test("row 2 — the round-start gate: the round brief is the person's own writing (0107 D2), recovery transfer", async () => {
@@ -165,7 +170,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     const released = await repo()
     write(released, ANALYSIS_DOC, ANALYSIS(["- R-01 mt — port the core"], true))
     const pre = await renderHelperBrief(released, { phases: "mt" })
-    expect(pre).toContain("✓ the project analysis is released; the next transfer installs the approved `## Project brief` proposal and opens round R-01 under the roadmap's line, stopping at the round-start gate")
+    expect(pre).toContain("✓ the project analysis is released; the next act, opencode-auto transfer, installs the approved `## Project brief` proposal and opens round R-01 under the roadmap's line, stopping at the round-start gate")
     expect(pre).toContain(`- opencode-auto transfer ${released}`)
     // With the analysis switch off, the direct establishment rhythm names the
     // establish stop (OPENCODE_AUTO_ANALYSIS=off, the transfer suite's shape;
@@ -215,7 +220,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     const lines = await renderHelperBrief(dir, { phases: "survey,implement" })
     expect(lines).toContain("⏸ phase P01-survey Survey awaits your clarification:")
     expect(lines).toContain("  clarification: docs/R-01/P01-survey/survey.md records 1 open Fork: line(s) — awaiting the person (add `Clarified: yes` to release the phase; it accepts every line's `Recommend:` default, overrides go beside the lines)")
-    expect(lines).toContain("  to release: review docs/R-01/P01-survey/survey.md, resolve the recorded forks — each carries a `Recommend:` default; `Clarified: yes` accepts them all (append your answers beside any line you override; the next phase's planning input is its `plan-input.md` — write it there; the next `transfer` construct reads it)")
+    expect(lines).toContain("  to release: review docs/R-01/P01-survey/survey.md, resolve the recorded forks — each carries a `Recommend:` default; `Clarified: yes` accepts them all (append your answers beside any line you override; the next phase's planning input is its `plan-input.md` — write it there; the next advance's construct reads it)")
     expect(lines.some((line) => line.startsWith("- docs/R-01/P01-survey/survey.md — resolve the recorded `Fork:` lines"))).toBe(true)
     expect(lines).toContain("Recorded defaults this state already carries: the held forks' `Recommend:` defaults — `Clarified: yes` accepts them all.")
     expect(lines).toContain(`- opencode-auto transfer ${dir}`)
@@ -228,7 +233,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     await git(dir, "add", "-A")
     await git(dir, "commit", "-qm", "phase done")
     const lines = await renderHelperBrief(dir, { phases: "mt" })
-    expect(lines).toContain("✓ phase boundary: P01-implement Implementation complete at a clean phase end — every unit closed, the lanes landed; run executes the planned work of the current phase and stops here (plans/0101 D1)")
+    expect(lines).toContain("✓ phase boundary: P01-implement Implementation complete at a clean phase end — every unit closed, the lanes landed; execute grants execute the planned work of the current phase, and the advance stops here (plans/0101 D1)")
     expect(lines).toContain(`next: opencode-auto transfer ${dir} — after an executor "distill" grant lands the handover, it closes the phase, and constructs the next phase's plan task for your review`)
     expect(lines.some((line) => line.startsWith("- review the completed phase — its task reports"))).toBe(true)
     expect(lines.some((line) => line.includes("ahead: docs/R-01/P02-test/plan-input.md may be written now (the next transfer's construct reads it)"))).toBe(true)
@@ -399,10 +404,12 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     expect(held).toContain("- S-02 (clean-room independence): uncovered — an adjudication receipt (an audit findings document naming S-02 with Result: PASS) covers it")
     // S4's blocking half: the uncovered close-due row is a problem beside the
     // close listing's own, the remedy teaching the unit the close arms
-    // construct (this round — "mt" — carries no audit phase).
+    // construct (this round — "mt" — carries no audit phase). The unit's
+    // execution channel renders through the served surface with its grant
+    // kind named beside it (plans/0318).
     expect(held.filter((line) => line.startsWith("  ✗ "))).toEqual([
       "  ✗ close listing: docs/R-01/round.md `## Close` is empty — list the decisions restated into the target's own documentation and those accepted as lost",
-      `  ✗ assurance cover set: S-02 (clean-room independence) is due at this close and uncovered — an adjudication receipt (an audit findings document naming S-02 with Result: PASS) covers it; the close-audit unit is constructed at the round's close attempt (transfer), then executed with: opencode-auto run ${dir}`,
+      `  ✗ assurance cover set: S-02 (clean-room independence) is due at this close and uncovered — an adjudication receipt (an audit findings document naming S-02 with Result: PASS) covers it; the close-audit unit is constructed at the round's close attempt (the transfer operation), then executed with: opencode-auto run ${dir} (the \`audit\` grant)`,
     ])
     expect(held).toContain("⚠ round close checks: transfer will refuse to open the next round until these are fixed")
     // The passing close keeps the same pass line byte-identical once every
@@ -574,7 +581,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     await git(dir, "commit", "-qm", "state")
     const lines = await renderHelperBrief(dir, { phases: "mt" })
     expect(lines).toContain(`⏸ nothing to advance: R-01.P01 implement still holds 1 pending task(s) — execute them first: opencode-auto run ${dir}; the boundary follows their completion`)
-    expect(lines).toContain("- none — the next act is execution (`run` executes; the boundary follows)")
+    expect(lines).toContain("- none — the next act is execution (execute grants run the phase's tasks; the boundary follows)")
     expect(lines).toContain(`- opencode-auto run ${dir}`)
     // m mode keeps its own rhythm: plan's notice, the plan-input channel
     // and its write-commit recovery (the `plan -p` teaching retired with
@@ -605,6 +612,37 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     } finally {
       sleeper.kill()
       await sleeper.exited
+    }
+  })
+
+  test("under a CLI shell's profile no line of the brief teaches a retired command — the channels render through the seam (plans/0318)", async () => {
+    const dir = await repo()
+    // In the shape packages/auto's profile carries: the daemon's
+    // operations, addressed with their routes (the CLI itself holds no run,
+    // plan, transfer or clarify command since plans/0283). Under the default
+    // profile these lines read as the historical commands, so a pin there
+    // cannot tell a seam-routed line from a hand-built one.
+    setShellProfile({
+      program: "opencode-auto",
+      bin: "opencode-auto",
+      surface: {
+        run: () => "the executor protocol (POST /projects/<project>/executor/claim over a daemon — opencode-auto-server serve)",
+        plan: () => "the plan operation of a daemon (POST /projects/<project>/plan — opencode-auto-server serve)",
+        transfer: () => "the transfer operation of a daemon (POST /projects/<project>/transfer — opencode-auto-server serve)",
+        tasks: () => "the task-add operation of a daemon (POST /projects/<project>/tasks — opencode-auto-server serve)",
+        clarify: () => "the clarify operation of a daemon (POST /projects/<project>/clarify — opencode-auto-server serve)",
+      },
+    })
+    try {
+      const lines = await renderHelperBrief(dir, { phases: "mt" })
+      expect(lines.join("\n").match(/\bopencode-auto (?:run|plan|transfer|clarify)\b/g) ?? []).toEqual([])
+      // The analysis flow's recovery names the daemon's transfer operation;
+      // the mode fact names the pull channels.
+      expect(lines).toContain("- the transfer operation of a daemon (POST /projects/<project>/transfer — opencode-auto-server serve)")
+      expect(lines).toContain("- no docs/analysis.md yet — the first act, the transfer operation of a daemon (POST /projects/<project>/transfer — opencode-auto-server serve), opens the assisted project analysis")
+      expect(lines).toContain('- mode: phased — config phases "mt" (the transfer operation advances, the formulate grant dispatches, execute grants execute)')
+    } finally {
+      setShellProfile({ program: "opencode-auto run", bin: "opencode-auto", surface: undefined })
     }
   })
 })

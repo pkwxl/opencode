@@ -511,6 +511,11 @@ describe("the lifecycle operations (P1d)", () => {
       const closed = await h.call("POST", `/projects/${name}/close`, h.control, { ref: TASK, reason: "superseded by the rewrite" })
       expect(closed.status).toBe(200)
       expect(closed.body.code).toBe(0)
+      // The closing pointer names the shell's served channels — the executor
+      // protocol and the plan operation — never a subcommand this binary
+      // refuses (plans/0318; the line answered `<bin> run <dir>` before).
+      expect(has(closed.body, "next: the executor protocol (POST /projects/<p>/executor/claim — execute grants) to continue, or the plan operation (POST /projects/<p>/plan)")).toBe(true)
+      expect(has(closed.body, "opencode-auto-server run")).toBe(false)
       const done = await Bun.file(join(dir, "docs", TASK, "done.md")).text()
       expect(done).toContain("Closed: superseded by the rewrite")
       expect(await Bun.file(join(dir, "docs", TASK, "todo.md")).exists()).toBe(false)
@@ -560,7 +565,10 @@ describe("the lifecycle operations (P1d)", () => {
       expect(has(added.body, "no session")).toBe(true)
       const todo = await Bun.file(join(dir, "docs", "T-002", "todo.md")).text()
       expect(todo).toContain("# T-002: the second widget")
-      expect(todo).toContain("Added by `plan --new-task`")
+      // The provenance notes name the adding operation and the claiming
+      // side, never a retired CLI command (plans/0318).
+      expect(todo).toContain("Added by the task-add operation: nothing restricted here — narrow it before a grant claims it if needed.")
+      expect(todo).not.toContain("plan --new-task")
       expect((await Bun.file(join(dir, "docs", "R-01", "P01-implement", "tasks.md")).text())).toContain("- [ ] T-002 the second widget")
       expect(await gitOf(dir)("log", "--format=%s", "-2")).toContain("PLAN add T-002 the second widget")
       // shape refusals
@@ -825,6 +833,18 @@ describe("the lifecycle operations (P1d)", () => {
       const opened = await h.call("POST", `/projects/${startName}/transfer`, h.control)
       expect([200, 409]).toContain(opened.status)
       expect(await Bun.file(join(start, "docs", "analysis.md")).exists()).toBe(true)
+      // The release act's operation answers through the shell's served
+      // channels (plans/0318): the awaiting stop names the clarify
+      // operation, never the retired `<bin> clarify <dir>` command. (The
+      // advance's own lines ride the daemon's console and log channel, not
+      // the transfer body — the core's suites pin those under the service
+      // profile.)
+      const awaiting = await h.call("POST", `/projects/${startName}/clarify`, h.control)
+      expect(awaiting.status).toBe(409)
+      // The fresh stub has grammar problems: the held stop teaches the fix
+      // and the re-run through the shell's clarify channel.
+      expect(has(awaiting.body, "then re-run: the clarify operation (POST /projects/<p>/clarify) — or write `Clarified: yes` yourself once they are fixed")).toBe(true)
+      expect(has(awaiting.body, "opencode-auto-server clarify")).toBe(false)
       // the person fills and releases (their document, their commit — or the
       // deterministic clarify op, the release act's one command)
       await Bun.write(join(start, "docs", "analysis.md"), releasedAnalysis)

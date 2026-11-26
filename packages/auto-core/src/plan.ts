@@ -61,7 +61,7 @@ import { isolateRound } from "./git-land"
 import { installRoundBrief, renderRoundBrief, roundBriefText } from "./round-brief"
 import { roundCloseLines, roundCloseProblems, type RoundClose } from "./round-close"
 import { openStep, peekProgress } from "./resume"
-import { shellProfile, surfaceOf } from "./shell"
+import { advanceChannel, shellProfile, surfaceOf } from "./shell"
 import { autoSwitches } from "./switches"
 import { executeBlockageChoices, executionLines } from "./blockage-execute"
 import { addTask } from "./task-add"
@@ -167,7 +167,6 @@ export async function planPrelude(dir: string, opts: {
 }): Promise<PlanPrelude> {
   const legacy = await legacyLayoutProblem(dir)
   if (legacy) return stop(1, [legacy])
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   const manual = opts.phases === "m"
   // --new-task (the no-session add): the shell checks the shape and the
@@ -314,7 +313,7 @@ export async function planPrelude(dir: string, opts: {
     lines.push(...(await planningNotices(dir, undefined, opts.input, analysisOn)))
     return establish(dir, round, opts, lines)
   }
-  const route = await routePhase(dir, { loadPlan, bin, phases: opts.phases ?? "m" })
+  const route = await routePhase(dir, { loadPlan, advance: advanceChannel(opts.phases ?? "m") })
   // Row 2 (plans/0101 D4): a phased complete round is transfer's — the round
   // close (shape 3) and the next round's opening (shape 4) refuse here naming
   // the advance command. m mode never gets past this guard's else (its single
@@ -708,7 +707,6 @@ const midPipelineLine = (id: string): string => `${id} is mid-pipeline (its resu
 // interrupted round start is resumed: the round must be complete and pass it,
 // as when the start began.
 async function previousRoundClose(dir: string, round: number, gate: { build?: string; scanExempt?: string[] }): Promise<{ type: "pass"; lines: string[] } | PlanStop> {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   let state: PhaseState | undefined
   try {
@@ -754,7 +752,6 @@ export function driftPairs(drift: PhaseTailDrift): string {
 // re-synced to — config phases, or the roadmap line that moved (plans/0101
 // D5).
 function resyncLine(dir: string, drift: PhaseTailDrift, from: string): string {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return (
     `✓ phase index of round ${roundDirName(drift.round)} re-synced to ${from} (${driftPairs(drift)}); ` +
@@ -785,7 +782,6 @@ function transferDriftRefusal(dir: string, drift: PhaseTailDrift, from: string, 
 // without it to re-sync), `action` the channel's own resumption once the
 // change is committed.
 function driftRefusal(dir: string, drift: PhaseTailDrift, from: string, flag: string, action: string): string {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return (
     `the phase index of round ${roundDirName(drift.round)} differs from ${from}: ` +
@@ -800,7 +796,6 @@ function driftRefusal(dir: string, drift: PhaseTailDrift, from: string, flag: st
 // ignore the flag, so the step is named and finished first; `tail` is the
 // channel's own resumption after it.
 function openStepRefusal(dir: string, open: { step: string; unit: string }, tail: string): string {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   const name = open.step === "phase-plan" ? "phase planning" : "phase handover"
   return (
@@ -812,7 +807,6 @@ function openStepRefusal(dir: string, open: { step: string; unit: string }, tail
 // Row 11's task-less-phase refusal: only the knowledge type gets here (its
 // route distills knowledge instead of planning tasks).
 function taskLessPhaseLine(dir: string, phase: PhaseUnit): string {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return (
     `${phaseRefText(phase)} holds no tasks (its type, ${phase.type}, distills knowledge instead); ` +
@@ -823,7 +817,6 @@ function taskLessPhaseLine(dir: string, phase: PhaseUnit): string {
 // Row 11's success lines: what was written where, and the review point. The
 // document is deliberately minimal, so the review line names it.
 function addedLines(dir: string, added: { id: string; index: string; handoverRemoved?: string }): string[] {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return [
     `✓ task ${added.id} added to ${added.index} (no session: --new-task writes it directly)`,
@@ -937,7 +930,7 @@ export async function gateStopLines(directory: string, phase: PhaseUnit, problem
     // construct reads. Human gates are phased-only, so no mode branch.
     const survey = phaseSurveyDoc(phase)
     lines.push(
-      `  to release: review ${survey}, resolve the recorded forks — each carries a \`Recommend:\` default; \`${CLARIFIED_MARK}\` accepts them all (append your answers beside any line you override; the next phase's planning input is its \`plan-input.md\` — write it there; the next \`transfer\` construct reads it)`,
+      `  to release: review ${survey}, resolve the recorded forks — each carries a \`Recommend:\` default; \`${CLARIFIED_MARK}\` accepts them all (append your answers beside any line you override; the next phase's planning input is its \`plan-input.md\` — write it there; the next advance's construct reads it)`,
     )
     // The install promise conditioned on the proposal (plans/0207 D3,
     // 0165-188): the release completes the phase either way, but only a
@@ -946,7 +939,7 @@ export async function gateStopLines(directory: string, phase: PhaseUnit, problem
     // install the person will not see.
     const surveyText = await Bun.file(join(directory, survey)).text().catch(() => "")
     lines.push(
-      `  then release it: ${bin} clarify ${directory} — it writes the \`${CLARIFIED_MARK}\` line to ${survey} and commits it (or add the line, commit, re-run yourself); ` +
+      `  then release it: ${surface.clarify(directory)} — it writes the \`${CLARIFIED_MARK}\` line to ${survey} and commits it (or add the line, commit, re-run yourself); ` +
         (briefProposal(surveyText) !== undefined
           ? `the phase completes and the approved \`## Project brief\` section is installed`
           : `the phase completes (this survey proposes no \`${BRIEF_PROPOSAL_HEADING}\` section, so nothing installs — the brief stands as it is)`),
@@ -1012,7 +1005,6 @@ export async function installApprovedBrief(ctx: { directory: string; git: Pick<G
 // state, so transfer's stop and the person-proxy brief render the same
 // bytes.
 export async function phaseBoundaryLines(directory: string, phase: PhaseUnit): Promise<string[]> {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   const state = await readPhases(directory).catch(() => undefined)
   const last = state?.phases.at(-1)?.id === phase.id
@@ -1023,7 +1015,7 @@ export async function phaseBoundaryLines(directory: string, phase: PhaseUnit): P
     ]
   }
   return [
-    `✓ phase boundary: ${phaseTitle(phase)} complete at a clean phase end — every unit closed, the lanes landed; run executes the planned work of the current phase and stops here (plans/0101 D1)`,
+    `✓ phase boundary: ${phaseTitle(phase)} complete at a clean phase end — every unit closed, the lanes landed; execute grants execute the planned work of the current phase, and the advance stops here (plans/0101 D1)`,
     `next: ${surface.transfer(directory)} — after an executor "distill" grant lands the handover, it closes the phase${last ? " and the round (stopping with its close for your review)" : ""}, ` +
       `and constructs the next phase's plan task for your review`,
   ]
@@ -1033,7 +1025,6 @@ export async function phaseBoundaryLines(directory: string, phase: PhaseUnit): P
 // twin of the inline log() in transferAdvance, verbatim): pending execute
 // work is run's, the boundary follows its completion.
 export function nothingToAdvanceLine(directory: string, phase: PhaseUnit, pending: number): string {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return (
     `⏸ nothing to advance: ${phaseRefText(phase)} still holds ${pending} pending task(s) — ` +
@@ -1046,7 +1037,6 @@ export function nothingToAdvanceLine(directory: string, phase: PhaseUnit, pendin
 // released roadmap governs the sequence's end — the extend-the-document
 // channel, never a silent config round.
 export function roadmapExhaustedLines(directory: string, round: number): string[] {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return [
     `✓ round ${roundDirName(round)} is closed, and the roadmap of ${ANALYSIS_DOC} holds no line for round ${roundDirName(round + 1)} — the planned work of the roadmap is done`,
@@ -1092,7 +1082,6 @@ export function establishStopLines(
   established: string,
   next: string,
 ): { code: number; lines: string[] } {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   const name = roundDirName(round)
   if (setup.type === "dirty") {
@@ -1146,18 +1135,16 @@ type AnalysisGateOutcome = { type: "stop"; code: number; lines: string[] } | { t
 
 // The just-opened stop: the stub written, the walkthrough, the release.
 export function analysisOpenedLines(dir: string, command: "plan" | "transfer"): string[] {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return [
     `✓ the project analysis is open: ${ANALYSIS_DOC} written (a stub with section hints)`,
     `next: work with your coding agent on ${ANALYSIS_DOC} — the analysis, the goals, one \`Fork:\` line per open decision, the project-brief proposal and the multi-round roadmap; this state's guidance is in AGENTS.md`,
-    `then release it: ${bin} clarify ${dir} writes the \`${CLARIFIED_MARK}\` line and commits it (or add the line and commit yourself), and re-run: ${command === "plan" ? surface.plan(dir) : surface.transfer(dir)} — the approved brief is installed and round R-01 opens`,
+    `then release it: ${surface.clarify(dir)} writes the \`${CLARIFIED_MARK}\` line and commits it (or add the line and commit yourself), and re-run: ${command === "plan" ? surface.plan(dir) : surface.transfer(dir)} — the approved brief is installed and round R-01 opens`,
   ]
 }
 
 // The grammar-problems hold: what holds the release, and the fix channel.
 export function analysisHeldLines(dir: string, command: "plan" | "transfer", problems: readonly string[]): string[] {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return [
     `⏸ ${ANALYSIS_DOC} has problems that hold its release:`,
@@ -1168,12 +1155,11 @@ export function analysisHeldLines(dir: string, command: "plan" | "transfer", pro
 
 // The awaits-you shape: the review, the forks, the release line.
 export function analysisAwaitingLines(dir: string, command: "plan" | "transfer", forks: number): string[] {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return [
     `⏸ the project analysis awaits you: review ${ANALYSIS_DOC}` +
       (forks > 0 ? `, resolve its ${forks} open Fork: line(s) (append your answers beside them)` : "") +
-      `, then release it — ${bin} clarify ${dir} writes the \`${CLARIFIED_MARK}\` line and commits it (or add the line and commit yourself)`,
+      `, then release it — ${surface.clarify(dir)} writes the \`${CLARIFIED_MARK}\` line and commits it (or add the line and commit yourself)`,
     `then re-run: ${command === "plan" ? surface.plan(dir) : surface.transfer(dir)} — the approved \`## Project brief\` proposal is installed and round R-01 opens`,
   ]
 }
@@ -1235,7 +1221,6 @@ export async function analysisGate(
 // re-run. plan renders closed=round/open=round+1; transfer's projectStart
 // arm closes round-1 to open round, its roundOpen arm round to round+1.
 export function roundCloseRefusalLines(dir: string, closed: number, open: number, close: RoundClose, command: "plan" | "transfer"): string[] {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return [
     `⏸ round ${roundDirName(closed)} does not pass its round-close checks, so round ${roundDirName(open)} cannot open yet`,
@@ -1310,7 +1295,6 @@ export async function applyTailDrift(
 // Since plans/0084 the stop also renders the AGENTS.md round-preparation
 // guidance (the assisted half of this gate).
 async function establish(dir: string, round: number, opts: { phases: string; isolate?: string[]; testByDriver?: boolean }, before: string[]): Promise<PlanPrelude> {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   const setup = await establishRoundSetup(dir, round, opts)
   const ok = setup.type === "ok" ? setup : undefined
@@ -1405,7 +1389,6 @@ export function executeNotice(dir: string, route: Extract<PhaseRoute<Plan>, { ty
 // shape — the analysis flow, the establishment, the interrupted round start —
 // is transfer's, one line naming the advance command.
 function transferStartLine(dir: string): string {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return (
     `no plan task awaits dispatch and no round is established: the project start — the analysis, the round establishment, ` +
@@ -1419,7 +1402,6 @@ function transferStartLine(dir: string): string {
 // input's home (the phase's plan-input.md, the assisted --phase route's
 // target) where the text belongs.
 function inputInvalidatedLine(dir: string, phase: PhaseUnit): string {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return (
     `the planning input changes what the reviewed plan task rendered — an input that changes after construction invalidates the todo: ` +
@@ -1437,7 +1419,6 @@ function inputInvalidatedLine(dir: string, phase: PhaseUnit): string {
 // briefs` of docs/analysis.md and commit, and the next transfer installs it
 // verbatim ahead of the construct.
 function stubRoundLines(dir: string, round: number): string[] {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return [
     `⏸ the round brief ${roundBriefPath(round)} is still the untouched stub: no planning session dispatches against an empty round brief`,
@@ -1449,7 +1430,6 @@ function stubRoundLines(dir: string, round: number): string[] {
 
 // m mode with nothing listed and no input (plans/0053 D15).
 export function emptyIndexNotice(dir: string, index: string): string[] {
-  const { bin } = shellProfile()
   const surface = surfaceOf()
   return [`ℹ no tasks listed in ${index} yet: list them there by hand (docs/T-NNN/todo.md per task), or run: ${surface.plan(dir, "-p <text> | --file <path>")}`]
 }

@@ -93,6 +93,8 @@ export async function addTask(dir: string, phase: PhaseUnit, title: string): Pro
 
 // The provenance notes of a hand-added task's Scope / Acceptance sections:
 // they state honestly that the person restricted neither, so nothing looks
-// planned that was not (the Goal is the title itself).
-const SCOPE_NOTE = "Added by `plan --new-task`: nothing restricted here — narrow it before `run` if needed."
-const ACCEPTANCE_NOTE = "Added by `plan --new-task`: judged by this task's report `Result:` line — pin criteria here if needed."
+// planned that was not (the Goal is the title itself). The notes name the
+// adding operation and the claiming side, never a CLI command (plans/0318:
+// `plan --new-task` and `run` retired with the push CLI, plans/0283).
+const SCOPE_NOTE = "Added by the task-add operation: nothing restricted here — narrow it before a grant claims it if needed."
+const ACCEPTANCE_NOTE = "Added by the task-add operation: judged by this task's report `Result:` line — pin criteria here if needed."

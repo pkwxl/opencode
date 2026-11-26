@@ -851,7 +851,7 @@ describe("renderStatus review-seam note (plans/0101 D3/D4)", () => {
     )
     expect(await renderStatus(dir)).toEqual([
       "R-01 (0/1 phases done)",
-      "  [▶] P01-implement (plan task awaiting your review — dispatch with `plan`, or fix the todo's inputs and re-run `transfer`)",
+      `  [▶] P01-implement (plan task awaiting your review — the formulate grant dispatches it, or fix the todo's inputs and re-run: opencode-auto transfer ${dir})`,
       "      [ ] T-001 Formulate the Implementation tasks",
     ])
     // Dispatched and done: the note goes quiet (the phase routes on).

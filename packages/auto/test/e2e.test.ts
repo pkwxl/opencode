@@ -3148,7 +3148,13 @@ describe("CLI: fork (auto-core plans/0128)", () => {
       const path = `${dir}-exp`
       expect(forked.out).toContain(`✓ fork of T-002 created at ${path} on auto-fork/T-002`)
       expect(forked.out).toContain(`  .: ${before.slice(0, 7)} — the state before T-002 first started`)
-      expect(forked.out).toContain(`run it: opencode-auto run ${path} --stop-after T-002`)
+      // The work hint names the shell's run channel (the CLI profile renders
+      // the executor protocol) and the unit to claim — plans/0318: never the
+      // retired `run --stop-after`.
+      expect(forked.out).toContain(
+        `run it: the executor protocol (POST /projects/<project>/executor/claim over a daemon — opencode-auto-server serve) — T-002 is the unit to claim`,
+      )
+      expect(forked.out).not.toContain("opencode-auto run")
       expect(forked.out).toContain(`cleanup when done: opencode-auto remove-fork ${path} ${dir} — removes every worktree of the fork and deletes auto-fork/T-002 in each of its repositories`)
       expect((await gitOf(path)("rev-parse", "HEAD")).trim()).toBe(before)
       // "+" marks the branch as checked out in the fork worktree.
@@ -3408,7 +3414,12 @@ describe("CLI: close (auto-core plans/0053 D22)", () => {
       // The undo pointer names the close commit's short sha; the next line points on.
       const sha = (await git("rev-parse", "--short", "HEAD")).trim()
       expect(closed.out).toContain(`to undo before anything else runs: git revert ${sha}`)
-      expect(closed.out).toContain(`next: opencode-auto run ${dir} to continue, or opencode-auto plan ${dir}`)
+      // The next line points on through the shell's served channels (plans/
+      // 0318 — the closing pointer named the retired `run`/`plan` commands).
+      expect(closed.out).toContain(
+        `next: the executor protocol (POST /projects/<project>/executor/claim over a daemon — opencode-auto-server serve) to continue, or the plan operation of a daemon (POST /projects/<project>/plan — opencode-auto-server serve)`,
+      )
+      expect(closed.out).not.toContain("opencode-auto run")
       // The close commit: subject, body and the force-close trailers.
       const message = await git("log", "-1", "--pretty=%B")
       expect(message).toContain("T-001 closed: superseded by the follow-up design")
