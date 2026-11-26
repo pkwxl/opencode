@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { releasedRoadmapRounds } from "../src/roadmap"
-import { setShellProfile } from "../src/shell"
+import { setShellProfile, surfaceOf } from "../src/shell"
 import { transferDeterministic } from "../src/transfer"
 import { openExecutorCoordinator } from "../src/executor-coordinator"
 import { readExecutorPreview } from "../src/executor-steps"
@@ -127,12 +127,14 @@ describe("transfer: m mode and the project-start shapes (plans/0101 D2 shape 1, 
     expect(out.lines.some((line) => line.includes("re-run: opencode-auto transfer"))).toBe(true)
     expect(existsSync(join(dir, "docs/R-01"))).toBe(false)
     // The AGENTS.md guidance state carries the phased rhythm (plans/0101
-    // D7): its next-lines name transfer, never plan's dispatch word.
+    // D7; the channel through the seam, plans/0318; the pull wording,
+    // plans/0320): its next-lines name the transfer operation, never the
+    // plan operation's.
     const agents = await Bun.file(join(dir, "AGENTS.md")).text()
-    expect(agents).toContain("written by `transfer`")
-    expect(agents).toContain("the next `transfer` installs the approved brief")
-    expect(agents).toContain("The commands bracket the boundaries")
-    expect(agents).not.toContain("the next `plan` installs")
+    expect(agents).toContain(`written by ${surfaceOf().transfer()}`)
+    expect(agents).toContain(`the next advance — ${surfaceOf().transfer()} — installs the approved brief`)
+    expect(agents).toContain("The person brackets the boundaries, and the driver does nothing by push")
+    expect(agents).not.toContain(`the next advance — ${surfaceOf().plan()} — installs`)
   })
 
   test("an unreleased analysis awaits the person (exit 2); grammar problems hold the release", async () => {

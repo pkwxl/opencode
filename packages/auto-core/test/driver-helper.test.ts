@@ -6,7 +6,9 @@
 // writer; a render against a fixture target leaves the tree byte-identical,
 // and nothing is parsed back). The stop lines rendered into STATE are the
 // shared emitters' own bytes — the same lines the terminal prints — pinned
-// here against the twins' compositions.
+// here against the twins' compositions. Under pull (plans/0320) the ROLE
+// block names the pull actors — the coordinator's commits, the grants — and
+// the backstops that still bind; the 0149 resume teaching of row 11 is gone.
 import { afterEach, describe, expect, test } from "bun:test"
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { hostname } from "node:os"
@@ -19,7 +21,7 @@ import { completePhase, establishRound, readPhases, renderPhaseTodo, type PhaseU
 import { recordResolves } from "../src/resolve"
 import { saveProgress } from "../src/resume"
 import { renderRoundBrief } from "../src/round-brief"
-import { setShellProfile } from "../src/shell"
+import { setShellProfile, surfaceOf } from "../src/shell"
 import { renderTaskIndex, renderTaskTodo } from "../src/tasks"
 import { resetSwitches } from "../src/switches"
 import { git, freshRepo } from "./fixtures/runner"
@@ -138,7 +140,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     expect(lines).toContain(`- opencode-auto transfer ${dir}`)
     // The mode fact names the pull channels, never the retired commands
     // (plans/0318: "transfer advances, plan dispatches, run executes" before).
-    expect(lines).toContain('- mode: phased — config phases "mt" (the transfer operation advances, the formulate grant dispatches, execute grants execute)')
+    expect(lines).toContain('- mode: phased — config phases "mt" (the transfer operation advances, a coding agent plans each phase under a `formulate` grant, execute grants do the planned work)')
     // The held variant: grammar problems hold the release, the held lines verbatim.
     write(dir, ANALYSIS_DOC, ["# no sections at all", "", "Clarified: yes", ""].join("\n"))
     const held = await renderHelperBrief(dir, { phases: "mt" })
@@ -148,7 +150,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     write(manual, ANALYSIS_DOC, ANALYSIS(["- R-01 m — port the core"]))
     const mLines = await renderHelperBrief(manual, { phases: "m" })
     expect(mLines).toContain(`then re-run: opencode-auto plan ${manual} — the approved \`## Project brief\` proposal is installed and round R-01 opens`)
-    expect(mLines).toContain("- mode: m — the manual single phase (the plan operation plans, execute grants execute; no boundary vocabulary applies)")
+    expect(mLines).toContain("- mode: m — the manual single phase (no grant plans it — tasks are listed by hand or added through the task-add operation; execute grants execute; no boundary vocabulary applies)")
   })
 
   test("row 2 — the round-start gate: the round brief is the person's own writing (0107 D2), recovery transfer", async () => {
@@ -202,9 +204,9 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     // The plan-input channel teaches writing the document itself — the
     // intent pack's ## planning-input section carries the scaffold (the
     // `plan --scaffold`/`--phase` teachings retired, plans/0283).
-    expect(lines).toContain("- docs/R-01/P01-implement/plan-input.md — the phase's planning input, free-form markdown (the active intent pack's ## planning-input section carries its scaffold); written by the person, committed unchanged by the driver; a changed text restarts the open construction")
+    expect(lines).toContain("- docs/R-01/P01-implement/plan-input.md — the phase's planning input, free-form markdown (the active intent pack's ## planning-input section carries its scaffold); written and committed by the person; a changed text restarts the open construction")
     expect(lines).toContain(`- opencode-auto transfer ${dir} — its idempotent reconstruct absorbs changed inputs and stops for review again`)
-    expect(lines).toContain("- the formulate grant dispatches the reviewed todo (the formulation session, the collect checks, the wrap-up) over the executor protocol")
+    expect(lines).toContain("- a coding agent claims the `formulate` grant and plans over the reviewed todo (the formulation share, the settlement's collect checks, the verify share) over the executor protocol")
     expect(lines).toContain(`- then: opencode-auto run ${dir}`)
   })
 
@@ -464,7 +466,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     // The rework arm names the fix grant over the executor protocol and the
     // by-hand alternative — `run --repair` is gone (the repair-append
     // budget retired, plans/0283).
-    expect(lines).toContain("- rework: over the executor protocol a FAIL verdict opens the fix grant's repair round (a worker claims it); locally, fix the gap list's findings by hand and re-verify (the repair budget is retired, plans/0283)")
+    expect(lines).toContain("- rework: over the executor protocol a FAIL verdict opens the fix grant's repair round (a coding agent claims it); locally, fix the gap list's findings by hand and re-verify (the repair budget is retired, plans/0283)")
   })
 
   test("row 9 — a held blockage dossier: the Choice: channel, the next advance's executor", async () => {
@@ -525,7 +527,8 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     await git(dir, "commit", "-qm", "state")
     writeFileSync(join(dir, "notes.md"), "uncommitted person file\n")
     const lines = await renderHelperBrief(dir, { phases: "mt" })
-    expect(lines).toContain("- ⚠ the worktree holds uncommitted changes — a start gate refuses them (driver-exclusive leftovers self-heal)")
+    expect(lines).toContain("- ⚠ the worktree holds uncommitted changes — the executor's clean-tree admission refuses every fresh claim until they are resolved (driver-exclusive leftovers still self-heal at the next operation that starts a unit — task-add, the construct — never at a claim)")
+    expect(lines).toContain(`- ${surfaceOf().run(dir)} — the claim names the clean-tree block until the tree is clean`)
     expect(lines.some((line) => line.startsWith("- the worktree — commit or clean"))).toBe(true)
     // The G1 window: the same dirt is the person's pending review, not a block.
     const g1 = await repo()
@@ -534,7 +537,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     expect(g1Lines.some((line) => line.startsWith("⚠ the worktree holds uncommitted"))).toBe(false)
   })
 
-  test("row 11 under an active progress record — the dirt is the interrupted unit's batch and the brief says run resumes it (plans/0149)", async () => {
+  test("row 11 under an active progress record — a push-era record no pull-path act continues; the brief names the executor's wait and the person's clearing (plans/0149 re-keyed by plans/0320)", async () => {
     const dir = await repo()
     const phases = await established(dir, "mt")
     await task(dir, phases[0]!, "T-001", false)
@@ -543,12 +546,15 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     writeFileSync(join(dir, "notes.md"), "uncommitted person file\n")
     await saveProgress(dir, { task: "T-001", at: 1_000, active: true })
     const lines = await renderHelperBrief(dir, { phases: "mt" })
-    // The refusal teaching is gone; the brief sends the pen to run, never to
-    // a hand-commit of what the driver itself resumes — and the promise is
-    // conditional (0183 D5, 0165-115: a strict-resume rollback stashes, too)
-    expect(lines).toContain("- ⚠ the worktree holds uncommitted changes — an interrupted unit's resumable progress (an active progress record): run resumes it, and its close commits the changes or a strict-resume rollback stashes them (git stash list shows where)")
-    expect(lines.some((line) => line.startsWith("- the worktree — the interrupted unit's in-flight batch"))).toBe(true)
+    // Under pull nothing continues a push-era record (the coordinator only
+    // reads it, executor-steps.ts's in-flight wait): the brief names the
+    // wait, keeps the tree off the pen's hands, and names the person's
+    // clearing — the close over the unit the record names forgets it.
+    expect(lines).toContain("- ⚠ the worktree holds uncommitted changes — an interrupted unit's record is still active (.auto/progress.json): while it stands the executor answers every claim with a workflow wait (in-flight), and nothing on the pull path continues a push-era record")
+    expect(lines).toContain("- the worktree — not the pen's to commit, clean or move: the record is cleared by closing the unit it names")
+    expect(lines).toContain(`- opencode-auto close <T-NNN> ${dir} --reason "<text>" — closing the unit the record names forgets the record; then: opencode-auto run ${dir}`)
     expect(lines.some((line) => line.startsWith("- the worktree — commit or clean"))).toBe(false)
+    expect(lines.some((line) => line.includes("run resumes it"))).toBe(false)
   })
 
   test("row 12 — the destination's release channel rides wherever a nested repository exists", async () => {
@@ -583,16 +589,18 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     expect(lines).toContain(`⏸ nothing to advance: R-01.P01 implement still holds 1 pending task(s) — execute them first: opencode-auto run ${dir}; the boundary follows their completion`)
     expect(lines).toContain("- none — the next act is execution (execute grants run the phase's tasks; the boundary follows)")
     expect(lines).toContain(`- opencode-auto run ${dir}`)
-    // m mode keeps its own rhythm: plan's notice, the plan-input channel
-    // and its write-commit recovery (the `plan -p` teaching retired with
-    // the append family, plans/0283), run the execution.
+    // m mode keeps its own shapes — and under pull no grant plans it (the
+    // mode constructs no formulation unit, plans/0282's standing seam): the
+    // tasks are listed by hand or added through task-add, a planning input
+    // is the listing's reference, then the execution.
     const manual = await repo("m")
     await establishRound(manual, { phases: "m", round: 1 })
     const mLines = await renderHelperBrief(manual, { phases: "m" })
     expect(mLines.some((line) => line.startsWith("ℹ no tasks listed in docs/R-01/P01-implement/tasks.md yet"))).toBe(true)
-    expect(mLines).toContain("- the planning input — write the phase's plan-input.md (the intent pack's ## planning-input section carries the scaffold)")
-    expect(mLines).toContain("- write the phase's plan-input.md, commit")
+    expect(mLines).toContain("- the phase's tasks — no grant plans this mode (it constructs no formulation unit): list them by hand in docs/R-01/P01-implement/tasks.md (`docs/T-NNN/todo.md` per task), or add them one at a time through task-add; a planning input (the phase's plan-input.md — the intent pack's ## planning-input section carries its scaffold) may be written as the listing's reference")
+    expect(mLines).toContain(`- opencode-auto plan ${manual} --new-task "<title>"`)
     expect(mLines).toContain(`- then: opencode-auto run ${manual}`)
+    expect(mLines.some((line) => line.includes("write the phase's plan-input.md, commit"))).toBe(false)
   })
 
   test("row 14 — a live run lock: reported in STATE, the wait channel first, never a refusal", async () => {
@@ -640,7 +648,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
       // the mode fact names the pull channels.
       expect(lines).toContain("- the transfer operation of a daemon (POST /projects/<project>/transfer — opencode-auto-server serve)")
       expect(lines).toContain("- no docs/analysis.md yet — the first act, the transfer operation of a daemon (POST /projects/<project>/transfer — opencode-auto-server serve), opens the assisted project analysis")
-      expect(lines).toContain('- mode: phased — config phases "mt" (the transfer operation advances, the formulate grant dispatches, execute grants execute)')
+      expect(lines).toContain('- mode: phased — config phases "mt" (the transfer operation advances, a coding agent plans each phase under a `formulate` grant, execute grants do the planned work)')
     } finally {
       setShellProfile({ program: "opencode-auto run", bin: "opencode-auto", surface: undefined })
     }
@@ -656,8 +664,10 @@ describe("driver-helper: the blocks (plans/0105 D3)", () => {
     const headings = lines.filter((line) => line.startsWith("## "))
     expect(headings).toEqual(["## ROLE — the person's pen, never the driver", "## PRIMER — how the driver works", "## STATE — the live facts and this stop's own lines", "## CHANNELS — what the person's pen may touch here", "## POLICY", "## RECOVERY — the exact commands for this state"])
     const text = lines.join("\n")
-    // The proxy pin: never the driver, the suite reference-not-role.
-    expect(text).toContain("You never write implementation code, never launch or drive task sessions, and never take the manual-driver role of `prompts/run.md`: the manual prompt suite that may be installed in this directory is reference material for a person choosing to hand-drive, not your execution path.")
+    // The proxy pin: never the driver, the suite reference-not-role — under
+    // pull the runbook is prompts/executor.md and the role it recruits is
+    // the grant holder (plans/0320).
+    expect(text).toContain("You never write implementation code, never claim a grant or drive task work, and never take the grant-holder role of `prompts/executor.md`: the manual runbook that may be installed in this directory is reference material for a person choosing to have an agent claim grants, not your execution path.")
     // 0107 D1: the mandate bound — the person's instruction is the only
     // scope; a stop a command reaches is a report point, never a runway.
     expect(text).toContain("Your mandate is the person's instruction and nothing else.")
@@ -676,6 +686,27 @@ describe("driver-helper: the blocks (plans/0105 D3)", () => {
     write(dir, reportForUserPath(1), `# Round report\n\n## Needs your attention\n\n- one open question\n\n${EOF_MARK}\n`)
     const withReport = await renderHelperBrief(dir, { phases: "mt" })
     expect(withReport.some((line) => line.includes("needs-attention section"))).toBe(false)
+  })
+
+  test("under pull the ROLE block names the pull actors and the backstops that still bind — never the retired manual suite or a dispatching grant (plans/0320)", async () => {
+    const dir = await repo()
+    const lines = await renderHelperBrief(dir, { phases: "mt" })
+    const role = lines.slice(lines.indexOf("## ROLE — the person's pen, never the driver"), lines.indexOf("## PRIMER — how the driver works")).join("\n")
+    // The driver under pull: no session it starts itself, its coordinator
+    // committing each reported share.
+    expect(role).toContain("The driver starts no session itself: its deterministic operations construct, commit and close at the person's call, its coordinator commits each share of work a coding agent reports under a grant, and you decide nothing the driver decides.")
+    // 0105 D8 re-read under pull: the push-era backstops (protect.ts's
+    // read-only files, the close-out SHA audit) have no caller on the pull
+    // path — the mechanical gates fence grant holders, and the brief says so
+    // instead of naming gates that no longer bind.
+    expect(role).toContain("Hard rules (they bind this session by this brief alone — the driver's mechanical gates fence grant holders, never the pen; a stray write here either blocks the executor's clean-tree admission or lands as the person's own commit):")
+    for (const retired of ["prompts/run.md", "The CLI is the driver", "dispatches", "manual-driver", "hand-drive", "close-out SHA audit", "protect,", "the `opencode-auto` CLI"]) {
+      expect(role, retired).not.toContain(retired)
+    }
+    // 0107's bindings stand unchanged.
+    expect(role).toContain("never write into `.auto/`, never tick an index line (`docs/R-NN/phases.md`, a phase's `tasks.md`), never rename a `todo.md` → `done.md` — those writes are the driver's alone;")
+    expect(role).toContain("person-commits are the review acts at the person gates")
+    expect(role).toContain("The person re-renders this brief for the new stop: `opencode-auto driver-helper <dir>`.")
   })
 
   test("an uninitialized directory refuses (the install-prompts shape)", async () => {

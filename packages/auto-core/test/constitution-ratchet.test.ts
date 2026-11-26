@@ -20,9 +20,11 @@
 // sanctioned keeps (the mapping's keep rows) are pinned legal below, so a
 // probe addition is checked against them too.
 import { describe, expect, test } from "bun:test"
+import { createHash } from "node:crypto"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
 import { AGENTS_BLOCK_END, AGENTS_BLOCK_START, CONSTITUTION, GUIDANCE, renderAgentsBlock, renderConstitutionPreamble } from "../src/agents-block"
+import { surfaceOf } from "../src/shell"
 
 const TEMPLATES = resolve(import.meta.dir, "..", "templates")
 
@@ -45,6 +47,7 @@ const PROBES: Record<keyof typeof CONSTITUTION, RegExp[]> = {
     /ticks in their indexes/i,
     /are made by (the )?DRIVER alone/i,
     /you normally don'?t need to read state files/i,
+    /when you work under a grant, its prompt already inlines the task/i,
     /AGENTS\.md is not a place for notes/i,
   ],
   TEST_PRINCIPLE: [
@@ -58,20 +61,29 @@ const PROBES: Record<keyof typeof CONSTITUTION, RegExp[]> = {
     /reports? the exit code and the output file/i,
     /the file directly to judge the result/i,
   ],
+  // The commit and summary probes re-anchored by plans/0320 (a sanctioned
+  // constant change): the two principles were worded for the push run — the
+  // driver's commit after a session ended, a summary nobody read — and under
+  // pull the coordinator commits at an accepted report and the manual floor
+  // tells a grant holder to show its operator a summary.
   COMMIT_PRINCIPLE: [
-    /one unified recursive commit/i,
-    /no session should ever run/i,
-    /nor alter commit history/i,
-    /commit-type command/i,
+    /Commit principle:/i,
+    /the driver alone commits work/i,
+    /when its report is accepted/i,
     /nested sub-repositories first/i,
+    /never runs Git staging or commit-type commands/i,
+    /nor alters commit history/i,
+    /the person'?s own documents are the person'?s own commits/i,
     /Background worth preserving belongs in/i,
   ],
   SUMMARY_PRINCIPLE: [
     /Summary principle:/i,
-    /closing summary or wrap-up narration/i,
-    /never reads chat text/i,
-    /pure wasted tokens with no reader/i,
     /DRIVER is non-interactive/i,
+    /never reads chat text/i,
+    /closing summary or wrap-up narration/i,
+    /by its artifacts and its report/i,
+    /nothing may exist only in chat/i,
+    /before you report or end the turn/i,
   ],
   REFS_SPEC: [
     /stable-refs design document/i,
@@ -322,15 +334,20 @@ describe("constitution drift ratchet", () => {
     expect(renderAgentsBlock({ guidance: { kind: "phase", phase: "R-01.P02", inputPath: "docs/R-01/P02-design/plan-input.md", scaffold: "s", manual: true } })).toContain(
       "docs/R-01/P02-design/plan-input.md",
     )
-    // The next-lines carry the mode's command rhythm (plans/0101 D7): a
-    // phased state names transfer's construct → review → plan → run, an m-mode
-    // state keeps plan alone (D8) — the branch cannot silently collapse to
-    // one wording.
+    // The next-lines carry the mode's channel through the seam (plans/0101
+    // D7, the wording re-keyed to pull by plans/0320): a phased state names
+    // the transfer operation's construct → review → `formulate` grant →
+    // execute grants rhythm, an m-mode state the plan operation alone (D8)
+    // — the branch cannot silently collapse to one wording. The expected
+    // channel is the seam's own render, so the pin holds under the default
+    // profile's historical wording and a service shell's alike.
+    const plan = surfaceOf().plan()
+    const transfer = surfaceOf().transfer()
     expect(renderAgentsBlock({ guidance: { kind: "analysis", manual: false } })).toContain(GUIDANCE.ANALYSIS_STATE_PHASED)
-    expect(GUIDANCE.ANALYSIS_STATE_PHASED).toContain("written by `transfer`")
-    expect(GUIDANCE.ANALYSIS_STATE_PHASED).toContain("the next `transfer` installs the approved brief")
-    expect(GUIDANCE.ANALYSIS_STATE).toContain("the next `plan` installs the approved brief")
-    expect(GUIDANCE.ANALYSIS_STATE_PHASED).not.toContain("the next `plan` installs")
+    expect(GUIDANCE.ANALYSIS_STATE_PHASED).toContain(`written by ${transfer}`)
+    expect(GUIDANCE.ANALYSIS_STATE_PHASED).toContain(`the next advance — ${transfer} — installs the approved brief`)
+    expect(GUIDANCE.ANALYSIS_STATE).toContain(`the next advance — ${plan} — installs the approved brief`)
+    expect(GUIDANCE.ANALYSIS_STATE_PHASED).not.toContain(`the next advance — ${plan} — installs`)
     // The round-brief proposal channel (plans/0115): both analysis states
     // teach the section, the round state names the drafting alternative only
     // phased (m mode installs at its establishment, never later), and the
@@ -339,27 +356,124 @@ describe("constitution drift ratchet", () => {
     expect(GUIDANCE.ANALYSIS_STATE_PHASED).toContain("## Round briefs")
     expect(GUIDANCE.ANALYSIS_STATE).toContain("installs the round's proposal verbatim when the round opens")
     const phasedRound = renderAgentsBlock({ guidance: { kind: "round", round: "R-01", manual: false } })
-    expect(phasedRound).toContain("an `### R-01` proposal under `## Round briefs` of `docs/analysis.md`, committed, installs verbatim at the next `transfer`")
+    expect(phasedRound).toContain("an `### R-01` proposal under `## Round briefs` of `docs/analysis.md`, committed, installs verbatim at the round's open")
     expect(phasedRound).toContain("The drafting can travel the released analysis instead")
-    expect(phasedRound).toContain("run `transfer` again — it constructs the first phase's plan task")
-    expect(phasedRound).not.toContain("it plans the round's first phase")
+    expect(phasedRound).toContain(`call ${transfer} again — it constructs the first phase's plan task`)
+    expect(phasedRound).not.toContain("it stops where the phase's tasks enter")
     const manualRound = renderAgentsBlock({ guidance: { kind: "round", round: "R-01", manual: true } })
-    expect(manualRound).toContain("run `plan` again — it plans the round's first phase")
-    expect(manualRound).not.toContain("run `transfer` again")
+    expect(manualRound).toContain(`call ${plan} again — it stops where the phase's tasks enter`)
+    expect(manualRound).not.toContain(`call ${transfer} again`)
     expect(manualRound).not.toContain("The drafting can travel the released analysis instead")
     const phasedPhase = renderAgentsBlock({
       guidance: { kind: "phase", phase: "R-01.P01", inputPath: "docs/R-01/P01-implement/plan-input.md", scaffold: "s", manual: false },
     })
-    expect(phasedPhase).toContain("run `transfer` — it reads the input as written into the phase's plan task")
-    expect(phasedPhase).not.toContain("the planning session consumes it as written")
+    expect(phasedPhase).toContain(`call ${transfer} — it reads the input as written into the phase's plan task`)
+    expect(phasedPhase).not.toContain("this mode constructs no formulation unit")
     expect(
       renderAgentsBlock({ guidance: { kind: "phase", phase: "R-01.P01", inputPath: "docs/R-01/P01-implement/plan-input.md", scaffold: "s", manual: true } }),
-    ).toContain("the planning session consumes it as written")
+    ).toContain("this mode constructs no formulation unit, so no grant plans the phase")
     // The primer carries the boundary grammar once for both modes, the m-mode
     // exception as a parenthetical (D7).
-    expect(GUIDANCE.DRIVER_PRIMER).toContain("The commands bracket the boundaries")
+    expect(GUIDANCE.DRIVER_PRIMER).toContain("The person brackets the boundaries, and the driver does nothing by push")
     expect(GUIDANCE.DRIVER_PRIMER).toContain("re-derives it before constructing")
     expect(GUIDANCE.DRIVER_PRIMER).toContain("no boundary vocabulary")
     expect(GUIDANCE.DRIVER_PRIMER).toContain("installs verbatim when its round opens")
+  })
+})
+
+// The block under pull (plans/0320): the constitution's reader changed with
+// the push session layer's demolition — the person's interactive coding
+// agent at a preparation stop, and the coding agents holding same-tree
+// grants — so every sentence whose subject was the driver-run session is
+// re-worded to what the executor protocol does. These pins hold the new
+// letter; the probes above hold it against the carriers.
+describe("the block under pull (plans/0320)", () => {
+  // The grant kinds (docs/protocol.md's pinned block; the protocol-doc
+  // ratchet holds that list to WORK_TYPE_IDS).
+  const KINDS = ["execute", "verify", "fix", "formulate", "synthesize", "distill", "audit"]
+
+  test("the primer teaches the pull model: grants, the coordinator's commits, no session the driver starts", () => {
+    const primer = GUIDANCE.DRIVER_PRIMER
+    for (const kind of KINDS) expect(primer, kind).toContain(`\`${kind}\``)
+    expect(primer).toContain("the driver does nothing by push — it starts no session itself")
+    expect(primer).toContain("the person's acts are document writes and the driver's deterministic operations")
+    expect(primer).toContain("The coordinator stages and commits each share its report settles — a grant holder never commits")
+    expect(primer).toContain("the formulation unit the transfer operation constructs from the round brief and the phase's `plan-input.md`")
+    expect(primer).toContain("the next transfer operation re-derives it before constructing")
+    expect(primer).toContain("the person closes the round by filling `## Close` and calling the transfer operation")
+    // The push run's subjects are gone.
+    for (const retired of ["The commands bracket the boundaries", "`run` executes", "dispatched by `plan`", "`transfer` advances", "`plan` and `run` alone drive it", "DRIVER commits everything after each session"]) {
+      expect(primer, retired).not.toContain(retired)
+    }
+    expect(primer.match(/\bDRIVER\b/g) ?? []).toHaveLength(2)
+  })
+
+  test("the primer's grammar teaching keeps the push-era text — the re-authoring touched no grammar sentence", () => {
+    const primer = GUIDANCE.DRIVER_PRIMER
+    for (const sentence of [
+      "How opencode-auto works — the model a preparation plan must fit: work runs in rounds, one permanent `docs/R-NN/` directory per round.",
+      "A round holds phases (`docs/R-NN/P<nn>-<type>/`, from the round's phases value — builtin types a analysis, d design, m implement, t test, v acceptance, k knowledge, plus custom types in `.opencode/auto/phases/`)",
+      "and a task may decompose into subtasks (`docs/T-NNN/S<nn>/`).",
+      "Progress is the `todo.md` → `done.md` rename, made by DRIVER alone; `phases.md` and `tasks.md` are membership indexes DRIVER ticks.",
+      "A phase ends with a distilled `handover.md` for the next; gates hold for the person's mark where the phase type declares one (`Clarified: yes` on a survey, `Accepted: yes` on acceptance, a `Result: PASS|FAIL` verdict), and a round closes only with its `round.md` `## Close` section in place.",
+      "An open round — the roadmap line's `open` kind — carries no formulation and no handover",
+      "The round brief travels the same document: a released `### R-NN` proposal under `## Round briefs` of `docs/analysis.md` installs verbatim when its round opens, and a round without one keeps the hand-written `round.md` of the round-start gate.",
+      "Tasks may carry `Depends:`/`Touches:` fields to shape their order; everything under `docs/T-*`, `docs/R-*` and `.auto/` is process record the deliverable never references (P1).",
+    ]) {
+      expect(primer, sentence.slice(0, 48)).toContain(sentence)
+    }
+  })
+
+  test("the commit principle names the pull trigger and the person's own commits", () => {
+    const principle = CONSTITUTION.COMMIT_PRINCIPLE
+    expect(principle).toContain("the coordinator, the driver's per-project worker, stages and commits a grant's work when its report is accepted, root by root (nested sub-repositories first, then this repository)")
+    expect(principle).toContain("A session working under a grant never runs Git staging or commit-type commands — `git commit`/`amend`/`rebase` — nor alters commit history.")
+    expect(principle).toContain("The person's own documents are the person's own commits")
+    expect(principle).toContain("Background worth preserving belongs in `docs/` documents, which the coordinator commits with the work.")
+    for (const retired of ["after a session ends", "one unified recursive commit", "no session should ever run", "DRIVER's commit picks up automatically"]) {
+      expect(principle, retired).not.toContain(retired)
+    }
+  })
+
+  test("the summary principle is scoped to the coordinator's reading — never a blanket ban", () => {
+    const principle = CONSTITUTION.SUMMARY_PRINCIPLE
+    expect(principle).toContain("DRIVER is non-interactive and never reads chat text — the coordinator judges a grant's work by its artifacts and its report, never by a closing summary or wrap-up narration, so nothing may exist only in chat.")
+    expect(principle).toContain("write them before you report or end the turn; a closing narration has no reader but the person at your side, if any.")
+    // The manual floor tells a holder to show its operator a summary
+    // (prompts/executor.md: "Show the summary and end at `done`"), and the
+    // person's interactive agent — the block's reader at a preparation stop
+    // — has a reader at its side: the blanket ban contradicted both.
+    for (const retired of ["do not produce a closing summary", "pure wasted tokens with no reader", "many unattended agent sessions back-to-back", "once the required file writes are done, end the turn"]) {
+      expect(principle, retired).not.toContain(retired)
+    }
+  })
+
+  test("the pointer scopes the inlined task to a grant", () => {
+    const pointer = CONSTITUTION.POINTER
+    expect(pointer).toContain("When you work under a grant, its prompt already inlines the task for that turn, so you normally don't need to read state files separately.")
+    expect(pointer).not.toContain("The session prompt already inlines the task for this turn")
+  })
+
+  test("no state text points at the unreachable scaffold print; the planning input is the person's own commit", () => {
+    // `plan --scaffold`, `plan --round` and `plan --phase` left with their
+    // command (plans/0283); the daemon's plan operation takes `input` alone.
+    for (const state of [GUIDANCE.ANALYSIS_STATE, GUIDANCE.ANALYSIS_STATE_PHASED]) expect(state).not.toContain("--scaffold")
+    const manualPhase = renderAgentsBlock({ guidance: { kind: "phase", phase: "R-01.P01", inputPath: "docs/R-01/P01-implement/plan-input.md", scaffold: "s", manual: true } })
+    const phasedPhase = renderAgentsBlock({ guidance: { kind: "phase", phase: "R-01.P01", inputPath: "docs/R-01/P01-implement/plan-input.md", scaffold: "s", manual: false } })
+    expect(phasedPhase).toContain("commit it before the construction runs")
+    expect(manualPhase).toContain("commit it once it holds the person's intent")
+    expect(phasedPhase).not.toContain("the driver commits it unchanged")
+    expect(manualPhase).not.toContain("the driver commits it unchanged")
+  })
+
+  test("the docketed paragraphs stay byte-identical (sha256 over the constant)", () => {
+    // plans/0320's docket: the test principle rides the executor's refused
+    // opt-ins (`testByDriver`, with `handoverTest`, `acceptanceGate` and
+    // `subtask` — executor-steps.ts's config block); the reference
+    // conventions and the assist rule were true under pull as written.
+    const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16)
+    expect(sha(CONSTITUTION.TEST_PRINCIPLE)).toBe("2b7f9ee0d59a1790")
+    expect(sha(CONSTITUTION.REFS_SPEC)).toBe("e9286eaaaa7d63c7")
+    expect(sha(GUIDANCE.ASSIST_RULE)).toBe("7af25efaed5ced61")
   })
 })

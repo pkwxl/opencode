@@ -15,6 +15,7 @@
 import { describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { renderAgentsBlock, type Guidance } from "../src/agents-block"
 import { advanceChannel, setShellProfile, surfaceOf } from "../src/shell"
 import { analysisAwaitingLines, analysisHeldLines, analysisOpenedLines } from "../src/plan"
 import { routePhase } from "../src/phases"
@@ -87,24 +88,6 @@ function channelMentions(line: string): string[] {
 // mention count pins each survivor's size — a new retired channel on an
 // allowed line fails rather than riding the allowance.
 const DEFERRED: { file: string; needle: string; mentions: number; home: string }[] = [
-  // The AGENTS.md block's preparation guidance — the push-era working
-  // model (the driver inlines the session prompt, `run` executes one
-  // session per unit). Substituting channel names leaves the model false;
-  // its re-authoring to the pull model is its own ruling.
-  { file: "src/agents-block.ts", needle: "const DRIVER_PRIMER = ", mentions: 10, home: "the AGENTS.md block's working model" },
-  { file: "src/agents-block.ts", needle: "Current state — project analysis (before round R-01 exists)", mentions: 3, home: "the AGENTS.md block's working model" },
-  { file: "src/agents-block.ts", needle: "Current state — round ${round} preparation (the round-start gate, an open round)", mentions: 2, home: "the AGENTS.md block's working model" },
-  { file: "src/agents-block.ts", needle: "installs verbatim at the next `transfer`", mentions: 1, home: "the AGENTS.md block's working model" },
-  { file: "src/agents-block.ts", needle: "and run `plan` again", mentions: 1, home: "the AGENTS.md block's working model" },
-  { file: "src/agents-block.ts", needle: "and run `transfer` again", mentions: 3, home: "the AGENTS.md block's working model" },
-  { file: "src/agents-block.ts", needle: "the formulation unit \\`transfer\\` constructs and \\`plan\\` dispatches", mentions: 2, home: "the AGENTS.md block's working model" },
-  { file: "src/agents-block.ts", needle: "run `plan` — the planning session consumes it", mentions: 1, home: "the AGENTS.md block's working model" },
-  { file: "src/agents-block.ts", needle: "run `transfer` — it reads the input as written", mentions: 3, home: "the AGENTS.md block's working model" },
-  // The person-proxy brief's dirty-tree row: it describes the push run's
-  // resume mechanic (0149's start-gate exemption), which the executor
-  // admission replaced with the in-flight wait and the clean-tree block.
-  { file: "src/driver-helper.ts", needle: "run resumes it, and its close commits", mentions: 1, home: "the person-proxy brief's working model" },
-  { file: "src/driver-helper.ts", needle: "no manual git work needed, run continues it", mentions: 1, home: "the person-proxy brief's working model" },
   // The planning prompt's width sentence — "this run" is the push run.
   { file: "src/prompt-plan.ts", needle: "This run executes with up to", mentions: 1, home: "the planning prompt's working model" },
   // The standalone work-order routes: unreachable since plans/0283 retired
@@ -232,6 +215,92 @@ describe("the seam: the clarify channel and the advance channel (plans/0318)", (
         const phased = await routePhase(dir, { loadPlan: async () => ({ tasks: [] }), advance: advanceChannel("mt") })
         if (phased.type === "blocked") expect(phased.reason).toContain("establish the round with the transfer operation (POST /projects/<p>/transfer) first")
       })
+    })
+  })
+})
+
+// —— The AGENTS.md block's states under a service shell's profile (plans/0320) ——
+
+describe("the AGENTS.md block's states under a service shell's profile (plans/0320)", () => {
+  const PHASE = "docs/R-01/P01-implement/plan-input.md"
+  const STATES: Guidance[] = [
+    { kind: "analysis", manual: false },
+    { kind: "analysis", manual: true },
+    { kind: "round", round: "R-01", manual: false },
+    { kind: "round", round: "R-01", manual: true },
+    { kind: "round", round: "R-05", manual: false, open: true },
+    { kind: "phase", phase: "R-01.P01", inputPath: PHASE, scaffold: "- the pack's scaffold", manual: false },
+    { kind: "phase", phase: "R-01.P01", inputPath: PHASE, scaffold: "- the pack's scaffold", manual: true },
+  ]
+
+  test("no state teaches a retired command — the working model names the operations and the grants", async () => {
+    // The block was 0318's largest deferral (9 lines, 26 mentions): its
+    // working model was the push run's, so substituting channel names left
+    // every sentence around them false. Under the profile the real shells
+    // carry, the re-authored states name the daemon's operations and the
+    // protocol's grants and never a subcommand.
+    await underServer(() => {
+      for (const guidance of STATES) {
+        const block = renderAgentsBlock({ guidance })
+        const name = JSON.stringify(guidance)
+        expect(block.match(/\bopencode-auto(?:-server)? (?:run|plan|transfer|clarify)\b/g) ?? [], name).toEqual([])
+        for (const retired of ["`run`", "`transfer`", "`plan`", "`clarify`", "--scaffold"]) expect(block, `${name}: ${retired}`).not.toContain(retired)
+        // The primer rides every state: the pull model, once.
+        expect(block, name).toContain("The coordinator stages and commits each share its report settles — a grant holder never commits")
+      }
+    })
+  })
+
+  test("the analysis states: the stub's writer, the grammar's reporter, the release and the next advance render through the seam", async () => {
+    await underServer(() => {
+      const phased = renderAgentsBlock({ guidance: { kind: "analysis", manual: false } })
+      expect(phased).toContain("(a stub with section hints is in place, written by the transfer operation (POST /projects/<p>/transfer))")
+      expect(phased).toContain("is a problem the transfer operation (POST /projects/<p>/transfer) reports and the release waits on")
+      expect(phased).toContain(
+        "The person releases it — the clarify operation (POST /projects/<p>/clarify) writes the whole line `Clarified: yes` and commits it (or the person adds the line and commits by hand); the next advance — the transfer operation (POST /projects/<p>/transfer) — installs the approved brief and opens round R-01, stopping at the round-start gate for the setup's review and commit.",
+      )
+      expect(phased).toContain("tasks entering one by one through the task-add operation and the round closing at the person's `## Close` through the transfer operation")
+      const manual = renderAgentsBlock({ guidance: { kind: "analysis", manual: true } })
+      expect(manual).toContain("written by the plan operation (POST /projects/<p>/plan)")
+      expect(manual).toContain("the next advance — the plan operation (POST /projects/<p>/plan) — installs the approved brief and opens round R-01.")
+      expect(manual).not.toContain("the transfer operation (POST /projects/<p>/transfer)")
+    })
+  })
+
+  test("the round states: the round-start gate's continue line and the open round's rhythm", async () => {
+    await underServer(() => {
+      const phased = renderAgentsBlock({ guidance: { kind: "round", round: "R-01", manual: false } })
+      expect(phased).toContain("committed, installs verbatim at the round's open")
+      expect(phased).toContain(
+        "When the sections hold the person's real intent, review together, commit, and call the transfer operation (POST /projects/<p>/transfer) again — it constructs the first phase's plan task and stops for your review (a coding agent then plans the phase under the `formulate` grant; execute grants do the planned work).",
+      )
+      expect(phased).not.toContain("(`plan` dispatches")
+      const manual = renderAgentsBlock({ guidance: { kind: "round", round: "R-01", manual: true } })
+      expect(manual).toContain(
+        "When the sections hold the person's real intent, review together, commit, and call the plan operation (POST /projects/<p>/plan) again — it stops where the phase's tasks enter: listed by hand in its `tasks.md` (`docs/T-NNN/todo.md` per task), or added one at a time with the task-add operation (POST /projects/<p>/tasks).",
+      )
+      expect(manual).not.toContain("it plans the round's first phase")
+      const open = renderAgentsBlock({ guidance: { kind: "round", round: "R-05", manual: false, open: true } })
+      expect(open).toContain(
+        "An open round carries no formulation and no handover: tasks enter one by one through the task-add operation, execute grants do them, the round staying open and absorbing work until the person fills `## Close` and the transfer operation closes it.",
+      )
+    })
+  })
+
+  test("the phase states: the planning input is the person's commit; phased names the construct, m mode names its own standing seam", async () => {
+    await underServer(() => {
+      const phased = renderAgentsBlock({ guidance: { kind: "phase", phase: "R-01.P01", inputPath: PHASE, scaffold: "- the pack's scaffold", manual: false } })
+      expect(phased).toContain("the formulation unit the transfer operation constructs for your review, planned under a `formulate` grant once you approve it — and it reads the person's planning input")
+      expect(phased).toContain(`The document to fill is \`${PHASE}\` — commit it before the construction runs;`)
+      expect(phased).toContain(
+        "When the file holds the person's intent, commit it and call the transfer operation (POST /projects/<p>/transfer) — it reads the input as written into the phase's plan task and stops for your review (a coding agent then plans the phase under the `formulate` grant; execute grants do the planned work).",
+      )
+      const manual = renderAgentsBlock({ guidance: { kind: "phase", phase: "R-01.P01", inputPath: PHASE, scaffold: "- the pack's scaffold", manual: true } })
+      expect(manual).toContain(`The document to fill is \`${PHASE}\` — commit it once it holds the person's intent;`)
+      expect(manual).toContain(
+        "When the file holds the person's intent, commit it. Planning is pull-only work: the plan operation (POST /projects/<p>/plan) names the claim surface (the `formulate` grant over the executor protocol) — and this mode constructs no formulation unit, so no grant plans the phase: list its tasks by hand in its `tasks.md` (`docs/T-NNN/todo.md` per task), or add them one at a time with the task-add operation (POST /projects/<p>/tasks).",
+      )
+      expect(manual).not.toContain("the planning session consumes it as written")
     })
   })
 })

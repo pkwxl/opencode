@@ -1,8 +1,9 @@
 // The person-proxy brief (plans/0105): `driver-helper [dir]` renders, from
 // the same state derivation the stop lines already use, the brief a
-// coding-agent session holding the person's pen needs at a boundary `run`
-// cannot cross — the third rendered role beside the manual suite's driver
-// (prompts/, 0093) and the work order's guest session (0076). Read-only,
+// coding-agent session holding the person's pen needs at a boundary the
+// executor's grants cannot cross — beside the manual suite's grant holder
+// (prompts/executor.md, plans/0296; the pull wording is plans/0320's).
+// Read-only,
 // stdout, flagless (the plan --scaffold precedent): no file written, nothing
 // parsed back (D4 — run/transfer/plan gain zero inputs; the proxy's writes
 // land only in person-owned channels that already exist, and the next
@@ -13,7 +14,7 @@
 // it).
 //
 // The brief is six blocks in order (D3): ROLE (the proxy pin — never the
-// driver, prompts/run.md reference-not-role), PRIMER (DRIVER_PRIMER
+// driver, prompts/executor.md reference-not-role), PRIMER (DRIVER_PRIMER
 // verbatim), STATE (the live facts plus the stop's own lines, composed by
 // the same emitters the terminal prints — plan.ts's lines-returning twins),
 // CHANNELS (this state's rows of the map below), POLICY (ASSIST_RULE
@@ -64,23 +65,23 @@
 //   |                                                          | proposal under ## Round briefs of docs/analysis.md installs         |                       |
 //   |                                                          | verbatim at the round's open (0115 D3)                              |                       |
 //   | 3  formulation review stop (route plan, or               | the phase's plan-input.md (a changed text restarts the open step);  | edit, then transfer;  |
-//   |    awaitingFormulation)                                  | round brief and project brief the fixed inputs                      | then plan, run        |
+//   |    awaitingFormulation)                                  | round brief and project brief the fixed inputs                      | then the grants       |
 //   | 4  human gates (phaseGateProblems)                       | survey.md — fork answers, Recommend: defaults, Clarified: yes       | transfer              |
 //   |    acceptance gate (same predicate family)               | (the brief proposal rides the release); acceptance's Accepted: yes  |                       |
 //   | 5  phase boundary stop (handover route, gates passing)   | read the phase's task reports; the next phase's plan-input.md may   | transfer              |
 //   |                                                          | be written ahead                                                     |                       |
-//   | 6  round-close gate held (roundCloseProblems)            | ## Close of docs/R-NN/round.md (filled and committed by the person)| run, then transfer    |
+//   | 6  round-close gate held (roundCloseProblems)            | ## Close of docs/R-NN/round.md (filled and committed by the person)| then transfer         |
 //   |                                                          |                                                                      |                       |
 //   | 7  roadmap-exhausted stop (releasedRoadmapRounds)        | extend ## Roadmap of docs/analysis.md with the next round's line    | transfer              |
 //   | 8  task FAIL / blocked (blocked status or gaps.md)       | docs/T-NNN/gaps.md — read, then accept or rework                    | close; rework by hand |
 //   | 9  blockage dossier held (readBlockageDocs + choiceMark) | one Choice: line in docs/R-NN/blockage-<seq>.md                     | the next advance      |
 //   | 10 config / provenance findings (planFix,                | amend --<key> <value>; sync; fix                                    | themselves            |
 //   |    provenanceComparison)                                 |                                                                      |                       |
-//   | 11 dirty-tree block at a start gate (changedFiles)       | the person resolves the tree (driver-exclusive leftovers            | run                   |
-//   |                                                          | self-heal)                                                           |                       |
+//   | 11 dirty tree (changedFiles; the executor's admission    | the person resolves the tree (an active push-era record: the         | the executor protocol |
+//   |    holds every claim)                                     | close over its unit clears it)                                      |                       |
 //   | 12 release-gate containment (repoRoots finds a nested    | the nested repository's own fixes                                   | release               |
 //   |    repository)                                           |                                                                      |                       |
-//   | 13 nothing to advance (pending tasks)                    | none — the next act is execution                                    | run                   |
+//   | 13 nothing to advance (pending tasks)                    | none — the next act is execution                                    | the executor protocol |
 //   | 14 run lock live (liveRunLock)                           | none — wait for the run to end                                      | —                     |
 //
 // Rows 8–12 are standing facts that ride beside the primary stop row; row
@@ -169,22 +170,25 @@ export type HelperBriefOpts = {
 
 // The brief's one composed constant: the ROLE block (D3). The load-bearing
 // block — a pasted session must not drift into the driver's seat, and the
-// installed manual suite's master control actively recruits its reader as
-// one (prompts/run.md), so the pin names it as reference material, not the
+// installed manual runbook actively recruits its reader as a grant holder
+// (prompts/executor.md), so the pin names it as reference material, not the
 // execution path. 0107 adds the mandate bound (D1: the person's instruction
 // is the only scope — a stop a command reaches is a report point) and
 // re-rules the canonical bullet (D2: the round brief is the person's own
-// writing). The hard rules are the system's existing gates restated,
-// never new enforcement (D8): protect, the clean-tree start gates, the SHA
-// audit and the scans already bind the proxy.
+// writing). The trust model (D8) is re-read under pull (plans/0320): the
+// push-era backstops — protect.ts's read-only files, the close-out SHA
+// audit — have no caller on the pull path, and the mechanical gates that
+// remain (the landing fence, the clean-tree admission, the settlement's
+// checks) fence grant holders, never the pen — so the hard rules bind the
+// proxy by this brief alone, and the block says so.
 const ROLE_LINES = [
-  "You hold the person's pen at a boundary the driver (the `opencode-auto` CLI) deliberately leaves to the person. The CLI is the driver — it constructs, dispatches, commits and closes; you decide nothing the driver decides. You never write implementation code, never launch or drive task sessions, and never take the manual-driver role of `prompts/run.md`: the manual prompt suite that may be installed in this directory is reference material for a person choosing to hand-drive, not your execution path.",
+  "You hold the person's pen at a boundary the driver deliberately leaves to the person. The driver starts no session itself: its deterministic operations construct, commit and close at the person's call, its coordinator commits each share of work a coding agent reports under a grant, and you decide nothing the driver decides. You never write implementation code, never claim a grant or drive task work, and never take the grant-holder role of `prompts/executor.md`: the manual runbook that may be installed in this directory is reference material for a person choosing to have an agent claim grants, not your execution path.",
   // 0107 D1 — the mandate bound, ruled from the field session that chained
   // fix → transfer → its own round-brief fill → the next transfer on the
   // `next:` lines' own wording: the brief and the stop lines name the
   // person's options, never a runway.
   "Your mandate is the person's instruction and nothing else. This brief and the stop lines name the person's options at each stop, never a runway: a command your instruction names is in scope, and every stop a command reaches is your report point — report what the stop names and wait for the person. Never chain a further advance because a line says `next:` (that line addresses the person), and never take a person gate's review act on your own momentum — the person takes it, or the instruction delegates it in so many words. The person re-renders this brief for the new stop: `opencode-auto driver-helper <dir>`.",
-  "Hard rules (the existing gates — protect, the clean-tree start gates, the close-out SHA audit, the P1 and containment scans — already enforce them; they bind this session exactly the same):",
+  "Hard rules (they bind this session by this brief alone — the driver's mechanical gates fence grant holders, never the pen; a stray write here either blocks the executor's clean-tree admission or lands as the person's own commit):",
   "- never write into `.auto/`, never tick an index line (`docs/R-NN/phases.md`, a phase's `tasks.md`), never rename a `todo.md` → `done.md` — those writes are the driver's alone;",
   "- never edit `.opencode/auto/brief.md` or `AGENTS.md` — the brief is driver-written state (installed from an approved proposal; `amend --brief` the person's rare revision channel), and AGENTS.md is rendered from the config;",
   "- while a run holds the run lock (STATE names it when live), write nothing — wait for the run to end;",
@@ -236,7 +240,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
   const roundBriefChannel = (n: number): string =>
     `${roundBriefPath(n)} — the round brief: \`## Goal\`, \`## Acceptance criteria\`, \`## Release criteria\` (\`## Close\` stays empty until the round ends); the person's own writing for the new round — they write it and commit it (the commit is the review act); the drafting can travel the released analysis instead: a \`### R-NN\` proposal under \`## Round briefs\` of ${ANALYSIS_DOC}, committed, installs verbatim when the round opens — this hand-written file is the round's own when no proposal covers it; the pen discusses on request and never fills or commits it`
   const planInputChannel = (phase: PhaseUnit): string =>
-    `${planInputPath(phase)} — the phase's planning input, free-form markdown (the active intent pack's ## planning-input section carries its scaffold); written by the person, committed unchanged by the driver; a changed text restarts the open construction`
+    `${planInputPath(phase)} — the phase's planning input, free-form markdown (the active intent pack's ## planning-input section carries its scaffold); written and committed by the person; a changed text restarts the open construction`
   // Row 6's renderer: the close checks (minus the build — `buildSkipped`
   // tells roundCloseProblems so a configured build renders neither the
   // build-less warning nor a silent pass, and the caveat names it; detection
@@ -284,7 +288,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
   }
 
   facts.push(
-    `mode: ${manual ? "m — the manual single phase (the plan operation plans, execute grants execute; no boundary vocabulary applies)" : `phased — config phases "${opts.phases}" (the transfer operation advances, the formulate grant dispatches, execute grants execute)`}`,
+    `mode: ${manual ? "m — the manual single phase (no grant plans it — tasks are listed by hand or added through the task-add operation; execute grants execute; no boundary vocabulary applies)" : `phased — config phases "${opts.phases}" (the transfer operation advances, a coding agent plans each phase under a \`formulate\` grant, execute grants do the planned work)`}`,
   )
 
   // Row 14 — the live lock: reported, never refused on (D1). It rides first
@@ -367,12 +371,15 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
       if (route.type === "plan") {
         stopLines.push(...emptyIndexNotice(dir, route.plan.index))
         // The G1 window: m mode's establishment also stops with the setup
-        // uncommitted for the person's review commit.
+        // uncommitted for the person's review commit. Under pull no grant
+        // plans this mode (it constructs no formulation unit — plans/0282's
+        // standing seam): the tasks are the person's to list or add, a
+        // planning input the listing's reference (plans/0320).
         uncommittedByDesign = true
         channels.push(
-          `the planning input — write the phase's plan-input.md (the intent pack's ## planning-input section carries the scaffold)`,
+          `the phase's tasks — no grant plans this mode (it constructs no formulation unit): list them by hand in ${route.plan.index} (\`docs/T-NNN/todo.md\` per task), or add them one at a time through task-add; a planning input (the phase's plan-input.md — the intent pack's ## planning-input section carries its scaffold) may be written as the listing's reference`,
         )
-        recovery.push(`write the phase's plan-input.md, commit`, `then: ${surfaceOf().run(dir)}`)
+        recovery.push(`${surfaceOf().tasks(dir, '--new-task "<title>"')}`, `then: ${surfaceOf().run(dir)}`)
       } else if (route.type === "execute" || route.type === "handover") {
         const failed = await failedTasks(dir, route.plan.tasks)
         if (failed.length) failedRow(dir, failed, channels, recovery)
@@ -439,7 +446,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
           channels.push(roundBriefChannel(round))
         }
         channels.push(planInputChannel(phase))
-        recovery.push(`${surfaceOf().transfer(dir)} — it constructs the plan task and stops for review`, `then: the formulate grant dispatches it, execute grants run the phase (the executor protocol)`)
+        recovery.push(`${surfaceOf().transfer(dir)} — it constructs the plan task and stops for review`, `then: a coding agent plans the phase under the \`formulate\` grant, execute grants run its tasks (the executor protocol)`)
       } else if (route.type === "execute") {
         const awaiting = awaitingFormulation(route.plan.tasks, phase)
         const failed = await failedTasks(dir, route.plan.tasks.filter((task) => task !== awaiting))
@@ -450,7 +457,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
           channels.push(planInputChannel(phase))
           recovery.push(
             `${surfaceOf().transfer(dir)} — its idempotent reconstruct absorbs changed inputs and stops for review again`,
-            `the formulate grant dispatches the reviewed todo (the formulation session, the collect checks, the wrap-up) over the executor protocol`,
+            `a coding agent claims the \`formulate\` grant and plans over the reviewed todo (the formulation share, the settlement's collect checks, the verify share) over the executor protocol`,
             `then: ${surfaceOf().run(dir)}`,
           )
         } else if (failed.length) {
@@ -547,21 +554,24 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
     }
   }
 
-  // Row 11 — the dirty tree at a start gate (quiet at the two stops whose
-  // uncommitted state is the person's pending review). Under an active
-  // progress record the changes are the interrupted unit's own batch: the
-  // start gate exempts them and the resumed unit's close commits them
-  // (plans/0149) — the teaching must not send the person to hand-commit
-  // what the driver itself resumes.
+  // Row 11 — the dirty tree against the executor's admission (quiet at the
+  // two stops whose uncommitted state is the person's pending review). Under
+  // pull every fresh claim meets the clean-tree block (executor-steps.ts's
+  // admission) and no claim self-heals: the carryover runs at the operations
+  // that start a unit (task-add, the construct). An active progress record
+  // is read, never resumed — the coordinator answers a workflow wait for it,
+  // and no pull-path act continues a push-era record (plans/0149's resume
+  // teaching re-keyed by plans/0320); the close over the unit a record names
+  // forgets it (close.ts's clearRecords) — the person's clearing.
   if (!uncommittedByDesign && (await changedFiles(dir)).length) {
     if ((await peekProgress(dir))?.active === true) {
-      facts.push("⚠ the worktree holds uncommitted changes — an interrupted unit's resumable progress (an active progress record): run resumes it, and its close commits the changes or a strict-resume rollback stashes them (git stash list shows where)")
-      channels.push("the worktree — the interrupted unit's in-flight batch; no manual git work needed, run continues it")
-      recovery.push(`${surfaceOf().run(dir)} — the start clean gate exempts an active record's unit and resumes it (plans/0149)`)
+      facts.push("⚠ the worktree holds uncommitted changes — an interrupted unit's record is still active (.auto/progress.json): while it stands the executor answers every claim with a workflow wait (in-flight), and nothing on the pull path continues a push-era record")
+      channels.push("the worktree — not the pen's to commit, clean or move: the record is cleared by closing the unit it names")
+      recovery.push(`${bin} close <T-NNN> ${dir} --reason "<text>" — closing the unit the record names forgets the record; then: ${surfaceOf().run(dir)}`)
     } else {
-      facts.push(`⚠ the worktree holds uncommitted changes — a start gate refuses them (driver-exclusive leftovers self-heal)`)
-      channels.push("the worktree — commit or clean the changes you own; driver-exclusive state files (.auto/, the index ticks, the renames) self-heal at the next start gate")
-      recovery.push(`${surfaceOf().run(dir)} — it self-heals the driver-exclusive leftovers and names anything else`)
+      facts.push("⚠ the worktree holds uncommitted changes — the executor's clean-tree admission refuses every fresh claim until they are resolved (driver-exclusive leftovers still self-heal at the next operation that starts a unit — task-add, the construct — never at a claim)")
+      channels.push("the worktree — commit or clean the changes the person owns; a tick, a rename or a unit state file left behind is the coordinator's write: revert it by hand")
+      recovery.push(`${surfaceOf().run(dir)} — the claim names the clean-tree block until the tree is clean`)
     }
   }
 
@@ -612,7 +622,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
   for (const line of stopLines) lines.push(line)
   lines.push("", "## CHANNELS — what the person's pen may touch here", "")
   for (const line of channels) lines.push(`- ${line}`)
-  if (!channels.length) lines.push("- none — the next act is the driver's (see RECOVERY)")
+  if (!channels.length) lines.push("- none — the next act is not the pen's (see RECOVERY)")
   lines.push("", "## POLICY", "")
   lines.push(GUIDANCE.ASSIST_RULE)
   lines.push("")
@@ -651,5 +661,5 @@ function failedRow(dir: string, failed: readonly string[], channels: string[], r
     channels.push(`docs/${id}/gaps.md — the verification's gap list: read it, then accept the failure or plan the rework (the task stays blocked until one of the two)`)
   }
   recovery.push(`${bin} close <T-NNN> ${dir} --reason "<text>" — accept the failed task (done for scheduling, never delivered)`)
-  recovery.push(`rework: over the executor protocol a FAIL verdict opens the fix grant's repair round (a worker claims it); locally, fix the gap list's findings by hand and re-verify (the repair budget is retired, plans/0283)`)
+  recovery.push(`rework: over the executor protocol a FAIL verdict opens the fix grant's repair round (a coding agent claims it); locally, fix the gap list's findings by hand and re-verify (the repair budget is retired, plans/0283)`)
 }

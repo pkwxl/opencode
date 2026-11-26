@@ -767,7 +767,7 @@ async function establishStop(directory: string, round: number, opts: RunAllOpts,
           `then add tasks with: ${surface.tasks(directory, "--new-task \"<title>\"")} (one at a time), execute them with: ${surface.run(directory)} — ` +
           `the round stays open until you fill its ## Close and re-run: ${surface.transfer(directory)}`
         : `next (round-start gate): review the round setup, fill in ${roundBriefPath(round)} (goal, acceptance and release criteria), and commit it; ` +
-          `then run: ${surface.transfer(directory)} — it constructs ${phaseRefText(ok.units[0]!)}'s plan task and stops for your review (the formulate grant dispatches it, execute grants run the phase)`
+          `then run: ${surface.transfer(directory)} — it constructs ${phaseRefText(ok.units[0]!)}'s plan task and stops for your review (a coding agent then plans the phase under the \`formulate\` grant; execute grants do the planned work)`
       : "",
   )
   // A released near-miss heading naming this round (plans/0158 D3): the

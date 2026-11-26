@@ -173,7 +173,7 @@ export async function renderStatus(dir: string): Promise<string[]> {
     const reshapeNote = `where the findings reshape the round, move or add its \`${roundDirName(round)} <phases> — <goal>\` line in ${ANALYSIS_DOC} (the unstarted phases re-derive at the next transfer)`
     const surface = surfaceOf()
     lines.push(
-      `  [${mark}] ${phaseLabel(phase)}${awaiting ? ` (awaiting your clarification — resolve the Fork: lines of its survey.md, or accept their \`Recommend:\` defaults with \`Clarified: yes\`: ${surface.clarify(dir)} writes and commits the line; ${reshapeNote})` : ""}${awaitingPlan ? ` (plan task awaiting your review — the formulate grant dispatches it, or fix the todo's inputs and re-run: ${surface.transfer(dir)})` : ""}`,
+      `  [${mark}] ${phaseLabel(phase)}${awaiting ? ` (awaiting your clarification — resolve the Fork: lines of its survey.md, or accept their \`Recommend:\` defaults with \`Clarified: yes\`: ${surface.clarify(dir)} writes and commits the line; ${reshapeNote})` : ""}${awaitingPlan ? ` (plan task awaiting your review — once approved, a coding agent plans the phase under the \`formulate\` grant; or fix the todo's inputs and re-run: ${surface.transfer(dir)})` : ""}`,
     )
     for (const task of tasks) {
       const checklist = task.checklist ?? []

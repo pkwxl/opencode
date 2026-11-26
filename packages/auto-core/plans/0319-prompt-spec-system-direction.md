@@ -428,8 +428,11 @@ repository alone.
 - **D4 — the authority order pinned** from one source.
 - **D5 — the prompt library as a render parameter.**
 - **D6 — the frozen planning document and the AGENTS.md block** bound by the
-  same slots; round grammar taught from its home; the block's working model
-  re-authored under pull (0318's deferred rows).
+  same slots; round grammar taught from its home. (The block's working model
+  — 0318's deferred rows — was re-authored under pull by plans/0320, landed
+  ahead of this program by the maintainer's decision of 2026-11-26: a text
+  change cannot meet this stage's byte-identical gate, so this slice binds
+  text that is already true.)
 
 **Gate:** byte-identical goldens — the development convention for
 behavior-preserving change — one slot at a time.
@@ -468,7 +471,7 @@ instrument.
 | `POST /projects` unable to select a bundle (`../auto-server/src/project-creation.ts:134-140`) | the lifecycle's amendment | E |
 | `## parallelism` and the `parallel` key with no reader on the pull path | a conscious prune or a re-key to the worktree tier — its own ruling | docketed |
 | the regression-lane promise (`_partials.md:106`) beside a production-callerless `ensureRegressionGreen` (`src/regression.ts:335`) | restore the phase-close hold at the transfer operation, or reword — its own ruling (P4: who runs a long lane inside an HTTP operation) | docketed |
-| the AGENTS.md block's working model naming retired channels (`src/agents-block.ts:123-185`) | re-authored under pull as a frame surface | D |
+| the AGENTS.md block's working model naming retired channels (`src/agents-block.ts:123-185`) | re-authored under pull by plans/0320, ahead of the program; bound as a frame surface by Stage D | 0320 for the text, D for the binding |
 | `workOrder` rendering under the default pack (`src/work-order.ts:77`) | rides the work-order module's retirement (0283) | kept |
 | m mode under pull: no formulation constructs | the compatibility floor stands (0137 D3) | kept |
 | bundles unable to shadow built-in types (`src/phases/custom.ts:202`) | kept — re-voicing rides the pack's slot | kept |
