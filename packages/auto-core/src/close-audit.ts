@@ -179,8 +179,9 @@ export async function ensureCloseAudit(dir: string, round: number): Promise<Ensu
 // block, the paths — render here, 0221's named exception). The template
 // carries the three section headings (its tier-1 markers pin them); the
 // split is mechanical, and a template that loses them fails loudly here —
-// never a malformed todo.
-function renderCloseAuditBody(input: { round: number; taskId: string; rows: readonly CoverRow[]; delta?: string }): { goal: string; scope: string; acceptance: string } {
+// never a malformed todo. Exported for the composition census (plans/0322),
+// which renders the live surface through this one home.
+export function renderCloseAuditBody(input: { round: number; taskId: string; rows: readonly CoverRow[]; delta?: string }): { goal: string; scope: string; acceptance: string } {
   const findingsDoc = closeAuditFindingsDoc(input.taskId)
   const dueRows = input.rows
     .map((cover) => {

@@ -328,16 +328,71 @@ export function registerPartial(name: string, text: string, markers?: string[]):
   cache.delete(`@${name}`)
 }
 
+// —— The render observer (plans/0322, the composition census) ——
+//
+// What one engine call read, reported from inside the walk to an observer a
+// test installs: the engine is the only place that knows which names a
+// template, a pack section or a mode text actually read under the context
+// it was handed — the assembly points see the context they pass, never the
+// reads. With no observer installed the walk is exactly what it was (the
+// byte-identical floor, P10); no production caller installs one.
+
+// One variable or condition read: supplied = the context carries the key
+// (its value may still be undefined — a slot the caller declared empty).
+export type RenderRead = { name: string; supplied: boolean }
+
+export type RenderEvent = {
+  // "template": a registry render (renderTemplate); "text": renderText —
+  // a pack/mode section, a type file's duties, an inline text.
+  kind: "template" | "text"
+  // The registry name of a template render.
+  name?: string
+  // The source the nodes were parsed from (the template body or the text).
+  text: string
+  // The shared partials reached, in visit order.
+  partials: string[]
+  // The context the call was handed.
+  ctx: Ctx
+  // Every name read, in first-read order.
+  reads: RenderRead[]
+}
+
+export type RenderObserver = (event: RenderEvent) => void
+
+let observer: RenderObserver | undefined
+
+// Install (or, with undefined, uninstall) the render observer.
+export function observeRenders(next: RenderObserver | undefined): void {
+  observer = next
+}
+
 export function renderTemplate(name: string, ctx: Ctx): string {
   const text = library.templates[name]
   if (text === undefined) throw new Error(`unknown prompt template: ${name}`)
-  return renderNodes(parseCached(name, text), ctx, 0)
+  return renderTraced(name, text, parseCached(name, text), ctx)
 }
 
 // Render arbitrary template text (bypasses the registry; partial references use
 // the current library's shared partials) — for tests and previews.
 export function renderText(text: string, ctx: Ctx): string {
-  return renderNodes(parseTemplate(text), ctx, 0)
+  return renderTraced(undefined, text, parseTemplate(text), ctx)
+}
+
+// One traced call's record.
+type RenderTrace = { partials: string[]; reads: RenderRead[]; seen: Set<string> }
+
+function noteRead(trace: RenderTrace, name: string, ctx: Ctx): void {
+  if (trace.seen.has(name)) return
+  trace.seen.add(name)
+  trace.reads.push({ name, supplied: Object.hasOwn(ctx, name) })
+}
+
+function renderTraced(name: string | undefined, text: string, nodes: Node[], ctx: Ctx): string {
+  if (observer === undefined) return renderNodes(nodes, ctx, 0)
+  const trace: RenderTrace = { partials: [], reads: [], seen: new Set() }
+  const out = renderNodes(nodes, ctx, 0, trace)
+  observer({ kind: name === undefined ? "text" : "template", ...(name !== undefined ? { name } : {}), text, partials: trace.partials, ctx, reads: trace.reads })
+  return out
 }
 
 // Template names currently in effect (tests assert the built-ins are complete).
@@ -454,24 +509,31 @@ function parseTemplate(text: string): Node[] {
   return roots
 }
 
-function renderNodes(nodes: Node[], ctx: Ctx, depth: number): string {
+// The trace is undefined on every unobserved render (the walk below reads
+// it per node and nothing else changes).
+function renderNodes(nodes: Node[], ctx: Ctx, depth: number, trace?: RenderTrace): string {
   let out = ""
   for (const node of nodes) {
     if (node.kind === "text") out += node.text
     else if (node.kind === "var") {
+      if (trace) noteRead(trace, node.name, ctx)
       const value = ctx[node.name]
       out += typeof value === "string" ? value : ""
-    } else if (node.kind === "partial") out += renderPartial(node, ctx, depth)
-    else if (Boolean(ctx[node.name]) !== node.negated) out += renderNodes(node.children, ctx, depth)
+    } else if (node.kind === "partial") out += renderPartial(node, ctx, depth, trace)
+    else {
+      if (trace) noteRead(trace, node.name, ctx)
+      if (Boolean(ctx[node.name]) !== node.negated) out += renderNodes(node.children, ctx, depth, trace)
+    }
   }
   return out
 }
 
-function renderPartial(node: Extract<Node, { kind: "partial" }>, ctx: Ctx, depth: number): string {
+function renderPartial(node: Extract<Node, { kind: "partial" }>, ctx: Ctx, depth: number, trace?: RenderTrace): string {
   if (depth > 8) throw new Error(`partials nested too deep (likely a circular reference): ${node.name}`)
   const body = library.partials[node.name]
   if (body === undefined) throw new Error(`unknown prompt partial: ${node.name} (check the section names in _partials.md)`)
-  const text = renderNodes(parseCached(`@${node.name}`, body), ctx, depth + 1)
+  if (trace) trace.partials.push(node.name)
+  const text = renderNodes(parseCached(`@${node.name}`, body), ctx, depth + 1, trace)
   if (!node.indent) return text
   const indented = text.split("\n").join(`\n${node.indent}`)
   return node.standalone ? node.indent + indented : indented

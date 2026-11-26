@@ -42,6 +42,11 @@ export const REPO_LANE: readonly string[] = [
   // The worktree cleanliness gate (0232 D2): real git repositories, a nested
   // repository's dirt included.
   "test/clean.test.ts",
+  // The composition census's path witnesses and its two readings (plans/0319
+  // Stage A1; plans/0322): the production derivations over real git
+  // repositories — the committed fixtures, the landed floor, the blocker's
+  // commit under its task trailer.
+  "test/composition-census-paths.test.ts",
   "test/config-fix.test.ts",
   // The root-symlink external_directory stamp (plans/0122): scan and pure
   // stamp over temp directories, no repository, no spawn.
@@ -181,6 +186,10 @@ export const UNIT_LANE: readonly string[] = [
   // (temp files, no repository, no spawn).
   "test/blockage.test.ts",
   "test/config.test.ts",
+  // The composition census (plans/0319 Stage A1; plans/0322): in-memory
+  // renders over the built-in bundles' materialized files under temp
+  // directories (no git repository, no spawn).
+  "test/composition-census.test.ts",
   "test/confirm.test.ts",
   "test/constitution-ratchet.test.ts",
   "test/docpaths.test.ts",

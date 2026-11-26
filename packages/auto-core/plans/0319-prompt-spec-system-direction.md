@@ -374,6 +374,16 @@ carries its own Category scope, code homes and test homes.
   whether the measured delta reaches a floor todo (the floor is rendered
   without it, `src/executor-steps.ts:663`, where 0244 D1 says every planning
   input), and whether any executor render sees a prompt overlay.
+  **Enacted by plans/0322** (2026-11-26): the census, its inventory and
+  eight path witnesses over the real derivations landed. The readings
+  settled — the delta reaches no floor todo (a regression 0282 introduced:
+  the landed floor is the digest's render; the synthesize settlement alone
+  composes it, and nothing does under the default pack), and no grant
+  render sees an overlay while the daemon's in-process renders do once its
+  config operation has loaded a library. Both docketed there for a ruling;
+  A2 stands as written, its `blocked` `config` answer measured to cover a
+  wider surface (the follow-up grants are refused through an execute prompt
+  they render and discard).
 - **A2 — the hygiene defects, each a ruled defect with its exemption said
   (P10).** The fix grant carries the mode's `exec` notes
   (`templates/prompts/fix.md`). Mode prose names only surfaces the executor
@@ -512,7 +522,9 @@ files stay prose).
 - A stamp says which content produced a document, not why its author chose
   it. Prose stays the person's.
 - The two readings A1 must settle come first; the doc-lane half of A2 waits
-  on the second.
+  on the second. — Both settled by plans/0322: the delta reaches no floor
+  todo, and no grant render sees an overlay; each docketed there for a
+  ruling, and the wait is over.
 - Bundles stay unable to shadow built-in types.
 - Stage D is the program's risk. It is held to byte-identical goldens and
   lands one slot at a time.
