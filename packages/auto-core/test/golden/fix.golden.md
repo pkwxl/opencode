@@ -9,6 +9,13 @@ Current task (its document is docs/T-002/todo.md):
 
 Write the migration script.
 
+Scenario mode notes (migrate):
+Migration/upgrade mode notes:
+- The new implementation must stay behaviourally equivalent to the old one (inputs and outputs, edge cases and error paths must not drift);
+- Any compatibility layer, temporary branch or switch introduced during the migration must state its purpose and when it is to be removed;
+- Every trade-off made to advance the migration (leaving an old path in place, simplifying a branch, and the like) is a code-change decision:
+  record how it was made and annotate it as AUTO-DECISION requires.
+
 You are the fix session for this task: its verification session judged the work incomplete and listed the gaps — you close exactly those gaps. The tree holds the work so far; build on it, do not restart, and do not redo what the verification already accepted.
 
 Read first: docs/T-002/gaps.md — the verification's gap list (a compact summary of what was verified as OK, then one entry per gap as a `### Gap N — <one-line title>` heading under a `## Gaps` heading: the required action that is missing or wrong, where — files —, and what exactly to do) — and docs/T-002/todo.md, the task document, for the goal and acceptance behind the gaps.

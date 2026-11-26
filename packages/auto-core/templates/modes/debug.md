@@ -14,7 +14,7 @@ Debugging mode notes:
 - Instrument minimally (logs, breakpoints, probes) and remove the instrumentation when the fix lands — debugging
   scaffolding never ships;
 - Convert the diagnosis into a failing test that the fix turns green; a fix that cannot be pinned by a test states why
-  in its report;
+  in the task's documents — the report is the verification channel's;
 - Fix the named cause only: no drive-by refactors, no unrelated cleanups riding a defect fix;
 - When the cause proves to be elsewhere than first assumed, record the corrected diagnosis in the task's documents
   (AUTO-DECISION where a trade-off was made).

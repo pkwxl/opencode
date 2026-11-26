@@ -43,7 +43,7 @@ import { renderFix, renderParkRelease, renderPhaseHandover, renderWhole, renderW
 import { usePromptLibrary } from "../src/template"
 import { promptViews } from "../src/tasks"
 import { planOf } from "./fixtures/units"
-import { DELTA, DELTA_HEADING, DUE, WITNESSED, combo, contexts, eventRow, hasCharter, leftoverTags, rowKeyId, rowKey, signature, traced, type Combo, type EventSig } from "./helpers/census"
+import { DELTA, DELTA_HEADING, DUE, WITNESSED, combo, contexts, eventRow, hasCharter, leftoverTags, rowKeyId, rowKey, signature, traced, type Combo, type EventRow, type EventSig } from "./helpers/census"
 
 const UPDATE = process.env.UPDATE_GOLDEN === "1"
 const INVENTORY = join(import.meta.dir, "golden", "composition-census.inventory.json")
@@ -67,11 +67,29 @@ const TASK = PLAN.tasks[1]!
 const DOCS = taskDocPaths(TASK.id)
 const VIEWS = promptViews(PLAN, TASK)
 
+// The plan the ledger variant renders over: a verify grant over a
+// formulation unit — the only unit whose todo carries an obligations ledger
+// — finds every planned unit pending (a phase's planned tasks cannot run
+// while its formulation unit stands), so its done list is empty. The same
+// task, the same fixed inputs; the unit layer's one other shape.
+const NOTATION_PENDING = `## T-001: build the schema [pending]
+Modeling.
+
+## T-002: implement the migration [pending]
+Write the migration script.
+
+## T-003: write the API [pending]
+REST endpoints.
+`
+const PENDING = planOf(NOTATION_PENDING, "/repo")
+const PENDING_TASK = PENDING.tasks[1]!
+const PENDING_VIEWS = promptViews(PENDING, PENDING_TASK)
+
 const unitOf = (entry: PhaseTypeEntry): PhaseUnit => ({ round: "R-01", id: "P02", type: entry.type, entry, dir: `docs/R-01/P02-${entry.type}` })
 const phaseOf = (entry: PhaseTypeEntry) => ({ id: "R-01.P02", entry })
 
 // The canonical floor input — readFormulationBaseInput's input1
-// (src/executor-steps.ts:646-662) with every optional round input present,
+// (src/executor-steps.ts:752-768) with every optional round input present,
 // so the row shows the most a floor can bind.
 function floorInput(c: Combo, entry: PhaseTypeEntry, mode: ModeSpec) {
   const unit = unitOf(entry)
@@ -95,32 +113,66 @@ function floorInput(c: Combo, entry: PhaseTypeEntry, mode: ModeSpec) {
   }
 }
 
-type Scope = { c: Combo; entry: PhaseTypeEntry; mode: ModeSpec }
+// The obligations ledger a synthesized formulation todo carries (plans/0097
+// D8) — the verify grant's per-row input: one canonical row of the ledger
+// grammar, the unit layer's fixed input like the task.
+const LEDGER = "- O-01 | phase duties | \"The canonical obligation (fixed input).\" | a task that delivers it"
+
+// The unit facts and shapes a surface renders under besides its serial
+// route — each its own row. The doc lane's fact (plans/0099 D11) on the
+// execute and the verify renders. A phase's standing formulation unit: the
+// execute-shaped render over it — the formulate grant's own brief in a fresh
+// phase, and the execute step every follow-up over the unit renders and
+// discards — and the verify render over it when its todo carries an
+// obligations ledger (plans/0097 D8); both find every planned unit pending
+// (the all-pending plan above). A formulation unit declares no `Touches:`,
+// so the lane and the standing shapes never meet. All fed under the executor
+// (plans/0319 Stage A2); the proxy-answer list the push wrap-up also fed has
+// no producer there and is no variant.
+type Fact = { docLane?: true; standing?: true; ledger?: true }
+type Scope = { c: Combo; entry: PhaseTypeEntry; mode: ModeSpec } & Fact
+const FACTS: Record<string, Fact[]> = {
+  whole: [{}, { docLane: true }, { standing: true }],
+  wrapup: [{}, { docLane: true }, { ledger: true }],
+}
 
 // The per-type surfaces, each rendered the way its production call site
 // renders it. `reaches` says which phase types the surface can be claimed
 // for; an unreachable (type, surface) pair gets no row.
 const SURFACES: Record<string, { reaches: (entry: PhaseTypeEntry) => boolean; render: (s: Scope) => string }> = {
   // The execute, formulate and audit grants: renderWhole over the claimed
-  // unit (src/executor-steps.ts:237, 276, 294 — one option shape, three
-  // sites). A taskless phase has no task unit to claim.
+  // unit (src/executor-steps.ts:263, 302, 320 — one option shape, three
+  // sites). A taskless phase has no task unit to claim. The doc-lane fact
+  // reaches the execute site alone — the formulation and the close-audit
+  // unit declare no `Touches:`, never a doc lane.
   whole: {
     reaches: (entry) => entry.hasTasks,
-    render: ({ c, entry, mode }) => renderWhole(c.facts, VIEWS.plan, VIEWS.task, DOCS, { phase: phaseOf(entry), mode, continuation: false }),
+    render: ({ c, entry, mode, docLane, standing }) =>
+      renderWhole(c.facts, standing ? PENDING_VIEWS.plan : VIEWS.plan, standing ? PENDING_VIEWS.task : VIEWS.task, DOCS, { phase: phaseOf(entry), mode, continuation: false, docLane }),
   },
-  // The verify grant (src/executor-steps.ts:860-864): the landed share's
-  // commit range — the executor path feeds neither a ledger nor resolves.
+  // The verify grant (src/executor-steps.ts:975-989): the landed share's
+  // commit range; the doc lane's fact over a documentation-scoped unit and
+  // the ledger over a ledger-bearing formulation unit — that one over the
+  // all-pending plan its derivation finds.
   wrapup: {
     reaches: (entry) => entry.hasTasks,
-    render: ({ c, entry, mode }) => renderWrapup(c.facts, VIEWS.plan, VIEWS.task, DOCS, { mode, phase: phaseOf(entry), commitRange: "a1b2c3d..e4f5a6b" }),
+    render: ({ c, entry, mode, docLane, ledger }) =>
+      renderWrapup(c.facts, ledger ? PENDING_VIEWS.plan : VIEWS.plan, ledger ? PENDING_VIEWS.task : VIEWS.task, DOCS, {
+        mode,
+        phase: phaseOf(entry),
+        commitRange: "a1b2c3d..e4f5a6b",
+        ...(docLane ? { docLane: true } : {}),
+        ...(ledger ? { ledger: LEDGER } : {}),
+      }),
   },
-  // The fix grant (src/executor-steps.ts:849-853): the mode rides the
-  // context; the template carries no mode block.
+  // The fix grant (src/executor-steps.ts:964-968): the mode's exec notes
+  // ride the template's mode block (plans/0319 Stage A2); no doc-lane
+  // clause — the push path fed that fact to whole and wrapup alone.
   fix: {
     reaches: (entry) => entry.hasTasks,
     render: ({ c, entry, mode }) => renderFix(c.facts, VIEWS.plan, VIEWS.task, DOCS, { mode, phase: phaseOf(entry), continuation: false }),
   },
-  // The distill grant (src/executor-steps.ts:343-349): the next phase's
+  // The distill grant (src/executor-steps.ts:374-380): the next phase's
   // title and the phase's closed tasks; no acceptance draft under pull.
   "phase-handover": {
     reaches: () => true,
@@ -132,8 +184,8 @@ const SURFACES: Record<string, { reaches: (entry: PhaseTypeEntry) => boolean; re
         closedTasks: [{ id: "T-001", title: "A closed task", reason: "superseded (fixed input)" }],
       }),
   },
-  // The synthesize grant (src/executor-steps.ts:221-227 over the assembly
-  // of :528-586): the resolved charter, the duty paragraph under the
+  // The synthesize grant (src/executor-steps.ts:247-253 over the assembly
+  // of :632-692): the resolved charter, the duty paragraph under the
   // phase's name alone, the evidential sources. A pack without a charter
   // for the phase never derives the grant.
   "formulate-synthesize": {
@@ -155,7 +207,7 @@ const SURFACES: Record<string, { reaches: (entry: PhaseTypeEntry) => boolean; re
   },
   // The formulation floor — the pull path's one planning document, the
   // transfer operation's construction (src/transfer.ts:289, 296 over
-  // src/executor-steps.ts:663): the canonical input with its measured
+  // src/executor-steps.ts:769): the canonical input with its measured
   // delta dropped exactly where the floor render drops it.
   "formulation-floor": {
     reaches: (entry) => entry.hasTasks,
@@ -179,7 +231,7 @@ function closeAuditBody(delta: string | undefined): string {
 // prove.
 const INVARIANTS: Record<string, Record<string, (c: Combo) => string>> = {
   // The park's release note (src/task-handoff.ts:66-78 over
-  // src/prompt.ts:568-579), appended to a resumed unit's execute prompt.
+  // src/prompt.ts:573-584), appended to a resumed unit's execute prompt.
   "park-release": {
     "no-merged-files": (c) => renderParkRelease(c.facts, { blocker: "T-001", ended: "completed", files: [], handoffFile: DOCS.handoff, more: 0 }),
     "merged-files": (c) => renderParkRelease(c.facts, { blocker: "T-001", ended: "closed without completing (superseded)", files: ["src/shared.ts", "src/other.ts"], handoffFile: DOCS.handoff, more: 2 }),
@@ -214,7 +266,7 @@ const NO_SCAFFOLD = "(the active intent pack carries no planning-input scaffold 
 
 // —— the inventory ——
 
-type Key = { type?: string; shape?: string; testByDriver?: boolean }
+type Key = { type?: string; shape?: string; testByDriver?: boolean } & Fact
 type Row = Key & { pack: string; [name: string]: unknown }
 type Inventory = {
   combinations: Array<{ pack: string; modes: string[]; types: string[]; stamped: string[] }>
@@ -231,7 +283,7 @@ type Inventory = {
   summary: Record<string, number>
 }
 
-const ROW_KEYS = ["pack", "type", "shape", "testByDriver", "modes", "packs", "refused", "events", "data", "sources", "deltaBlock", "leftover"]
+const ROW_KEYS = ["pack", "type", "shape", "testByDriver", "docLane", "standing", "ledger", "modes", "packs", "refused", "events", "data", "sources", "deltaBlock", "leftover"]
 const rowLine = (row: Row) => `{${ROW_KEYS.filter((key) => key in row).map((key) => `${JSON.stringify(key)}:${JSON.stringify(row[key])}`).join(",")}}`
 
 // One record per line, so a composition change reads as a line diff.
@@ -321,29 +373,33 @@ describe("the composition census (plans/0319 Stage A1; plans/0322)", () => {
     for (const c of combos) {
       for (const entry of c.types) {
         for (const modeName of Object.keys(c.modes).sort()) {
-          const scope: Scope = { c, entry, mode: c.modes[modeName]! }
           for (const [surface, spec] of Object.entries(SURFACES)) {
             // The synthesize grant derives only where a charter resolves.
             if (!spec.reaches(entry) || (surface === "formulate-synthesize" && !hasCharter(c, entry))) continue
-            const { output, refusal, events, leftover } = await censusRender(c, () => spec.render(scope))
-            const key: Key = { type: entry.type }
-            if (refusal !== undefined) {
-              // The pack's own asserts refused the composition: recorded as
-              // an outcome, with the calls that preceded the refusal.
-              tally.refused++
-              addRow(surface, [c.pack, entry.type, "refused", rowKey(events), refusal], { pack: c.pack, ...key, refused: refusal, events: events.map(eventRow) }, "modes", modeName)
-              continue
+            // Each unit fact the surface renders under beside its serial
+            // route — its own row, under the fact the executor feeds.
+            for (const fact of FACTS[surface] ?? [{}]) {
+              const scope: Scope = { c, entry, mode: c.modes[modeName]!, ...fact }
+              const { output, refusal, events, leftover } = await censusRender(c, () => spec.render(scope))
+              const key: Key = { type: entry.type, ...fact }
+              if (refusal !== undefined) {
+                // The pack's own asserts refused the composition: recorded as
+                // an outcome, with the calls that preceded the refusal.
+                tally.refused++
+                addRow(surface, [c.pack, entry.type, fact, "refused", rowKey(events), refusal], { pack: c.pack, ...key, refused: refusal, events: events.map(eventRow) }, "modes", modeName)
+                continue
+              }
+              const row = addRow(
+                surface,
+                [c.pack, entry.type, fact, rowKey(events)],
+                { pack: c.pack, ...key, events: events.map(eventRow), ...(surface === "formulation-floor" ? { deltaBlock: output!.includes(DELTA_HEADING) } : {}), ...(leftover.length ? { leftover } : {}) },
+                "modes",
+                modeName,
+              )
+              const witnessed = `${surface}|${c.pack}|${entry.type}${fact.docLane ? "|doc-lane" : fact.ledger ? "|ledger" : fact.standing ? "|standing" : ""}`
+              if (WITNESSED.includes(witnessed)) witnesses[witnessed] = rowKeyId(rowKey(events))
+              rendered.push({ c, output: output!, events, row })
             }
-            const row = addRow(
-              surface,
-              [c.pack, entry.type, rowKey(events)],
-              { pack: c.pack, ...key, events: events.map(eventRow), ...(surface === "formulation-floor" ? { deltaBlock: output!.includes(DELTA_HEADING) } : {}), ...(leftover.length ? { leftover } : {}) },
-              "modes",
-              modeName,
-            )
-            const witnessed = `${surface}|${c.pack}|${entry.type}`
-            if (WITNESSED.includes(witnessed)) witnesses[witnessed] = rowKeyId(rowKey(events))
-            rendered.push({ c, output: output!, events, row })
           }
         }
       }
@@ -415,16 +471,21 @@ describe("the composition census (plans/0319 Stage A1; plans/0322)", () => {
           const left = rank(a)
           const right = rank(b)
           for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return left[i]! - right[i]!
-          return `${a.shape ?? ""}${Number(a.testByDriver ?? 0)}`.localeCompare(`${b.shape ?? ""}${Number(b.testByDriver ?? 0)}`)
+          return `${a.shape ?? ""}${Number(a.testByDriver ?? 0)}${Number(a.docLane ?? 0)}${Number(a.standing ?? 0)}${Number(a.ledger ?? 0)}`.localeCompare(`${b.shape ?? ""}${Number(b.testByDriver ?? 0)}${Number(b.docLane ?? 0)}${Number(b.standing ?? 0)}${Number(b.ledger ?? 0)}`)
         })
         return [surface, rows]
       }),
     )
     const unbound = Object.fromEntries(combos.map((c) => [c.pack, c.sources.filter((src) => !bound.has(`${c.pack}|${src}`) && !dataBound.has(`${c.pack}|${src}`))]))
+    // The contexts the rows reference — never every shape the helper's map
+    // ever saw. That map is module state, and the path witnesses share the
+    // module when bun runs both suites in one worker: a witness rendering a
+    // shape the matrix does not would otherwise join the inventory.
+    const referenced = new Set(Object.values(surfaces).flatMap((rows) => rows.flatMap((row) => ((row.events as EventRow[] | undefined) ?? []).map((event) => event.ctx))))
     const inventory: Inventory = {
       combinations: combos.map((c) => ({ pack: c.pack, modes: Object.keys(c.modes).sort(), types: c.types.map((entry) => entry.type), stamped: c.stamped })),
       sources: Object.fromEntries(combos.map((c) => [c.pack, c.sources])),
-      contexts: Object.fromEntries([...contexts].sort(([a], [b]) => a.localeCompare(b))),
+      contexts: Object.fromEntries([...contexts].filter(([id]) => referenced.has(id)).sort(([a], [b]) => a.localeCompare(b))),
       surfaces,
       witnesses,
       inputs: { "formulation-floor": Object.keys(floorInput(combos[0]!, combos[0]!.types[0]!, Object.values(combos[0]!.modes)[0]!)) },

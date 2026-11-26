@@ -4,7 +4,10 @@ Current task (its document is docs/{{taskId}}/todo.md):
 
 {{taskBlock}}
 
-{{#if precedence}}Authority order for everything in this prompt:
+{{#if modeExec}}Scenario mode notes ({{modeName}}):
+{{modeExec}}
+
+{{/if}}{{#if precedence}}Authority order for everything in this prompt:
 {{precedence}}
 
 {{/if}}You are the fix session for this task: its verification session judged the work incomplete and listed the gaps — you close exactly those gaps. The tree holds the work so far; build on it, do not restart, and do not redo what the verification already accepted.{{#if continuation}} The previous fix session ended with a context-budget handover: first read {{handoffFile}} to learn where the gap-closing stands, then carry on from there.{{/if}}

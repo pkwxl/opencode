@@ -104,9 +104,6 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
   mode?: ModeSpec
   trimmedPhases?: boolean
   parallel?: ParallelLevel
-  // The run's width (plans/0126 D1): the doc-concurrency teaching renders
-  // for doc phases at --max-sessions ≥ 2 — the width that executes doc lanes.
-  maxSessions?: number
   testByDriver?: boolean
   // The round's measured delta (plans/0244 D1): the pre-rendered block
   // (assurance.renderDeltaBlock) spliced verbatim after the mode preamble —
@@ -321,9 +318,11 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
   // The two planning-guidance blocks split by phase kind (plans/0126 D1/D2):
   // the level's depth guidance renders for code-work phases and m mode alone
   // (the level is the code-phase depth key, `--tree-lanes` its execution
-  // tier); doc phases read the width-keyed doc-concurrency teaching instead —
-  // the run's maxSessions admitting same-tree doc lanes. At width 1 a doc
-  // phase gets neither block (the byte-identical floor).
+  // tier); doc phases read the level-free doc-concurrency teaching instead —
+  // same-tree doc lanes, which the executor admits by declaration alone
+  // (the width that once keyed the block went with the push run; plans/0319
+  // Stage A2 feeds the fact the executor has). A pack without the section
+  // renders neither block (the byte-identical floor).
   const codePhase = manual || input.phase?.codeWork === true
   const { parallel, parallelRules } = codePhase ? parallelismVars(facts, input.parallel) : {}
   if (parallelRules) {
@@ -339,14 +338,14 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
       ].join("\n"),
     )
   }
-  const { docConcurrency, docWidth } = !codePhase ? docConcurrencyVars(facts, input.maxSessions) : {}
+  const { docConcurrency } = codePhase ? {} : docConcurrencyVars(facts)
   if (docConcurrency) {
     parts.push(
       [
-        `## Doc concurrency (width ${docWidth})`,
+        "## Doc concurrency",
         "",
-        `This run executes with up to ${docWidth} concurrent sessions: documentation-scoped tasks whose declared`,
-        "`Depends:`/`Touches:` allow it run side by side in this tree — plan for that as follows:",
+        "Documentation-scoped tasks whose declared `Depends:`/`Touches:` allow it run side by side in this tree —",
+        "plan for that as follows:",
         "",
         docConcurrency.trim(),
         "",

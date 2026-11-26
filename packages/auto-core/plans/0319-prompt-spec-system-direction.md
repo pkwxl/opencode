@@ -396,7 +396,19 @@ carries its own Category scope, code homes and test homes.
   `../auto-server/src/executor-worker.ts:138-144`) — `guaranteesProblem`,
   whose only caller is the bundle parse (`src/bundle.ts:171`), runs at the
   policy read. The doc-lane render fact and `## doc-parallelism` are fed for
-  doc-scoped work.
+  doc-scoped work. **Enacted by plans/0323** (2026-11-26; completed at its
+  review, 2026-11-27): the four, with their code homes and test homes.
+  Measured at the enactment: the pack's file grammar was already the config
+  read's — its nested grammars and the charter violation were what reached
+  the 500; at the review two routes more, the snapshot read's own floor
+  render and a template tag the engine cannot read in the project's
+  declared text, both answered the same step; the doc-lane fact's thread
+  under the executor is the same-tree scoped route over a doc-eligible
+  unit, fed to the execute and the verify renders alone;
+  `## doc-parallelism` keys on the phase kind, no width existing to feed;
+  the wrap-up's obligations ledger is fed from the formulation unit's own
+  todo, and its proxy-answer list has no producer under the executor —
+  docketed there, not fed.
 
 **Gate:** the census reviewed by the maintainer; A2's goldens regenerated
 only where a ruling changed the bytes.

@@ -12,6 +12,6 @@ resolve them:
 Fix mode notes:
 - Every fix lands with its regression test — a test that fails without the fix and passes with it;
 - No refactors, dependency bumps or format-only changes ride a fix; each of those is a task of its own;
-- State any behavior change a fix introduces in the task's report (a fix that changes observable behavior says so
-  explicitly);
+- State any behavior change a fix introduces in the task's documents (a fix that changes observable behavior says so
+  explicitly) — the report is the verification channel's;
 - Record fix trade-offs (a partial fix, a workaround with conditions) as AUTO-DECISION requires.

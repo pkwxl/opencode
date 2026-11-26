@@ -56,6 +56,30 @@ describe("built-in modes", () => {
     expect(modes.pr!.exec).toContain("splits into its own task")
   })
 
+  // plans/0319 Stage A2: a mode's exec notes render into every execution
+  // prompt, so they may name only surfaces a grant holder owns. The task's
+  // report is the verification channel's alone and the commit is the
+  // DRIVER's — a note that sends a statement to the one, or the commit to
+  // the session, teaches a write the landing fence refuses.
+  test("no built-in exec note sends a statement to the report, and one that speaks of a commit names the DRIVER (plans/0319 Stage A2)", () => {
+    const modes = loadModes()
+    // The three reworded lines (fix, debug, pr), each naming the executor's surface.
+    expect(modes.fix!.exec).toContain("in the task's documents (a fix that changes observable behavior says so")
+    expect(modes.fix!.exec).toContain("— the report is the verification channel's")
+    expect(modes.debug!.exec).toContain("in the task's documents — the report is the verification channel's")
+    expect(modes.pr!.exec).toContain("the DRIVER commits your landed share as you leave it")
+    // The ratchet over every built-in: one bullet is a line opening with
+    // "- " plus its continuation lines.
+    for (const [name, mode] of Object.entries(modes)) {
+      const bullets = mode.exec.split(/\n(?=- )/).map((bullet) => bullet.replaceAll("\n", " "))
+      expect(bullets.length, name).toBeGreaterThan(0)
+      for (const bullet of bullets) {
+        expect(bullet, `${name}: ${bullet}`).not.toMatch(/\b(in|to|into) (its|the task's|the|your) report\b/)
+        if (/\bcommit/i.test(bullet)) expect(bullet, `${name}: ${bullet}`).toContain("the DRIVER commits")
+      }
+    }
+  })
+
   test("unregistered names are absent from the registry (optimize/implement/test must come from the target directory)", () => {
     const modes = loadModes()
     expect(modes.optimize).toBeUndefined()

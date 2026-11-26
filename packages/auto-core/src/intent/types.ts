@@ -20,8 +20,10 @@
 //   `docParallelism` below.
 // - `docParallelism` (plans/0126 D1): the same-tree doc-concurrency
 //   declaration teaching for doc phases, level-free, injected into the
-//   planning templates when the run's width (--max-sessions ≥ 2) executes
-//   doc lanes. Not subsectioned: the whole section body is the teaching.
+//   planning document — under the executor, which admits doc lanes by
+//   declaration and names no width, for every doc phase (plans/0319 Stage
+//   A2; the push run's width key went with it). Not subsectioned: the whole
+//   section body is the teaching.
 
 // Section keys of an intent pack, in canonical document order. The parser
 // (load.ts) and future rendering iterate this list; the pack file protocol
@@ -49,8 +51,9 @@ export type IntentPack = {
   // plans/0126 D2 — rendered for codeWork phases and m mode only.
   parallelism?: string
   // The doc-phase counterpart (plans/0126 D1): the declaration teaching for
-  // same-tree doc concurrency, level-free, injected when the run's width
-  // executes doc lanes (--max-sessions ≥ 2). Not subsectioned.
+  // same-tree doc concurrency, level-free, rendered for every doc phase
+  // under the executor (doc lanes admitted by declaration, no width). Not
+  // subsectioned.
   docParallelism?: string
   // Prompt guarantees (plans/0080 §2): the pack's declared consistency
   // contract — `### precedence` (the block injected into prompts), `### asserts`

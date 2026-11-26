@@ -11,8 +11,8 @@ equivalent review unit):
 
 ## exec
 Change-set mode notes:
-- Commit hygiene is part of the deliverable: one logical change per unit, no debug leftovers, no commented-out code,
-  no noise diffs;
+- Commit hygiene is part of the deliverable, and the DRIVER commits your landed share as you leave it: one logical
+  change per unit, no debug leftovers, no commented-out code, no noise diffs;
 - The change set stays describable: a reviewer can read its units and tell what the change does and why; anything
   beyond a few sentences of description splits into its own task;
 - Keep the diff minimal: no reformatting of untouched regions, no dependency churn beyond what the change needs;

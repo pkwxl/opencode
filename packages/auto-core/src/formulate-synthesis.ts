@@ -112,7 +112,9 @@ export function parseLedger(body: string, from?: { O: number; C: number }, sourc
 // The ledger section of a formulation todo's body/Scope (D7's collect and
 // D8's wrap-up read it back): the text between LEDGER_HEADING and the next
 // `## ` heading, undefined when the Scope carries no ledger (the floor).
-function ledgerSection(scope: string): string | undefined {
+// The executor's verify grant reads it over the unit's own todo
+// (src/executor-steps.ts, plans/0319 Stage A2 — the push wrap-up's feed).
+export function ledgerSection(scope: string): string | undefined {
   const at = scope.indexOf(LEDGER_HEADING)
   if (at < 0) return undefined
   const rest = scope.slice(at + LEDGER_HEADING.length)

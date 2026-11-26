@@ -3,9 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { CONFIG_FILE } from "../src/config"
+import { materializeIntentBundle, parseIntentBundle, resolveIntentBundle } from "../src/bundle"
 import { HANDOVER_SECTIONS } from "../src/document/roles"
-import { readExecutorPreview } from "../src/executor-steps"
+import { readExecutorFollowUp, readExecutorPreview } from "../src/executor-steps"
 import { executorTypeCatalog, openExecutorCoordinator } from "../src/executor-coordinator"
+import { constructFormulation } from "../src/formulate"
+import { loadPhaseTypes } from "../src/phases/custom"
 
 const projects: string[] = []
 afterEach(() => {
@@ -1718,4 +1721,378 @@ test("driver-exclusive docs surfaces stay fenced inside a scope that declares th
   } finally {
     await coordinator.close()
   }
+})
+
+// plans/0319 Stage A2 (plans/0323): the policy read and the render gate
+// answer the person instead of throwing. Before, a pack failing its nested
+// grammar threw at the first render and a charter violation at the grant's
+// derivation — a plain error and a PromptGuaranteeError the worker's
+// catch-all turned into a 500 nobody could act on. The config read already
+// answered `blocked` `config` for the pack's file grammar; these are the two
+// halves it left.
+function packProject(packs: Record<string, string>, config: Record<string, unknown> = {}) {
+  const dir = project()
+  const path = phase(dir, "implement")
+  write(dir, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-001 Implement widget\n")
+  write(dir, "docs/T-001/todo.md", "# Implement widget\n\nDepends: none\nTouches: src/widget.ts\n\n## Scope\n\nImplement the widget.\n")
+  for (const [name, text] of Object.entries(packs)) write(dir, `.opencode/auto/intents/${name}.md`, text)
+  if (Object.keys(config).length) write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", ...config }))
+  commitFixture(dir)
+  return dir
+}
+
+const GUARANTEES = (asserts: string) => `# project\n\n## guarantees\n\n### asserts\n\n${asserts}`
+const LANES = (cost: string) => ["# project", "", "## quality", "", "### test-lanes", "", "lint:", "Command: bun test", `Cost: ${cost}`, "Surfaces: src", "Exclusive: no", ""].join("\n")
+
+test("a pack failing its grammar answers the blocked config step at the policy read — the claim and the menu row, never a thrown error (plans/0319 Stage A2)", async () => {
+  const cases: Array<[string, Record<string, string>, Record<string, unknown>, RegExp]> = [
+    ["a malformed asserts line", { project: GUARANTEES("whole: definitely maybe\n") }, { intent: "project" }, /intent pack "project" has a malformed asserts line: whole: definitely maybe/],
+    ["an assert on a template no render makes", { project: GUARANTEES('deploy: must "boundary"\n') }, { intent: "project" }, /intent pack "project" asserts on unknown template "deploy"/],
+    ["an assert's unknown phase qualifier", { project: GUARANTEES('whole(spec-read): must "boundary"\n') }, { intent: "project" }, /asserts on template "whole" with an unknown phase qualifier "spec-read"/],
+    ["a misspelled verify-plan key", { project: "# project\n\n## guarantees\n\n### verify-plan-tests\n\nCharter.\n" }, { intent: "project" }, /intent pack "project" declares "### verify-plan-tests"/],
+    ["a malformed test-lane row", { project: LANES("sometimes") }, { intent: "project" }, /test-lanes suite "lint" Cost must be cheap, anchor or regression/],
+    // The file grammar of a pack the config read never loads: the default
+    // pack is selected, so validateProjectConfig reads no pack, and the
+    // overlay's malformed neighbour surfaced at the first facts build.
+    ["a malformed pack beside the selected default", { project: GUARANTEES('whole: must "responsible for the whole task"\n'), broken: "# broken\n\n## nonsense\n\nx\n" }, {}, /intent pack broken\.md has unknown section "## nonsense"/],
+  ]
+  for (const [name, packs, config, detail] of cases) {
+    const dir = packProject(packs, config)
+    const coordinator = await openExecutorCoordinator(dir)
+    try {
+      const claim = await coordinator.claim(holder)
+      expect(claim, name).toMatchObject({ kind: "blocked", reason: "config", actor: "person", detail: expect.stringMatching(detail) })
+      if (claim.kind !== "blocked") throw new Error(JSON.stringify(claim))
+      const menu = await coordinator.ready(holder)
+      expect(menu.claimable, name).toEqual([])
+      expect(menu.pending, name).toEqual([{ kind: "blocked", reason: "config", actor: "person", detail: claim.detail }])
+    } finally {
+      await coordinator.close()
+    }
+  }
+})
+
+test("a clean project pack is refused nothing: the claim renders its grant, the pack's lane table and asserts holding in it (plans/0319 Stage A2)", async () => {
+  const pack = [LANES("cheap").trimEnd(), "", "## guarantees", "", "### asserts", "", 'whole: must "responsible for the whole task"', 'whole: must-not "Clean-room boundary"', ""].join("\n")
+  const dir = packProject({ project: pack }, { intent: "project" })
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    const grant = await coordinator.claim(holder)
+    expect(grant).toMatchObject({ kind: "execute", unit: "T-001" })
+    if (grant.kind !== "execute") throw new Error(JSON.stringify(grant))
+    expect(grant.prompt).toContain("- lint (cheap): `bun test` — surfaces: src")
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("a composed prompt the active pack's charter refuses answers the blocked config step — never a thrown error (plans/0319 Stage A2)", async () => {
+  // A cleanroom pack under the migrate mode: the composition the census
+  // measures as refused for every whole render (plans/0322). The config is
+  // valid — the pack loads, the mode is registered — so the refusal is the
+  // render gate's, at the grant's own derivation.
+  const phases = "survey,spec-read,design,implement,test,audit"
+  const dir = project()
+  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", intent: "cleanroom", mode: "migrate", phases }))
+  await materializeIntentBundle(dir, parseIntentBundle((await resolveIntentBundle("cleanroom"))!))
+  const path = phase(dir, "implement")
+  write(dir, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-001 Implement widget\n")
+  write(dir, "docs/T-001/todo.md", "# Implement widget\n\nDepends: none\nTouches: src/widget.ts\n\n## Scope\n\nImplement the widget.\n")
+  commitFixture(dir)
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    const claim = await coordinator.claim(holder)
+    if (claim.kind !== "blocked") throw new Error(JSON.stringify(claim))
+    expect(claim.reason).toBe("config")
+    expect(claim.actor).toBe("person")
+    expect(claim.detail).toContain('the active intent pack "cleanroom" guarantees this prompt and it failed: whole must contain')
+    // The remedy teaches the person's move (P8).
+    expect(claim.detail).toContain("Restore or move the text the assert anchors on")
+    expect((await coordinator.ready(holder)).claimable).toEqual([])
+    // Nothing was booked: the composition holds once the person selects the
+    // pack's own mode, and the same claim renders its grant.
+    write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", intent: "cleanroom", mode: "cleanroom", phases }))
+    commitFixture(dir)
+    expect(await coordinator.claim(holder)).toMatchObject({ kind: "execute", unit: "T-001", attempt: 1 })
+  } finally {
+    await coordinator.close()
+  }
+})
+
+// A project over a standing floor formulation unit (the synthesize tests'
+// fixture shape): the phase's unit of the named type constructed through the
+// core's own path under a charter pack — the asserts lines the test names
+// beside the charter, none for the pack that refuses nothing. `declare`
+// writes a project phase type before the construction reads it.
+const floorPack = (asserts: string) => [
+  "# verify",
+  "",
+  "## acceptance",
+  "",
+  "### result-line",
+  "",
+  "Write it in every report: `Result: PASS` means every acceptance criterion was observed to pass.",
+  "",
+  "## guarantees",
+  "",
+  ...(asserts ? ["### asserts", "", asserts, ""] : []),
+  "### verify-plan",
+  "",
+  "The charter bar the plan must serve: every obligation the sources name becomes a planned task or an explicit deferral.",
+  "",
+].join("\n")
+async function floorProject(asserts: string, type = "implement", declare?: (dir: string) => void) {
+  const dir = project()
+  write(dir, ".gitignore", ".auto/\ntmp/\n")
+  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", intent: "verify" }))
+  write(dir, ".opencode/auto/intents/verify.md", floorPack(asserts))
+  declare?.(dir)
+  const path = phase(dir, type)
+  write(dir, `${path}/plan-input.md`, "Reimplement the widget from the specification alone.\n")
+  commitFixture(dir)
+  const entry = loadPhaseTypes(dir).find((entry) => entry.type === type)!
+  const landed = await constructFormulation(dir, { round: "R-01", id: "P01", type, entry, dir: `docs/R-01/P01-${type}` }, {
+    goal: "Formulate the complete task plan.",
+    scope: "The planning input, the round brief and the prior phases' handovers.",
+    acceptance: "Every obligation the Scope's inputs name is covered by a planned task.",
+  })
+  if (landed.type !== "constructed") throw new Error(JSON.stringify(landed))
+  return dir
+}
+
+test("a floor the active pack's charter refuses answers the blocked config step at the snapshot read — the claim and the menu, never a thrown error; a live lease stands over it (plans/0319 Stage A2)", async () => {
+  // The snapshot read renders too: with a formulation unit standing, the
+  // synthesize assembly derives the floor todo at every read, and the pack's
+  // asserts judge that composition — here a `phase-plan` literal no floor
+  // carries. Every wire act reads the snapshot, so the refusal is the step.
+  const literal = "ZZZ-a-literal-no-floor-render-carries"
+  const dir = await floorProject("")
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    // The floor a clean charter derives: the synthesize grant over it.
+    const grant = await coordinator.claim(holder)
+    if (grant.kind !== "synthesize") throw new Error(JSON.stringify(grant))
+    write(dir, ".opencode/auto/intents/verify.md", floorPack(`phase-plan: must "${literal}"`))
+    commitFixture(dir)
+    // The lease taken before the refusal stands (P20): its holder's menu and
+    // heartbeat read the lease alone, the refusal dropped by the lease arm.
+    expect(await coordinator.ready(holder)).toMatchObject({ claimable: [], pending: [] })
+    expect(await coordinator.heartbeat(holder, [{ step: grant.id, lease: grant.lease }])).toMatchObject({ leases: [{ step: grant.id, lease: grant.lease }] })
+    await coordinator.release(holder, grant.id, grant.lease)
+    // Released, the fresh claimant reads the step.
+    const claim = await coordinator.claim(secondWorker)
+    if (claim.kind !== "blocked") throw new Error(JSON.stringify(claim))
+    expect(claim.reason).toBe("config")
+    expect(claim.actor).toBe("person")
+    expect(claim.detail).toContain(`the active intent pack "verify" guarantees this prompt and it failed: phase-plan must contain "${literal}"`)
+    expect(claim.detail).toContain("Restore or move the text the assert anchors on")
+    const menu = await coordinator.ready(secondWorker)
+    expect(menu.leases).toEqual([])
+    expect(menu.pending).toEqual([{ kind: "blocked", reason: "config", actor: "person", detail: claim.detail }])
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("a tag the template engine cannot read in the project's declared text answers the blocked config step — never a thrown error; any other throw still flies (plans/0319 Stage A2)", async () => {
+  // Pack text, mode files and a project phase type's duties are template
+  // text under one license (src/prompt.ts, intentText). A fault in one
+  // surfaces at the render; on the executor path it is the person's step,
+  // whatever declared surface carries it.
+  const fault = "{{#if nothingClosesThis}}"
+  const unclosed = /unclosed \{\{#if nothingClosesThis\}\}/
+  const cases: Array<[string, () => string | Promise<string>, RegExp]> = [
+    ["an intent pack body", () => packProject({ project: `# project\n\n## guarantees\n\n### precedence\n\n${fault}the intent charter outranks the task.\n` }, { intent: "project" }), unclosed],
+    ["an intent pack body's partial the library lacks", () => packProject({ project: "# project\n\n## guarantees\n\n### precedence\n\n{{> no-such-partial}}\n" }, { intent: "project" }), /unknown prompt partial: no-such-partial/],
+    ["the selected mode's notes", () => {
+      const dir = packProject({}, { mode: "strict" })
+      write(dir, ".opencode/auto/modes/strict.md", `# strict\n\n## init\nPlan it.\n\n## exec\nStrict notes:\n- ${fault}notes\n`)
+      commitFixture(dir)
+      return dir
+    }, unclosed],
+    // A project phase type's duties reach the executor through the floor
+    // todo: constructed under the clean text, then the type file edited.
+    ["a project phase type's duties", async () => {
+      const file = ".opencode/auto/phases/probe.md"
+      const dir = await floorProject("", "probe", (dir) => write(dir, file, "# Probe\n\n## plan duties\n\nPlan the probe.\n\n<!-- auto: eof -->\n"))
+      write(dir, file, `# Probe\n\n## plan duties\n\nPlan the probe. ${fault}\n\n<!-- auto: eof -->\n`)
+      commitFixture(dir)
+      return dir
+    }, unclosed],
+  ]
+  for (const [name, build, detail] of cases) {
+    const dir = await build()
+    const coordinator = await openExecutorCoordinator(dir)
+    try {
+      const claim = await coordinator.claim(holder)
+      if (claim.kind !== "blocked") throw new Error(`${name}: ${JSON.stringify(claim)}`)
+      expect(claim.reason, name).toBe("config")
+      expect(claim.actor, name).toBe("person")
+      expect(claim.detail, name).toMatch(detail)
+      expect(claim.detail, name).toContain("the fault is in text the project declares")
+      const menu = await coordinator.ready(holder)
+      expect(menu.claimable, name).toEqual([])
+      expect(menu.pending, name).toEqual([{ kind: "blocked", reason: "config", actor: "person", detail: claim.detail }])
+    } finally {
+      await coordinator.close()
+    }
+  }
+  // The boundary (P12): a throw that is neither the gate's nor the engine's
+  // is not a configuration and still flies — here the phase index's own
+  // grammar, read at the snapshot.
+  const broken = project()
+  write(broken, "docs/R-01/phases.md", "garbage\n\n- nope\n")
+  commitFixture(broken)
+  await expect(readExecutorPreview(broken)).rejects.toThrow("phase index docs/R-01/phases.md is invalid")
+})
+
+test("a doc lane's execute and verify grants carry the concurrency clause, and no other route does (plans/0099 D11; plans/0319 Stage A2)", async () => {
+  // The fact the push path threaded from a unit's dispatch
+  // (runDocUnit → runTask, plans/0099 stage D) retired with that path
+  // (plans/0315); the executor's scoped route over a documentation-scoped
+  // unit is the lane, and the fence it teaches is the declared Touches.
+  const dir = docLeaseProject()
+  const coordinator = await openExecutorCoordinator(dir)
+  const clause = "Sibling doc units run beside you in this tree"
+  try {
+    const execute = await coordinator.claim(holder, "T-001", "execute")
+    if (execute.kind !== "execute") throw new Error(JSON.stringify(execute))
+    expect(execute.prompt).toContain(`${clause}: write only inside your declared \`Touches\``)
+    // A sibling holds the same tree under the same fence.
+    const beside = await coordinator.claim(secondWorker, "T-002", "execute")
+    if (beside.kind !== "execute") throw new Error(JSON.stringify(beside))
+    expect(beside.workspace).toBe(execute.workspace)
+    expect(beside.prompt).toContain(clause)
+    write(dir, "docs/first.md", "# First\n")
+    expect(await coordinator.report(holder, execute.id, execute.lease, "ended")).toMatchObject({ kind: "landed" })
+    const verify = await coordinator.claim(verifier, "T-001", "verify")
+    if (verify.kind !== "verify") throw new Error(JSON.stringify(verify))
+    expect(verify.prompt).toContain(`${clause}: write only inside this task's declared \`Touches\``)
+    write(dir, "docs/T-001/gaps.md", "# Verification\n\n## Gaps\n\n### Gap 1 — Complete the first document\n\nResult: FAIL the document is a stub\n")
+    expect(await coordinator.report(verifier, verify.id, verify.lease, "ended")).toMatchObject({ kind: "landed", verdict: "fail" })
+    // The fix grant carries no such clause: the push path fed the fact to
+    // the execute and the wrap-up renders alone, and fix.md has none.
+    const fix = await coordinator.claim({ ...holder, token: "fixer", channel: "fix-doc" }, "T-001", "fix")
+    if (fix.kind !== "fix") throw new Error(JSON.stringify(fix))
+    expect(fix.prompt).not.toContain(clause)
+  } finally {
+    await coordinator.close()
+  }
+  // The serial route and a worktree lane carry no such clause (whole.md and
+  // wrapup.md bind it under the fact alone).
+  const serial = await openExecutorCoordinator(executableProject())
+  try {
+    const grant = await serial.claim(holder)
+    if (grant.kind !== "execute") throw new Error(JSON.stringify(grant))
+    expect(grant.prompt).not.toContain(clause)
+  } finally {
+    await serial.close()
+  }
+  const lane = project()
+  write(lane, CONFIG_FILE, JSON.stringify({ subtask: "off", treeLanes: "on" }))
+  const path = phase(lane, "implement")
+  write(lane, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-001 Implement widget\n")
+  write(lane, "docs/T-001/todo.md", "# Implement widget\n\nDepends: none\nTouches: src/widget.ts\n\n## Scope\n\nImplement the widget.\n")
+  commitFixture(lane)
+  const laned = await openExecutorCoordinator(lane)
+  try {
+    const grant = await laned.claim(holder, "T-001", "execute")
+    if (grant.kind !== "execute") throw new Error(JSON.stringify(grant))
+    expect(grant.workspace).not.toBe(lane)
+    expect(grant.prompt).not.toContain(clause)
+  } finally {
+    await laned.close()
+  }
+  // The fact is the lane's, not the declaration's: the same doc-eligible unit
+  // over a route that is not a same-tree scoped lease carries no clause. A
+  // unit holding a worktree reservation keeps it whatever its declaration
+  // becomes, and the coordinator reads the lane kind off the reservation: a
+  // unit the person re-declares doc-eligible mid-lease keeps its worktree
+  // lane's verify grant.
+  const declared = docLeaseProject()
+  const unscoped = await readExecutorPreview(declared, undefined, { task: "T-001", scoped: false })
+  if (unscoped.kind !== "execute") throw new Error(JSON.stringify(unscoped))
+  expect(unscoped.prompt).not.toContain(clause)
+  expect(await readExecutorPreview(declared, undefined, { task: "T-001", scoped: true })).toMatchObject({ kind: "execute", prompt: expect.stringContaining(clause) })
+  const relane = project()
+  // The ignore set init writes: the driver workdir is never git dirt, and
+  // the person's commit below must not sweep the executor's ledger in.
+  write(relane, ".gitignore", ".auto/\ntmp/\n")
+  write(relane, CONFIG_FILE, JSON.stringify({ subtask: "off", treeLanes: "on" }))
+  const relanePath = phase(relane, "implement")
+  write(relane, `${relanePath}/tasks.md`, "# Tasks\n\n- [ ] T-001 Implement widget\n")
+  write(relane, "docs/T-001/todo.md", "# Implement widget\n\nDepends: none\nTouches: src/widget.ts\n\n## Scope\n\nImplement the widget.\n")
+  commitFixture(relane)
+  const relaned = await openExecutorCoordinator(relane)
+  try {
+    const grant = await relaned.claim(holder, "T-001", "execute")
+    if (grant.kind !== "execute") throw new Error(JSON.stringify(grant))
+    write(relane, "docs/T-001/todo.md", "# Implement widget\n\nDepends: none\nTouches: docs/guide.md\n\n## Scope\n\nImplement the widget.\n")
+    commitFixture(relane)
+    mkdirSync(join(grant.workspace, "src"), { recursive: true })
+    writeFileSync(join(grant.workspace, "src/widget.ts"), "export const widget = 1\n")
+    expect(await relaned.report(holder, grant.id, grant.lease, "ended")).toMatchObject({ kind: "landed" })
+    const verify = await relaned.claim(verifier, "T-001", "verify")
+    if (verify.kind !== "verify") throw new Error(JSON.stringify(verify))
+    expect(verify.prompt).not.toContain(clause)
+  } finally {
+    await relaned.close()
+  }
+})
+
+test("the verify grant over a ledger-bearing formulation unit judges the plan row by row; a floor formulation and every other unit keep the holistic judgment (plans/0097 D8; plans/0319 Stage A2)", async () => {
+  const formulation = (dir: string, scope: string) => {
+    const path = phase(dir, "implement")
+    write(dir, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-004 Formulate the Implementation tasks\n- [ ] T-001 Ready\n")
+    write(dir, "docs/T-001/todo.md", "# Ready\n\nDepends: none\nTouches: src/widget.ts\n\n## Scope\n\nImplement the widget.\n")
+    // The phase's formulation unit, its share landed: the unit stands
+    // pending over its todo, as the follow-up route finds it.
+    write(dir, "docs/T-004/todo.md", [
+      "# T-004: Formulate the Implementation tasks",
+      "Phase: R-01.P01",
+      "Depends: none",
+      "Decompose: whole",
+      "Formulate: R-01.P01",
+      "",
+      "## Goal",
+      "",
+      "Formulate the phase's tasks.",
+      "",
+      scope.trim(),
+      "",
+      "## Acceptance",
+      "",
+      "The plan meets the charter.",
+      "",
+      "<!-- auto: eof -->",
+      "",
+    ].join("\n"))
+    commitFixture(dir)
+  }
+  const framing = "Beside the acceptance criteria, this task's plan carries an obligations ledger — judge it row by row"
+  const ledger = "## Scope\n\nThe plan's scope.\n\n## Obligations ledger\n\n- O-01 | round brief | \"Ship the widget\" | a task that delivers it"
+  // A synthesized todo: the ledger the synthesize settlement composed stands
+  // in the unit's Scope.
+  const synthesized = project()
+  formulation(synthesized, ledger)
+  const verify = await readExecutorFollowUp(synthesized, { kind: "verify", unit: "T-004", baseline: "a1b2c3d", head: "e4f5a6b" })
+  if (verify.kind !== "verify") throw new Error(JSON.stringify(verify))
+  expect(verify.prompt).toContain(framing)
+  expect(verify.prompt).toContain("- O-01 | round brief | \"Ship the widget\" | a task that delivers it")
+  // A floor formulation carries no ledger: the holistic judgment — its own
+  // sentence present, the framing absent.
+  const floor = project()
+  formulation(floor, "## Scope\n\nThe plan's scope.")
+  const holistic = await readExecutorFollowUp(floor, { kind: "verify", unit: "T-004", baseline: "a1b2c3d", head: "e4f5a6b" })
+  if (holistic.kind !== "verify") throw new Error(JSON.stringify(holistic))
+  expect(holistic.prompt).toContain("you are this task's verification session — a fresh pair of eyes over the work")
+  expect(holistic.prompt).not.toContain(framing)
+  // An ordinary unit's verification reads no ledger, whatever its document.
+  const ordinary = project()
+  formulation(ordinary, ledger)
+  write(ordinary, "docs/T-004/todo.md", readFileSync(join(ordinary, "docs/T-004/todo.md"), "utf8").replace("Formulate: R-01.P01\n", ""))
+  commitFixture(ordinary)
+  const plain = await readExecutorFollowUp(ordinary, { kind: "verify", unit: "T-004", baseline: "a1b2c3d", head: "e4f5a6b" })
+  if (plain.kind !== "verify") throw new Error(JSON.stringify(plain))
+  expect(plain.prompt).not.toContain(framing)
 })

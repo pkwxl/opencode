@@ -88,8 +88,8 @@ function channelMentions(line: string): string[] {
 // mention count pins each survivor's size — a new retired channel on an
 // allowed line fails rather than riding the allowance.
 const DEFERRED: { file: string; needle: string; mentions: number; home: string }[] = [
-  // The planning prompt's width sentence — "this run" is the push run.
-  { file: "src/prompt-plan.ts", needle: "This run executes with up to", mentions: 1, home: "the planning prompt's working model" },
+  // (The planning prompt's width sentence — "this run" was the push run —
+  // left the table with plans/0319 Stage A2: the executor names no width.)
   // The standalone work-order routes: unreachable since plans/0283 retired
   // their command and no daemon operation carries them.
   { file: "src/work-order.ts", needle: "then re-run: ${bin} plan ${dir} --adopt", mentions: 1, home: "the work-order module's retirement (the demolition track)" },

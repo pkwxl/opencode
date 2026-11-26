@@ -12,16 +12,19 @@ import { parkReleaseNote } from "./task-handoff"
 import { awaitingFormulation, constructFormulation, formulationAcceptance, formulationNumber } from "./formulate"
 import { priorRoundBlock, readFormulationSources } from "./formulate-parts"
 import {
-  checkSynthesisReply, floorDigest, ledgerOf, protocolFrameText, renderLedger, seededLedgerRows,
+  checkSynthesisReply, floorDigest, ledgerOf, ledgerSection, protocolFrameText, renderLedger, seededLedgerRows,
   synthesisSources, synthesizePromptText, type LedgerRow, type LedgerSource,
 } from "./formulate-synthesis"
 import { previewFormulationDocument } from "./formulate-parts"
 import { repoRoots, statusEntriesRead, workdirEntry, workTree } from "./git"
-import { resolvedVerifyPlan, verifyPlanCharterText, PromptGuaranteeError } from "./intent/guarantees"
+import { guaranteesProblem, resolvedVerifyPlan, verifyPlanCharterText, PromptGuaranteeError } from "./intent/guarantees"
+import { testLanesProblem } from "./intent/test-lanes"
+import { docEligible } from "./lane-scope"
 import { loadModes, type ModeSpec } from "./mode"
 import { DEFAULT_CONTEXT_LIMIT } from "./opts"
 import { taskNumber, taskNumberFloor } from "./numbering"
 import { currentPhase, phaseGateProblems, phaseGates, phaseHandoverDoc, phaseState, phaseSurveyDoc, phaseTitle, readPhases, type PhaseUnit } from "./phases"
+import { loadPhaseTypes } from "./phases/custom"
 import type { PhaseTypeEntry } from "./phases/registry"
 import { planInputPath, readPlanInput } from "./plan-input"
 import { existingTaskList, planDutyText, renderFormulationTodo } from "./prompt-plan"
@@ -29,7 +32,8 @@ import { renderFix, renderPhaseHandover, renderWhole, renderWrapup, type PromptF
 import { promptFacts } from "./prompt-facts"
 import { peekProgress } from "./resume"
 import { autoSwitches } from "./switches"
-import { loadPlan, next, promptViews, readyTasks, strandedParks, taskIndexPath, taskStatePaths, unmetDepends, type Plan } from "./tasks"
+import { TemplateError } from "./template"
+import { loadPlan, next, promptViews, readyTasks, strandedParks, taskIndexPath, taskStatePaths, unmetDepends, type Plan, type Task } from "./tasks"
 
 // 0308: the stop vocabulary's addressing — every wait/blocked answer names
 // the role whose move clears it (the person's liveness ruling: a role
@@ -89,7 +93,11 @@ export type ExecutorSnapshot = {
   legacyHandover?: string
   continuationUnit?: string
   continuationHandoff?: boolean
-  route?: { task: string; scoped?: boolean; followUp?: true }
+  // The route a derivation is asked over: the unit it targets, whether that
+  // unit holds a scoped lease, and the follow-up flag. A follow-up names the
+  // lane kind too (`worktree`): a unit holding a worktree reservation keeps
+  // it whatever its declaration becomes.
+  route?: { task: string; scoped?: boolean; worktree?: boolean; followUp?: true }
   round?: {
     complete: boolean
     open: boolean
@@ -128,6 +136,24 @@ function configBlock(config: ExecutorSnapshot["config"]): Blocked | undefined {
   if (config.subtask !== "off") {
     return { kind: "blocked", reason: "subtask", actor: "person", detail: "Executor mode requires subtask: off." }
   }
+}
+
+// The doc-lane render fact (plans/0099 D11; fed on the executor path by
+// plans/0319 Stage A2): true exactly for a doc lane's unit — a
+// documentation-scoped unit holding a same-tree lease. The coordinator
+// admits a doc-eligible task only as a same-tree lease (scopeCandidates'
+// doc-eligible arm, never the worktree tier, src/executor-coordinator.ts).
+// A unit already holding a worktree reservation keeps it whatever its
+// declaration becomes: the verify follow-up's route says so (`worktree`) —
+// the fact is the lane's, not the declaration's. A claim route carries no
+// such state: a declaration changes only in the main tree, and a worktree
+// lane's claim refuses a main tree that moved or is dirty (scopedDecision).
+// The execute and the verify prompts carry their concurrency clause under
+// the fact — the write fence is the declared Touches; the fix prompt
+// carries none, as the push path fed it. Every serial or worktree unit
+// leaves it false and renders byte-identically.
+function docLaneOf(state: ExecutorSnapshot, task: Task | undefined): boolean {
+  return state.route?.scoped === true && state.route.worktree !== true && task !== undefined && docEligible(task)
 }
 
 function admissionBlock(state: ExecutorSnapshot): Extract<ExecutorPreview, { kind: "blocked" | "human" }> | undefined {
@@ -291,7 +317,12 @@ export function deriveExecutorPreview(state: ExecutorSnapshot): ExecutorPreview 
       return { kind: "wait", reason: "not-ready", actor: "workflow", detail: `${task.id} requires specialized routing before a whole-task brief can be rendered.` }
     }
     const views = promptViews(plan, task)
-    const prompt = renderWhole(current.facts, views.plan, views.task, taskDocPaths(task.id), { phase, mode: current.mode, continuation: continuation && state.continuationHandoff })
+    const prompt = renderWhole(current.facts, views.plan, views.task, taskDocPaths(task.id), {
+      phase,
+      mode: current.mode,
+      continuation: continuation && state.continuationHandoff,
+      docLane: docLaneOf(state, task),
+    })
     return { kind: "execute", unit: task.id, title: task.title, touches: task.touches, prompt }
   }
   // The boundary work's own address (0277): a targeted claim or continuation
@@ -363,7 +394,79 @@ async function readExecutorTree(dir: string): Promise<ExecutorSnapshot["tree"]> 
   return dirty ? "dirty" : "clean"
 }
 
+// The policy read (plans/0319 Stage A2): the render facts of the active
+// pack, the pack's own grammars judged at the read. The file grammar is
+// answered twice over — the config read's where the config names a pack
+// (validateProjectConfig loads the packs only then, src/config.ts) and the
+// facts build's own throw otherwise — and what no read judged is the nested
+// grammar: the asserts lines, their template targets and phase qualifiers,
+// the verify-plan keys (guaranteesProblem) and the test-lane table
+// (testLanesProblem). The bundle parse judges both for a shipped bundle
+// (src/bundle.ts); this read judges them for the pack a project authors or
+// edits itself. A problem here is the person's to repair — the `blocked`
+// `config` answer, the grammars' own message its remedy — and so is every
+// other throw of the facts build (a malformed experiment switch in the
+// worker's environment among them). A clean pack answers nothing new (the
+// P10 floor). The template half is judged against this process's library
+// plus the formulation assembly's key, the vocabulary every render the
+// executor makes draws from.
+function policyFacts(dir: string, config: ProjectConfig): PromptFacts | Blocked {
+  let facts: PromptFacts
+  try {
+    facts = promptFacts({ dir, intent: config.intent })
+  } catch (error) {
+    return { kind: "blocked", reason: "config", actor: "person", detail: String(error) }
+  }
+  const custom = loadPhaseTypes(dir).filter((entry) => entry.origin === "project").map((entry) => entry.type)
+  const problem = guaranteesProblem(facts.pack, custom, ["phase-plan", ...facts.templateNames]) ?? testLanesProblem(facts.pack)
+  return problem === undefined ? facts : { kind: "blocked", reason: "config", actor: "person", detail: problem }
+}
+
+// The render gate's answer on the executor path (plans/0319 Stage A2): a
+// composed prompt the active pack's asserts refuse — a grant's own, or one
+// a derivation renders ahead of it and discards (the follow-up route's
+// execute step, the floor the synthesize assembly renders at the snapshot
+// read) — is a composition the project's policy does not hold together.
+// The person's problem, not a retry: the `blocked` `config` step carries
+// the violation and its remedy, where a thrown PromptGuaranteeError would
+// reach the worker as a 500 nobody can act on. The gate itself stays the
+// render exit's (src/prompt.ts) — a throw there is the synthesize
+// settlement's holder remedy, and here the person's answer. A
+// TemplateError — a tag the engine cannot read, in the project's own text
+// (src/template.ts) — is answered the same way; any other throw still flies
+// (P12: a fault of the tool is not a configuration).
+async function composed<T>(derive: () => T | Promise<T>): Promise<T | Blocked> {
+  try {
+    return await derive()
+  } catch (error) {
+    if (error instanceof PromptGuaranteeError) {
+      return {
+        kind: "blocked", reason: "config", actor: "person",
+        detail: `${error.message} — the prompt is assembled from the pack's, the selected mode's and the phase type's text and the unit's own documents: a "must" literal is text the composition lacks, a "must-not" literal text it carries (a task body, a done list or a handover can carry it). Restore or move the text the assert anchors on, or correct the assert.`,
+      }
+    }
+    if (error instanceof TemplateError) {
+      return {
+        kind: "blocked", reason: "config", actor: "person",
+        detail: `${error.message} — the fault is in text the project declares: an intent pack body, a mode file or a project phase type's duties. Correct the tag or the partial name the message names.`,
+      }
+    }
+    throw error
+  }
+}
+
+// The snapshot read, composed like the two derivations that read it: it
+// renders too — the synthesize assembly derives the floor todo at every
+// read that finds a formulation unit standing (readSynthesisAssembly →
+// readFormulationBaseInput), a composition the pack's asserts may refuse.
+// The answer lands wherever a wire act reads the snapshot — the menu, a
+// claim, a heartbeat — and the coordinator's lease arm lets a live lease
+// stand over it (P20).
 async function readExecutorSnapshot(dir: string, continuationUnit?: string, checkout = dir): Promise<ExecutorSnapshot | Blocked> {
+  return composed(() => snapshotStep(dir, continuationUnit, checkout))
+}
+
+async function snapshotStep(dir: string, continuationUnit?: string, checkout = dir): Promise<ExecutorSnapshot | Blocked> {
   if (!(await Bun.file(join(dir, CONFIG_FILE)).exists())) {
     return { kind: "blocked", reason: "config", actor: "person", detail: `Initialize the project to create ${CONFIG_FILE}.` }
   }
@@ -408,7 +511,8 @@ async function readExecutorSnapshot(dir: string, continuationUnit?: string, chec
     const phases = round.phases
     const following = phases[phases.findIndex((unit) => unit.id === phase.id) + 1]
     const handoverValid = validHandover(await Bun.file(join(dir, phaseHandoverDoc(phase))).text().catch(() => ""))
-    const facts = promptFacts({ dir, intent: config.intent })
+    const facts = policyFacts(dir, config)
+    if ("kind" in facts) return facts
     state.round.current = {
       phase, plan, indexPresent, surveyPresent, gateProblems,
       facts,
@@ -433,15 +537,17 @@ export async function readExecutorPreview(dir: string, continuationUnit?: string
   const state = await readExecutorSnapshot(dir, continuationUnit, checkout)
   if ("kind" in state) return state
   state.route = route
-  const step = deriveExecutorPreview(state)
-  const current = state.round?.current
-  if (step.kind === "execute" && current) {
-    const task = current.plan.tasks.find(({ id }) => id === step.unit)
-    if (task?.parked !== undefined) {
-      step.prompt += await parkReleaseNote(current.facts, dir, current.plan, task, taskDocPaths(task.id))
+  return composed(async () => {
+    const step = deriveExecutorPreview(state)
+    const current = state.round?.current
+    if (step.kind === "execute" && current) {
+      const task = current.plan.tasks.find(({ id }) => id === step.unit)
+      if (task?.parked !== undefined) {
+        step.prompt += await parkReleaseNote(current.facts, dir, current.plan, task, taskDocPaths(task.id))
+      }
     }
-  }
-  return step
+    return step
+  })
 }
 
 export async function readExecutorParkPlan(dir: string) {
@@ -792,6 +898,7 @@ export function readExecutorFollowUp(
   continuation?: false,
   scoped?: boolean,
   checkout?: string,
+  worktree?: boolean,
 ): Promise<VerificationPreview | FollowUpBlock>
 export function readExecutorFollowUp(
   dir: string,
@@ -799,6 +906,7 @@ export function readExecutorFollowUp(
   continuation: boolean,
   scoped?: boolean,
   checkout?: string,
+  worktree?: boolean,
 ): Promise<FixPreview | FollowUpBlock>
 export async function readExecutorFollowUp(
   dir: string,
@@ -806,15 +914,22 @@ export async function readExecutorFollowUp(
   continuation = false,
   scoped = false,
   checkout?: string,
+  worktree = false,
 ): Promise<VerificationPreview | FixPreview | FollowUpBlock> {
   const state = await readExecutorSnapshot(dir, continuation ? share.unit : undefined, checkout)
   if ("kind" in state) return state
+  return composed(() => followUpStep(state, share, scoped, worktree))
+}
+
+// The follow-up derivation proper: pure over the snapshot and the route it
+// sets.
+function followUpStep(state: ExecutorSnapshot, share: FollowUp, scoped: boolean, worktree: boolean): VerificationPreview | FixPreview | FollowUpBlock {
   // The follow-up flag (0276): the landed share's verification or fix round
   // claims the unit through deriveExecutorPreview's ordinary task render —
   // over the phase's formulation unit too, whose standing todo would
   // otherwise answer the follow-up with the formulate step (the awaiting
   // branch is the fresh-claim route's alone).
-  state.route = { task: share.unit, scoped, followUp: true }
+  state.route = { task: share.unit, scoped, worktree, followUp: true }
   const step = deriveExecutorPreview(state)
   // The follow-up flag above bypasses the awaiting branch, so the formulate
   // step never answers a follow-up; the unreachable arm reads as off-route
@@ -861,6 +976,16 @@ export async function readExecutorFollowUp(
       mode: current.mode,
       phase: current.phase,
       commitRange: `${share.baseline}..${share.head}`,
+      docLane: docLaneOf(state, task),
+      // The per-row framing's input (plans/0097 D8; fed under the executor
+      // by plans/0319 Stage A2, as the push wrap-up fed it): a formulation
+      // unit whose todo carries an obligations ledger — the synthesized todo
+      // a landed synthesis composed — is judged row by row; a floor
+      // formulation and every other unit keep the holistic judgment
+      // word-for-word (the P10 floor). The proxy-answer list the push
+      // wrap-up fed beside it has no producer here — the driver that
+      // observed a session's questions spawns none.
+      ...(task.formulate !== undefined ? { ledger: ledgerSection(task.body) } : {}),
     }),
   }
 }

@@ -165,8 +165,10 @@ type Opts = {
   // units, where the whole-task and wrap-up prompts carry their concurrency
   // clause (sibling doc units run beside you; write only inside your
   // declared Touches). A per-unit fact, not a run-level one — the caller
-  // threads it from the unit's dispatch; every serial or solo unit leaves
-  // it undefined and renders byte-identically.
+  // threads it from the unit's dispatch (under the executor, the same-tree
+  // scoped route over a documentation-scoped unit, src/executor-steps.ts);
+  // every serial or solo unit leaves it undefined and renders
+  // byte-identically.
   docLane?: boolean
 }
 
@@ -228,15 +230,18 @@ export function parallelismVars(facts: PromptFacts, level: ParallelLevel | undef
 
 // Doc-concurrency guidance (plans/0126 D1): the pack's `## doc-parallelism`
 // section body — level-free, not subsectioned — the same-tree declaration
-// teaching for doc phases, injected into the planning prompts when the run's
-// width executes doc lanes (--max-sessions ≥ 2, tier 0). At serial width, or
-// when the pack lacks the section, the key is undefined and the block
-// renders nothing — the byte-identical floor. The phase-kind gate (doc
-// phases only; the level block is the code-phase counterpart) sits at the
-// planning call sites, which own the phase entry.
-export function docConcurrencyVars(facts: PromptFacts, maxSessions: number | undefined): { docConcurrency?: string; docWidth?: string } {
-  if ((maxSessions ?? 1) < 2 || facts.pack.docParallelism === undefined) return {}
-  return { docConcurrency: renderText(facts.pack.docParallelism, {}), docWidth: String(maxSessions) }
+// teaching for doc phases. The push run keyed it on its width (--max-sessions
+// ≥ 2 admitted doc lanes); the executor admits a doc lane on the unit's
+// declaration — a documentation-scoped unit whose scope is disjoint from
+// the live reservations, the lane tiers standing (scopeCandidates,
+// src/executor-coordinator.ts) — and names no width, so the fact is the
+// admission itself and the planning renderer (which owns the phase entry)
+// decides by phase kind alone (plans/0319 Stage A2). When the pack lacks
+// the section the key is undefined and the block renders nothing — the
+// byte-identical floor.
+export function docConcurrencyVars(facts: PromptFacts): { docConcurrency?: string } {
+  if (facts.pack.docParallelism === undefined) return {}
+  return { docConcurrency: renderText(facts.pack.docParallelism, {}) }
 }
 
 // The single render exit, now also the guarantees gate (plans/0080 §3): when

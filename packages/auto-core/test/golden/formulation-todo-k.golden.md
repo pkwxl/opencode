@@ -40,6 +40,16 @@ does not move with the phase/round.
    - Split by knowledge artifact: pitfall lists, reusable patterns, README/handover documents and the like each become an item;
    - Each item produces one standalone document that later tasks can reference directly;
 
+## Doc concurrency
+
+Documentation-scoped tasks whose declared `Depends:`/`Touches:` allow it run side by side in this tree —
+plan for that as follows:
+
+In doc-writing phases the declarations are what same-tree concurrency admits on: documentation-scoped tasks with disjoint
+declared scopes run side by side in this tree, so write `Depends: none` where a task's work really is independent (a task
+without the field waits for the one before it) and give every doc task `Touches: docs/T-NNN/` — a doc task left undeclared
+chains after its predecessor and spends the width.
+
 ## What this task writes (the DRIVER's format protocol)
 
 1. Do a read-only survey of the target directory's current state, the relevant source code and existing docs/ content;

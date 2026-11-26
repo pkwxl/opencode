@@ -8,7 +8,8 @@
 // Injection points of the two ModeSpec texts: init → the mode preamble of the
 // phase-planning session (plans/0006-phases-design.md §E, consumed from P2);
 // exec → the notes section of execution-class prompts (decompose / whole task /
-// subtask / wrapup).
+// wrapup / fix — the fix session since plans/0319 Stage A2: it closes the gaps
+// the verification judged under notes it had not seen).
 import { readFileSync } from "node:fs"
 import { overlayMarkdownFiles } from "./overlay"
 import builtinMigrate from "../templates/modes/migrate.md" with { type: "file" }
@@ -23,7 +24,7 @@ export type ModeSpec = {
   // arrangement principles.
   init: string
   // Mode notes appended to execution-class prompts (decompose / whole task /
-  // subtask / wrapup).
+  // wrapup / fix).
   exec: string
 }
 

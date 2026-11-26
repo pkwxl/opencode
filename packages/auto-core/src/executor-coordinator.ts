@@ -1993,7 +1993,10 @@ export async function openExecutorCoordinator(
     const original = entries.find(({ grant, booking }) => grant.unit === producer.grant.unit &&
       (grant.kind === "execute" || grant.kind === "formulate" || grant.kind === "audit") && booking?.receipt?.kind === "landed"
     )
-    return readExecutorFollowUp(dir, { kind: "verify", unit: producer.grant.unit, baseline: original?.base ?? producer.base, head }, false, !!producer.scope, checkout)
+    // The lane kind rides the follow-up beside the scoped flag: the wrap-up's
+    // doc-lane fact is a same-tree lease's alone (src/executor-steps.ts,
+    // docLaneOf).
+    return readExecutorFollowUp(dir, { kind: "verify", unit: producer.grant.unit, baseline: original?.base ?? producer.base, head }, false, !!producer.scope, checkout, !!producer.worktree)
   }
 
   async function fixing(at: number, last: Entry | null | undefined = entries.at(-1)): Promise<DerivedStep | FixPreview> {

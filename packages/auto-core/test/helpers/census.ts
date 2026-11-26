@@ -1,9 +1,12 @@
 // The composition census's measuring helpers (plans/0319 Stage A1;
 // plans/0322), shared by the matrix (test/composition-census.test.ts) and
-// the path witnesses (test/composition-census-paths.test.ts). Each test file
-// runs in its own worker under bun test --parallel, so the two share code,
-// never state: the matrix pins each witnessed composition's id in the
-// inventory, and the paths test holds its production renders to those ids.
+// the path witnesses (test/composition-census-paths.test.ts). Under
+// `bun test --parallel` each test file runs in its own worker and the two
+// share code, never state; in a plain run they may share a worker, so the
+// one piece of module state here — the context map — is read by reference:
+// the matrix lists the contexts its rows name, never every shape the map
+// saw. The matrix pins each witnessed composition's id in the inventory,
+// and the paths test holds its production renders to those ids.
 // Lives under helpers/ — bun test collects *.test.ts alone; this file is
 // never run as a test.
 import { mkdtempSync } from "node:fs"
@@ -199,6 +202,14 @@ export const WITNESSED = [
   `whole|${DEFAULT_INTENT}|implement`,
   `wrapup|${DEFAULT_INTENT}|implement`,
   `fix|${DEFAULT_INTENT}|implement`,
+  // The doc lane's execute and verify grants; the execute-shaped render over
+  // a phase's standing formulation unit (the formulate grant's brief, the
+  // follow-up's discarded execute step) and the verify grant over it when
+  // its todo carries a ledger (plans/0319 Stage A2).
+  `whole|${DEFAULT_INTENT}|implement|doc-lane`,
+  `wrapup|${DEFAULT_INTENT}|implement|doc-lane`,
+  `whole|${DEFAULT_INTENT}|implement|standing`,
+  `wrapup|${DEFAULT_INTENT}|implement|ledger`,
   `phase-handover|${DEFAULT_INTENT}|implement`,
   "formulate-synthesize|cleanroom|implement",
   `formulation-floor|${DEFAULT_INTENT}|implement`,

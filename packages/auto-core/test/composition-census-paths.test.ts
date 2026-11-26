@@ -29,10 +29,10 @@ import {
   readFormulationBaseInput,
   readSynthesisAssembly,
 } from "../src/executor-steps"
-import { seededLedgerRows, synthesizePromptText } from "../src/formulate-synthesis"
-import { PromptGuaranteeError } from "../src/intent/guarantees"
+import { ledgerSection, seededLedgerRows, synthesizePromptText } from "../src/formulate-synthesis"
 import { packSubsection } from "../src/intent/load"
 import { DEFAULT_INTENT } from "../src/intent/types"
+import { docEligible } from "../src/lane-scope"
 import { loadModes } from "../src/mode"
 import { type PhaseUnit } from "../src/phases"
 import { phaseType } from "../src/phases/registry"
@@ -126,8 +126,9 @@ async function comboOf(pack: string) {
   }
   return combos.get(pack)!
 }
-// The facts and mode a snapshot renders under (src/executor-steps.ts:411,
-// :415) — a mirror draws the values the derivation does.
+// The facts and mode a snapshot renders under (src/executor-steps.ts:514,
+// :519 — the policy read's facts, the selected mode) — a mirror draws the
+// values the derivation does.
 async function live(dir: string) {
   const config = await loadProjectConfig(dir)
   return { facts: promptFacts({ dir, intent: config.intent }), mode: loadModes(dir)[config.mode]!, c: await comboOf(config.intent ?? DEFAULT_INTENT) }
@@ -138,7 +139,7 @@ async function live(dir: string) {
 // matrix's row for the witnessed composition. The derivation's own calls
 // close its trace; what precedes them (`rendersFirst`) is a composition the
 // derivation renders and discards — the follow-up route's execute step
-// (src/executor-steps.ts:294, replaced at :860 and :849), the synthesize
+// (src/executor-steps.ts:320, replaced at :975 and :964), the synthesize
 // assembly's floor (readSynthesisAssembly reading its base input through
 // readFormulationBaseInput) — held to its matrix row as well, because a
 // render nobody reads is still a render the gate judges.
@@ -263,6 +264,112 @@ describe("the path witnesses: each mirror is the production render", () => {
     )
   })
 
+  // The doc lane (plans/0099 D11; fed on the executor path by plans/0319
+  // Stage A2): a documentation-scoped unit on its scoped route — the route
+  // the coordinator threads for such a unit (scopeCandidates admits a
+  // doc-eligible task as a same-tree lease and never a worktree one) —
+  // mirrored with the same fact.
+  test("whole and wrapup — the doc lane's execute and verify grants over a documentation-scoped unit", async () => {
+    const dir = project()
+    phased(dir)
+    matrixUnits(dir)
+    write(dir, `docs/${RENDERED}/todo.md`, taskDoc(RENDERED, `The ${RENDERED} deliverable`, { touches: `docs/${RENDERED}/guide.md` }))
+    commit(dir, "round setup")
+    const plan = await loadPlan(dir, IMPLICIT)
+    const task = plan.tasks.find(({ id }) => id === RENDERED)!
+    expect(docEligible(task)).toBe(true)
+    const views = promptViews(plan, task)
+    const docs = taskDocPaths(RENDERED)
+    await hold(
+      `whole|${DEFAULT_INTENT}|implement|doc-lane`,
+      dir,
+      async () => {
+        const step = await readExecutorPreview(dir, undefined, { task: RENDERED, scoped: true })
+        expect(step).toMatchObject({ kind: "execute", unit: RENDERED })
+        return promptOf(step)
+      },
+      async () => {
+        const { facts, mode } = await live(dir)
+        return renderWhole(facts, views.plan, views.task, docs, { phase: IMPLEMENT, mode, continuation: false, docLane: true })
+      },
+    )
+    // The same unit on its serial route carries no clause — the floor.
+    await hold(
+      `whole|${DEFAULT_INTENT}|implement`,
+      dir,
+      () => readExecutorPreview(dir).then(promptOf),
+      async () => {
+        const { facts, mode } = await live(dir)
+        return renderWhole(facts, views.plan, views.task, docs, { phase: IMPLEMENT, mode, continuation: false })
+      },
+    )
+    await hold(
+      `wrapup|${DEFAULT_INTENT}|implement|doc-lane`,
+      dir,
+      () => readExecutorFollowUp(dir, { kind: "verify", unit: RENDERED, baseline: "a1b2c3d", head: "e4f5a6b" }, false, true).then(promptOf),
+      async () => {
+        const { facts, mode } = await live(dir)
+        return renderWrapup(facts, views.plan, views.task, docs, { mode, phase: IMPLEMENT, commitRange: "a1b2c3d..e4f5a6b", docLane: true })
+      },
+      // The execute step the follow-up renders ahead of its own prompt.
+      `whole|${DEFAULT_INTENT}|implement|doc-lane`,
+    )
+  })
+
+  // The obligations ledger (plans/0097 D8; fed under the executor by
+  // plans/0319 Stage A2): the verify grant over a formulation unit whose
+  // todo carries a ledger — the shape a landed synthesize settlement
+  // composes — reads it from the unit's own document.
+  test("wrapup — the verify grant over a ledger-bearing formulation unit", async () => {
+    const dir = project()
+    phased(dir)
+    write(dir, INDEX, renderTaskIndex("R-01.P01", [{ id: "T-004", title: "Formulate the Implementation tasks" }, { id: "T-001", title: "A planned task" }]))
+    write(dir, "docs/T-004/todo.md", [
+      "# T-004: Formulate the Implementation tasks",
+      "Phase: R-01.P01",
+      "Depends: none",
+      "Decompose: whole",
+      "Formulate: R-01.P01",
+      "",
+      "## Goal",
+      "",
+      "Formulate the phase's tasks.",
+      "",
+      "## Scope",
+      "",
+      "The plan's scope.",
+      "",
+      "## Obligations ledger",
+      "",
+      "- O-01 | round brief | \"Ship the widget (the fixture round's goal).\" | a task that delivers it",
+      "",
+      "## Acceptance",
+      "",
+      "The plan meets the charter.",
+      "",
+      "<!-- auto: eof -->",
+      "",
+    ].join("\n"))
+    write(dir, "docs/T-001/todo.md", taskDoc("T-001", "A planned task"))
+    commit(dir, "round setup")
+    const plan = await loadPlan(dir, IMPLICIT)
+    const task = plan.tasks.find(({ id }) => id === "T-004")!
+    expect(task.formulate).toBe("R-01.P01")
+    const views = promptViews(plan, task)
+    await hold(
+      `wrapup|${DEFAULT_INTENT}|implement|ledger`,
+      dir,
+      () => readExecutorFollowUp(dir, { kind: "verify", unit: "T-004", baseline: "a1b2c3d", head: "e4f5a6b" }).then(promptOf),
+      async () => {
+        const { facts, mode } = await live(dir)
+        return renderWrapup(facts, views.plan, views.task, taskDocPaths("T-004"), { mode, phase: IMPLEMENT, commitRange: "a1b2c3d..e4f5a6b", ledger: ledgerSection(task.body) })
+      },
+      // The execute step the follow-up renders ahead of its own prompt —
+      // over the standing formulation unit, every planned unit pending.
+      `whole|${DEFAULT_INTENT}|implement|standing`,
+    )
+  })
+
   test("phase-handover — the distill grant at a phase boundary", async () => {
     const dir = project()
     phased(dir, "implement", "design")
@@ -308,7 +415,7 @@ describe("the path witnesses: each mirror is the production render", () => {
         return promptOf(step)
       },
       // The derivation's own two calls: the assembly's duty paragraph
-      // (src/executor-steps.ts:585) into the one template call (221-227).
+      // (src/executor-steps.ts:691) into the one template call (247-253).
       () =>
         synthesizePromptText(assembly.facts, {
           charters: assembly.chartersText,
@@ -373,7 +480,7 @@ describe("the path witnesses: each mirror is the production render", () => {
       const { facts, c } = await live(dir)
       const base = await readFormulationBaseInput(dir, { phase })
       // The construction's todo is its own derivation with the delta dropped
-      // — nothing else moves at the call site (src/executor-steps.ts:663).
+      // — nothing else moves at the call site (src/executor-steps.ts:769).
       const mirror = await traced(() => JSON.stringify(renderFormulationTodo(facts, { ...base.input, delta: undefined })))
       expect(mirror.output).toBe(JSON.stringify(base.todo))
       expect(rowKeyId(rowKey(signature(c, mirror.events)))).toBe(inventory.witnesses[`formulation-floor|${c.pack}|implement`])
@@ -384,7 +491,7 @@ describe("the path witnesses: each mirror is the production render", () => {
 })
 
 describe("a render the derivation discards is still judged by the gate", () => {
-  test("under a mixed composition the verify and fix grants are refused by the execute prompt they render and throw away — their own prompts pass", async () => {
+  test("under a mixed composition the verify and fix grants answer blocked config — refused by the execute prompt they render and throw away, though their own prompts pass", async () => {
     // A cleanroom pack under a built-in mode: the composition the inventory
     // records as refused for every whole render, and as rendering for every
     // wrapup and fix one.
@@ -395,13 +502,22 @@ describe("a render the derivation discards is still judged by the gate", () => {
     const { facts, mode } = await live(dir)
     const plan = await loadPlan(dir, IMPLICIT)
     const views = promptViews(plan, plan.tasks.find(({ id }) => id === RENDERED)!)
-    // The grant's own prompt composes …
+    // Both grants' own prompts compose …
     const verify = await traced(() => renderWrapup(facts, views.plan, views.task, taskDocPaths(RENDERED), { mode, phase: IMPLEMENT, commitRange: "a1b2c3d..e4f5a6b" }))
     expect(verify.refusal).toBeUndefined()
+    const fixed = await traced(() => renderFix(facts, views.plan, views.task, taskDocPaths(RENDERED), { mode, phase: IMPLEMENT, continuation: false }))
+    expect(fixed.refusal).toBeUndefined()
     // … but its derivation never reaches it: the execute step rendered
     // ahead of it carries the mode, and the pack's asserts refuse that.
-    await expect(readExecutorFollowUp(dir, { kind: "verify", unit: RENDERED, baseline: "a1b2c3d", head: "e4f5a6b" })).rejects.toThrow(PromptGuaranteeError)
-    await expect(readExecutorFollowUp(dir, { kind: "fix", unit: RENDERED, round: 1, head: "e4f5a6b" }, false)).rejects.toThrow(PromptGuaranteeError)
+    // The gate still throws at the render exit (the refusal measured
+    // direct); the derivation answers it as the person's `blocked` `config`
+    // step carrying the violation — never a thrown error the wire would
+    // turn into a 500 (plans/0319 Stage A2).
+    const refused = await traced(() => renderWhole(facts, views.plan, views.task, taskDocPaths(RENDERED), { phase: IMPLEMENT, mode, continuation: false }))
+    expect(refused.refusal).toContain('the active intent pack "cleanroom" guarantees this prompt and it failed: whole must contain')
+    const answer = { kind: "blocked", reason: "config", actor: "person", detail: expect.stringContaining(refused.refusal!) }
+    expect(await readExecutorFollowUp(dir, { kind: "verify", unit: RENDERED, baseline: "a1b2c3d", head: "e4f5a6b" })).toMatchObject(answer)
+    expect(await readExecutorFollowUp(dir, { kind: "fix", unit: RENDERED, round: 1, head: "e4f5a6b" }, false)).toMatchObject(answer)
   })
 })
 
@@ -443,7 +559,7 @@ describe("reading 1 — does the measured delta reach a floor todo?", () => {
     // Measured for the round …
     const base = await readFormulationBaseInput(dir, { phase })
     expect(base.input.delta).toContain(DELTA_HEADING)
-    // … and dropped by the floor render (src/executor-steps.ts:663): the
+    // … and dropped by the floor render (src/executor-steps.ts:769): the
     // todo carries neither the block nor the duty clause keyed to it.
     expect(base.todo!.scope).not.toContain(DELTA_HEADING)
     expect(base.todo!.scope).not.toContain(clause)

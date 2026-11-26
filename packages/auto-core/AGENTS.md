@@ -42,7 +42,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Stop addressing (`actor` on every wait/blocked answer; the menu's `waiting` rows) → `src/executor-steps.ts` + `src/tasks.ts` (`parkedWaiting`) + `docs/protocol.md` (0308)
 - Interrupted formulation and pending report recovery → `src/executor-coordinator.ts` + `../auto-server/src/daemon.ts` + `docs/protocol.md` (0300; 0301)
 - Synthesis reply grammar and consumed-reply recovery → `src/formulate-synthesis.ts` + `src/executor-coordinator.ts` + `templates/prompts/formulate-synthesize.md` (0299; 0302)
-- Formulation synthesis and the obligation ledger → `src/formulate-synthesis.ts` + `src/executor-steps.ts` + `src/executor-coordinator.ts` + `src/formulate.ts` + `templates/prompts/formulate-synthesize.md` (0097; 0281; 0313)
+- Formulation synthesis and the obligation ledger → `src/formulate-synthesis.ts` + `src/executor-steps.ts` + `src/executor-coordinator.ts` + `src/formulate.ts` + `templates/prompts/formulate-synthesize.md` (0097; 0281; 0313; 0323)
 - Historical knowledge digests and the knowledge artifact path check → `src/knowledge.ts` (0303)
 - The protocol's standing spec and the protocol-doc ratchet (the wire at `0.1` preview) → `docs/protocol.md` + `test/protocol-doc.test.ts` + `plans/0280-protocol-spec.md`
 - The daemon pull-only (the in-daemon deterministic ops) → `plans/0282-daemon-pull-only.md`; the project lifecycle over REST → `plans/0284-project-lifecycle.md`
@@ -55,7 +55,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Independence direction (the censuses and the seven stages; the demolition gated at stage 5) → `plans/0256-independence-direction.md`
 - Executor protocol completion program → `plans/0267-protocol-completion-program.md`
 - Pull-only program (the push mode's demolition ordered; the protocol does nothing via push; no ask channel) → `plans/0279-pull-only-program.md`
-- The prompt specification system (the layered construction — frame, intent, mode, phase, round, unit — its declared slots, its content-derived identity and the record that carries it; the five gated stages, the P15 amendment docketed to Stage C) → `plans/0319-prompt-spec-system-direction.md` + `plans/0320-agents-block-and-brief-under-pull.md` (D6's text half, landed ahead) + `plans/0322-composition-census.md` (Stage A1 enacted: the composition census)
+- The prompt specification system (the layered construction — frame, intent, mode, phase, round, unit — its declared slots, its content-derived identity and the record that carries it; the five gated stages, the P15 amendment docketed to Stage C) → `plans/0319-prompt-spec-system-direction.md` + `plans/0320-agents-block-and-brief-under-pull.md` (D6's text half, landed ahead) + `plans/0322-composition-census.md` (Stage A1 enacted: the composition census) + `plans/0323-prompt-hygiene.md` (Stage A2 enacted)
 - The target directory's surfaces (what a target carries — definitions, selections, declarations, the record; the mode a round's; the declaration rule for project-defined config; the two gated stages) → `plans/0321-target-directory-surfaces-direction.md`
 - The opencode severance (the tool spawns no agent session, ever; `opencode.json` is the person's own file, never the tool's) → `src/config-op.ts` + `src/gitignore.ts` + `prompts/executor.md` + `plans/0296-opencode-severance.md`
 - The CLI tombstones (`run`/`plan`/`transfer`/`clarify`/`_lane` are permanent usage tombstones naming the executor surface) → `plans/0283-cli-tombstones.md` + `../auto/src/index.ts`
@@ -107,21 +107,21 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 
 - Completion side (`Result: PASS|FAIL` the only verdict) → `src/document/roles.ts` (`parseResult`) + `src/executor-coordinator.ts` (the verify and audit grants' verdict read) + `src/work-order.ts` (`adoptUnit`) (0044)
 - The driver script runner → `src/script.ts` + `src/testrun.ts`
-- Task verification loop and test-channel contract → `src/testrun.ts` + `src/phases/registry.ts` + `src/git.ts`/`src/script.ts` + `templates/prompts/wrapup.md`/`fix.md` + `test/verify-loop.test.ts` (0083; 0142)
+- Task verification loop and test-channel contract → `src/testrun.ts` + `src/phases/registry.ts` + `src/git.ts`/`src/script.ts` + `templates/prompts/wrapup.md`/`fix.md` + `test/verify-loop.test.ts` (0083; 0142; 0323)
 - The assurance family (the assurance table `docs/assurance.md`; the cover-set gate at round close) → `src/assurance.ts` + `src/close-audit.ts` + `src/round-close.ts` + `src/round-brief.ts` (0244; 0318)
 - Test lanes, the dependency park → `src/intent/test-lanes.ts` + `src/script.ts` + `src/git.ts` (0096; 0171; 0317)
 - The regression lane, two-level pass → `src/regression.ts` + `src/intent/test-lanes.ts` + `src/script.ts` (0098)
-- Doc lanes (same-tree concurrency for documentation-scoped units — the scheduler retired with the push session layer, 0317; the render facts and the write fence stay) → `src/git.ts` + `src/prompt.ts` + `src/opts.ts` (0099; 0156; 0175; 0237)
+- Doc lanes (same-tree concurrency for documentation-scoped units — the scheduler retired with the push session layer, 0317; the render facts and the write fence stay) → `src/git.ts` + `src/prompt.ts` + `src/executor-steps.ts` + `src/opts.ts` (0099; 0156; 0175; 0237; 0323)
 
 ### Intent, templates and prompts
 
 - Intent packs (`### <key>` subsections, the `## doc-parallelism` section) → `src/intent/types.ts` + `src/intent/load.ts` + `templates/intents/` (0031–0043; 0126)
 - Intent selection and bundles (config `intent`; the family `cleanroom`/`faithful`/`faithful-lean`) → `src/bundle.ts` + `src/config.ts` (0079; 0221); the cleanroom compliance gates → `templates/bundles/cleanroom/` (0121; 0124; 0153; 0154); the lane table's `Evidence:` channel → `src/intent/test-lanes.ts` + `src/script.ts` (0177)
-- Intent guarantees and the charter-check family → `src/intent/guarantees.ts` + `src/switches.ts` (0080; 0113; 0208; 0220; 0317)
+- Intent guarantees and the charter-check family → `src/intent/guarantees.ts` + `src/switches.ts`; the pack's grammars judged at the executor's policy read, a refusal answered `blocked` `config` → `src/executor-steps.ts` (0080; 0113; 0208; 0220; 0317; 0323)
 - Blockage prevention and consented remediation (`Choice:` marks in the Decision region) → `src/blockage.ts` + `src/blockage-execute.ts` (0082; 0156; 0170; 0172; 0198; 0208; 0235)
 - Artifact specs (`ArtifactSpec` in `src/document/spec.ts` since 0317) → `src/document/spec.ts` (0031; 0034); document roles (`DocumentRole` in `src/document/roles.ts` since 0317), todo/done state, the P1 prohibition scan → `src/document/roles.ts` + `src/document/state.ts` + `src/document/process-refs.ts` (0045; 0103; 0108); the unified unit model → `src/document/unit.ts` (0047)
-- Protocol markers, `registerPartial` → `src/template.ts` (0033; 0220)
-- The composition census (every live prompt surface over every built-in combination — which layer sections bound and under which context keys, the unsupplied reads, the sections nothing binds — pinned as an inventory of structure, never wording; the path witnesses hold each mirrored call shape to the production derivation) → `test/composition-census.test.ts` + `test/composition-census-paths.test.ts` over `test/helpers/census.ts` + `test/golden/composition-census.inventory.json` + `src/template.ts` (`observeRenders`, the render observer) (0319 Stage A1; 0322)
+- Protocol markers, `registerPartial`, `TemplateError` → `src/template.ts` (0033; 0220; 0323)
+- The composition census (every live prompt surface over every built-in combination — which layer sections bound and under which context keys, the unsupplied reads, the sections nothing binds — pinned as an inventory of structure, never wording; the path witnesses hold each mirrored call shape to the production derivation) → `test/composition-census.test.ts` + `test/composition-census-paths.test.ts` over `test/helpers/census.ts` + `test/golden/composition-census.inventory.json` + `src/template.ts` (`observeRenders`, the render observer) (0319 Stage A1; 0322; 0323)
 - Prompt copy → touch only `templates/prompts/*.md` (`src/prompt.ts` and `src/prompt-plan.ts` only assemble data, plus the two renderer-owned classes 0221 names under P15 — driver document-grammar teaching, first the formulation todo's protocol, and dynamic driver feedback lines naming measured run state); after changes run `bun test test/prompt-exec.test.ts test/prompt-phase.test.ts test/prompt-template.test.ts`; a change to which sections bind — never their wording — moves the composition census's inventory (`test/golden/composition-census.inventory.json`, 0322): regenerate with `UPDATE_GOLDEN=1` and review the diff as the composition change it is
 - Driver protocol strings → the registry and flip procedure in `plans/0035-protocol-string-registry.md`
 

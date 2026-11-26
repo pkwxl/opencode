@@ -436,6 +436,23 @@ function parseCached(key: string, text: string): Node[] {
   return nodes
 }
 
+// A fault of the template text itself — the engine's own throws at a parse
+// or a render: a tag it cannot read (unclosed, unmatched, empty), a partial
+// the library lacks, a chain nested past its bound. The project's policy
+// text (an intent pack body, a mode file, a project phase type's duties) is
+// template text under the same license as the built-ins, so the executor
+// path reads this class as the project's declaration failing and answers it
+// as the person's step (src/executor-steps.ts); the built-ins never carry
+// one — the composition census renders every built-in combination. Not the
+// registry's own throws: an unknown template *name* is the caller's fault
+// and stays a plain Error.
+export class TemplateError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "TemplateError"
+  }
+}
+
 // Text → node tree. A block/partial tag "alone on its line" (only whitespace
 // before it and after it on the same line) swallows the whole line; an inline
 // occurrence is handled in place. The closing tag is always written {{/if}}.
@@ -483,13 +500,13 @@ function parseTemplate(text: string): Node[] {
             : lineBreak + 1
         : end + 2
       if (marker === "/") {
-        if (tag !== "/if" && tag !== "/") throw new Error(`unknown closing tag: {{${tag}}} (only {{/if}} is supported)`)
-        if (!stack.pop()) throw new Error("unmatched {{/if}}")
+        if (tag !== "/if" && tag !== "/") throw new TemplateError(`unknown closing tag: {{${tag}}} (only {{/if}} is supported)`)
+        if (!stack.pop()) throw new TemplateError("unmatched {{/if}}")
         continue
       }
       let name = tag.slice(1).trim()
       if (marker === "#" && name.startsWith("if ")) name = name.slice(3).trim()
-      if (!name) throw new Error(`empty tag name: {{${tag}}}`)
+      if (!name) throw new TemplateError(`empty tag name: {{${tag}}}`)
       if (marker === ">") {
         emit({ kind: "partial", name, indent: /^[ \t]*$/.test(before) ? before : "", standalone: alone })
         continue
@@ -500,12 +517,12 @@ function parseTemplate(text: string): Node[] {
       continue
     }
     emit({ kind: "text", text: text.slice(pos, start) })
-    if (!tag) throw new Error("empty tag name: {{}}")
+    if (!tag) throw new TemplateError("empty tag name: {{}}")
     emit({ kind: "var", name: tag })
     pos = end + 2
   }
   const open = stack[stack.length - 1]
-  if (open) throw new Error(`unclosed {{${open.negated ? "^" : "#if"}} ${open.name}}}`)
+  if (open) throw new TemplateError(`unclosed {{${open.negated ? "^" : "#if"} ${open.name}}}`)
   return roots
 }
 
@@ -529,9 +546,9 @@ function renderNodes(nodes: Node[], ctx: Ctx, depth: number, trace?: RenderTrace
 }
 
 function renderPartial(node: Extract<Node, { kind: "partial" }>, ctx: Ctx, depth: number, trace?: RenderTrace): string {
-  if (depth > 8) throw new Error(`partials nested too deep (likely a circular reference): ${node.name}`)
+  if (depth > 8) throw new TemplateError(`partials nested too deep (likely a circular reference): ${node.name}`)
   const body = library.partials[node.name]
-  if (body === undefined) throw new Error(`unknown prompt partial: ${node.name} (check the section names in _partials.md)`)
+  if (body === undefined) throw new TemplateError(`unknown prompt partial: ${node.name} (check the section names in _partials.md)`)
   if (trace) trace.partials.push(node.name)
   const text = renderNodes(parseCached(`@${node.name}`, body), ctx, depth + 1, trace)
   if (!node.indent) return text
