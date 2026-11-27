@@ -340,6 +340,18 @@ goldens regenerated only where the ruling changed the bytes.
   naming neither — unread, or read only by the admission that refuses it —
   fails. Against the untouched tree it is red by the census's twelve, and it
   is what keeps the count from growing back (P5, P19).
+  **Enacted by plans/0326** (2026-11-27, on the maintainer's word): the
+  ratchet landed — nineteen keys, seven with a reader, two init-stamped,
+  ten docketed with their owners, every key its own test. Two of the
+  census's rows are corrected by measurement: `agent` has a reader (the
+  status tree branches on it under a declared wall — B2's list is six),
+  and two of the three refused opt-ins are read past the admission, so the
+  `refused` class is keyed on the executor's answer. Its red against the
+  untouched tree is measured — the docket emptied, 12 red / 20 green (the
+  census's twelve, less `subtask` and `agent`) — and the docket is the
+  landed form: it only goes down, its size pinned by equality. The first
+  measurement is taken — `treeLanes: "auto"` has no reader; docketed to
+  0319's `parallel` ruling.
 - **B2 — the keys with no reader retire.** `agent`, `contextLimit`,
   `idleTime`, `idleMax`, `wrapup`, `autoNumber`, `lanes`: each key a
   strict-load tombstone, each flag a usage tombstone, each refusal teaching
@@ -468,7 +480,7 @@ here.
 | `testByDriver`, `handoverTest`, `acceptanceGate` — refused (0320 (a)) | retire with the test channel's teachings — **ruled at B0, 2026-11-27**; no channel ruled back | B0 (ruled), B3 |
 | `subtask` — refused unless `off`; the bundles stamp `off` (`templates/bundles/*/bundle.json`) | the demolition track's subtask slice; pinned, not re-owned | B4 |
 | `parallel` and `## parallelism` — no reader on the pull path | 0319's docket; pinned | B4 |
-| `treeLanes` read for `on` alone (`src/executor-coordinator.ts:2088`) | whether `auto` has a reader is B1's first measurement | B1 |
+| `treeLanes` read for `on` alone (`src/executor-coordinator.ts:2088`; `:2109` at `0e7476ac6`) | whether `auto` has a reader is B1's first measurement — **taken at B1 (plans/0326): none**; the value docketed to 0319's `parallel` ruling | B1 (taken), that ruling |
 | a missing `config.json` answering `blocked` `config` (`src/executor-steps.ts:367`) | kept — the initialized marker | kept |
 | five runtime-state writers with no caller; `.auto/progress.json` read at every snapshot (0320 (e)) | the demolition track's callerless deletions (0279); the wait's actor is 0320 (e)'s | docketed |
 | `provenance.json`, read by nothing on the pull path | the identity home — 0319 Stage B | 0319 |
@@ -541,6 +553,10 @@ None land — a direction ruling. Stage A's slices carry the roadmap and index
 grammar pins in lockstep (P13), the mode-read goldens and the tombstone pins;
 Stage B's first slice is the ratchet itself, red against the untouched tree
 before any key retires.
+
+**B1, landed by plans/0326** (2026-11-27): green over its docket, the red
+measured there — the docket emptied, 12 / 20 — since a suite red on the
+tree's standing keys cannot stand in an always-green one.
 
 ---
 

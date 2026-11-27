@@ -186,6 +186,10 @@ export const UNIT_LANE: readonly string[] = [
   // (temp files, no repository, no spawn).
   "test/blockage.test.ts",
   "test/config.test.ts",
+  // The reader ratchet (plans/0321 Stage B1; plans/0326): file reads over
+  // src/config.ts and the cited reader sites, plus the admission's pure
+  // derivation — no repository, no spawn.
+  "test/config-reader-ratchet.test.ts",
   // The composition census (plans/0319 Stage A1; plans/0322): in-memory
   // renders over the built-in bundles' materialized files under temp
   // directories (no git repository, no spawn).
