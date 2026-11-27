@@ -1,7 +1,8 @@
 # 0321 — The target directory's surfaces: intent data persistent, the mode a round's, config reduced to declarations
 
 Status: **direction ruling, 2026-11-26 — drafted at the maintainer's order, for
-their review.** The maintainer's direction, in its substance: only intent data
+their review; Stage B opened 2026-11-27 — B0 ruled on the maintainer's word:
+retire.** The maintainer's direction, in its substance: only intent data
 is kept in a target project persistently; mode data is a round's; no other
 data or config lives in the project. The question beside it: may the tool
 extend to accept project-defined config that works with the coordinator. This
@@ -11,6 +12,14 @@ rationalized form, the target system, two gated stages and the disposition of
 every residue the census measured. No code, template or test lands with it.
 The maintainer's review of this text is the program's entry gate; the calls it
 takes beyond the direction's letter are listed under "For the review".
+
+**B0 is ruled (2026-11-27, on the maintainer's word): retire.** The refused
+opt-ins — `testByDriver`, `handoverTest`, `acceptanceGate` — retire with their
+teachings; no channel is ruled back, and 0320 (a)'s docket is taken. The word
+lands the record alone — no code, template or test moves with it: B3, the
+lockstep it unblocks, carries its own Category scope, code homes and test
+homes at its landing. What the word settles, what it does not, and what it
+hands B3 are under "B0 — ruled" below.
 
 Derives: P2 (the person brackets every boundary: a round's mode is the person's
 own declaration on the released roadmap — "the program does not make it for
@@ -256,6 +265,7 @@ extending it:
 3. **The twelve dead or refused keys are slated to retire.** Seven at Stage B;
    the four 0320 (a) docketed by default, the maintainer's word at B0
    deciding; `subtask` and `parallel` with the owners that already hold them.
+   The word is given — 2026-11-27, retire ("B0 — ruled", below).
 4. **No machinery for project-defined config lands ahead of a consumer.** The
    declaration rule is recorded; its enactments wait (P21).
 5. **Phase types stay with the definitions.** 0319 names phase the third
@@ -322,6 +332,8 @@ goldens regenerated only where the ruling changed the bytes.
   `testByDriver`, `handoverTest`, `acceptanceGate` — retire with their
   teachings, or a channel is ruled back. This direction's default is retire;
   B3 waits on the word (P2).
+  **Ruled 2026-11-27, on the maintainer's word: retire** — the default as it
+  stood; B3 waits no longer ("B0 — ruled", below).
 - **B1 — the reader ratchet, written first.** A test enumerates every
   `ProjectConfig` key, and each names either a behavioral reader on the pull
   path or its standing as init-stamped machinery (`mode`, `phases`); a key
@@ -341,6 +353,8 @@ goldens regenerated only where the ruling changed the bytes.
   `test-protocol` partial, `src/testrun.ts` and the pins across three packages
   — 0320 (a)'s enumeration, a P13 lockstep. On a channel ruled back: its
   grant shape and fence entry, a ruling of its own.
+  **Per B0 (ruled 2026-11-27): retire** — the first arm is this slice's
+  letter and the second stands unenacted.
 - **B4 — two keys stay with their owners.** `subtask` rides the demolition
   track's subtask slice (0256 stage 6; 0279's disposition table); `parallel`
   rides 0319's docket — a prune, or a re-key to the worktree tier. This stage
@@ -356,6 +370,91 @@ missing one is the `blocked` answer that marks an uninitialized project.
 key or README row left without one; a project upgraded across a retired key
 sees the warning in the release before the tombstone.
 
+### B0 — ruled (2026-11-27, on the maintainer's word): retire
+
+**The word.** In session, 2026-11-27, the maintainer put Stage B to work with
+B0 taken as this direction recommends: **retire**. The refused opt-ins —
+`testByDriver`, `handoverTest`, `acceptanceGate` — retire with their
+teachings; no channel is ruled back.
+
+**What it settles.** The one question here that was the person's alone (P2) —
+retire, or rule a channel back — is closed: retire. 0320 residual (a)'s
+docket is taken by this stage, its "retire the four keys and their teachings"
+arm the one that runs. B3 waits on nothing but its own landing.
+
+**What it does not.** The word is a decision, not a landing.
+
+- It enacts nothing. No key, flag, request key, template, test or teaching
+  moves with it. B3 is a P13 lockstep across the three packages and lands as
+  its own slice, with the Category scope, code homes and test homes every
+  slice carries.
+- It is not Stage B's gate. That gate is measured — the reader ratchet green
+  with every key naming its reader, no flag, key or README row left without
+  one, the warning release before a tombstone — and stands untouched.
+- It does not reorder the stage. B1 stays "written first" by this direction's
+  letter; plans/0325 S1 landed one retirement ahead of it, by a call its
+  review accepted.
+
+**What it hands B3.** Measured at `acbde8d07` by reading the source on the
+day of the word. Each item is B3's to rule at its landing; none is ruled
+here.
+
+1. **The count is three.** 0320 (a) names four keys; `subtask` left with
+   plans/0325 S1. The three that stand are refused together at `configBlock`
+   (`src/executor-steps.ts:131-135`) — `blocked` `config`, actor `person`.
+2. **`acceptanceGate` is read past the admission.** The census classes it
+   "refused", and the admission does refuse it; it also rides two of the
+   person's deterministic operations — `phaseGates` through the transfer
+   operation (`src/transfer.ts:260, 307, 586`) and the close
+   (`src/close.ts:268, 285`; the person-proxy brief,
+   `src/driver-helper.ts:474`) — and the acceptance gate has a source the key
+   does not own: a custom phase type's `Gate:` list (`src/phases.ts:438-441`;
+   `src/phases/custom.ts:132`). The primer's acceptance sentence
+   (`Accepted: yes` on acceptance) therefore names a gate that outlives the
+   key wherever a type carries it. B3 measures which sentences name the key
+   and which the type's own gate.
+3. **The document half has two rulings on the record.** B3 names "the
+   reference conventions' `S<nn>/` storage and `subtasks.md`"; plans/0325 D5 —
+   later, and accepted — holds the `subtasks.md` checklist and the `S<nn>/`
+   storage with 0256 stage 6, each retirement its own lockstep, because each
+   has a live reader the keys do not (its citations: the status tree's count,
+   the formulation's teaching, the landing fence's `SUBTASKS_DOC`, `close`'s
+   refusal of a `T-NNN.SNN` ref), and reads B3 as the retirement of the
+   conventions' *sentences*. B3 rules the cut — the teachings it takes whole
+   against the conventions whose grammar stands.
+4. **This lockstep moves prompt surfaces**, where plans/0325's moved none.
+   The `test-protocol` partial (`templates/prompts/_partials.md:93`) is bound
+   by `whole.md:44` and `fix.md:42` under a `{{#if testByDriver}}` arm, and
+   seven goldens carry the test channel's text (the five `whole*`, `fix`,
+   `work-order`). TEST_PRINCIPLE is one of the three constants 0320 pinned by
+   digest (`test/constitution-ratchet.test.ts:475-477`), so its retirement is
+   a 0072 change — the probes re-anchored, the contradiction case rerun, the
+   digests re-pinned — and the block's four renderers still take the
+   `testByDriver` parameter (`src/agents-block.ts:94, 276, 283, 306`). The
+   composition census's inventory and the goldens follow the bytes.
+5. **`src/testrun.ts` does not die whole.** Two modules import it:
+   `src/work-order.ts:43` — the adopt route 0320 (a) measured unreachable —
+   and `src/close.ts:54`: `removeHandoffChain`, called by the close's
+   `clearRecords` (`:525, 553-557`), which is live under pull. Which exports
+   are callerless is B3's first measurement.
+6. **The stored-key rule has two precedents.** B2 gives its seven keys 0225's
+   two tracks; plans/0325 D1 took the first alone — the tombstone is the
+   retirement — because the tool's own stored floor changes nothing dropped
+   and every other stored value was refused before and after. Here every
+   init wrote `testByDriver: false` and `handoverTest: false` whole
+   (`CONFIG_DEFAULTS`, `src/config.ts:143-144`), and a stored `true` or a
+   non-empty `acceptanceGate` is refused today. B3 says which track, key by
+   key.
+7. **The pins are wide.** Lines naming the keys or their flags, at the same
+   commit: the core's tests 30 files / 314 lines, the CLI's 1 / 39, the
+   server's 3 / 11; the two READMEs, 21 lines. The shells' grammars stand as
+   0320 (a) measured them — the CLI's `--test-by-driver` and
+   `--handover-test`, the API's `config.testByDriver`,
+   `config.handoverTest` and `config.acceptanceGate` — each surface with its
+   own handover-requires-test refusal (`../auto/src/index.ts:2160-2162`;
+   `../auto-server/src/ops.ts:605-607`;
+   `../auto-server/src/project-creation.ts:206-207`).
+
 ## The disposition table
 
 | Residue (source) | Disposition | Stage |
@@ -366,7 +465,7 @@ sees the warning in the release before the tombstone.
 | a bundle's coherence split across two scopes: pack and types persistent, the mode named per round (0079 §3; 0319 E3) | the mixed composition named at round release | A5 |
 | the legacy `.auto/config.json` mode fallback (`src/config.ts:186-192`) | re-read with A3 — retired, or named a standing window | A |
 | `agent`, `contextLimit`, `idleTime`, `idleMax`, `wrapup`, `autoNumber`, `lanes` — no reader on the pull path | retire, two tracks | B2 |
-| `testByDriver`, `handoverTest`, `acceptanceGate` — refused (0320 (a)) | retire with the test channel's teachings, or a channel ruled back — the maintainer's word | B0, B3 |
+| `testByDriver`, `handoverTest`, `acceptanceGate` — refused (0320 (a)) | retire with the test channel's teachings — **ruled at B0, 2026-11-27**; no channel ruled back | B0 (ruled), B3 |
 | `subtask` — refused unless `off`; the bundles stamp `off` (`templates/bundles/*/bundle.json`) | the demolition track's subtask slice; pinned, not re-owned | B4 |
 | `parallel` and `## parallelism` — no reader on the pull path | 0319's docket; pinned | B4 |
 | `treeLanes` read for `on` alone (`src/executor-coordinator.ts:2088`) | whether `auto` has a reader is B1's first measurement | B1 |
@@ -393,8 +492,9 @@ construction", changed by `amend -m` — within an open round neither changes;
 and Stage E3's mixed-composition detection gains its round-release arm;
 amended at Stage A), **plans/0079 §3** (the bundle's mode stamp into config —
 it stands, its meaning restated as the standing mode), **plans/0320 residual
-(a)** (the refused opt-ins' docket — taken at Stage B on the maintainer's
-word). Re-read, each standing as written: **plans/0101 D5** (the
+(a)** (the refused opt-ins' docket — its question closed at B0, 2026-11-27,
+on the maintainer's word: retire; the amendment lands with B3). Re-read, each
+standing as written: **plans/0101 D5** (the
 roadmap-driven establishment — its resolution is the shape Stage A extends),
 **plans/0084 D6** (the config stays constitutional and the driver never
 amends it — a retired amend flag strengthens it), **plans/0079 §1, §2 and §5**
