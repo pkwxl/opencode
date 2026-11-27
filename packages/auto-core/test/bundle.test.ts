@@ -13,7 +13,7 @@ import { dueSet, readAssuranceTable } from "../src/assurance"
 import { loadIntents, packSubsection, parseIntentFile, planningInputScaffold } from "../src/intent/load"
 import { guaranteesProblem, parseGuaranteeAsserts } from "../src/intent/guarantees"
 import { parseTestLanes, testLanesProblem } from "../src/intent/test-lanes"
-import { loadModes } from "../src/mode"
+import { loadModes, parseModeFile } from "../src/mode"
 import { loadPhaseTypes } from "../src/phases/custom"
 import { resolvePhases } from "../src/phases/registry"
 import { promptFacts } from "../src/prompt-facts"
@@ -474,6 +474,43 @@ describe("bundle sources", () => {
     expect(extraction).toContain("the wall's silent failure")
     expect(extraction).toContain("binding on the consolidated document")
     expect(extraction).toContain("never one run silently kept")
+  })
+
+  // The capability duty (plans/0324 D1, S1): the generic half of the rule a
+  // cleanroom workspace's playbook asked the tool for — a consumed outside
+  // capability has one seat, and one the shared home does not publish at
+  // the pin is a recorded demand, never code — shipped in the bundle where
+  // renders bind: policy in the bundle's own files, never a per-project
+  // pack edit (P15), naming no workspace (P16: the brief names the home and
+  // the pin). Six passages, one anchor each, read through the carrier its
+  // render reads: the pack tier for the two built-in phases, the phase
+  // file's own duties for the two custom types (a custom type never reads
+  // the pack tier), and the mode's two blocks — `## init` in every
+  // formulation floor, `## exec` in every execute, verify and fix render.
+  // Wrap-insensitive.
+  test("the shipped cleanroom bundle carries the capability duty: six passages where renders bind (plans/0324 D1)", async () => {
+    const files = await resolveIntentBundle("cleanroom")
+    const bundle = parseIntentBundle(files!)
+    const pack = parseIntentFile("cleanroom", files!["intents/cleanroom.md"]!)
+    const mode = parseModeFile("cleanroom", files!["modes/cleanroom.md"]!)
+    const flat = (text: string) => text.replace(/\s+/g, " ")
+    const duties = (id: string) => flat(bundle.types.find((entry) => entry.type === id)!.planDuties!)
+    // 1. Design: a capability the home does not publish is a demand, never
+    //    designed around — the seam designed, the unwired leg's refusal stated.
+    expect(flat(packSubsection(pack, "phaseDuties", "d")!)).toContain("recorded as a demand, never designed around: the design lands the seam and states how the unwired leg refuses")
+    // 2. Implementation: an open demand leaves its leg unwired and is no
+    //    park — the slice ends a continuation, never the dependency park.
+    expect(flat(packSubsection(pack, "phaseDuties", "m")!)).toContain("A demand is no park — its blocker is no task of this phase's index: the slice ends `Status: continue`")
+    // 3. The survey's catalog: each consumed capability's row names its seat.
+    expect(duties("survey")).toContain("each such row names its seat — the platform's own, the shared home the brief declares, or this project's — and a capability the pinned home does not publish is recorded as a demand")
+    // 4. The audit: the seat check sits inside scope discipline, an existing
+    //    dimension — never a ninth dimension and a ninth assurance row.
+    expect(duties("audit")).toContain("scope discipline (nothing the specification does not ask for — and, where the brief names a shared home, no private copy of a capability seated there beside the home's published surface")
+    // 5. The brief's declarations: the shared home and the pin are the
+    //    brief's to name — the clause inside the declarations sentence.
+    expect(flat(mode.init)).toContain("its interface shapes; where the deliverable consumes capabilities from a home it does not own, it names that home and the pin; and it never states the divergence corpus location")
+    // 6. The phase-neutral half, for every grant that writes code.
+    expect(flat(mode.exec)).toContain("One the home does not publish at the pin is a recorded demand, never code: the consuming site lands the seam and leaves the leg unwired, refusing loudly")
   })
 
   // The two-lane concurrency model (plans/0126 D1): every shipped pack — the

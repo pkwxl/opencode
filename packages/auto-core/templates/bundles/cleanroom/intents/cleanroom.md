@@ -120,6 +120,12 @@ different or better abstraction — never everywhere a difference could be
 manufactured: a shape that is also the rational design in the target is kept and
 justified, not mangled for difference.
 
+Consumed capabilities are declared: each design document names the outside capabilities
+its concern consumes — the published surface, at the pin the brief names — and builds on
+the shared home the brief declares, never on a private copy beside it. A capability the
+home does not publish at the pin is recorded as a demand, never designed around: the
+design lands the seam and states how the unwired leg refuses.
+
 Substantive design choices are independently derived; structural similarity that is
 unavoidable — protocol-mandated sequencing, shared mathematical constraints,
 hardware fact, or the shape that is simply the rational design — is justified in the
@@ -156,6 +162,14 @@ checks do not regress; where the specification is silent, take the minimal behav
 consistent with the public interfaces and record the assumption in the task documents.
 Each vertical slice cites the contract it satisfies — and the property that proves it
 — by its own surfaces: the contract id, and the commit SHA its task document records.
+
+Before the first line of a slice that consumes an outside capability, the slice verifies
+that the consumed surface resolves at the pin the brief names, and records the
+verification in its task document. A demand still open leaves its leg unwired: the slice
+lands the seam so the leg refuses by its input-output class, names the demand in its
+handoff, and never keeps a private copy. A demand is no park — its blocker is no task of
+this phase's index: the slice ends `Status: continue`, naming the demand and the
+resume steps.
 
 ### t testing
 

@@ -7,10 +7,14 @@ things, stated as needs: the capability duty reaching every grant from the
 tool; a tool-defined grammar for demand rows with a reader on the `ready`
 menu; and a lifecycle call that yields a bundle project. This document takes
 each need as the playbook states it, measures it against the tree, and rules
-the fit. No code, template or test lands with it: the enactment is three
-slices below (S1–S3), each with its homes and its tests named, each landing
-on the maintainer's word. The calls it takes beyond the playbook's letter are
-listed under "For the review".
+the fit. No code, template or test landed with the ruling itself: the
+enactment is three slices below (S1–S3), each with its homes and its tests
+named, each landing on the maintainer's word. **S1 is enacted (2026-11-27,
+on the maintainer's word):** the six passages of D1, as drafted and each
+re-wrapped to its home's width, and one anchor per passage in
+`test/bundle.test.ts`; the composition census's inventory and the goldens
+did not move. S2 and S3 wait. The calls it takes beyond the playbook's
+letter are listed under "For the review".
 
 The playbook draws its own boundary and this ruling keeps it: the tool
 reports each project's own demand rows, the launcher routes. Seats, routes,
@@ -84,7 +88,9 @@ consumes capabilities from a home it does not own — from the duty that binds
 the work (D1), through the record that holds a demand (D2), to the person's
 surface that lists it; creation rides along (D3). The playbook's section 9
 is the family's first consumer. The home-set, measured at ruling time. Every
-disposition is *at enactment*; this change lands the last row alone.
+disposition is *at enactment*; the ruling's own change landed the last row
+alone, and S1 — enacted — the pack's two duty subsections, the two phase
+files, the mode and `test/bundle.test.ts`.
 
 | home | carries | this ruling |
 |---|---|---|
@@ -171,8 +177,8 @@ floor and the task documents, which carry the duties the planner wrote down.
 This is what "every grant" can mean on today's construction; a slot that
 reaches the last two is Stage D's.
 
-**The drafts** (S1; the wording is the review's — prompt copy is reviewed in
-source, P15). None names a workspace.
+**The drafts** (S1, enacted 2026-11-27; the wording is the review's — prompt
+copy is reviewed in source, P15). None names a workspace.
 
 `intents/cleanroom.md`, `### d design` — a paragraph after the first:
 
@@ -480,7 +486,7 @@ The calls this ruling takes beyond the playbook's letter:
 
 | slice | homes | tests | the standing pins |
 |---|---|---|---|
-| S1 — the duty | the six passages of D1 | `test/bundle.test.ts` — one anchor per passage; the pack's self-ratchet `test/intent-guarantees.test.ts` unchanged | the composition census: no inventory row moves; the goldens: none pins a bundle |
+| S1 — the duty (**enacted 2026-11-27**) | the six passages of D1 | `test/bundle.test.ts` — one anchor per passage; the pack's self-ratchet `test/intent-guarantees.test.ts` unchanged | the composition census: no inventory row moves; the goldens: none pins a bundle |
 | S2 — the demand rows | `src/docpaths.ts`, `src/demands.ts`, `src/executor-coordinator.ts`, `phases/survey.md` (the table's path and header), `docs/protocol.md`, `prompts/executor.md`, `docs/structure.md`, `docs/glossary.md` | `test/demands.test.ts` — the grammar, each refusal, the floor; `test/executor-steps.test.ts` — rows after the gate rows, both arms, a malformed row listed, the byte-identical floor; `test/bundle.test.ts` — the survey's header held to the code's columns; `test/import-direction.test.ts` (`demands` classified), `test/lanes.ts` | the server's menu pins |
 | S3 — creation | `../auto-server/src/project-creation.ts`, `../auto-server/src/ops.ts`, `docs/protocol.md` (the lifecycle paragraph) | `../auto-server/test/project-creation.test.ts` — a bundle-selected creation publishes the materialized files and the stamp; an unknown name and a failing bundle answer 400 and book nothing; a request naming `mode` or `phases` answers 400; the init op's standing rule pinned | the lifecycle's two floor pins (`test/manual-prompts-ratchet.test.ts`) |
 

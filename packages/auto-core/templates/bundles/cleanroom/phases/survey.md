@@ -65,11 +65,14 @@ Optional, it is the person's adjudication queue. Complete when every anchor of t
 set has its row, gap rows included. Every level and contract-strength assignment names its
 evidence in its row — the consumers, standards, or invariants that demand it — so the
 layering is reproducible from the rows; the criteria themselves ride the brief's
-methodology, never the template. And the rows stay identifier-clean: ids, anchor names,
-statuses, evidence kinds and public specification vocabulary alone — never the reference's
-private identifiers, never a reference file:line. The catalog is a standing in-tree
-document every later phase reads; the specification notes' identifier hygiene binds it the
-same way.
+methodology, never the template. Where the project consumes capabilities from a home it
+does not own, each such row names its seat — the platform's own, the shared home the brief
+declares, or this project's — and a capability the pinned home does not publish is
+recorded as a demand: never a private copy, never a park. And the rows stay
+identifier-clean: ids, anchor names, statuses, evidence kinds and public specification
+vocabulary alone — never the reference's private identifiers, never a reference file:line.
+The catalog is a standing in-tree document every later phase reads; the specification
+notes' identifier hygiene binds it the same way.
 
 The survey also proposes the declarations a cleanroom project owes, as part of its environment
 facts and its `## Project brief` proposal: the lane rows — build, the paradigm-constraint

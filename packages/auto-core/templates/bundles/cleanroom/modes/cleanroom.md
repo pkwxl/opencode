@@ -24,11 +24,12 @@ person installs them, commanded in the project's own terms (build, the paradigm-
 suite, the property suite, the divergence scan behind a bare target name, the acceptance
 anchor); the brief states the wall kind; it declares the platform contract — the target
 platform's abstractions the deliverable must build on: its execution model, its
-memory/isolation discipline, its interface shapes; and it never states the divergence
-corpus location — the corpus is a driver-side location outside the platform boundary whose
-exact path is the person's driver-side fact, an environment fact for the person, never
-session-visible content (a corpus path in any session-rendered surface, the brief
-included, is a wall breach).
+memory/isolation discipline, its interface shapes; where the deliverable consumes
+capabilities from a home it does not own, it names that home and the pin; and it never
+states the divergence corpus location — the corpus is a driver-side location outside the
+platform boundary whose exact path is the person's driver-side fact, an environment fact
+for the person, never session-visible content (a corpus path in any session-rendered
+surface, the brief included, is a wall breach).
 
 ## exec
 
@@ -65,3 +66,12 @@ reference's substrate shapes are defects, not defaults. The demand is
 re-expression in the platform's terms, never difference for its own sake
 — a shape that is also the rational design in the target is kept and
 justified.
+
+Capabilities the deliverable consumes from outside itself have one seat
+each — the platform's own, the shared home the brief names, or this
+project's. A capability seated at the shared home is consumed at its
+published surface, at the pin the brief names, never re-implemented beside
+it. One the home does not publish at the pin is a recorded demand, never
+code: the consuming site lands the seam and leaves the leg unwired,
+refusing loudly, until the home publishes it and this project's round
+wires it.

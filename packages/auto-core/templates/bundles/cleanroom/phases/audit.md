@@ -14,10 +14,14 @@ round's delta reaches its watched surface or its cadence says so, and each
 due row's dimension gets its own audit task; a dimension no due row covers
 keeps the standing mandate — audit it first-hand. The dimensions: coverage
 of the MUST requirements, behavioral conformance, public interface
-conformance, scope discipline (nothing the specification does not ask
-for), spec hygiene (the spec notes carry observable behavior only —
-implementation leakage such as private names, internal structures or
-translated code from the reference implementation is a finding),
+conformance, scope discipline (nothing the specification does not ask for
+— and, where the brief names a shared home, no private copy of a
+capability seated there beside the home's published surface; every
+recorded demand agrees with the tree: a wired demand has its call site, an
+open demand's leg refuses), spec hygiene (the spec notes carry observable
+behavior only — implementation leakage such as private names, internal
+structures or translated code from the reference implementation is a
+finding),
 clean-room independence (no structural cloning of the reference
 implementation), paradigm conformance (the deliverable reads in the
 target platform's paradigm — reference-idiom fingerprints in the
