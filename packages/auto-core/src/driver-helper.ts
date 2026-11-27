@@ -164,8 +164,6 @@ export type HelperBriefOpts = {
   build?: string
   /** config scanExempt — the scan sites' exemption list. */
   scanExempt?: readonly string[]
-  /** config acceptanceGate — the phase types whose completion is acceptance-gated. */
-  acceptanceGate?: readonly string[]
 }
 
 // The brief's one composed constant: the ROLE block (D3). The load-bearing
@@ -471,7 +469,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
       } else if (route.type === "handover") {
         // Rows 4 and 5: the gates first, else the boundary stop — run's own
         // default stop shape, its lines verbatim.
-        const gates = phaseGates(phase, opts.acceptanceGate)
+        const gates = phaseGates(phase)
         const problems = await phaseGateProblems(dir, phase, gates)
         if (problems.length) {
           const acceptance = gates.includes("acceptance") ? phaseAcceptanceDoc(phase) : undefined

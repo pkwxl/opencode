@@ -189,7 +189,7 @@ linuxTest("creation is always mounted (plans/0284) and the projects grant author
     expect((await request(daemon.url, owner, { directory: "relative/widget" })).status).toBe(400)
     expect((await request(daemon.url, owner, { directory: join(path, "absent", "widget") })).status).toBe(400)
     expect((await request(daemon.url, owner, { directory: join(root, "widget"), config: { contextLimit: 0 } })).status).toBe(400)
-    for (const config of [{ mode: "typo" }, { intent: "typo" }, { handoverTest: true }, { subtask: "off" }]) {
+    for (const config of [{ mode: "typo" }, { intent: "typo" }, { handoverTest: true }, { testByDriver: true }, { acceptanceGate: [] }, { subtask: "off" }]) {
       const refused = await request(daemon.url, owner, { directory: join(root, "widget"), config })
       expect(refused.status).toBe(400)
       expect(await refused.json()).toMatchObject({ error: expect.stringContaining(`config.${Object.keys(config)[0]}`) })

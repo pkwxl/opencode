@@ -1,5 +1,5 @@
 // The one init/amend sequence (plans/0193 D4): the check-and-write order both
-// shells' entries mirror — baseline load, the handover pairing check, the
+// shells' entries mirror — baseline load, the
 // phase-state read, the mode check, the merge with the dropper semantics, the
 // intent pack-existence check, the read-only prefix guard, the prompt-library
 // load, init's git bootstrap and commit-identity prerequisite (0073), the
@@ -73,12 +73,6 @@ export type ConfigOpIo = {
 export type ConfigOpWording = {
   // The mode key's spelling in its refusal ("--mode" | "config.mode").
   modeKey: string
-  // The handoverTest-requires-testByDriver refusal: the handover key's
-  // spelling, the test key's (with its ": true" request shape where the
-  // grammar has one), and the "spell both" remedy clause.
-  handoverKey: string
-  handoverTestKey: string
-  handoverRemedy: string
   // The intent key's spelling in its refusal ("--intent" | "config.intent")
   // and the refusal's trailing clause ("" on the CLI; the request-side note
   // that the operation revises the key only — a bundle enters a target
@@ -155,23 +149,11 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
     if (hint) lines.push(hint)
     refuse(lines)
   }
-  // acceptanceGate/build (0049 G9) have no flag, so a full-overwrite init
-  // keeps them rather than silently erasing them; scanExempt and isolate
-  // (0074) have their flags and follow the stateless overwrite.
-  const handEdited = { acceptanceGate: existing.acceptanceGate, build: existing.build }
+  // build (0049 G9) has no flag, so a full-overwrite init keeps it rather
+  // than silently erasing it; scanExempt and isolate (0074) have their flags
+  // and follow the stateless overwrite.
+  const handEdited = { build: existing.build }
   const base: ProjectConfig = amend ? existing : { ...CONFIG_DEFAULTS, ...handEdited }
-
-  // handoverTest requires testByDriver, judged on this run's effective values
-  // (an amend turning test-by-driver off while keeping a stored
-  // handoverTest=true is caught here too).
-  const effectiveTestByDriver = keys.explicit.testByDriver ?? base.testByDriver
-  const effectiveHandoverTest = keys.explicit.handoverTest ?? base.handoverTest
-  if (effectiveHandoverTest && !effectiveTestByDriver) {
-    refuse([
-      `${keys.explicit.handoverTest !== undefined ? wording.handoverKey : "the existing handoverTest"} requires ${wording.handoverTestKey}: ` +
-        `test handover only makes sense when tests run via the driver. To fix: ${wording.handoverRemedy}; or edit .opencode/auto/config.json directly`,
-    ])
-  }
 
   const liveRound = await currentRound(dir)
   let phaseState: PhaseState | undefined
@@ -332,7 +314,7 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
   }
 
   // The AGENTS.md block, idempotently synced from the current config.
-  const ensured = await ensurePointer(dir, { testByDriver: config.testByDriver })
+  const ensured = await ensurePointer(dir)
   line(
     ensured.block === "inserted"
       ? "appended: AGENTS.md opencode-auto block"

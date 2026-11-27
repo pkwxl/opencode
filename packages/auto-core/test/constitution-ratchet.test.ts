@@ -1,7 +1,9 @@
 // The constitution drift ratchet (plans/0072 §2 U-B, executed as T-131): the
-// five constants of src/agents-block.ts — POINTER / TEST_PRINCIPLE /
-// COMMIT_PRINCIPLE / SUMMARY_PRINCIPLE / REFS_SPEC — are the single source of
-// the constitution's wording. Every other carrier (the agent contract, the
+// four constants of src/agents-block.ts — POINTER / COMMIT_PRINCIPLE /
+// SUMMARY_PRINCIPLE / REFS_SPEC — are the single source of
+// the constitution's wording (a fifth, TEST_PRINCIPLE, retired with the
+// refused opt-ins — plans/0321 B3; the retired channel has its own describe
+// at the end of this file). Every other carrier (the agent contract, the
 // prompt partials and templates, the builtin intent pack and mode text)
 // states a constitution rule in its own words or points at the AGENTS.md
 // block, and never restates the wording. This suite holds the carriers to
@@ -50,17 +52,6 @@ const PROBES: Record<keyof typeof CONSTITUTION, RegExp[]> = {
     /when you work under a grant, its prompt already inlines the task/i,
     /AGENTS\.md is not a place for notes/i,
   ],
-  TEST_PRINCIPLE: [
-    /Test principle:/i,
-    /in code-work phases/i,
-    /In any other phase no driver-run channel exists/i,
-    /slow or produce large amounts of output/i,
-    /are always run by (the )?DRIVER/i,
-    /write the command as a script under/i,
-    /write that script'?s path into/i,
-    /reports? the exit code and the output file/i,
-    /the file directly to judge the result/i,
-  ],
   // The commit and summary probes re-anchored by plans/0320 (a sanctioned
   // constant change): the two principles were worded for the push run — the
   // driver's commit after a session ended, a summary nobody read — and under
@@ -88,7 +79,6 @@ const PROBES: Record<keyof typeof CONSTITUTION, RegExp[]> = {
   REFS_SPEC: [
     /stable-refs design document/i,
     /live only under/i,
-    /S<2-digit-seq>/i,
     /never move them, never rename them/i,
     /these paths are permanent/i,
     /relative to the target directory root/i,
@@ -118,7 +108,9 @@ const BANNED: { finding: string; text: string }[] = [
   { finding: "K5 item 5", text: "and do not rewrite commit history" },
   { finding: "K5 item 5", text: "commits all changes in one pass" },
   // K6: the test protocol's retired restatements (contract branch and the
-  // whole/subtask inline heads; the operational extras stayed)
+  // whole/subtask inline heads; the operational extras stayed). The protocol
+  // itself retired with the refused opt-ins (plans/0321 B3); the texts stay
+  // banned so no carrier resurrects it in 0072's own retired wordings.
   { finding: "K5 item 2", text: "Build, test, compile, lint and other commands" },
   { finding: "K6 contract", text: "the DRIVER feeds the exit code and the output file" },
   { finding: "K6 whole/subtask", text: "or similar commands directly inside the session" },
@@ -207,9 +199,11 @@ function scanTexts(texts: Record<string, string>): Hit[] {
   return hits
 }
 
-describe("constitution drift ratchet", () => {
-  const texts = Object.fromEntries(carrierFiles().map((file) => [file, readFileSync(join(TEMPLATES, file), "utf8")]))
+// Every carrier's text, read once: the drift scan below and the retired
+// channel's scan at the end of this file both read them.
+const texts: Record<string, string> = Object.fromEntries(carrierFiles().map((file) => [file, readFileSync(join(TEMPLATES, file), "utf8")]))
 
+describe("constitution drift ratchet", () => {
   test("no carrier restates a constitution wording — the flat rule", () => {
     // One home for the constitution's wording: src/agents-block.ts. Any
     // carrier containing a probe phrase names its site below and belongs
@@ -284,16 +278,16 @@ describe("constitution drift ratchet", () => {
   test("one source, two renderings: the preamble is the block's body", () => {
     // The seam T-137 consumes (plans/0076's standalone work orders): the
     // preamble renders exactly the block's paragraphs, so the AGENTS.md
-    // block and the exported constitution can never drift apart, and the
-    // switch drops exactly the test principle.
-    for (const testByDriver of [true, false]) {
-      const block = renderAgentsBlock({ testByDriver })
-      const preamble = renderConstitutionPreamble({ testByDriver })
-      expect(block).toBe(`${AGENTS_BLOCK_START}\n${preamble}\n${AGENTS_BLOCK_END}`)
-      expect(block.startsWith(`${AGENTS_BLOCK_START}\nThis directory is driven by opencode-auto.`)).toBe(true)
-      expect(block.endsWith(`${AGENTS_BLOCK_END}`)).toBe(true)
-      expect(preamble.split("\n\n")).toHaveLength(testByDriver ? 5 : 4)
-    }
+    // block and the exported constitution can never drift apart. The
+    // renderers take no switch (the test principle's left with plans/0321
+    // B3): four paragraphs, the block the preamble between its markers.
+    const block = renderAgentsBlock()
+    const preamble = renderConstitutionPreamble()
+    expect(block).toBe(`${AGENTS_BLOCK_START}\n${preamble}\n${AGENTS_BLOCK_END}`)
+    expect(block.startsWith(`${AGENTS_BLOCK_START}\nThis directory is driven by opencode-auto.`)).toBe(true)
+    expect(block.endsWith(`${AGENTS_BLOCK_END}`)).toBe(true)
+    expect(preamble.split("\n\n")).toHaveLength(4)
+    expect(preamble.split("\n\n")).toEqual([CONSTITUTION.POINTER, CONSTITUTION.COMMIT_PRINCIPLE, CONSTITUTION.SUMMARY_PRINCIPLE, CONSTITUTION.REFS_SPEC])
   })
 
   test("the preparation guidance renders beside the constitution only when asked (plans/0084)", () => {
@@ -408,12 +402,11 @@ describe("the block under pull (plans/0320)", () => {
     expect(primer.match(/\bDRIVER\b/g) ?? []).toHaveLength(2)
   })
 
-  test("the primer's grammar teaching keeps the push-era text — the re-authoring touched no grammar sentence", () => {
+  test("the primer's grammar teaching keeps the push-era text — the re-authoring touched no grammar sentence; one subtask sentence left with plans/0321 B3", () => {
     const primer = GUIDANCE.DRIVER_PRIMER
     for (const sentence of [
       "How opencode-auto works — the model a preparation plan must fit: work runs in rounds, one permanent `docs/R-NN/` directory per round.",
       "A round holds phases (`docs/R-NN/P<nn>-<type>/`, from the round's phases value — builtin types a analysis, d design, m implement, t test, v acceptance, k knowledge, plus custom types in `.opencode/auto/phases/`)",
-      "and a task may decompose into subtasks (`docs/T-NNN/S<nn>/`).",
       "Progress is the `todo.md` → `done.md` rename, made by DRIVER alone; `phases.md` and `tasks.md` are membership indexes DRIVER ticks.",
       "A phase ends with a distilled `handover.md` for the next; gates hold for the person's mark where the phase type declares one (`Clarified: yes` on a survey, `Accepted: yes` on acceptance, a `Result: PASS|FAIL` verdict), and a round closes only with its `round.md` `## Close` section in place.",
       "An open round — the roadmap line's `open` kind — carries no formulation and no handover",
@@ -454,6 +447,17 @@ describe("the block under pull (plans/0320)", () => {
     expect(pointer).not.toContain("The session prompt already inlines the task for this turn")
   })
 
+  test("the reference conventions' digest (re-pinned at plans/0327 B3) and the assist rule's stay byte-identical (sha256 over the constant)", () => {
+    // plans/0320's docket: the assist rule was true under pull as written.
+    // The test principle left with plans/0321 B3; the reference conventions
+    // changed by that ruling alone (the `S<nn>/` storage clause and the test
+    // handover's document name out — the retired channel's teachings), and
+    // the digest is re-pinned here with the ruling.
+    const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16)
+    expect(sha(CONSTITUTION.REFS_SPEC)).toBe("ccce58c7b35055db")
+    expect(sha(GUIDANCE.ASSIST_RULE)).toBe("7af25efaed5ced61")
+  })
+
   test("no state text points at the unreachable scaffold print; the planning input is the person's own commit", () => {
     // `plan --scaffold`, `plan --round` and `plan --phase` left with their
     // command (plans/0283); the daemon's plan operation takes `input` alone.
@@ -466,14 +470,102 @@ describe("the block under pull (plans/0320)", () => {
     expect(manualPhase).not.toContain("the driver commits it unchanged")
   })
 
-  test("the docketed paragraphs stay byte-identical (sha256 over the constant)", () => {
-    // plans/0320's docket: the test principle rides the executor's refused
-    // opt-ins (`testByDriver`, with `handoverTest`, `acceptanceGate` and
-    // `subtask` — executor-steps.ts's config block); the reference
-    // conventions and the assist rule were true under pull as written.
-    const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16)
-    expect(sha(CONSTITUTION.TEST_PRINCIPLE)).toBe("2b7f9ee0d59a1790")
-    expect(sha(CONSTITUTION.REFS_SPEC)).toBe("e9286eaaaa7d63c7")
-    expect(sha(GUIDANCE.ASSIST_RULE)).toBe("7af25efaed5ced61")
+})
+
+// The retired test channel (plans/0321 B3, on plans/0320 (a)'s docket — the
+// maintainer's word at B0: retire): the three keys (`testByDriver`,
+// `handoverTest`, `acceptanceGate`), the block's test principle, the
+// `test-protocol` partial and the test handover's document left the live
+// surfaces in one lockstep. 0072 §4 names its trigger — any edit to a
+// carrier reruns the audit's contradiction case — and this change's case is
+// made mechanical: no carrier and no block constant names the channel, so
+// its resurrection is the ratchet's failure, not a reader's recollection.
+describe("the retired test channel (plans/0321 B3)", () => {
+  // The channel's names, as a carrier would teach them: the flags, the
+  // marker protocol, the handover document, the block's principle and the
+  // render keys that keyed its arms.
+  const NAMES = [
+    "testByDriver",
+    "handoverTest",
+    "acceptanceGate",
+    "--test-by-driver",
+    "--handover-test",
+    "tmp/test.sh",
+    "testhandoff",
+    "Test principle:",
+    "test-protocol",
+    "{{#if testByDriver}}",
+    "{{#if handoverTest}}",
+    "{{testHandoffFile}}",
+    "test-handover",
+  ]
+
+  test("no carrier names the channel", () => {
+    const sites: string[] = []
+    for (const [file, text] of Object.entries(texts)) {
+      for (const name of NAMES) if (text.includes(name)) sites.push(`templates/${file}: ${name}`)
+    }
+    expect(sites.join("\n")).toBe("")
+  })
+
+  test("no Markdown file under templates/ names the channel — the bundles and the README included", () => {
+    // 0072's carriers are three directories; a bundle's own documents and
+    // the templates README sit outside them and are read by people and by
+    // the materializer alike, so the retired channel's names are refused
+    // there too (measured clean at the landing; this pin holds it).
+    const files: string[] = []
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir).sort()) {
+        const p = join(dir, name)
+        if (statSync(p).isDirectory()) walk(p)
+        else if (/\.md$/.test(name)) files.push(relative(TEMPLATES, p).replaceAll("\\", "/"))
+      }
+    }
+    walk(TEMPLATES)
+    const sites: string[] = []
+    for (const file of files) {
+      const text = readFileSync(join(TEMPLATES, file), "utf8")
+      for (const name of NAMES) if (text.includes(name)) sites.push(`templates/${file}: ${name}`)
+    }
+    // The walk covers more than the three carrier directories (the bundles'
+    // documents and the README among them), so the scan is not the one above.
+    expect(files.length).toBeGreaterThan(Object.keys(texts).length)
+    expect(sites.join("\n")).toBe("")
+  })
+
+  test("the block is four paragraphs and none names the channel; the renderers take no switch", () => {
+    expect(Object.keys(CONSTITUTION)).toEqual(["POINTER", "COMMIT_PRINCIPLE", "SUMMARY_PRINCIPLE", "REFS_SPEC"])
+    for (const constant of [...Object.values(CONSTITUTION), GUIDANCE.DRIVER_PRIMER, GUIDANCE.ASSIST_RULE, GUIDANCE.ANALYSIS_STATE, GUIDANCE.ANALYSIS_STATE_PHASED]) {
+      for (const name of NAMES) expect(constant.includes(name), name).toBe(false)
+    }
+    expect(renderConstitutionPreamble().split("\n\n")).toHaveLength(4)
+    // The block does not vary with any config: a stored floor, a guidance
+    // aside, renders the same constitution.
+    expect(renderAgentsBlock({ guidance: { kind: "analysis", manual: true } })).toContain(renderConstitutionPreamble())
+  })
+
+  test("the primer drops the subtask sentence and keeps the acceptance sentence — the gate is the phase type's own", () => {
+    const primer = GUIDANCE.DRIVER_PRIMER
+    expect(primer).not.toContain("decompose into subtasks")
+    expect(primer).not.toContain("S<nn>")
+    // Measured at the landing: the sentence says "where the phase type
+    // declares one", and the executor honors a type's own `Gate:` list
+    // (phaseGates, src/executor-steps.ts) — it names no config key.
+    expect(primer).toContain("gates hold for the person's mark where the phase type declares one (`Clarified: yes` on a survey, `Accepted: yes` on acceptance, a `Result: PASS|FAIL` verdict)")
+  })
+
+  test("the conventions: the pointer names no checklist and the storage clause no S<nn>/; the names with a standing grammar stay", () => {
+    const pointer = CONSTITUTION.POINTER
+    expect(pointer).not.toContain("subtasks.md")
+    expect(pointer).toContain("A task's own documents hold its full content and progress — `docs/T-NNN/todo.md` (goal, scope, acceptance): reread them")
+    // The driver-exclusive rule over the subtask level stays: the state-file
+    // grammar stands (the fence, the status count, close's refusal — plans/
+    // 0325 D5 holds it with 0256 stage 6).
+    expect(pointer).toContain("renames of phases, tasks and subtasks and the ticks in their indexes are made by DRIVER alone")
+    const refs = CONSTITUTION.REFS_SPEC
+    expect(refs).not.toContain("S<2-digit-seq>")
+    expect(refs).not.toContain("subtask artifacts")
+    // The storage list keeps locating the files a standing grammar reads.
+    expect(refs).toContain("`context`/`subtasks`/`report`/`gaps`/`handoff`/`testplan.md`, and the test-lane receipts `testhands/<lane id>.md`); each round has one round directory")
   })
 })

@@ -211,9 +211,9 @@ remaining keys to defaults.
 **Breaking change (plans/0283)**: `run`, `plan`, `transfer`, `clarify` and the hidden `_lane` entry are
 retired — every invocation answers the retirement notice with exit code 1 (see
 [The push commands are retired](#the-push-commands-are-retired-plans0283)). The constitutional options
-(`-m/--mode`, `--agent`, `--context-limit`, `--idle-time`, `--idle-max`, `--test-by-driver`,
-`--handover-test`, `--auto-number`/`--no-auto-number`, `--phases`, `--parallel`, `--tree-lanes`,
-`--scan-exempt`, `--isolate`, `--intent`) stay fixed by `init` as project attributes (the strict commands
+(`-m/--mode`, `--agent`, `--context-limit`, `--idle-time`, `--idle-max`, `--auto-number`/`--no-auto-number`,
+`--phases`, `--parallel`, `--tree-lanes`, `--scan-exempt`, `--isolate`, `--intent`) stay fixed by `init` as
+project attributes (the strict commands
 — `close`, `land` — still refuse any of them with the amend revision hint). `--commit` is retired entirely
 (see the compatibility table below). `--implement-file`/`--implement-prompt` are retired with `plan`
 itself — the planning input is the phase's `plan-input.md`, the planning session the formulate grant's.
@@ -237,13 +237,12 @@ describes how this run executes and how a person watches it → run.**
 | `idleMax` | 0..1440 (minutes, 0 = no limit) | `0` | The absolute duration cap for driver-managed scripts; the old key name `verifyMax` is read as a fallback when the new key is missing (`fix` renames it in place) |
 | `verify` | **Retired** | — | Task-level acceptance was retired (2026-09-21): an existing config with `verify: true` fails loading with exit 1 (delete the key — `fix` does it — and plan acceptance as tasks or use the v phase); `false` or absent is ignored |
 | `commit` | **Retired** | — | Committing cannot be turned off. `false` was retired on 2026-09-15, and the key went entirely on 2026-09-29 with the flag: a stored `true` (what an older init wrote) loads and is ignored like an unknown key; any other stored value fails loading with exit 1 (`fix` deletes the key) |
-| `testByDriver` | `true` / `false` | `false` | Compile/test/build/lint commands are executed by the driver (sessions request them via a `test/` script + the `tmp/test.sh` marker), see [Test execution protocol](#test-execution-protocol---test-by-driver) |
-| `handoverTest` | `true` / `false` | `false` | On test failure with the context at its limit, write a handover document and continue in a new session; requires `testByDriver: true`, otherwise config validation fails (exit code 1) |
+| `testByDriver`, `handoverTest`, `acceptanceGate` | **Retired** | — | The driver-run test channel and its config acceptance gate are retired (auto-core plans/0321 Stage B3, `plans/0327`): under the executor protocol no grant hands its tests to a driver and no test handover document is written; a phase type declares its own gates (`Gate: acceptance` in `.opencode/auto/phases/<type>.md`). A stored `testByDriver: false`, `handoverTest: false` (what an older init wrote) or `acceptanceGate: []` loads and is ignored like an unknown key; any other stored value fails loading with exit 1 (`fix` deletes the keys); any `--test-by-driver` / `--handover-test` form is a usage error |
 | `autoNumber` | `true` / `false` | `true` | Auto numbering (on by default, disabled by `--no-auto-number`): task numbers (T-NNN) never repeat among the target directory's task artifacts; the next available number is derived from them (the highest number any task index lists or any `docs/T-*` path holds, + 1) — no record is kept — see the end of [Phased flow](#phased-flow---phases) |
 | `phases` | A subsequence of `admtvk` containing `m`, or a list of phase type ids containing `implement` (comma-separated string or JSON array) | `"m"` | Init-stamped machinery (plans/0137): the birth shape alone — `init --phases` / an `--intent` bundle's manifest stamps it, `amend --phases` is retired (a round's phases reshape through its `- R-NN <phases> — <goal>` roadmap line in `docs/analysis.md`, never the key), and `status` prints no phases segment (the round's operative list is the phase tree). The released roadmap line covering a round is that round's authority (only a diverging line is recorded — an informational note, nothing to repair); the key governs a round no released line covers. Phased flow (a analysis → d design → m implementation → t test → v acceptance → k knowledge distillation; the list form may reference custom types under `.opencode/auto/phases/`); `"m"` = the single-phase mode — the compatibility floor (plans/0137: machinery kept, not a supported way of working for new projects; a phased project starts at `init --phases` or `--intent`), no phases declared, the implicit `docs/R-01/P01-implement`, no handover sessions, tasks listed by a person or planned from a planning input (see [Planning tasks with AI](#planning-tasks-with-ai)). The letters are human shorthand for the CLI only — the durable names are the full type ids (`P02-implement`, never `P02-m`), and the comma form (`--phases analysis,design,implement,test`) is the first-class expressive spelling, any order, repeats allowed. See [Phased flow](#phased-flow---phases) |
 | `intent` | A loaded intent pack's name (the built-in `default`, or one of `.opencode/auto/intents/*.md`) | `default` (key not written) | The active intent pack (auto-core plans/0079 §2): quality bars, phase duties, governance and artifact conventions injected into the prompts. `init --intent <name>` selects it (on init the value may also name an **intent bundle** — a directory with a `bundle.json` manifest, custom phase types, the pack and a mode — which init materializes into the ordinary `.opencode/auto/` surfaces and stamps `phases`/`mode`/further config keys from its manifest; explicit flags win over the manifest); `amend --intent` revises the key. A missing pack fails loading strictly; the run's preflight logs the active pack and its provenance |
 | `parallel` | `none` / `low` / `medium` / `high` | `none` (key not written) | The parallel planning level (auto-core plans/0046; concurrent execution live since plans/0068, its activation decoupled by plans/0125 — width alone runs it): selects the `## parallelism` guidance injected into the code-phase planning prompts — and, on concurrent runs, into the decomposition prompts — so tasks are arranged for parallel execution, their `Depends:`/`Touches:` declarations keeping concurrent units disjoint. Execution width stays per run: the daemon's run width (`maxSessions` 2 or higher) executes concurrently by width alone (see [Parallel execution](#parallel-execution-parallel---max-sessions)) — documentation-scoped tasks run side by side as their declarations allow with no level at all, a ℹ note teaching the declarations-as-admission model; a level adds the code-phase planning depth (code tasks running concurrently only under `--tree-lanes`) and sets the landing-conflict posture: `low` blocks on the first conflict, `medium`/`high` allow one repair re-dispatch before blocking — no level is the low one |
-| `treeLanes` | `off` / `auto` / `on` | `off` (key not written) | The execution tier of concurrent runs (auto-core plans/0096, the 0068 amendment): `off` = tier 0, process parallelism in one tree — doc lanes side by side plus serial code task sessions, the tests as parallel driver processes, no worktrees; `auto` = the preflight probe (reflink capability + the `lanes.treeBudgetMB` budget against the working tree) picks between tier 0 and tier 1's sparse CoW worktree lanes, logging the tier and its reason; `on` = tier 2, the full worktree per lane. Set with `init`/`amend --tree-lanes`; the `parallel` level stays the planning-guidance key. The `lanes` object beside it (`caches`, `treeBudgetMB`, `sparseFloor`) is hand-edited like `acceptanceGate`/`build` |
+| `treeLanes` | `off` / `auto` / `on` | `off` (key not written) | The execution tier of concurrent runs (auto-core plans/0096, the 0068 amendment): `off` = tier 0, process parallelism in one tree — doc lanes side by side plus serial code task sessions, the tests as parallel driver processes, no worktrees; `auto` = the preflight probe (reflink capability + the `lanes.treeBudgetMB` budget against the working tree) picks between tier 0 and tier 1's sparse CoW worktree lanes, logging the tier and its reason; `on` = tier 2, the full worktree per lane. Set with `init`/`amend --tree-lanes`; the `parallel` level stays the planning-guidance key. The `lanes` object beside it (`caches`, `treeBudgetMB`, `sparseFloor`) is hand-edited like `build` |
 | `scanExempt` | An array of path globs relative to the target directory (`*`, `**`, `{a,b}`; no absolute path, no `..`) | none (key not written) | Deliverable files the driver's two content scans skip (auto-core plans/0059 X2): the process-document reference scan (the lines a unit added, at subtask close-out, and the whole tree at round close — inside the nested destination repositories alone since auto-core plans/0108, every finding recorded as one count during rounds and enforced itemized at `release` alone; the working directory's own files, test tooling and `prompts/` included, are process workspace and never reference-scanned) and the document terminator scan at subtask close-out. For a deliverable where such strings are content — a destination's own test fixtures or sample documents. A glob naming a directory covers the files under it (`test/fixtures` = `test/fixtures/**`). Only deliverable paths are exempted: the task and round records stay held to their rules whatever the list says. Set with `init`/`amend --scan-exempt a,b` (the list replaces the stored one; `none` removes the key); shared with the repository like every key |
 | `isolate` | An array of repository-relative paths to nested git repositories (each holding a `.git`; no duplicates, nothing absolute or climbing out, never the target root) | none (key not written) | Branch-isolated nested repositories (auto-core plans/0074): at round establishment (the daemon's transfer operation in a phased project, its plan operation in `m` mode) each designated clean repository is checked onto the round branch `auto/R-NN` (a dirty one blocks exit 2 naming the repository and its paths) — every per-session driver commit, rollback and baseline then lands there while the original branch never moves; `opencode-auto land` returns the round onto the original branch as one commit. Set with `init`/`amend --isolate <rel-path>` (repeatable; the list replaces the stored one; `none` removes the key); see [Branch isolation and landing](#branch-isolation-and-landing-isolate-land) |
 | `source` / `destDir` | **Retired** | — | The migration source and target are intent, not config (2026-09-23, auto-core plans/0052 D2/D3): they go into `.opencode/auto/brief.md`, read by the planning sessions. An existing config carrying either key (any value) fails loading with exit 1; the message names the original value and the fix (copy it into brief.md, then delete the key — `fix` migrates it into the `## Source` / `## Target` sections and deletes the key); a no-argument `init` full overwrite drops them and prints each original value. Both key names are tombstoned for good, never reused |
@@ -265,15 +264,15 @@ commit-principle block and the agent contract).
 There are four write channels:
 
 1. **init (default, full overwrite)**: `opencode-auto init <dir> [--<flag> <value> ...]` — the output is
-   decided solely by this invocation's arguments; keys not given are forced back to defaults (hand-edited
-   keys without options, `acceptanceGate` / `build`, are preserved). Retired keys in the existing file
-   (`commit: false`, `verify: true`, a contract-name `agent`, `source`, `destDir`) are overwritten anyway, so
+   decided solely by this invocation's arguments; keys not given are forced back to defaults (the hand-edited
+   key without an option, `build`, is preserved). Retired keys in the existing file
+   (`commit: false`, `verify: true`, a contract-name `agent`, `source`, `destDir`, and the refused opt-ins' failing values) are overwritten anyway, so
    the baseline read tolerates them: init prints `⚠ full overwrite drops the retired key <key> = <value>`
    for each and writes as usual (auto-core plans/0052 D4) — an existing `commit: false` no longer blocks the
    init that clears it;
 2. **amend (incremental revision)**: `opencode-auto amend <dir> --<flag> <value>` — only the keys explicitly
    given on the command line are rewritten, the rest keep their existing values; a bare flag takes the key's
-   default (e.g. `amend --test-by-driver` means `testByDriver: true`), see [Amending (amend)](#amending-amend).
+   default (e.g. `amend --auto-number` means `autoNumber: true`), see [Amending (amend)](#amending-amend).
    The old spellings `init <dir> --amend --<flag> <value>` and the `continue` subcommand are retired (either
    appearing gets a message pointing at `amend` / `plan`). amend carries retired keys through as-is, so it
    loads strictly, fails on them and points at `fix`;
@@ -338,8 +337,8 @@ Compatibility and migration:
 | Unknown `--` options (including misspellings like `--next`) | Exit code 1 + near-name suggestions (breaking; previously silently ignored). `status` accepts only a directory argument and rejects any option; `reset` accepts only a directory argument and `-f`; `fix` accepts only a directory argument, `-f` and `--dryrun` |
 | Close-family flags (`--reason`, `--cascade`, `--commit-changes`, `--stash-changes`) or the lane value flags (`--unit`, `--merge`) on `init`, `close`, `land` or any other live command | Exit code 1 + a pointer at the owning command — `close` for the close family, the demolished hidden `_lane` entry for the lane flags (breaking; previously silently ignored — `init --dryrun` wrote everything and `run --merge <dir>` swallowed the directory; `plan` silently dropped the lane flags until the 0159 guard; the lane entry itself retired with `run`, plans/0283) |
 | Repeated `init` (no arguments) | **Every key falls back to its default** (breaking: previously "config unchanged"); templates and the marker block stay idempotent |
-| Parameterized init like `init --test-by-driver true` | Given keys are written with their values, **keys not given fall back to defaults** |
-| `amend --test-by-driver true` | Only the explicitly given keys are rewritten, the rest are kept |
+| Parameterized init like `init --context-limit 128` | Given keys are written with their values, **keys not given fall back to defaults** |
+| `amend --context-limit 128` | Only the explicitly given keys are rewritten, the rest are kept |
 | Overwriting an existing config with a dirty worktree | Exit code 1 + a list of uncommitted files (including nested repositories/submodules); `-f`/`--force` skips it |
 | Overwriting an existing config on an interactive terminal | Asks for confirmation `[y/N]`; anything but `y` cancels with no changes; non-TTY (CI/scripts) overwrites directly |
 | An existing PLAN.md (with `verify:` / `verified:` / `final:` field lines, `T-F<k>` tasks) | Not read since M3.4; migrate the tasks into task units (see [Task unit format](#task-unit-format)) to continue |
@@ -357,11 +356,9 @@ Compatibility and migration:
 | `--intent <name>` | The active intent pack, written to the config's `intent` key (auto-core plans/0079; default = the built-in `default` pack, key not written): the name must be a pack the loader resolves in this directory (built-in plus `.opencode/auto/intents/`). On `init` the value may instead name an **intent bundle** — a built-in one (`cleanroom` ships with the tool: the Clean-Room Redesign workflow — spec read, design, implement, test, spec-compliance audit, with the clean-room boundary carried by its pack and mode), a registered bundle, or a directory holding a `bundle.json` manifest with `phases/`, `intents/` and `modes/` files. A bundle is validated as a whole (nothing written on a parse failure), materialized into the ordinary `.opencode/auto/` surfaces, and stamps `intent`, `phases`, `mode` and any manifest config keys (explicit flags win over the manifest; the bundle's phase sequence uses the comma form of full type ids only). `amend` takes plain pack names |
 | `--parallel <none\|low\|medium\|high>` | The parallel planning level, written to the config's `parallel` key (default/`none` writes no key): the planning prompts arrange tasks for parallel execution at that level; a run's width (the daemon's run request `maxSessions`) activates concurrent execution — see [Parallel execution](#parallel-execution-parallel---max-sessions) |
 | `--tree-lanes <off\|auto\|on>` | The execution tier of concurrent runs, written to the config's `treeLanes` key (auto-core plans/0096; default/`off` writes no key): `off` = tier 0, process parallelism in one tree (serial task sessions, the tests as parallel driver processes — no worktrees); `auto` = the preflight probe picks tier 1's sparse CoW worktree lanes when the filesystem reflinks and the `lanes.treeBudgetMB` budget allows, logging the tier and its reason; `on` = tier 2, the full worktree per lane. The `lanes` object (`caches`, `treeBudgetMB`, `sparseFloor`) is hand-edited — see [Parallel execution](#parallel-execution-parallel---max-sessions) |
-| `--idle-time [1-120]` | The no-progress window for driver-managed scripts (minutes, default/bare flag 10; the old name `--verify-idle` was renamed — appearing errors with guidance): the driver polls the size of the output file (`tmp/test.<n>.out`, stdout/stderr merged into one file) and terminates the script only after no growth is sustained for the window (exit code recorded as 124); as long as output keeps growing, the runtime is unlimited |
+| `--idle-time [1-120]` | The no-progress window for driver-managed scripts (minutes, default/bare flag 10; the old name `--verify-idle` was renamed — appearing errors with guidance): the driver polls the size of the output file (stdout/stderr merged into one file) and terminates the script only after no growth is sustained for the window (exit code recorded as 124); as long as output keeps growing, the runtime is unlimited |
 | `--idle-max [1-1440]` | The absolute runtime cap for driver-managed scripts (minutes, default/bare flag unset; the old name `--verify-max` was renamed): a backstop against scripts looping forever while printing; when set to a positive integer, exceeding the total duration terminates the script regardless of output |
 | `--context-limit [n]` | The context budget baseline (unit: thousand tokens, default/bare flag 64), written to the config; a new session starts once the previous session's used tokens reach half of it (32k by default), effective alongside the 50% share threshold |
-| `--test-by-driver [true]` | Execution rights for compile/test/build/lint commands move to the driver (default/bare flag `false`), written to the config: execution sessions no longer run such commands in-session; instead they write the command as a script in `test/`, write the script path into `tmp/test.sh` to request execution by the driver, and the exit code and output file are fed back for the AI to read and judge directly. The switch also decides whether the test-execution principle block enters AGENTS.md and whether the test protocol section enters the agent contract and execution prompts. See [Test execution protocol](#test-execution-protocol---test-by-driver) |
-| `--handover-test [true]` | Must be combined with `--test-by-driver` (otherwise a usage error, exit code 1), written to the config: when a test fails and the session context reaches `contextLimit`, the AI is asked to write a handover document and continue in a new session, preventing repeated trial-and-error inside a bloated context |
 | `--scan-exempt none\|<globs>` | The scan exemptions, written to the config's `scanExempt` key as a comma-separated glob list (commas inside `{a,b}` stay in the glob; default none, key not written; `none` deletes the key): deliverable paths the process-document reference scan (destination repositories' files alone, plans/0108) and the document terminator scan skip. An empty list, an absolute glob or one containing `..` is a usage error |
 | `--auto-number` / `--no-auto-number` | Auto numbering switch, written to the config's `autoNumber` key (default `--auto-number` = on, `--no-auto-number` is the disabling toggle; both switches present without `=false` is a usage error): with it on, task numbers (T-NNN) never repeat among the target directory's task artifacts; the phase planning session continues numbering from the derived next free number (the highest number any task index lists or any `docs/T-*` path holds, + 1 — no record is kept). The `phases = "m"` planning session (see [Planning tasks with AI](#planning-tasks-with-ai)) continues the same way. See [Phased flow](#phased-flow---phases) |
 | `--name <name> --email <email>` | The commit identity pair (auto-core plans/0073): when no global/`GIT_*` identity resolves in the repository at the target root — including one `init` just bootstrapped in a non-git directory — init writes them as **repository-local** `user.name`/`user.email` (never `--global`; the tool never edits the person's global config). A resolving global identity always wins and nothing is written. Not config keys (they never enter config.json); the pair must be given together (a commit identity needs both) with one-line non-empty values; every other command refuses them. Without them and without a resolving identity, init refuses (exit code 1) with the manual `git config` guidance |
@@ -384,10 +381,9 @@ the daemon's transfer operation — its plan operation in `m` mode) and starts n
 `opencode-auto amend [dir] --<key-option> <value> ...` rewrites the given config keys and keeps the rest at
 their existing values (auto-core plans/0052 D25; the old spelling `init --amend` is retired, folded into this
 command). It accepts the same key options and values as init (`-m/--mode`, `--agent`, `--idle-time`,
-`--idle-max`, `--context-limit`, `--test-by-driver`,
-`--handover-test`, `--auto-number`/`--no-auto-number`, `--wrapup`/`--no-wrapup`, `--parallel`, `--tree-lanes`,
-`--scan-exempt`, `--intent` a plain pack name, and `--isolate <rel-path>` repeatable with `none` clearing
-the key); value-range validation and the `handoverTest` pairing check share their code with init, and the
+`--idle-max`, `--context-limit`, `--auto-number`/`--no-auto-number`, `--wrapup`/`--no-wrapup`, `--parallel`,
+`--tree-lanes`, `--scan-exempt`, `--intent` a plain pack name, and `--isolate <rel-path>` repeatable with
+`none` clearing the key); value-range validation shares its code with init, and the
 brief rides its own channel — `--brief <text> | --brief-file <path>` revises `.opencode/auto/brief.md`
 verbatim (satisfying "at least one key" on its own). `--phases` is the one init key amend refuses outright
 (plans/0137: the config `phases` key is init-stamped machinery — a round's phases reshape by moving or
@@ -475,8 +471,8 @@ that "fail to load or silently lose their meaning"; legal alternative spellings 
 belongs to the advance).
 
 Findings come in three classes: **fixable** — deterministic and meaning-preserving, applied per the table
-below; **manual** — reported only, never guessed (e.g. `handoverTest: true` with `testByDriver: false`:
-which side to change is a person's decision); **info** — a recorded state, nothing to repair (auto-core
+below; **manual** — reported only, never guessed (e.g. a key outside its range:
+which value was meant is a person's decision); **info** — a recorded state, nothing to repair (auto-core
 plans/0135): the note names an expected posture and its channel, asks nothing of anyone, and `fix` /
 `fix --dryrun` exit `0` when only info notes remain — an expected state is not drift, so a CI gate on the
 exit code stays green.
@@ -488,8 +484,7 @@ exit code stays green.
 | `verifyIdle` / `verifyMax` | Fixable | Rename to `idleTime` / `idleMax` (key order unchanged); if the new key already exists, delete the old one |
 | `source` / `destDir` | Fixable | Migrate the original value to the end of brief.md's `## Source` / `## Target` section (append the section at the end of the file if missing; start from the stub if brief.md is missing), then delete the key |
 | `config.json` is not valid JSON / not an object | Manual | — |
-| After applying the rules above the config still fails to load (out-of-range values, unregistered mode, pairing conflicts…) | Manual | Reported verbatim; the artifact rules below are skipped as a whole (`skipped:` line) |
-| Agent contract `.opencode/agent/auto.md` missing / differs from the template rendered per `testByDriver` | Fixable | Rewrite from the template |
+| After applying the rules above the config still fails to load (out-of-range values, unregistered mode…) | Manual | Reported verbatim; the artifact rules below are skipped as a whole (`skipped:` line) |
 | AGENTS.md marker block missing / inconsistent with the current config rendering / leftover old or stray marker blocks | Fixable | Write the current block and clean up the others (body text untouched) |
 | Intent packs fail to load (the marker block cannot be rendered) | Manual | — |
 | `.gitignore` missing the `tmp/` or `.auto/` entry | Fixable | Append the missing entries |
@@ -649,8 +644,8 @@ worktree — the protocol's lease vocabulary in [docs/protocol.md](../auto-core/
   lanes roll-up line (sessions, tokens, summed lane wall beside the parent's wall clock).
 - **The lane-log directory**: the driver-run lane and regression logs land under `/tmp/opencode/` — one
   global path every project and every fork arm shares. `OPENCODE_AUTO_LANE_LOG_DIR=<dir>` redirects this
-  run's driver-run lane and regression logs (whatever the session count — the `--test-by-driver` channel
-  and the regression lane included), every receipt `Log:` line naming the actual path — so one run's
+  run's driver-run lane and regression logs (whatever the session count — the regression
+  lane included), every receipt `Log:` line naming the actual path — so one run's
   evidence never poses as another's; empty counts as unset, and an unset environment keeps the prescribed
   path byte for byte. Per run, never persisted; agent sessions never see the variable (the driver's env
   scrub), so a session-run lane's logs keep the prescribed default.
@@ -1301,8 +1296,8 @@ the result line.
 
 There is no separate current-task mirror (`CURRENT.md` was retired on 2026-09-25, auto-core plans/0054):
 every session's prompt inlines the current task, and the task's full content and progress live in its own
-`docs/T-NNN/todo.md` and `docs/T-NNN/subtasks.md` — the AGENTS.md pointer block tells sessions to re-read
-those two files when the context gets compacted or progress is uncertain (AGENTS.md, as the system context,
+`docs/T-NNN/todo.md` — the AGENTS.md pointer block tells sessions to re-read
+it when the context gets compacted or progress is uncertain (AGENTS.md, as the system context,
 is re-read live on every provider turn and does not disappear with context compaction). The reason for a
 block or a revert-to-pending is printed in the run log; the interrupted phase stays in the progress record.
 A `CURRENT.md` left by earlier releases (first line the heading it always wrote) is deleted at run
@@ -1424,106 +1419,20 @@ remedy (remove the entry). Existing PLAN.md
 files (with their `verify:`/`verified:`/`final:` field lines and `T-F<k>` tasks) have not been read since
 M3.4; leftover `.auto/verify.md`, `.auto/review.md`, `tmp/verify.*` are not cleaned up.
 
-## Test execution protocol (--test-by-driver)
+## The driver-run test channel is retired
 
-`--test-by-driver` (a constitutional option, fixed into the config's `testByDriver` key by `init
---test-by-driver`; appearing at run time is a usage error — the key is init's) moves execution rights for "implementation-phase
-commands that can run long or produce massive output — compile/test/build/lint and the like" to the driver.
-It applies to execution sessions — subtask sessions (`subtask: true`, and the streams of `auto`'s split),
-whole-task sessions (`off` / `ondemand`, and `auto`'s lead), and the verification loop's fix rounds; bypass
-sessions such as decompose and wrap-up are out of scope (`--dryrun` does not enable it either). The channel
-serves **code-work phases** — the `implement` and `test` phase types, or a custom phase type declaring
-`Code-work: yes`; in any other phase (analysis, design, …) no marker machinery exists at all: a task there
-that needs such a run has its session do it in-session (within the task's own rules), never through
-`tmp/test.sh`. A marker left behind where the channel cannot serve it (a task document or gap list
-instructing the protocol in a non-code-work phase is the known trap) is consumed at the session's close with
-a log line — never left on disk to read as wiring — and a fix round that ends waiting on such a request
-**blocks unbooked**: the round's budget is untouched and the message names the phase and the three exits
-(run the check in-session, move the task to a code-work phase, or run the command by hand), then re-run.
-
-The protocol mechanics:
-
-- **Request = script + marker**: when a session needs to run such a command, it writes the command as a
-  script in `test/` (clearly named, executable, reusable, versioned with the repository), writes the script
-  path (relative to the working directory, e.g. `test/build.sh`) into the `tmp/test.sh` marker file (the
-  driver-managed work directory in the target directory, already gitignored), and ends its turn. The
-  marker's presence is the "pending request" — there is no mtime race; rewriting the marker requests again.
-- **Execution and output**: the driver detects the marker while the session is idle: if the trimmed content
-  is a single line naming an existing file path, it runs that script directly and best-effort adds
-  `chmod +x` (no debugging needed when the session forgets the exec bit; scripts in `test/` are already
-  versioned by the unified commit, no extra archiving); otherwise it falls back to an inline script,
-  writing the content wholesale to `tmp/test.<n>.sh` and running it (an execution snapshot kept for audit).
-  Either form removes the marker first, then executes in the target directory (sharing the `idleTime` /
-  `idleMax` watchdog); stdout/stderr are merged and written whole to `tmp/test.<n>.out` (one file, numbering
-  continuing across sessions and runs). A nonzero exit code is never judged by the driver — judgment
-  belongs to the AI.
-- **Feedback**: via steer (at the next provider turn boundary) the driver injects the exit code, duration,
-  timeout reason, and the script and output file paths into **the same session**; the AI reads the files
-  directly to judge (no tool-output truncation; large files read in chunks). Rerunning the same test =
-  writing the same script path into `tmp/test.sh` again (the script may be edited first). The loop repeats
-  until the session writes no more markers and finishes naturally, returning to the main pipeline.
-
-Every execution-session entry clears the pending marker left by the previous session/run (the archived
-history is kept), preventing stale requests from polluting a new session; test scripts bypass the opencode
-permission system (equivalent to the driver running tests locally itself; a convenience trade-off, not a
-security boundary). init also propagates the convention: the test-execution principle section inside the
-AGENTS.md opencode-auto marker block (appearing and disappearing with `testByDriver`) and a matching clause
-in the agent contract.
-
-### Test handover (--handover-test)
-
-`--handover-test` (requires `--test-by-driver`, fixed into the config's `handoverTest` key by `init
---handover-test`) targets "repeated trial-and-error inside a bloated context".
-
-**The handover moment = the instant the AI requests a test.** The criterion is a single condition: the
-session's used context tokens have reached `contextLimit` ("test failed" is no longer layered on top). The
-reason it pins on the test request is that it is the only naturally clean split point — a test request
-usually means the related work is done and about to be verified; past that moment the context starts
-changing again and no longer cuts well. Field audits measured the old two-condition criterion letting
-sessions run to 2–4x the limit (64k/80k limits vs measured 72.7k–264.3k); the bigger the context, the bigger
-the loss surface when a session dies unexpectedly.
-
-On a hit, the driver does three things at that instant:
-
-1. **The freeze commit (commit #1)** — pins the script and source under test. At this moment the session is
-   idle, with no half-written files.
-2. **Run the test concurrently** — without waiting for the session to finish (serializing would leave the
-   session hanging until its cache expires).
-3. **Dispatch the wrap-up + handover instruction** — the AI must finish and persist all remaining work that
-   **does not depend on this test's result**, then write the parts **closely tied to this test or dependent
-   on its result** into the test handover document and end the session.
-
-After the session ends, the driver's **re-test guard** compares tracked non-document changes since the
-freeze commit (`test/` scripts and source; the documentation surface and untracked additions do not count):
-changes mean this test's result no longer matches the worktree, so `git stash -u` moves the wrap-up changes
-aside, the same script is rerun against the frozen snapshot, then `stash pop` restores — not one wrap-up
-result is lost, and "no source or script changes between the two commits" holds (a pop conflict is not
-swallowed: the stash entry is kept, blocked halt). The handover document is then **archived** as
-`testhandoff-<n>.md`, and **commit #2** records the handover. One handover, two commits — every handover
-leaves a revertible record.
-
-The document is named by execution scope: a subtask gets `docs/<task id>/S<two-digit number>/testhandoff.md`,
-a whole-task session `docs/<task id>/testhandoff.md`; the handover applies to this execution scope only —
-the next subtask cannot misread the previous subtask's leftover handover. A missing document is retried once
-with feedback; still missing halts as an implicit block (with strict recovery on, one failure rolls the unit
-back and redoes it). The archived and current copies are both cleared when the execution scope completes;
-historical handover content lives in the git commit records. The driver then opens a new session (the old
-session's context was over the limit) and continues the task with
-a continuation note (read the handover document first, then interpret that test's result); tests still go
-through the same protocol.
-
-The wrap-up prompt deliberately **never mentions "context/limit"**: once a session knows its context is
-tight, it decides on its own that the remainder is not enough and skips persist work it should have
-finished (observed in the field); nor does it say "do not touch the source" — the AI already knows the code
-under test should not move when it requests the test, and if it truly does, the freeze commit + re-test
-guard backstop it.
-
-Handovers have no hard cap; past 10 consecutive handovers the continuation note carries a reminder — first
-assess whether this is a problem unsolvable right now, and if so skip past it marked
-`AUTO-FIXME: <reason and plan>`, an autonomous AI decision. The handover document's name is separate from
-`ondemand`'s `docs/<task id>/handoff.md`, so both mechanisms can coexist; when a task is not resumed by
-recovery, the previous attempt's leftover handover documents (archived copies included) are cleared
-(mirroring the ondemand semantics).
+`--test-by-driver` and `--handover-test` — the config keys `testByDriver` and `handoverTest`, with the
+hand-edited `acceptanceGate` beside them — are retired (auto-core plans/0321 Stage B3, `plans/0327`, on
+plans/0320 (a)'s docket): under the executor protocol no grant hands its tests to a driver and no test
+handover document is written. A coding agent holding a grant runs its own checks (the execution prompt's
+`test-lanes` protocol) and the coordinator lands its work. The sections that described the channel — the
+`tmp/test.sh` request marker, the archived `tmp/test.<n>.out` outputs, the test handover's
+`testhandoff.md` chain and its freeze commits — stand in git history and in auto-core `plans/0083`,
+`plans/0142` and `plans/0023`. The flags are permanent usage tombstones (exit code 1 with the retirement
+notice); a stored `testByDriver: false`, `handoverTest: false` or `acceptanceGate: []` still loads and is
+ignored, any other stored value fails loading with exit 1 (`fix` deletes the keys). A phase type declares
+its own gates (`Gate: acceptance` in `.opencode/auto/phases/<type>.md`) — the acceptance gate's one
+channel; `close` still removes a push-era test-handover chain of a closed task.
 
 ## Stuck-loop detection (repeated-action hints)
 
@@ -2002,17 +1911,14 @@ these sections:
 
 | Section | Content |
 | --- | --- |
-| Pointer | Prompts inline the current task; re-read `docs/T-NNN/todo.md` and `subtasks.md` when the context is compacted or progress is uncertain; AGENTS.md keeps no notes |
-| Test principle | Compile/test/build/lint commands are executed by the driver outside the session (present only with `testByDriver: true`) |
+| Pointer | Prompts inline the current task; re-read `docs/T-NNN/todo.md` (goal, scope, acceptance) when the context is compacted or progress is uncertain; AGENTS.md keeps no notes |
 | Commit principle | The driver recursively runs the unified commit after sessions; sessions never run git commits |
 | Summary principle | No end-of-session summaries in non-interactive scenarios; output always goes into docs/ |
 | Reference and storage conventions | stable-refs: `docs/T-NNN/` directory-style permanent paths, root-relative reference syntax; the DRIVER neither checks nor rewrites references — confirming a path exists and keeping the references a task touches valid is the session's own work |
 
-The commit principle, summary principle and reference conventions describe **configuration-independent
-invariants** and appear unconditionally; the test
-principle corresponds to the test execution protocol and appears or disappears with the `testByDriver`
-switch — when the mechanism is absent, the block keeps no
-description of it. The effective config is printed by the run startup banner and `status`.
+The four paragraphs describe **configuration-independent invariants** and appear unconditionally (a
+fifth, the test principle of the driver-run test channel, appeared under the `testByDriver` switch until
+the channel's retirement — auto-core plans/0327 B3). The effective config is printed by `status`.
 
 **AGENTS.md carries only this marker block** (plus whatever a person writes outside it): sessions do not
 maintain it — the former
@@ -2157,8 +2063,6 @@ constitution's boundary disclaimer, `packages/auto-core/docs/principles.md`):
 - **Read-only protections** — during a run the driver makes the config files, the project brief, AGENTS.md
   and the registry's project layer read-only and restores write access at run end: a guard rail against
   accidental writes by the sessions it spawns; a same-user process can still bypass it.
-- **Driver-run test scripts** (`--test-by-driver`) — bypass the agent's permission system as a convenience
-  trade-off, equivalent to running the tests locally yourself.
 - **The standing hard security requirement** — the secrets family: registry keys and env values are
   references (`{env:NAME}` / `{file:path}`), never literals, and logs and error lines name
   the reference, never a value (see the model registry section).

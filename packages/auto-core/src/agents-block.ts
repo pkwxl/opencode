@@ -4,9 +4,11 @@ import { advanceChannel, surfaceOf } from "./shell"
 import { reprotect } from "./protect"
 
 // The opencode-auto block of AGENTS.md: one marker block, content = the
-// pointer + the test-execution principle (the testByDriver switch) + the
-// commit principle + the summary principle (the coordinator reads artifacts,
-// never chat) + the reference conventions, merged into one English text.
+// pointer + the commit principle + the summary principle (the coordinator
+// reads artifacts, never chat) + the reference conventions, merged into one
+// English text. (A fifth paragraph — the test-execution principle, rendered
+// under the `testByDriver` switch — retired with the refused opt-ins,
+// plans/0321 B3; its name is never reused.)
 // Paragraphs are assembled with array filter/join
 // (\n\n separated), not through template.ts's {{#if}} engine — the semantic
 // where a tag alone on its line swallows the whole line's newline would
@@ -37,25 +39,7 @@ const CANONICAL_BLOCK = /<!--\s*opencode-auto:start\s*-->[\s\S]*?<!--\s*opencode
 // does not match the bare start/end canonical block above.
 const LEGACY_BLOCK = /<!--\s*opencode-auto:([\w-]+):start\s*-->[\s\S]*?<!--\s*opencode-auto:\1:end\s*-->\n*/g
 
-const POINTER = `This directory is driven by opencode-auto. When you work under a grant, its prompt already inlines the task for that turn, so you normally don't need to read state files separately. A task's own documents hold its full content and progress — \`docs/T-NNN/todo.md\` (goal, scope, acceptance) and \`docs/T-NNN/subtasks.md\` (the subtask checklist): reread them if context has been compacted, or whenever you are unsure about the current task or its progress, rather than relying on session memory. The \`todo.md\` → \`done.md\` renames of phases, tasks and subtasks and the ticks in their indexes are made by DRIVER alone. AGENTS.md is not a place for notes: do not edit it — anything worth keeping belongs in \`docs/\` documents.`
-
-// Narrowed by plans/0083 D10/D11: the protocol covers compilation and test
-// runs only (build, typecheck, test suites) — formatting or style validation
-// is not a test script and is not routed through tmp/test.sh — and a
-// driver-run script is an observation that never changes git-managed
-// content. The block is rendered per config (testByDriver), so it scopes
-// itself in wording instead of per phase; since plans/0142 D3 the wording
-// names the phase-type boundary itself ("code-work phases", the per-phase
-// derivation's own vocabulary — the T-058 incident measured a planner
-// reading the old task-kind words "in implementation and testing tasks" as
-// task descriptions and formulating a design-phase task whose step named
-// the protocol) and states the other side's rule: no channel, in-session
-// run, never tmp/test.sh. The honest caveat is part of the charter: the
-// driver runs whatever script path lands in tmp/test.sh and cannot
-// mechanically tell a lint script — a task document that itself demands a
-// formatting check makes that check acceptance for that task, which the
-// last-but-one sentence states.
-const TEST_PRINCIPLE = `Test principle: in code-work phases (the implement and test types, or a custom phase type declaring \`Code-work: yes\`), compilation and test runs — build, typecheck, test suites — which can be slow or produce large amounts of output, are always run by DRIVER outside the session; no session should run them directly. In any other phase no driver-run channel exists: a task there that needs such a run has its session do it in-session (within the task's own rules), never through \`tmp/test.sh\`. When needed, write the command as a script under \`test/\`, then write that script's path into \`tmp/test.sh\` to tell DRIVER to run it. After running it, DRIVER reports the exit code and the output file path (stdout and stderr merged into one file) back to the session, which reads the file directly to judge the result. A driver-run script is an observation: it must not modify, create or delete tracked files and must not run git state commands (commit, checkout, rebase, …); scratch output goes to \`tmp/\` or other gitignored paths, and a check that inherently rewrites tracked content (snapshot updates, codegen) does not go through the protocol at all. A session the DRIVER runs as a documentation lane (beside sibling lanes writing in this tree) does not use the channel mid-session: record the need in your notes and continue — the wrap-up's test lanes cover the unit's verification. Formatting or style validation is not a test script and is not routed through \`tmp/test.sh\`; a task document that itself demands a formatting or style check makes that check part of that task's acceptance — run it as the task says. Task descriptions and project conventions must not contain instructions that contradict this.`
+const POINTER = `This directory is driven by opencode-auto. When you work under a grant, its prompt already inlines the task for that turn, so you normally don't need to read state files separately. A task's own documents hold its full content and progress — \`docs/T-NNN/todo.md\` (goal, scope, acceptance): reread them if context has been compacted, or whenever you are unsure about the current task or its progress, rather than relying on session memory. The \`todo.md\` → \`done.md\` renames of phases, tasks and subtasks and the ticks in their indexes are made by DRIVER alone. AGENTS.md is not a place for notes: do not edit it — anything worth keeping belongs in \`docs/\` documents.`
 
 // The commit principle under pull (plans/0320): the push wording keyed the
 // driver's commit to a session's end and forbade every session the commit
@@ -83,32 +67,30 @@ const COMMIT_PRINCIPLE = `Commit principle: the driver alone commits work — th
 const SUMMARY_PRINCIPLE = `Summary principle: DRIVER is non-interactive and never reads chat text — the coordinator judges a grant's work by its artifacts and its report, never by a closing summary or wrap-up narration, so nothing may exist only in chat. Anything worth keeping belongs in \`docs/\` files (or the task's report, where applicable) — write them before you report or end the turn; a closing narration has no reader but the person at your side, if any. Task descriptions and project conventions must not contain instructions that contradict this.`
 
 const REFS_SPEC = `Reference and storage conventions (stable references; see the stable-refs design document for the full rationale):
-1. Storage: task documents live only under \`docs/T-NNN/\` (the task's own \`todo.md\`/\`done.md\`, \`context\`/\`subtasks\`/\`report\`/\`gaps\`/\`handoff\`/\`testhandoff.md\`/\`testplan.md\`, and the test-lane receipts \`testhands/<lane id>.md\`); subtask artifacts live only under \`docs/T-NNN/S<2-digit-seq>/\` (\`index.md\`, \`testhandoff.md\`); each round has one round directory \`docs/R-NN/\` (created at the start of the round, never moved afterward): the phase index \`phases.md\`, one phase directory \`P<nn>-<type>/\` per phase (its \`todo.md\`/\`done.md\` state file, task index \`tasks.md\`, handover \`handover.md\`, phase-level artifacts and standard artifacts such as the migration knowledge \`kb.md\`), and prior knowledge \`prior-kb.md\` all live inside the round directory. Once created, these paths are permanent — never move them, never rename them.
+1. Storage: task documents live only under \`docs/T-NNN/\` (the task's own \`todo.md\`/\`done.md\`, \`context\`/\`subtasks\`/\`report\`/\`gaps\`/\`handoff\`/\`testplan.md\`, and the test-lane receipts \`testhands/<lane id>.md\`); each round has one round directory \`docs/R-NN/\` (created at the start of the round, never moved afterward): the phase index \`phases.md\`, one phase directory \`P<nn>-<type>/\` per phase (its \`todo.md\`/\`done.md\` state file, task index \`tasks.md\`, handover \`handover.md\`, phase-level artifacts and standard artifacts such as the migration knowledge \`kb.md\`), and prior knowledge \`prior-kb.md\` all live inside the round directory. Once created, these paths are permanent — never move them, never rename them.
 2. References: references between documents, and references into code, are always written as paths relative to the target directory root (for example \`docs/T-003/S04/index.md\`, \`src/runner.ts:120\`, in backticks or as links), optionally with a \`:line\` anchor; the anchor may further carry an \`@<sha>\` version marker (for example \`src/runner.ts:120@abc1234\`, meaning that range is valid only for that historical revision). Do not reference state files inside round directories (the \`phases.md\` and \`tasks.md\` indexes, or phase \`todo.md\`/\`done.md\`); differences across rounds are expressed through separate \`docs/R-NN/\` directories, not by moving or renaming directories.
 3. Checking: DRIVER neither checks nor rewrites references. Confirm that a path exists before you write it, and keep the references your task touches valid — that is part of the task's own work and of its acceptance.`
 
-// The constitution's paragraphs in block order (TEST_PRINCIPLE present only
-// under the switch). One source, two renderings (plans/0072 §2 U-B): the
-// AGENTS.md marker block below and the standalone preamble next to it —
-// both assemble exactly these paragraphs, so the two can never drift apart.
-function constitutionParagraphs(opts: { testByDriver?: boolean } = {}): string[] {
+// The constitution's paragraphs in block order. One source, two renderings
+// (plans/0072 §2 U-B): the AGENTS.md marker block below and the standalone
+// preamble next to it — both assemble exactly these paragraphs, so the two
+// can never drift apart.
+function constitutionParagraphs(): string[] {
   return [
     POINTER,
-    opts.testByDriver ? TEST_PRINCIPLE : undefined,
     COMMIT_PRINCIPLE,
     SUMMARY_PRINCIPLE,
     REFS_SPEC,
   ].filter((p): p is string => Boolean(p))
 }
 
-// The five constitution constants as one exported record: the single source
+// The four constitution constants as one exported record: the single source
 // every other surface must not restate. The drift ratchet
 // (test/constitution-ratchet.test.ts) reads its probes from here, and any
 // future consumer of the wordings (error texts, docs generators) reads them
 // from here too — never a hand copy.
 export const CONSTITUTION = {
   POINTER,
-  TEST_PRINCIPLE,
   COMMIT_PRINCIPLE,
   SUMMARY_PRINCIPLE,
   REFS_SPEC,
@@ -156,7 +138,7 @@ export const CONSTITUTION = {
 // ("the transfer operation", plans/0318's form); the state texts below
 // render the channel the reader is to act on through the seam.
 
-const DRIVER_PRIMER = `How opencode-auto works — the model a preparation plan must fit: work runs in rounds, one permanent \`docs/R-NN/\` directory per round. A round holds phases (\`docs/R-NN/P<nn>-<type>/\`, from the round's phases value — builtin types a analysis, d design, m implement, t test, v acceptance, k knowledge, plus custom types in \`.opencode/auto/phases/\`), each phase holds tasks (\`docs/T-NNN/\`, planned by the phase's plan task — the formulation unit the transfer operation constructs from the round brief and the phase's \`plan-input.md\` and stops for your review), and a task may decompose into subtasks (\`docs/T-NNN/S<nn>/\`). Progress is the \`todo.md\` → \`done.md\` rename, made by DRIVER alone; \`phases.md\` and \`tasks.md\` are membership indexes DRIVER ticks. The person brackets the boundaries, and the driver does nothing by push — it starts no session itself: the person's acts are document writes and the driver's deterministic operations, and the work between boundaries is done by coding agents claiming grants from the project's coordinator — the driver's per-project worker — over the executor protocol (\`prompts/executor.md\` in this directory is the runbook, when the suite is installed): \`formulate\` plans a phase over its reviewed plan task, \`execute\` does a task's work (code work in a separate worktree the coordinator lands), \`verify\` judges a landed share from a different token and a fresh agent context, \`fix\` repairs a FAIL, \`distill\` writes the handover at a phase's end, \`synthesize\` re-voices a formulation the project's charter declares, \`audit\` adjudicates the round's close. The coordinator stages and commits each share its report settles — a grant holder never commits. The transfer operation advances one boundary step — it establishes the round from the released roadmap (or closes the finished phase and constructs the next one's plan task), always stopping for the person's review; the clarify operation is the person's release of a held gate. (The manual single-phase mode carries no boundary vocabulary: the plan operation alone drives it.) A phase ends with a distilled \`handover.md\` for the next; gates hold for the person's mark where the phase type declares one (\`Clarified: yes\` on a survey, \`Accepted: yes\` on acceptance, a \`Result: PASS|FAIL\` verdict), and a round closes only with its \`round.md\` \`## Close\` section in place. An open round — the roadmap line's \`open\` kind — carries no formulation and no handover: tasks enter one by one through the task-add operation, execute grants do them with the round staying open, and the person closes the round by filling \`## Close\` and calling the transfer operation. The phase list of every round comes from the released \`## Roadmap\` line of \`docs/analysis.md\` when one covers the round, else the config phases value; a round reshapes by moving or adding its line in \`docs/analysis.md\` (the config value is init-stamped machinery, never the reshape channel) — the boundary change reshapes the round's unstarted tail, and the next transfer operation re-derives it before constructing (started phases are immutable). The round brief travels the same document: a released \`### R-NN\` proposal under \`## Round briefs\` of \`docs/analysis.md\` installs verbatim when its round opens, and a round without one keeps the hand-written \`round.md\` of the round-start gate. Tasks may carry \`Depends:\`/\`Touches:\` fields to shape their order; everything under \`docs/T-*\`, \`docs/R-*\` and \`.auto/\` is process record the deliverable never references (P1).`
+const DRIVER_PRIMER = `How opencode-auto works — the model a preparation plan must fit: work runs in rounds, one permanent \`docs/R-NN/\` directory per round. A round holds phases (\`docs/R-NN/P<nn>-<type>/\`, from the round's phases value — builtin types a analysis, d design, m implement, t test, v acceptance, k knowledge, plus custom types in \`.opencode/auto/phases/\`), each phase holds tasks (\`docs/T-NNN/\`, planned by the phase's plan task — the formulation unit the transfer operation constructs from the round brief and the phase's \`plan-input.md\` and stops for your review). Progress is the \`todo.md\` → \`done.md\` rename, made by DRIVER alone; \`phases.md\` and \`tasks.md\` are membership indexes DRIVER ticks. The person brackets the boundaries, and the driver does nothing by push — it starts no session itself: the person's acts are document writes and the driver's deterministic operations, and the work between boundaries is done by coding agents claiming grants from the project's coordinator — the driver's per-project worker — over the executor protocol (\`prompts/executor.md\` in this directory is the runbook, when the suite is installed): \`formulate\` plans a phase over its reviewed plan task, \`execute\` does a task's work (code work in a separate worktree the coordinator lands), \`verify\` judges a landed share from a different token and a fresh agent context, \`fix\` repairs a FAIL, \`distill\` writes the handover at a phase's end, \`synthesize\` re-voices a formulation the project's charter declares, \`audit\` adjudicates the round's close. The coordinator stages and commits each share its report settles — a grant holder never commits. The transfer operation advances one boundary step — it establishes the round from the released roadmap (or closes the finished phase and constructs the next one's plan task), always stopping for the person's review; the clarify operation is the person's release of a held gate. (The manual single-phase mode carries no boundary vocabulary: the plan operation alone drives it.) A phase ends with a distilled \`handover.md\` for the next; gates hold for the person's mark where the phase type declares one (\`Clarified: yes\` on a survey, \`Accepted: yes\` on acceptance, a \`Result: PASS|FAIL\` verdict), and a round closes only with its \`round.md\` \`## Close\` section in place. An open round — the roadmap line's \`open\` kind — carries no formulation and no handover: tasks enter one by one through the task-add operation, execute grants do them with the round staying open, and the person closes the round by filling \`## Close\` and calling the transfer operation. The phase list of every round comes from the released \`## Roadmap\` line of \`docs/analysis.md\` when one covers the round, else the config phases value; a round reshapes by moving or adding its line in \`docs/analysis.md\` (the config value is init-stamped machinery, never the reshape channel) — the boundary change reshapes the round's unstarted tail, and the next transfer operation re-derives it before constructing (started phases are immutable). The round brief travels the same document: a released \`### R-NN\` proposal under \`## Round briefs\` of \`docs/analysis.md\` installs verbatim when its round opens, and a round without one keeps the hand-written \`round.md\` of the round-start gate. Tasks may carry \`Depends:\`/\`Touches:\` fields to shape their order; everything under \`docs/T-*\`, \`docs/R-*\` and \`.auto/\` is process record the deliverable never references (P1).`
 
 // The assist rule: the interactive-determination discipline every preparation
 // state shares — enumerate the missing information, ask, propose, record the
@@ -267,28 +249,26 @@ function guidanceParagraphs(guidance: Guidance): string[] {
 }
 
 // The constitution preamble (plans/0076's standalone work orders, T-137): the
-// same five paragraphs as the block, rendered without the AGENTS.md markers —
+// same paragraphs as the block, rendered without the AGENTS.md markers —
 // a standalone session may run in an agent that reads no AGENTS.md and never
 // sees the auto.md contract, so its work order carries the constitution
-// itself. The full constitution, never a trimmed selection. This export is
-// the seam T-131 lands: until T-137 wires the work-order export it has no
-// caller (a stub by design, named here so the consumer is discoverable).
-export function renderConstitutionPreamble(opts: { testByDriver?: boolean } = {}): string {
-  return constitutionParagraphs(opts).join("\n\n")
+// itself. The full constitution, never a trimmed selection.
+export function renderConstitutionPreamble(): string {
+  return constitutionParagraphs().join("\n\n")
 }
 
 // The block: the constitution, plus the preparation guidance when a
 // preparation stop asked for it (plans/0084). Without `guidance` the bytes
 // are exactly the constitution block — the run-time floor the ratchet freezes.
-export function renderAgentsBlock(opts: { testByDriver?: boolean; guidance?: Guidance } = {}): string {
-  const paragraphs = [...constitutionParagraphs(opts), ...(opts.guidance ? guidanceParagraphs(opts.guidance) : [])]
+export function renderAgentsBlock(opts: { guidance?: Guidance } = {}): string {
+  const paragraphs = [...constitutionParagraphs(), ...(opts.guidance ? guidanceParagraphs(opts.guidance) : [])]
   return `${AGENTS_BLOCK_START}\n${paragraphs.join("\n\n")}\n${AGENTS_BLOCK_END}`
 }
 
-// Idempotently syncs AGENTS.md's opencode-auto block: renders the template
-// from the current config and compares it with the canonical block already
-// in the file (bare opencode-auto:start/end) — identical content is left
-// alone, differing content replaces the whole block, a missing one is
+// Idempotently syncs AGENTS.md's opencode-auto block: renders the block
+// and compares it with the canonical block already in the file (bare
+// opencode-auto:start/end) — identical content is left alone, differing
+// content replaces the whole block, a missing one is
 // appended; every other opencode-auto block with a name segment in the file
 // (legacy six-block format or any stray marker block) is deleted. The
 // legacy bare-pointer block itself matches the canonical-block regex, so it
@@ -303,7 +283,7 @@ export function renderAgentsBlock(opts: { testByDriver?: boolean; guidance?: Gui
 // back to the constitution alone.
 export async function ensurePointer(
   directory: string,
-  opts: { testByDriver?: boolean; dryRun?: boolean; guidance?: Guidance } = {},
+  opts: { dryRun?: boolean; guidance?: Guidance } = {},
 ): Promise<{ block: "inserted" | "replaced" | "unchanged"; legacyRemoved: number }> {
   const agentsFile = join(directory, "AGENTS.md")
   const existing = await Bun.file(agentsFile).text().catch(() => "")

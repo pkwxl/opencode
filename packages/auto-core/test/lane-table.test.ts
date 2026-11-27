@@ -170,7 +170,7 @@ describe("session-side rendering (plans/0096 D4 — no driver machinery)", () =>
   const plain = promptFacts()
 
   test("the whole-task prompt carries the lane protocol and the table beside the self-check constraint", () => {
-    const text = renderWhole(lanes, views.plan, views.task, docs, { budget: true, testByDriver: true })
+    const text = renderWhole(lanes, views.plan, views.task, docs, { budget: true })
     expect(text).toContain("Test lanes (this project's suites")
     expect(text).toContain("docs/T-002/testplan.md")
     expect(text).toContain("docs/T-002/testhands/<lane id>.md")
@@ -183,16 +183,15 @@ describe("session-side rendering (plans/0096 D4 — no driver machinery)", () =>
     expect(text).not.toMatch(/\{\{|\}\}/)
   })
 
-  test("the channel clause renders only when both the lane table and the driver channel are in play", () => {
-    const withChannel = renderWhole(lanes, views.plan, views.task, docs, { testByDriver: true })
-    expect(withChannel).toContain("your lanes run only what the task's acceptance names beyond that channel")
-    expect(withChannel).toContain("never both channels running the anchor")
-    const withoutChannel = renderWhole(lanes, views.plan, views.task, docs, {})
-    expect(withoutChannel).toContain("Test lanes (this project's suites")
-    expect(withoutChannel).not.toContain("both channels running the anchor")
-    // A lane table without the driver channel switch renders no test-protocol
-    // block either — the channels never blur.
-    expect(withoutChannel).not.toContain("Test execution protocol")
+  test("no driver-channel clause rides the lane table — the driver-run test channel retired (plans/0321 B3)", () => {
+    const text = renderWhole(lanes, views.plan, views.task, docs, {})
+    expect(text).toContain("Test lanes (this project's suites")
+    // The lanes are a session's own: nothing is carved out for a driver-run
+    // channel, and no test-protocol block renders.
+    expect(text).not.toContain("beyond that channel")
+    expect(text).not.toContain("both channels running the anchor")
+    expect(text).not.toContain("Test execution protocol")
+    expect(text).not.toContain("tmp/test.sh")
   })
 
   test("the wrap-up charter accepts inspected receipts only under a lane table (0083's principle: judged, never re-run)", () => {
@@ -212,7 +211,7 @@ describe("session-side rendering (plans/0096 D4 — no driver machinery)", () =>
 
   test("the floor: without the pack section every execution render stays free of the lane anchors", () => {
     for (const text of [
-      renderWhole(plain, views.plan, views.task, docs, { budget: true, adaptive: true, testByDriver: true }),
+      renderWhole(plain, views.plan, views.task, docs, { budget: true, adaptive: true }),
     ]) {
       expect(text).not.toContain("Test lanes")
       expect(text).not.toContain("testplan.md")

@@ -8,8 +8,8 @@ import { rm, stat } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import { repoRoots } from "./git"
 
-// The driver workdir: tmp/ (the driver-run test script requests and outputs,
-// inside the target directory) and .auto/ (run logs, progress recovery records
+// The driver workdir: tmp/ (the driver-run scripts' outputs, inside the
+// target directory) and .auto/ (run logs, progress recovery records
 // and other runtime state). Exported for test/gitignore.test.ts's pin against
 // git.ts WORKDIR_ROOTS — the unit start gate's workdir exemption spells the
 // roots leaf-side (git.ts cannot import this module back).

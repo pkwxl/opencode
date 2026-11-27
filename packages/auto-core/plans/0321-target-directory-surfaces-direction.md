@@ -367,6 +367,18 @@ goldens regenerated only where the ruling changed the bytes.
   grant shape and fence entry, a ruling of its own.
   **Per B0 (ruled 2026-11-27): retire** — the first arm is this slice's
   letter and the second stands unenacted.
+  **Enacted by plans/0327** (2026-11-28, on the maintainer's word): the
+  three keys value-sensitive tombstones by 0225 D3's first track — `false`
+  and `[]` load ignored, every other value fails strictly, `fix` drops
+  every stored copy, the executor's `blocked` `config` now carrying the
+  loader's message; the CLI's two flags and the API's three request keys
+  tombstones; the admission's arm out; `TEST_PRINCIPLE`, the
+  `test-protocol` partial, two keyed arms and `src/testrun.ts` gone (its
+  one live export moved to the close); the block's subtask and storage
+  sentences retired and the primer's acceptance sentence standing — it
+  names the type's own gate; the document half's grammar held with 0256
+  stage 6 by plans/0325 D5's reading. The inventory and 26 goldens
+  regenerated; the reader ratchet's docket ten rows to seven.
 - **B4 — two keys stay with their owners.** `subtask` rides the demolition
   track's subtask slice (0256 stage 6; 0279's disposition table); `parallel`
   rides 0319's docket — a prune, or a re-key to the worktree tier. This stage
@@ -467,6 +479,14 @@ here.
    `../auto-server/src/ops.ts:605-607`;
    `../auto-server/src/project-creation.ts:206-207`).
 
+**Ruled at the landing** (plans/0327, 2026-11-28): item 1 at its D2, item 2
+at its D4 (the acceptance sentence stands — it names the type's own gate),
+item 3 at its D4 (the cut's line: the acts and files of the retired
+channels leave every bound surface; a name that only locates a standing
+grammar stays), item 4 at its D3 and Measured, item 5 at its D3 (the module
+dies whole; `removeHandoffChain` a private function of the close), item 6
+at its D1 (the first track, key by key), item 7's held share at its D5.
+
 ## The disposition table
 
 | Residue (source) | Disposition | Stage |
@@ -477,7 +497,7 @@ here.
 | a bundle's coherence split across two scopes: pack and types persistent, the mode named per round (0079 §3; 0319 E3) | the mixed composition named at round release | A5 |
 | the legacy `.auto/config.json` mode fallback (`src/config.ts:186-192`) | re-read with A3 — retired, or named a standing window | A |
 | `agent`, `contextLimit`, `idleTime`, `idleMax`, `wrapup`, `autoNumber`, `lanes` — no reader on the pull path | retire, two tracks | B2 |
-| `testByDriver`, `handoverTest`, `acceptanceGate` — refused (0320 (a)) | retire with the test channel's teachings — **ruled at B0, 2026-11-27**; no channel ruled back | B0 (ruled), B3 |
+| `testByDriver`, `handoverTest`, `acceptanceGate` — refused (0320 (a)) | retire with the test channel's teachings — **ruled at B0, 2026-11-27**; no channel ruled back | B0 (ruled), B3 (enacted — plans/0327, 2026-11-28) |
 | `subtask` — refused unless `off`; the bundles stamp `off` (`templates/bundles/*/bundle.json`) | the demolition track's subtask slice; pinned, not re-owned | B4 |
 | `parallel` and `## parallelism` — no reader on the pull path | 0319's docket; pinned | B4 |
 | `treeLanes` read for `on` alone (`src/executor-coordinator.ts:2088`; `:2109` at `0e7476ac6`) | whether `auto` has a reader is B1's first measurement — **taken at B1 (plans/0326): none**; the value docketed to 0319's `parallel` ruling | B1 (taken), that ruling |
@@ -505,7 +525,8 @@ and Stage E3's mixed-composition detection gains its round-release arm;
 amended at Stage A), **plans/0079 §3** (the bundle's mode stamp into config —
 it stands, its meaning restated as the standing mode), **plans/0320 residual
 (a)** (the refused opt-ins' docket — its question closed at B0, 2026-11-27,
-on the maintainer's word: retire; the amendment lands with B3). Re-read, each
+on the maintainer's word: retire; the amendment landed with B3 — plans/0327,
+2026-11-28). Re-read, each
 standing as written: **plans/0101 D5** (the
 roadmap-driven establishment — its resolution is the shape Stage A extends),
 **plans/0084 D6** (the config stays constitutional and the driver never

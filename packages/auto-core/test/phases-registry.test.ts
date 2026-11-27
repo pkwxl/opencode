@@ -57,9 +57,11 @@ describe("builtin phase types", () => {
   })
 
   // 0083 D9's review ruling: test in — implement and test carry the codeWork
-  // flag, nothing else; the derived scope helper falls back to implement (the
-  // no-phase mode's definition), so a phase-less answer is always true.
-  test("codeWork (the --test-by-driver channel's derived scope, 0083 D9): implement and test in, the rest out, no-phase = implement", () => {
+  // flag, nothing else; the helper falls back to implement (the no-phase
+  // mode's definition), so a phase-less answer is always true. (Its reader is
+  // the level's depth guidance; the driver-run test channel that derived its
+  // scope from it retired with the refused opt-ins, plans/0321 B3.)
+  test("codeWork (the code-work flag, 0083 D9 — the depth guidance's scope): implement and test in, the rest out, no-phase = implement", () => {
     expect(Object.fromEntries(BUILTIN_PHASE_TYPES.map((entry) => [entry.type, entry.codeWork === true]))).toEqual({
       analysis: false,
       design: false,

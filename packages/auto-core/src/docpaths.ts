@@ -80,17 +80,13 @@ export function handoffFile(task: { id: string }, subtask?: number): string {
   return subtask !== undefined ? subtaskDoc(task.id, subtask, "handoff") : taskDoc(task.id, "handoff")
 }
 
-// --handover-test's test handover document (relative to the target
-// directory): when the context limit is reached (the decision point is
-// fixed at "the moment the AI initiates the test"; test failure no longer
-// stacks onto it), the session writes its progress and next steps into
-// this file and ends; the driver archives it as testhandoff-<n>.md and
-// opens a new session that continues on the continuation prompt. The file is
-// named per execution scope: a subtask session writes
-// docs/<id>/S<two-digit ordinal>/testhandoff.md, a whole-task session is
-// task-level (docs/<id>/testhandoff.md) — the handover document applies
-// only to its own execution scope, preventing the next subtask from
-// misreading the previous subtask's leftover handover.
+// The test handover document (relative to the target directory) of the
+// retired --handover-test channel (plans/0023; the channel left with the
+// refused opt-ins, plans/0321 B3). The path grammar stands for the one
+// reader left — the close's removal of a closed task's document chain
+// (src/close.ts) — and for the document roles' scans of legacy files: named
+// per execution scope, a subtask's docs/<id>/S<two-digit ordinal>/
+// testhandoff.md, a whole task's docs/<id>/testhandoff.md.
 export function testHandoffFile(task: { id: string }, subtask?: number): string {
   return subtask !== undefined ? subtaskDoc(task.id, subtask, "testhandoff") : taskDoc(task.id, "testhandoff")
 }
@@ -237,11 +233,11 @@ export const DEMANDS_DOC = join("docs", "demands.md")
 // —— Archived copies of the test handover document (test-handover
 // front-loading design D4) ——
 //
-// The current copy is always testhandoff.md (the session's write target);
-// at handover close-out the driver renames it to testhandoff-<n>.md to
-// archive it — the new session reads the latest copy, earlier copies
-// remain as a traceable chain. The construction rule is "strip the .md
-// suffix, append -<n>.md" (docs/T-003/S02/testhandoff-1.md).
+// A channel now retired (plans/0321 B3) archived the current copy by
+// renaming it to testhandoff-<n>.md; the close removes the chain a
+// push-era project may still carry (src/close.ts). The construction rule
+// is "strip the .md suffix, append -<n>.md" (docs/T-003/S02/
+// testhandoff-1.md).
 export function archivedTestHandoff(handoff: string, n: number): string {
   return `${handoff.replace(/\.md$/, "")}-${n}.md`
 }

@@ -88,7 +88,7 @@ export type TreeLanesSetting = (typeof TREE_LANES_SETTINGS)[number]
 // project declares — the well-known cache homes injected into lane workers,
 // the working-tree budget the `auto` probe weighs, and the sparse floor
 // (directories materialized in every tier-1 lane whatever the unit's
-// `Touches:` say). Hand-edited like acceptanceGate/build (no init flag); every
+// `Touches:` say). Hand-edited like build (no init flag); every
 // sub-key is strictly validated at load (src/config.ts lanesOf).
 export type LaneCacheRule = {
   // The environment variable the tool reads its cache home from (CCACHE_DIR,

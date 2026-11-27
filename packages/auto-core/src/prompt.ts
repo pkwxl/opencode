@@ -62,10 +62,10 @@ export type PhaseEntry = {
   planDuties?: string
   decomposeTemplate: string
   decomposeDuties?: string
-  // The type produces code work (plans/0083 D9): the test-protocol's
-  // derived scope — `testByDriver && codeWork(phase)`. Structural mirror of
-  // the registry's flag; absent = not code work, except that a phase-less
-  // render falls back to the facts' implement entry (implement by
+  // The type produces code work (plans/0083 D9) — the level's depth
+  // guidance renders for code-work phases (src/prompt-plan.ts). Structural
+  // mirror of the registry's flag; absent = not code work, except that a
+  // phase-less render falls back to the facts' implement entry (implement by
   // definition), which carries it.
   codeWork?: boolean
 }
@@ -134,9 +134,6 @@ export function intentText(facts: PromptFacts, section: IntentSection, key: stri
   return text && renderText(text, ctx)
 }
 
-// testByDriver/handoverTest: the --test-by-driver test execution protocol (a
-// run-level switch); when true the execution templates (subtask/whole)
-// inject the protocol section.
 // phase/contextLimit/fine: the phased flow's current phase ({ id, entry }:
 // the qualified id plus the type entry), the context budget baseline
 // (tokens) and the fine-grained decompose switch (OPENCODE_AUTO_DECOMPOSE_FINE,
@@ -149,8 +146,6 @@ export function intentText(facts: PromptFacts, section: IntentSection, key: stri
 // budget; fine injects the fine-grained criteria).
 type Opts = {
   mode?: ModeSpec
-  testByDriver?: boolean
-  handoverTest?: boolean
   phase?: { id: string; entry: PhaseEntry }
   contextLimit?: number
   fine?: boolean
@@ -263,36 +258,6 @@ export function renderPrompt(facts: PromptFacts, name: string, ctx: Ctx): string
   }
   return output
 }
-
-// Run info of a driver-executed script, relayed to the session: out is the
-// absolute path of the merged stdout+stderr file, read by the session directly
-// (never truncated by tool output). timeoutReason: idle = killed by the
-// no-output watchdog; max = killed after the absolute run-time cap.
-// violation is the side-effect guard's finding (plans/0083 D11) — the
-// structural mirror of git.ts's ScriptGuardViolation, taken as data (the
-// render layer is off the driver): tracked = the script modified or deleted
-// tracked files, already restored from the pre-run snapshot (restored names
-// the paths, target-directory-relative); head = the script moved a
-// repository's HEAD — the caller blocks instead of steering.
-type ScriptViolation =
-  | { kind: "tracked"; restored: string[]; unrestorable?: { path: string; error: string }[] }
-  | { kind: "head"; moved: { root: string; from: string; to: string }[] }
-
-export type ScriptRun = {
-  script: string
-  code: number
-  ms: number
-  timedOut: boolean
-  timeoutReason?: "idle" | "max"
-  out: string
-  violation?: ScriptViolation
-}
-
-// One test execution of --test-by-driver (ScriptRun + the sequence number
-// for in-order archiving): after the driver runs an AI-designated test/
-// script it is steered into the executing session; the AI reads the merged
-// output file directly to judge.
-export type TestRunInfo = ScriptRun & { seq: number }
 
 // Template chosen per phase: decompose-<phase> (default m; the granularity
 // criteria take the task description as their baseline, fine turns on the
@@ -649,7 +614,7 @@ function closedPrerequisiteNotes(plan: PlanView, task: TaskView): string {
     .join("\n")
 }
 
-function baseCtx(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskDocs, opts: Opts & { index?: number } = {}): Ctx {
+function baseCtx(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskDocs, opts: Opts = {}): Ctx {
   const entry = phaseEntry(facts, opts.phase)
   const notes = closedPrerequisiteNotes(plan, task)
   return {
@@ -663,18 +628,6 @@ function baseCtx(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskD
     taskId: task.id,
     taskBlock: `# ${task.id}: ${task.title}\n\n${task.body}${notes ? `\n\n${notes}` : ""}`,
     doneList: doneList(plan),
-    // The test channel's derived condition (plans/0083 D9): the config flag
-    // AND the phase type's codeWork — the entry already fell back to the
-    // implement entry for phase-less renders (the no-phase mode is implement
-    // by definition), so the AND keeps every phase-less render byte-identical
-    // while a survey/design/analysis phase drops the protocol block.
-    testByDriver: Boolean(opts.testByDriver) && entry.codeWork === true,
-    handoverTest: Boolean(opts.handoverTest),
-    // The test handover document is named per execution scope: when index
-    // (the subtask ordinal) exists it lands
-    // in the subtask-level directory (docs/<id>/S<kk>/testhandoff.md); the
-    // whole task gets task-level naming.
-    testHandoffFile: opts.testByDriver ? (opts.index !== undefined ? docs.subtask(opts.index).testHandoff : docs.testHandoff) : undefined,
     phase: phaseTag(entry),
     phaseName: entry.name,
     contextBudget: formatTokens((opts.contextLimit ?? DEFAULT_CONTEXT_LIMIT) / 2),

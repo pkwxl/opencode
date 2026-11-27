@@ -65,12 +65,6 @@ function makeWording(shape: "cli" | "api"): ConfigOpWording & { initClosingArgs:
   return {
     initClosingArgs: (...args: unknown[]) => calls.push(args),
     modeKey: shape === "cli" ? "--mode" : "config.mode",
-    handoverKey: shape === "cli" ? "--handover-test" : "config.handoverTest",
-    handoverTestKey: shape === "cli" ? "--test-by-driver" : "config.testByDriver: true",
-    handoverRemedy:
-      shape === "cli"
-        ? "give --test-by-driver as well (or --handover-test false)"
-        : 'send both ({"config":{"testByDriver":true,"handoverTest":true}}), or handoverTest false',
     intentKey: shape === "cli" ? "--intent" : "config.intent",
     intentTail: "",
     identityPairRemedy: shape === "cli" ? ", or pass --name <name> --email <email>" : "",
@@ -307,28 +301,26 @@ describe("runConfigSequence: amend's shape (0137, droppers, gates, wordings)", (
   )
 
   test(
-    "handoverTest requires testByDriver on the effective values — the remedy clause through the wording carrier",
+    "a stored refused opt-in refuses the sequence with the loader's message and the fix hint; the tool's own floors load ignored and sink with the next save (plans/0321 B3 — the handover-requires-test check retired with both keys)",
     withDir(async (dir) => {
+      await mkdir(join(dir, ".opencode", "auto"), { recursive: true })
+      await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, handoverTest: true }, null, 2)}\n`)
       let refused: Refused | undefined
       try {
-        await runConfigSequence({ kind: "init", dir, keys: { explicit: { handoverTest: true } }, io: makeIo(), wording: makeWording("api") })
+        await runConfigSequence({ kind: "amend", dir, keys: { explicit: { contextLimit: 32 } }, io: makeIo(), wording: makeWording("cli") })
       } catch (error) {
         refused = error as Refused
       }
       expect(refused).toBeInstanceOf(Refused)
-      expect(refused!.lines[0]).toContain("config.handoverTest requires config.testByDriver: true")
-      expect(refused!.lines[0]).toContain('send both ({"config":{"testByDriver":true,"handoverTest":true}}), or handoverTest false')
-      // An amend turning test-by-driver off under a stored handoverTest is
-      // caught on the same effective-values rule.
-      await runConfigSequence({ kind: "init", dir, keys: { explicit: { testByDriver: true, handoverTest: true } }, io: makeIo(), wording: makeWording("cli") })
-      let amendRefused: Refused | undefined
-      try {
-        await runConfigSequence({ kind: "amend", dir, keys: { explicit: { testByDriver: false } }, io: makeIo(), wording: makeWording("cli") })
-      } catch (error) {
-        amendRefused = error as Refused
-      }
-      expect(amendRefused).toBeInstanceOf(Refused)
-      expect(amendRefused!.lines[0]).toContain("the existing handoverTest requires --test-by-driver")
+      expect(refused!.lines[0]).toContain("handoverTest: true is retired (no test handover document is written under the executor protocol, plans/0321 B3): remove the key")
+      expect(refused!.lines[1]).toBe(`fix: opencode-auto fix ${dir}`)
+      // The pair the sequence once judged itself (handoverTest without
+      // testByDriver) is the strict load's now; the floors every init wrote
+      // are ignored keys, and a typed save drops them unnamed.
+      await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, testByDriver: false, handoverTest: false, acceptanceGate: [] }, null, 2)}\n`)
+      await runConfigSequence({ kind: "amend", dir, keys: { explicit: { contextLimit: 32 } }, io: makeIo(), wording: makeWording("cli") })
+      const stored = JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())
+      expect(stored).toEqual({ ...CONFIG_DEFAULTS, contextLimit: 32 })
     }),
   )
 
@@ -336,11 +328,19 @@ describe("runConfigSequence: amend's shape (0137, droppers, gates, wordings)", (
     "a full overwrite names each retired key it drops; init's closing line derives phased/established/round for the shell's carrier",
     withDir(async (dir) => {
       await mkdir(join(dir, ".opencode", "auto"), { recursive: true })
-      await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, commit: false }, null, 2)}\n`)
+      await Bun.write(
+        join(dir, CONFIG_FILE),
+        `${JSON.stringify({ ...CONFIG_DEFAULTS, commit: false, testByDriver: true, handoverTest: false, acceptanceGate: ["implement"] }, null, 2)}\n`,
+      )
       const io = makeIo()
       const wording = makeWording("cli")
       await runConfigSequence({ kind: "init", dir, keys: { explicit: {} }, io, wording })
       expect(io.lines.some((line) => line.startsWith("⚠ full overwrite drops the retired key commit = false"))).toBe(true)
+      // plans/0321 B3: a failing refused opt-in is discarded and named; the
+      // tool's own floor sinks with the overwrite unnamed.
+      expect(io.lines.some((line) => line.startsWith("⚠ full overwrite drops the retired key testByDriver = true"))).toBe(true)
+      expect(io.lines.some((line) => line.startsWith('⚠ full overwrite drops the retired key acceptanceGate = ["implement"]'))).toBe(true)
+      expect(io.lines.some((line) => line.includes("handoverTest"))).toBe(false)
       // The fresh project: m mode by default, no round established, R-01.
       expect(io.lines).toContain("closing(phased=false, established=false, round=1)")
       expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text()).commit).toBeUndefined()

@@ -18,6 +18,11 @@ import { withDirFactory } from "./fixtures/dir"
 
 const REASON = "not needed this round"
 
+// A custom phase type carrying the acceptance gate itself — the gate's one
+// channel since plans/0321 B3 retired config `acceptanceGate` (the close
+// records a closed phase's gates as skipped).
+const REVIEW_TYPE = ["# Review", "", "Gate: acceptance", "", "## plan duties", "", "Read the work against its acceptance.", "", "<!-- auto: eof -->", ""].join("\n")
+
 // The freshRepo flavor: every wrapper's directory is an initialized
 // repository (the close paths commit), made the fixtures/runner way.
 const withDir = withDirFactory(() => freshRepo())
@@ -146,27 +151,29 @@ describe("closeUnit: phase and round targets (D18)", () => {
   test(
     "a phase closes with its open tasks, writes the mechanical handover and ticks phases.md",
     withDir(async (dir) => {
-      await establishRound(dir, { phases: "am" })
-      const [analysis] = await phasesOf(dir)
-      await listTasks(dir, analysis!, [{ id: "T-001", done: true, report: true }, { id: "T-002" }])
+      await mkdirSync(join(dir, ".opencode/auto/phases"), { recursive: true })
+      await Bun.write(join(dir, ".opencode/auto/phases/review.md"), REVIEW_TYPE)
+      await establishRound(dir, { phases: "analysis,review,implement" })
+      const [, review] = await phasesOf(dir)
+      await listTasks(dir, review!, [{ id: "T-001", done: true, report: true }, { id: "T-002" }])
       await commitAll(dir)
-      const result = await close(dir, "R-01.P01", { acceptanceGate: ["analysis"] })
+      const result = await close(dir, "R-01.P02")
       expect(result.type).toBe("closed")
       if (result.type !== "closed") return
-      expect(result.lines).toContain(`✓ closed R-01.P01 analysis: ${REASON}`)
+      expect(result.lines).toContain(`✓ closed R-01.P02 review: ${REASON}`)
       // The closing pointer names transfer (plans/0101 D4): a phased phase
       // close's next step is the advance — plan refuses those states.
       expect(result.lines.at(-1)).toBe(
         `next: opencode-auto run ${dir} to continue, or opencode-auto transfer ${dir} — it advances the boundary and constructs the next phase's plan task`,
       )
-      expect(result.lines).toContain("ℹ mechanical handover written: docs/R-01/P01-analysis/handover.md")
+      expect(result.lines).toContain("ℹ mechanical handover written: docs/R-01/P02-review/handover.md")
       // Both units closed; the phase index ticked.
       expect(await exists(dir, "docs/T-002/done.md")).toBe(true)
-      expect(await exists(dir, "docs/R-01/P01-analysis/done.md")).toBe(true)
-      expect(await Bun.file(join(dir, "docs/R-01/P01-analysis/done.md")).text()).toContain(`Type: analysis\nClosed: ${REASON}`)
-      expect(await Bun.file(join(dir, "docs/R-01/phases.md")).text()).toContain("- [x] P01 analysis")
+      expect(await exists(dir, "docs/R-01/P02-review/done.md")).toBe(true)
+      expect(await Bun.file(join(dir, "docs/R-01/P02-review/done.md")).text()).toContain(`Type: review\nClosed: ${REASON}`)
+      expect(await Bun.file(join(dir, "docs/R-01/phases.md")).text()).toContain("- [x] P02 review")
       // The mechanical handover: driver text with the four sections.
-      const handover = await Bun.file(join(dir, "docs/R-01/P01-analysis/handover.md")).text()
+      const handover = await Bun.file(join(dir, "docs/R-01/P02-review/handover.md")).text()
       expect(validHandover(handover)).toBe(true)
       expect(handover).toContain("closed, not completed")
       expect(handover).toContain(`Reason: ${REASON}`)
@@ -179,11 +186,11 @@ describe("closeUnit: phase and round targets (D18)", () => {
       expect(handover).toContain("- docs/T-001/report.md")
       // The body records the phase with its skipped gates.
       const message = await git(dir, "log", "-1", "--pretty=%B")
-      expect(message).toContain("Units closed:\n- T-002\n- R-01.P01 (gates skipped: acceptance)")
-      // The next phase becomes current.
+      expect(message).toContain("Units closed:\n- T-002\n- R-01.P02 (gates skipped: acceptance)")
+      // The gated phase is closed; the earlier phase stays open and current.
       const state = await readPhases(dir)
-      expect(state!.done.has("P01")).toBe(true)
-      expect(state!.closed.get("P01")).toBe(REASON)
+      expect(state!.done.has("P02")).toBe(true)
+      expect(state!.closed.get("P02")).toBe(REASON)
     }),
   )
 

@@ -76,7 +76,6 @@ once the whole task is complete, check for yourself whether it is genuinely comp
    - Split by test surface / scenario family: each item corresponds to one test file or to one family of closely related scenarios;
    - Keep writing tests apart from fixing defects: implementation defects that the tests expose are appended as separate fix items, not mixed
      into the test-writing item;
-   {{#if testByDriver}}- With --test-by-driver enabled, test items hand their checks to the DRIVER as test/ scripts;{{/if}}
 
 ### v acceptance
 
@@ -175,14 +174,6 @@ also list any other proxy decisions you identified on your own (points of diverg
 ### process-references
 
 Process documents are the DRIVER's record of this long-running work — .auto/ and the task, round and phase documents under docs/T-* and docs/R-*. They steer the work; they are not part of what it delivers. The deliverable (code, comments, build and configuration files, the project's own documentation) must never reference them: no process-document paths, no task ids as pointers. A comment needing a decision or constraint that a process document records restates that content itself, so the code stands on its own once the process documents are gone. AUTO-RESOLVE / AUTO-DECISION / AUTO-FIXME marker lines may sit in code comments, but each line carries its own question, decision and reason and never points at a process document. Inside a nested repository — a shipped, self-contained deliverable such as a migration destination — the rule is stricter: never mention a task id at all, and never write a path that leads outside that repository's own root; vendor or restate in place whatever it pointed at.
-
-### test-handover-finish
-
-do not omit any of it because a handover is due, since whatever is left undone here the new session has to redo from scratch
-
-### test-handover-leftover
-
-This is not a loophole for omitting work — what step 1 says to finish must still be finished;
 
 ## artifact spec
 

@@ -41,5 +41,5 @@ Line N is stream S<two-digit N> (S01 for the first line). `Depends:` names the s
 {{/if}}
 {{#if laneTable}}{{> test-lanes}}
 
-{{/if}}{{> test-protocol}}
+{{/if}}
 <!-- auto: eof -->

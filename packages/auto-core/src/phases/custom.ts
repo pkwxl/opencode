@@ -9,9 +9,9 @@
 //   Tasks: yes                        optional; only yes (task-less types stay builtin)
 //   Gate: none                        optional; none | a comma list of verdict / acceptance / human
 //   Reasoning: deep                   optional; deep | simple, the execute tier (absent = deep)
-//   Code-work: yes                    optional; yes | no — the --test-by-driver channel's scope
-//                                     (plans/0083 D9; absent = no: the type declares itself
-//                                     non-code and the driver-run test protocol never renders)
+//   Code-work: yes                    optional; yes | no — the type produces code work
+//                                     (plans/0083 D9; absent = no: the level's depth guidance
+//                                     does not render for the type)
 //   Wall: seal [door …]               optional; plans/0132 D1 — this phase type's close seals
 //                                     the reference wall; the door names are the person-owned
 //                                     fill at materialization (absent = derived from disk)
@@ -141,12 +141,12 @@ function gateList(where: string, raw: string | undefined): PhaseGate[] {
   return items as PhaseGate[]
 }
 
-// `Code-work:` — whether the type's sessions produce code work and so fall
-// inside the --test-by-driver channel (plans/0083 D9, beside `Reasoning:`).
-// Absent = no: a custom type declares the channel's scope explicitly (a
-// type that never touches code pays no protocol overhead); `yes` turns it
-// on. Like the sibling fields the value is read case-insensitively, and an
-// empty line fails like any other value that is not yes or no.
+// `Code-work:` — whether the type's sessions produce code work (plans/0083
+// D9, beside `Reasoning:`): the level's depth guidance renders for code-work
+// phases alone. Absent = no: a custom type declares itself code-producing
+// explicitly; `yes` turns it on. Like the sibling fields the value is read
+// case-insensitively, and an empty line fails like any other value that is
+// not yes or no.
 function codeWorkFlag(where: string, raw: string | undefined): boolean | undefined {
   if (raw === undefined) return undefined
   const value = raw.trim().toLowerCase()

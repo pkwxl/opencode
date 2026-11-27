@@ -9,8 +9,9 @@
 // config.json — three selections, five declarations, and twelve keys no
 // grant reads, push-era carriage whose readers left with the driver-run
 // sessions and the test channel. Nothing noticed them go. The docket is
-// the measured floor (ten at this landing: the census's twelve, less
-// `subtask` — plans/0325 S1 — and less `agent`, measured with a reader)
+// the measured floor (seven at this landing: the census's twelve, less
+// `subtask` — plans/0325 S1 — less `agent`, measured with a reader, less the
+// three refused opt-ins — plans/0327, Stage B3, whose class left with them)
 // and only goes down: a row leaves when its slice retires the key and the
 // pinned size leaves with it, a row whose key is gone fails (a stale row
 // is drift too), and a row joining is growth against this ratchet's own
@@ -24,14 +25,16 @@
 // feed from the config into an operation's option stands in the shells,
 // which the core neither imports nor scans (P14), and is review-held
 // there. An `unread` row is the census's own tracing (its `found` is the
-// citation); a `refused` row is executed — the admission blocks the
-// project while the key is set, and the admission's refused keys are held
-// to the docket's refused rows both ways.
+// citation). (A `refused` class stood here for the three opt-ins the
+// admission refused, its rows held to `configBlock`'s body and executed
+// through the admission's pure derivation; plans/0327 — Stage B3 — took the
+// last of them and the class with them: a refused key returns now only as a
+// retired key in `RETIRED_KEYS`, where test/config.test.ts holds its home
+// and test/executor-steps.test.ts its answer.)
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { CONFIG_DEFAULTS, CONFIG_KEY_SPELLINGS } from "../src/config"
-import { deriveExecutorPreview, type ExecutorSnapshot } from "../src/executor-steps"
 
 const ROOT = join(import.meta.dir, "..")
 
@@ -91,80 +94,47 @@ const MACHINERY: Record<string, Standing> = {
 }
 
 // The docket: the keys with no reader the executor honors, each with the
-// slice that retires it (plans/0321's Stage B) and what the census found.
-// `unread` — nothing branches on the value; `found` is the tracing.
-// `refused` — the admission answers `blocked` `config` while the key is
-// set, whatever else reads it; `set` is the value the ratchet executes.
-type DocketRow = { key: string; fails: "unread" | "refused"; owner: string; found: string; set?: unknown }
+// slice that retires it (plans/0321's Stage B) and what the census found —
+// `unread`: nothing branches on the value; `found` is the tracing.
+type DocketRow = { key: string; owner: string; found: string }
 const DOCKET: DocketRow[] = [
   // plans/0321 B2 — the six keys with no reader, each retired in 0225's
   // two tracks (`agent`, the direction's seventh, measured with a reader
   // and stands in READERS).
   {
     key: "contextLimit",
-    fails: "unread",
     owner: "plans/0321 B2",
     found: "the floors pass DEFAULT_CONTEXT_LIMIT (src/executor-steps.ts); src/prompt.ts reads an option no executor path feeds from the config",
   },
   {
     key: "idleTime",
-    fails: "unread",
     owner: "plans/0321 B2",
     found: "no read outside the config module (the loader and fix's rename table) and the shells' init and amend parsers — the driver-run test scripts' watchdog, a channel gone with the push session layer",
   },
   {
     key: "idleMax",
-    fails: "unread",
     owner: "plans/0321 B2",
     found: "no read outside the config module (the loader and fix's rename table) and the shells' init and amend parsers — the driver-run test scripts' watchdog, a channel gone with the push session layer",
   },
   {
     key: "wrapup",
-    fails: "unread",
     owner: "plans/0321 B2",
     found: "the bundle's stamp at init (src/config-op.ts); the wrap-up grant renders without reading it",
   },
   {
     key: "autoNumber",
-    fails: "unread",
     owner: "plans/0321 B2",
     found: "threaded by the daemon's operations into the prelude's and the advance's options (src/plan.ts, src/transfer.ts) — nothing branches on it; the numbering floor applies whatever its value",
   },
   {
     key: "lanes",
-    fails: "unread",
     owner: "plans/0321 B2",
     found: "no read outside the config module's validation — the tier-1 knobs (0096 D9)",
-  },
-  // plans/0321 B3 — the refused opt-ins (plans/0320 (a)), retiring on the
-  // maintainer's word at B0. Each row names the other reads that change
-  // behavior, so B3 takes key and reader together.
-  {
-    key: "testByDriver",
-    fails: "refused",
-    set: true,
-    owner: "plans/0321 B3",
-    found: "the admission; the block's test principle, rendered per the key at every preparation stop that calls ensurePointer — fix, the plan and transfer operations (src/agents-block.ts)",
-  },
-  {
-    key: "handoverTest",
-    fails: "refused",
-    set: true,
-    owner: "plans/0321 B3",
-    found: "the admission; the load's own check and init and amend's refusal (handoverTest requires testByDriver) — no read on the pull path past those",
-  },
-  {
-    key: "acceptanceGate",
-    fails: "refused",
-    set: ["implement"],
-    owner: "plans/0321 B3",
-    found: "the admission; phaseGates through the transfer operation — the phase held for `Accepted: yes` (src/transfer.ts) — and recorded by the close (src/close.ts)",
   },
   // plans/0321 B4 — pinned to plans/0319's docket: a prune, or a re-key to
   // the worktree tier; not re-owned here.
   {
     key: "parallel",
-    fails: "unread",
     owner: "plans/0321 B4 (plans/0319's docket)",
     found: "src/prompt.ts and src/prompt-plan.ts read an option the executor path never feeds",
   },
@@ -175,7 +145,7 @@ const DOCKET: DocketRow[] = [
 // key with no reader entering config.json, the growth this ratchet exists
 // to refuse: it fails here, and passes only by raising this number in the
 // open — a ruling's act, never a quiet one.
-const DOCKET_SIZE = 10
+const DOCKET_SIZE = 7
 
 // The property names of `ProjectConfig`, read from its own declaration: a
 // type has no runtime export, and a second list of the keys would be the
@@ -199,17 +169,6 @@ function projectConfigKeys(source: string): string[] {
     keys.push(member[1]!)
   }
   return keys
-}
-
-// The keys the admission's `configBlock` reads, from its own body: the
-// executor's answer to a key, in source. Undefined once no admission
-// refuses a key (configBlock gone) — the end state plans/0321 B3 rules.
-function refusedKeys(source: string): string[] | undefined {
-  const open = source.indexOf("\nfunction configBlock(")
-  if (open === -1) return undefined
-  const close = source.indexOf("\n}\n", open)
-  if (close === -1) throw new Error("src/executor-steps.ts: configBlock does not close — this ratchet reads the admission's refused keys from its body; re-anchor it to the function's new shape")
-  return [...new Set(source.slice(open, close).match(/config\.[A-Za-z_$][A-Za-z0-9_$]*/g) ?? [])].map((read) => read.slice("config.".length))
 }
 
 // Read at collection, so every key is its own test — the census's count is
@@ -247,37 +206,6 @@ describe("the reader ratchet (plans/0321 B1; plans/0326)", () => {
       DOCKET.length,
       `the docket holds ${DOCKET.length} keys and pins ${DOCKET_SIZE} — a row leaves with its key (the number leaves with it); the number never rises: a key with no reader joining config.json is the growth this ratchet refuses, and takes a ruling`,
     ).toBe(DOCKET_SIZE)
-  })
-
-  test("the keys the admission refuses are the docket's refused rows — no more, no fewer", async () => {
-    const admission = await source("src/executor-steps.ts")
-    if (admission === undefined) throw new Error("src/executor-steps.ts is gone — this ratchet reads the admission's refused keys from configBlock's body; re-anchor it to the admission's new home")
-    const read = refusedKeys(admission)
-    const refused = DOCKET.filter((row) => row.fails === "refused").map((row) => row.key)
-    if (read === undefined) {
-      expect(refused, "no admission refuses a key any more (configBlock is gone) and the docket still refuses — reclassify the rows").toEqual([])
-      return
-    }
-    expect(read.filter((key) => !refused.includes(key)), "the admission refuses a key the tables name as read — a refused key fails every claim, whatever else reads it: docket it").toEqual([])
-    expect(refused.filter((key) => !read.includes(key)), "the docket refuses a key the admission reads no longer — reclassify the row (cite its reader, or name it unread)").toEqual([])
-  })
-
-  test("a refused key is refused by the admission while it is set; the floor is not", () => {
-    const snapshot = (config: Partial<ExecutorSnapshot["config"]>): ExecutorSnapshot => ({ config: { testByDriver: false, handoverTest: false, ...config }, tree: "clean", activeProgress: false })
-    const refused = (state: ExecutorSnapshot) => {
-      const answer = deriveExecutorPreview(state)
-      return answer.kind === "blocked" && answer.reason === "config"
-    }
-    expect(refused(snapshot({})), "the floor: a config naming no docketed key is not refused").toBe(false)
-    for (const row of DOCKET) {
-      if (row.fails !== "refused") continue
-      const answer = deriveExecutorPreview(snapshot({ [row.key]: row.set }))
-      expect(answer, `${row.key}: docketed as refused, and the admission no longer refuses it while it is set — reclassify the row (it has a reader now: cite it) or restore the refusal`).toMatchObject({
-        kind: "blocked",
-        reason: "config",
-        actor: "person",
-      })
-    }
   })
 
   for (const key of KEYS) {

@@ -779,7 +779,7 @@ layer only — no constitutional config key has a field to ride in, so runtime
 config mutation cannot be spelled in the UI (the daemon's `parseOptions`
 refusal is the second gate). The config form carries the constitutional
 keys init freezes — `intent`, `treeLanes` and `isolate` included since the
-plans/0160 absorb; the hand-edited `acceptanceGate`, `build` and `lanes`
+plans/0160 absorb; the hand-edited `build` and `lanes`
 have no field, exactly as the daemon refuses them. Mid-run control (pause, failback) is control,
 never config mutation, and stays within the `control` scope.
 

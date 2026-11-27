@@ -5,8 +5,8 @@
 //   - Config layer only: .opencode/auto/config.json and the artifacts init
 //     writes from it. Phase-index inconsistencies belong to `plan` (0052 D22).
 //   - Three classes. fixable = deterministic and meaning-preserving; manual =
-//     report only, never guess (handoverTest without testByDriver: which side
-//     to change is a human decision); info = recorded state, nothing to
+//     report only, never guess (a key outside its range: which value was
+//     meant is a human decision); info = recorded state, nothing to
 //     repair (plans/0135: the note names an expected posture and its channel,
 //     never a person act — it fails no gate and asks nothing of anyone).
 //   - Only keys that fail to load or silently lose their meaning are broken.
@@ -35,6 +35,7 @@ import {
   CONFIG_FILE,
   legacyModeFallback,
   LEGACY_FILE,
+  RETIRED_KEYS,
   retiredValue,
   saveConfigRecord,
   validateProjectConfig,
@@ -114,6 +115,11 @@ async function planKeys(dir: string): Promise<KeyPlan> {
   // value-sensitive retired key — off and ondemand load ignored, the rest
   // fail strictly; a discard is named with its value either way).
   if ("subtask" in record) drop("subtask", `subtask: ${JSON.stringify(record.subtask)} is retired (whole-task sessions are the only mode)`)
+  // plans/0321 B3: the refused opt-ins, every stored copy — the tool's own
+  // floors (`false`, an empty list) included, by the subtask rule's shape.
+  for (const key of ["testByDriver", "handoverTest", "acceptanceGate"] as const) {
+    if (key in record) drop(key, `${key}: ${JSON.stringify(record[key])} is retired (${RETIRED_KEYS[key].why})`)
+  }
   if (retiredValue("agent", record.agent)) {
     drop("agent", `agent "${record.agent}" is a retired agent name`)
   }
@@ -238,14 +244,14 @@ export async function planFix(dir: string): Promise<FixPlan> {
   }
   if (packs !== undefined) findings.push({ class: "manual", path: "AGENTS.md", problem: `the opencode-auto block renders from the intent packs, which do not load: ${packs}` })
   else {
-    const preview = await ensurePointer(dir, { testByDriver: config.testByDriver, dryRun: true })
+    const preview = await ensurePointer(dir, { dryRun: true })
     const problems = [
       ...(preview.block === "inserted" ? ["the opencode-auto block is missing"] : []),
       ...(preview.block === "replaced" ? ["the opencode-auto block differs from the current config render"] : []),
       ...(preview.legacyRemoved ? [`${preview.legacyRemoved} legacy/stray opencode-auto marker block(s)`] : []),
     ]
     if (problems.length) {
-      fixable("AGENTS.md", problems.join("; "), "write the current block and remove the stray ones", () => ensurePointer(dir, { testByDriver: config.testByDriver }))
+      fixable("AGENTS.md", problems.join("; "), "write the current block and remove the stray ones", () => ensurePointer(dir))
     }
   }
 

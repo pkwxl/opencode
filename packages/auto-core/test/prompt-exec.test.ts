@@ -590,17 +590,22 @@ describe("renderWhole", () => {
     expect(wholeOf(plan, task)).not.toContain("do not make them yourself")
   })
 
-  test("test-by-DRIVER: the test execution protocol is injected (can coexist with the ondemand context-budget protocol)", () => {
-    const text = wholeOf(plan, task, { budget: true, testByDriver: true, handoverTest: true })
-    expect(text).toContain("Test execution protocol (--test-by-driver, compilation and test runs only")
-    expect(text).toContain("tmp/test.sh")
-    expect(text).toContain("docs/T-002/handoff.md")
-    expect(text).toContain("docs/T-002/testhandoff.md")
-    expect(wholeOf(plan, task)).not.toContain("Test execution protocol")
+  // plans/0321 B3: the driver-run test channel retired with the refused
+  // opt-ins — its protocol block, its marker and its handover document left
+  // the execution templates. The context-budget protocol it once sat beside
+  // renders as before.
+  test("no execution render carries the retired driver-run test channel — beside the context-budget protocol too (plans/0321 B3)", () => {
+    for (const text of [wholeOf(plan, task, { budget: true }), wholeOf(plan, task)]) {
+      expect(text).toContain("docs/T-002/handoff.md")
+      for (const retired of ["Test execution protocol", "tmp/test.sh", "testhandoff", "--test-by-driver", "--handover-test"]) expect(text, retired).not.toContain(retired)
+    }
   })
 })
 
-describe("Test execution protocol (--test-by-driver, compilation and test runs only", () => {
+// The test handover document's path grammar — a retired channel's (plans/
+// 0321 B3), held for the close's removal of a push-era chain and the
+// document roles' scans; named per execution scope as before.
+describe("the test handover document's path grammar (a retired channel's, plans/0321 B3)", () => {
   test("testHandoffFile paths are named separately from the ondemand handoff; subtask-level directories (two-digit zero-padded)", () => {
     expect(testHandoffFile(task)).toBe("docs/T-002/testhandoff.md")
     expect(testHandoffFile(task)).not.toBe("docs/T-002/handoff.md")
@@ -813,41 +818,37 @@ describe("the render gate (plans/0080 §3, `## guarantees` / `### asserts`)", ()
 })
 
 
-// The test channel's per-phase-type scope (plans/0083 D9): the derived
-// condition `testByDriver && codeWork(phase)` gates the test-protocol block
-// of the execution templates — implement and test render it, the reasoning
-// types do not, a custom type declares it with `Code-work:` beside
-// `Reasoning:`, and a phase-less render falls back to implement (the
-// no-phase mode's definition), keeping every bare render byte-identical.
-describe("the test protocol's per-phase-type scope (0083 D9)", () => {
-  const PROTOCOL = "Test execution protocol (--test-by-driver, compilation and test runs only"
+// The retired driver-run test channel (plans/0321 B3): its protocol block
+// left every execution template, so no render carries it under any phase
+// type — builtin, custom (declaring `Code-work:` or not) or phase-less. The
+// `Code-work:` field itself stays a phase type's grammar with a live reader
+// (the level's depth guidance — 0083 D9's flag).
+describe("no execution render carries the retired test channel, under any phase type (plans/0321 B3)", () => {
   const entry = (letter: PhaseLetter) => phaseTypeOfLetter(letter)
 
-  test("the whole-task render: implement and test carry the protocol; analysis, design, acceptance, knowledge do not", () => {
-    for (const letter of ["m", "t"] as PhaseLetter[]) {
-      const text = wholeOf(plan, task, { testByDriver: true, phase: { id: "R-01.P01", entry: entry(letter) } })
-      expect(text).toContain(PROTOCOL)
-    }
-    for (const letter of ["a", "d", "v", "k"] as PhaseLetter[]) {
-      const text = wholeOf(plan, task, { testByDriver: true, phase: { id: "R-01.P01", entry: entry(letter) } })
-      expect(text, letter).not.toContain("Test execution protocol")
+  test("every builtin phase type renders without the protocol, the marker and the handover document", () => {
+    for (const letter of ["a", "d", "m", "t", "v", "k"] as PhaseLetter[]) {
+      const text = wholeOf(plan, task, { phase: { id: "R-01.P01", entry: entry(letter) } })
+      for (const retired of ["Test execution protocol", "tmp/test.sh", "testhandoff"]) expect(text, `${letter}: ${retired}`).not.toContain(retired)
     }
   })
 
-  test("a custom type declares the scope with Code-work beside Reasoning; the flag alone is inert without it", () => {
+  test("a custom type declaring Code-work renders without it too; the field itself still parses", () => {
     const base = ["# Spec read", "", "Reasoning: deep", "", "## plan duties", "", "Read the specification.", ""].join("\n")
     const code = parsePhaseTypeFile("spec-read", base.replace("Reasoning: deep", "Reasoning: deep\nCode-work: yes"))
     const noCode = parsePhaseTypeFile("spec-read", base)
     expect(code.codeWork).toBe(true)
     expect(noCode.codeWork).toBeUndefined()
-    const withFlag = wholeOf(plan, task, { testByDriver: true, phase: { id: "R-01.P01", entry: code } })
-    const withoutFlag = wholeOf(plan, task, { testByDriver: true, phase: { id: "R-01.P01", entry: noCode } })
-    expect(withFlag).toContain(PROTOCOL)
-    expect(withoutFlag).not.toContain("Test execution protocol")
+    for (const type of [code, noCode]) {
+      const text = wholeOf(plan, task, { phase: { id: "R-01.P01", entry: type } })
+      expect(text).not.toContain("Test execution protocol")
+      expect(text).not.toContain("tmp/test.sh")
+    }
   })
 
-  test("a phase-less render falls back to implement (the no-phase mode by definition): the raw-flag behavior is unchanged", () => {
-    expect(wholeOf(plan, task, { testByDriver: true })).toContain(PROTOCOL)
-    expect(wholeOf(plan, task, {})).not.toContain("Test execution protocol")
+  test("a phase-less render too (the no-phase mode by definition)", () => {
+    const text = wholeOf(plan, task, {})
+    expect(text).not.toContain("Test execution protocol")
+    expect(text).not.toContain("tmp/test.sh")
   })
 })

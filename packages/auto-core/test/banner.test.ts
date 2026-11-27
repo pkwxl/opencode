@@ -12,7 +12,7 @@ import { describe, expect, test } from "bun:test"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { establishRound } from "../src/phases"
-import { CONFIG_KEY_SPELLINGS, configKeyRevision } from "../src/config"
+import { CONFIG_DEFAULTS, CONFIG_KEY_SPELLINGS, configKeyRevision } from "../src/config"
 import { runBannerLines, phasesLine } from "../src/banner"
 import { setShellProfile, surfaceOf } from "../src/shell"
 import { withDirFactory } from "./fixtures/dir"
@@ -42,23 +42,23 @@ async function commitAll(dir: string) {
 
 describe("runBannerLines: the one banner, byte-identical across profiles (S29-08)", () => {
   test(
-    "the tests line carries 0142's full code-work clause under every profile",
+    "no driver-run tests line under any profile — the channel retired (plans/0321 B3); the config line is profile-independent",
     withDir(async (dir) => {
       await commitAll(dir)
       await establishRound(dir, { phases: "m" })
-      const config = { testByDriver: true, handoverTest: true, phases: "m" } as Parameters<typeof runBannerLines>[1]
+      const config = { ...CONFIG_DEFAULTS, phases: "m" }
       const underDefault = await runBannerLines(dir, config)
       setShellProfile({ program: "opencode-auto-server", bin: "opencode-auto-server", surface: SERVER_SURFACE })
       try {
         const underServer = await runBannerLines(dir, config)
-        // The tests line and the config line are profile-independent; the
-        // pre-fix worker copy lacked the trailing 0142 clause ("the channel
-        // serves code-work phases (elsewhere a session runs such a check
-        // itself, never through tmp/test.sh)") — pinned here for both.
-        const testsLine = underDefault.find((line) => line.startsWith("⚙ tests run by the driver"))!
-        expect(testsLine).toContain("feeds it back to the session; the channel serves code-work phases (elsewhere a session runs such a check itself, never through tmp/test.sh)")
-        expect(testsLine).toContain("; on test failure with context at its cap, a handover document switches to a fresh session")
-        expect(underServer.find((line) => line.startsWith("⚙ tests run by the driver"))).toBe(testsLine)
+        // 0142 D3's tests line stood here under `testByDriver` (S29-08 pinned
+        // its clause for both profiles); the refused opt-ins retired with
+        // plans/0321 B3, and the banner names neither the channel, its
+        // marker nor a stored floor's key.
+        expect(underDefault.find((line) => line.startsWith("⚙ tests run by the driver"))).toBeUndefined()
+        expect(underServer.find((line) => line.startsWith("⚙ tests run by the driver"))).toBeUndefined()
+        for (const line of [...underDefault, ...underServer]) expect(line).not.toMatch(/tmp\/test\.sh|test-by-driver|handover/)
+        expect(underDefault.some((line) => line.startsWith("⚙ project config"))).toBe(true)
         expect(underServer.find((line) => line.startsWith("⚙ project config"))).toBe(underDefault.find((line) => line.startsWith("⚙ project config")))
       } finally {
         setShellProfile({ program: "opencode-auto run", bin: "opencode-auto", surface: undefined })
@@ -149,12 +149,15 @@ describe("configKeyRevision: the one frozen-key hint table (S29-07, plans/0193 D
     expect(configKeyRevision("wrapup").clause).toBe("opencode-auto amend <dir> --wrapup (use --no-wrapup to turn off)")
     expect(configKeyRevision("isolate").clause).toBe("opencode-auto amend <dir> --isolate <value>")
     expect(configKeyRevision("treeLanes").clause).toBe("opencode-auto amend <dir> --tree-lanes <value>")
-    for (const key of ["mode", "agent", "contextLimit", "testByDriver", "autoNumber", "phases", "parallel", "intent", "treeLanes", "isolate", "scanExempt"]) {
+    for (const key of ["mode", "agent", "contextLimit", "autoNumber", "phases", "parallel", "intent", "treeLanes", "isolate", "scanExempt"]) {
       expect(configKeyRevision(key).file).toBe(key === "phases" ? false : true)
     }
     // plans/0325 D2: the retired subtask key is no config key any more — the
     // table names neither spelling, and the generic clause never teaches an
     // amend flag the CLI refuses.
     expect(CONFIG_KEY_SPELLINGS).not.toContain("subtask")
+    // plans/0321 B3: the refused opt-ins likewise — neither the file nor the
+    // flag spelling of either key is a frozen key any more.
+    for (const spelling of ["testByDriver", "test-by-driver", "handoverTest", "handover-test"]) expect(CONFIG_KEY_SPELLINGS).not.toContain(spelling)
   })
 })

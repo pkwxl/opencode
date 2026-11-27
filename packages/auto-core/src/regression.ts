@@ -38,7 +38,6 @@ import { changedFiles, rangeChangedFiles, scriptGuardCheck, scriptGuardSnapshot,
 import { laneTouches, parseTestLanes, type TestLane } from "./intent/test-lanes"
 import { log } from "./log"
 import { measureRoundDelta } from "./assurance"
-import { codeWork } from "./phases/registry"
 import { phaseKey, phaseLabel } from "./phases"
 import type { PhaseUnit } from "./phases"
 import { shellProfile } from "./shell"
@@ -47,13 +46,13 @@ import { DEFAULT_SCRIPT_IDLE_MS, DEFAULT_SCRIPT_POLL_MS, commitLaneReceipts, lan
 import { autoSwitches } from "./switches"
 
 // What the boundary and the hold need from the run's opts — the lane gate's
-// own reads (testByDriver, the watchdog timings, dryrun) plus the intent name
+// own reads (the watchdog timings, dryrun) plus the intent name
 // the pack load keys on; RunAllOpts satisfies it structurally, so the loop
 // contexts pass their opts as-is. The directory never rides the opts (the
 // shell's run does not set Opts.dir): both entry points take it from their
 // ctx and build the facts themselves — a project's overlay pack loads the
 // same way the lane gate's session opts load it.
-type RegressionOpts = { intent?: string; dryrun?: boolean; testByDriver?: boolean; idleMs?: number; maxMs?: number }
+type RegressionOpts = { intent?: string; dryrun?: boolean; idleMs?: number; maxMs?: number }
 
 // The round number of a phase unit's round name ("R-01" → 1) — the boundary
 // sites hold the PhaseUnit; the receipt constructors take the number.
@@ -338,7 +337,7 @@ export async function ensureRegressionGreen(
   phase: PhaseUnit,
   tasks: readonly { id: string; title: string }[],
 ): Promise<RegressionHold> {
-  if (!autoSwitches().regression || opts.dryrun || !(opts.testByDriver && codeWork(phase.entry))) return { kind: "ok" }
+  if (!autoSwitches().regression || opts.dryrun) return { kind: "ok" }
   const rows = regressionLanes(parseTestLanes(promptFacts({ dir: ctx.directory, intent: opts.intent }).pack))
   if (!rows) return { kind: "ok" }
   const round = roundNumberOf(phase)

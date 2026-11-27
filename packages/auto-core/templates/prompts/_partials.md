@@ -7,12 +7,10 @@ the partial. Keep the section names unchanged when overriding this file, otherwi
 templates that reference them fail at render time.
 Optional content blocks (blocking remarks, mode notes and the like) are deliberately not
 partials — a conditional section swallows the whole line on its empty branch, so each
-template writes those inline. The exception is a whole partial whose body is one line led by
-its `{{#if}}` tag (test-protocol): the empty branch then collapses to the call site's own
-line, which is only clean where the include sits at the template's end (the render trims) —
-anywhere else it leaves a blank line. test-lanes instead sits mid-template: its calling
-templates wrap the include in `{{#if laneTable}}` on the call line, so the empty branch
-swallows that line's newline too and the floor stays byte-identical.
+template writes those inline. A conditional include sits mid-template behind the caller's
+own condition: test-lanes' calling templates wrap the include in `{{#if laneTable}}` on the
+call line, so the empty branch swallows that line's newline too and the floor stays
+byte-identical.
 When a conditional section carries two whole-branch replacement texts inside a partial
 (like the two `ask` branches of question-rule), the opening and closing tags must sit on the
 same line as the content (`…{{/if}}{{#if x}}…`): a tag alone on its line swallows that line
@@ -55,7 +53,7 @@ Authoritative DRIVER ledger state (this is the only basis for the progress of th
 Cross-task reference discipline (this file is the background/navigation source for downstream subtask sessions; a previous task's completion
 narrative flowing in through a reference is misread by a downstream session as a sign that this task is already done):
 - Point cross-task references only at phase-level single sources (rulings/contracts/ledger); never leave a pointer to a previous task's wrap-up narrative;
-- Borrowing a previous task-level wrap-up artifact (report/batch record/testhandoff and the like) as a format or precedent is allowed, but the
+- Borrowing a previous task-level wrap-up artifact (report/batch record and the like) as a format or precedent is allowed, but the
   reference must carry the qualification "artifact of another, already completed task — format template only";
 - Excerpt the points you need instead of sending the reader back to a whole document: quote the content directly, leave no pointer a
   downstream session would have to read end to end.
@@ -68,7 +66,7 @@ need no retrofit.
 Document placement rules: every document of a task (T-NNN) goes inside that task's own directory docs/T-NNN/ (digest context.md,
 shared-context index shared.md, decomposition checklist subtasks.md, wrap-up report report.md — the verification session's alone, never a
 task session's write); subtask artifacts go to
-docs/T-NNN/S<two-digit index>/index.md, a subtask-level test handover to testhandoff.md beside it;
+docs/T-NNN/S<two-digit index>/index.md;
 do not create flat task files at the top level of docs/.
 
 
@@ -90,11 +88,6 @@ Optional dependency fields, the first lines of a subtask's todo.md (before `## S
 those subtasks of this task are done (item N of the checklist is S<two-digit N>); without the field, the item before it (serial order);
 `Depends: none` — no prerequisite. `Touches: <repository-relative paths>` — what it will change (no absolute paths, no `..`). Both field names
 are protocol strings the DRIVER parses — write them verbatim; an empty value, a self-dependency and a cycle are rejected.
-## test-protocol
-{{#if testByDriver}}{{^docLane}}Test execution protocol (--test-by-driver, compilation and test runs only — build, typecheck, test suites): after writing the script path into tmp/test.sh, end your turn to wait for the run. The path form names a script inside this project's root (under test/ per the protocol — a path resolving outside the project root is refused and never executed); anything else is an inline script. To test again,
-write the same script path into tmp/test.sh once more to re-run it (you may modify the script before re-running). A driver-run script is an observation: it must not modify, create or delete tracked files and must not run git
-state commands (commit, checkout, rebase, …) — scratch output goes to tmp/ or another gitignored path, and a check that inherently rewrites tracked content (snapshot updates, codegen) does not go through tmp/test.sh at all.
-Formatting or style validation is not a test script and is not routed through tmp/test.sh (a task document that itself demands a formatting or style check makes that check part of that task's acceptance — run it as the task says).{{#if handoverTest}} After the test is committed the DRIVER sometimes asks you to finish the remaining work that does not depend on the test result, to write the test-related progress and next steps into {{testHandoffFile}}, and to end the session so that a new session can interpret the test result and continue — that is the established handover rhythm, not something gone wrong. Write {{testHandoffFile}} **only when the DRIVER explicitly asks for it**; apart from that, never create or continue the numbering of testhandoff.md / testhandoff-<n>.md yourself — the DRIVER reads that naming family to order handovers, and writing it yourself is misread as a handover that happened. Record test-result interpretations and corrections in this scope's established artifact documents, or leave them for the next handover document.{{/if}}{{/if}}{{/if}}
 ## test-lanes
 Test lanes (this project's suites — the table below, declared in the intent pack): when this scope's verification runs the project's suites, run them as parallel background processes you launch and judge yourself — never serially when they are independent, never a child session per suite:
 - Plan the lanes first into docs/{{taskId}}/testplan.md: per suite its exact command (the table row's), its log path under the lane-log dir (/tmp/auto/ by default), the verdict line its log carries, the code surfaces it exercises (the row's), and its cost class — the minutes-scale cheap lanes versus the one expensive anchor. Re-use, don't re-run: a lane already green in docs/{{taskId}}/testhands/ whose surfaces no later fix touched carries its verdict forward.
@@ -104,8 +97,7 @@ Test lanes (this project's suites — the table below, declared in the intent pa
 - Write each lane's receipt to docs/{{taskId}}/testhands/<lane id>.md: the lane line, the tree HEADs, start and end times, the verdict, and for a failure the bounded evidence (the ends of the failure region plus the log path); it ends with the terminator line. The acceptance anchor's green receipt is the evidence the verification session checks.
 - Never end a session with a lane process in flight: close out at lane-set boundaries only, every process exited or deliberately killed with its log state recorded.
 - A row whose cost is `regression` is the two-level pass's complete tier (plans/0098): the DRIVER alone runs it — in the background between units, and once more at the phase's close before it may complete — and owns its round-scoped receipts under docs/R-NN/regression/. Never run it yourself, never write or carry its receipts, never name it your anchor; your lanes are the preliminary tier, and the phase's completion is what waits for the regression, not your task.
-{{#if testByDriver}}- The DRIVER's test channel (--test-by-driver) owns what it covers — compilation and test runs through tmp/test.sh: your lanes run only what the task's acceptance names beyond that channel, and never both channels running the anchor.
-{{/if}}The suite table (a task's `## Acceptance` names which row is its anchor):
+The suite table (a task's `## Acceptance` names which row is its anchor):
 {{laneTable}}
 ## plan-duties-a
 

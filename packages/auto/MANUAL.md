@@ -41,14 +41,14 @@ The four things you "open":
 ## 1. Open a project — init
 
 ```sh
-opencode-auto init <dir> --phases "adm" --test-by-driver    # keys not given fall back to defaults
+opencode-auto init <dir> --phases "adm"    # keys not given fall back to defaults
 ```
 
 - **Prerequisites**: a git repository (`init` bootstraps one itself in a non-git directory — branch
   `init.defaultBranch` or `main`, printed loudly) and a resolvable commit identity (global/`GIT_*`, or
   pass `--name <name> --email <email>` to write repository-local config; neither → refused).
 - **What it writes**: `.opencode/auto/config.json` (the constitution: `phases`, `mode`, `subtask`,
-  `contextLimit`, `parallel`, `treeLanes`, `testByDriver`, `idleTime`/`idleMax`, `scanExempt`, `isolate`, …),
+  `contextLimit`, `parallel`, `treeLanes`, `idleTime`/`idleMax`, `scanExempt`, `isolate`, …),
   `.opencode/agent/auto.md` (the session contract), `opencode.json`, `.gitignore` entries,
   `.auto/` + `tmp/` workdirs, and the `AGENTS.md` marker block — no project brief and nothing under
   `docs/`: the first transfer operation (or the plan operation in m mode) opens the assisted project

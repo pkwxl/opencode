@@ -122,7 +122,7 @@ type PlanPrelude = { type: "loop" } | PlanStop
 //      attended flag, src/work-order.ts) and stop, the order on stdout
 //      (plans/0076 ruling 1: nothing persisted to go stale).
 //  13. --adopt <T-NNN> → run the driver half for the externally-driven unit:
-//      validation → test handover → ticks/rename → the unified commit
+//      validation → ticks/rename → the unified commit
 //      (src/work-order.ts adoptUnit), then stop for review. Any ready unit
 //      may be taken (ruling 4), and adopt re-checks readiness — the export
 //      may have aged.
@@ -143,9 +143,8 @@ export async function planPrelude(dir: string, opts: {
   newTask?: string
   autoNumber?: boolean
   // Rows 12–13 (plans/0076, T-137): the standalone work-order routes. The
-  // render inputs are the config's own (mode, the test protocol's switches)
-  // plus the script watchdog adopt's test handover runs under; the export
-  // and the adopt are mutually exclusive (the shell checks; one route runs).
+  // render input is the config's own (the mode); the export and the adopt
+  // are mutually exclusive (the shell checks; one route runs).
   export?: string
   adopt?: string
   // The assisted-preparation routes (plans/0084): --round points the AGENTS.md
@@ -160,10 +159,6 @@ export async function planPrelude(dir: string, opts: {
   // the one key the route needs.
   intent?: string
   mode?: ModeSpec
-  testByDriver?: boolean
-  handoverTest?: boolean
-  idleMs?: number
-  maxMs?: number
 }): Promise<PlanPrelude> {
   const legacy = await legacyLayoutProblem(dir)
   if (legacy) return stop(1, [legacy])
@@ -276,7 +271,7 @@ export async function planPrelude(dir: string, opts: {
     // The walkthrough itself is shared with transfer's projectStart
     // (analysisGate): the command token and the manual flag are the only
     // differences between the two callers.
-    const gate = await analysisGate(dir, "plan", { testByDriver: opts.testByDriver, manual })
+    const gate = await analysisGate(dir, "plan", { manual })
     if (gate.type === "stop") return stop(gate.code, gate.lines)
     // Row 0d, the release: the approved brief proposal is installed (the
     // survey release's mechanism, D15.2 generalized), then R-01 establishes
@@ -450,7 +445,7 @@ export async function planPrelude(dir: string, opts: {
     const brief = join(dir, roundBriefPath(round))
     if (!(await Bun.file(brief).exists())) await Bun.write(brief, renderRoundBrief(round))
     const filled = (await roundBriefText(dir, round)) !== undefined
-    await ensurePointer(dir, { testByDriver: opts.testByDriver, guidance: { kind: "round", round: roundDirName(round), manual } })
+    await ensurePointer(dir, { guidance: { kind: "round", round: roundDirName(round), manual } })
     // The continue pointer follows the boundary grammar (plans/0101 D4):
     // phased continues with transfer (the construct reads the filled brief
     // and stops for review), m mode with plan as before.
@@ -496,7 +491,6 @@ export async function planPrelude(dir: string, opts: {
     const inputPath = planInputPath(target.phase)
     const scaffold = planningInputScaffold(loadIntents(dir), opts.intent ?? "default")
     await ensurePointer(dir, {
-      testByDriver: opts.testByDriver,
       guidance: {
         kind: "phase",
         phase: phaseKey(target.phase).id,
@@ -578,22 +572,11 @@ export async function planPrelude(dir: string, opts: {
     if (opts.export !== undefined) {
       const order = await workOrder(dir, plan, task, {
         mode: opts.mode,
-        testByDriver: opts.testByDriver,
-        handoverTest: opts.handoverTest,
         phase: phaseKey(route.phase),
       })
       return stop(0, [order])
     }
-    const adopted = await adoptUnit(dir, plan, task, {
-      scanExempt: opts.scanExempt,
-      idleMs: opts.idleMs,
-      maxMs: opts.maxMs,
-      // The channel's gate facts, the same two the export renders into the
-      // work order (plans/0206 D1): the adopt serves the test request under
-      // the condition it was taught under.
-      testByDriver: opts.testByDriver,
-      phase: phaseKey(route.phase),
-    })
+    const adopted = await adoptUnit(dir, plan, task, { scanExempt: opts.scanExempt })
     return adopted.ok ? stop(0, adopted.lines) : stop(adopted.code, adopted.lines)
   }
   // Open rounds accept hand-added tasks and leave closing to transfer.
@@ -845,7 +828,7 @@ type EstablishSetup =
 export async function establishRoundSetup(
   dir: string,
   round: number,
-  opts: { phases: string; isolate?: string[]; testByDriver?: boolean },
+  opts: { phases: string; isolate?: string[] },
 ): Promise<EstablishSetup> {
   const name = roundDirName(round)
   const resolved = await resolveRoundPhases(dir, round, opts.phases)
@@ -887,7 +870,6 @@ export async function establishRoundSetup(
   // An open round's G1 guidance teaches the open rhythm (plans/0243 B) —
   // the pre-seeded brief, the open channels — not the construct.
   await ensurePointer(dir, {
-    testByDriver: opts.testByDriver,
     guidance: { kind: "round", round: name, manual: opts.phases === "m", ...(open ? { open: true } : {}) },
   })
   return { type: "ok", round, state: state!, units: state!.phases, isolated, resolved, branch }
@@ -1182,13 +1164,13 @@ export async function analysisOrderLines(dir: string): Promise<string[]> {
 export async function analysisGate(
   dir: string,
   command: "plan" | "transfer",
-  opts: { testByDriver?: boolean; manual: boolean },
+  opts: { manual: boolean },
 ): Promise<AnalysisGateOutcome> {
   const raw = await Bun.file(join(dir, ANALYSIS_DOC)).text().catch(() => undefined)
   if (raw === undefined) {
     await mkdir(join(dir, "docs"), { recursive: true })
     await Bun.write(join(dir, ANALYSIS_DOC), renderAnalysisStub())
-    await ensurePointer(dir, { testByDriver: opts.testByDriver, guidance: { kind: "analysis", manual: opts.manual } })
+    await ensurePointer(dir, { guidance: { kind: "analysis", manual: opts.manual } })
     return { type: "stop", code: 0, lines: [...analysisOpenedLines(dir, command), ...(await analysisOrderLines(dir))] }
   }
   let types: ReturnType<typeof loadPhaseTypes>
@@ -1199,11 +1181,11 @@ export async function analysisGate(
   }
   const problems = analysisProblems(raw, types)
   if (problems.length) {
-    await ensurePointer(dir, { testByDriver: opts.testByDriver, guidance: { kind: "analysis", manual: opts.manual } })
+    await ensurePointer(dir, { guidance: { kind: "analysis", manual: opts.manual } })
     return { type: "stop", code: 2, lines: [...analysisHeldLines(dir, command, problems), ...(await analysisOrderLines(dir))] }
   }
   if (!clarifiedMark(raw)) {
-    await ensurePointer(dir, { testByDriver: opts.testByDriver, guidance: { kind: "analysis", manual: opts.manual } })
+    await ensurePointer(dir, { guidance: { kind: "analysis", manual: opts.manual } })
     return { type: "stop", code: 2, lines: [...analysisAwaitingLines(dir, command, surveyForks(raw)), ...(await analysisOrderLines(dir))] }
   }
   // The release (row 0d's shape): the approved brief proposal installs
@@ -1294,7 +1276,7 @@ export async function applyTailDrift(
 // caller's next line and the established text are the only interpolations).
 // Since plans/0084 the stop also renders the AGENTS.md round-preparation
 // guidance (the assisted half of this gate).
-async function establish(dir: string, round: number, opts: { phases: string; isolate?: string[]; testByDriver?: boolean }, before: string[]): Promise<PlanPrelude> {
+async function establish(dir: string, round: number, opts: { phases: string; isolate?: string[] }, before: string[]): Promise<PlanPrelude> {
   const surface = surfaceOf()
   const setup = await establishRoundSetup(dir, round, opts)
   const ok = setup.type === "ok" ? setup : undefined

@@ -6,7 +6,6 @@ import {
 import { createHash, randomUUID } from "node:crypto"
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 import { parseIntentBundle, registeredIntentBundles, resolveIntentBundle, type IntentBundle } from "@opencode-ai/auto-core/bundle"
-import { CONFIG_DEFAULTS } from "@opencode-ai/auto-core/config"
 import { initializeRepository } from "@opencode-ai/auto-core/git"
 import { loadIntents } from "@opencode-ai/auto-core/intent/load"
 import { acquireRunLock, liveRunLock } from "@opencode-ai/auto-core/lock"
@@ -202,9 +201,6 @@ export function openProjectCreation(store: DaemonStore, checkpoint?: (point: Che
               400,
               `config.intent must name an intent pack available to a new project, or a bundle by name (the bundles this daemon holds: ${registeredIntentBundles().join(", ")}); a bundle directory is the CLI's init --intent`,
             )
-          }
-          if ((explicit.handoverTest ?? CONFIG_DEFAULTS.handoverTest) && !(explicit.testByDriver ?? CONFIG_DEFAULTS.testByDriver)) {
-            return fail(400, "config.handoverTest requires config.testByDriver: true.")
           }
         } catch (error) {
           return fail(400, error instanceof Error ? error.message : "Invalid init config.")

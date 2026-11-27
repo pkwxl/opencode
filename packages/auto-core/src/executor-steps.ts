@@ -86,7 +86,11 @@ export type ExecutorPreview =
   | { kind: "done" }
 
 export type ExecutorSnapshot = {
-  config: Pick<ProjectConfig, "testByDriver" | "handoverTest" | "acceptanceGate">
+  // The project's loaded config; a stored retired value never reaches the
+  // snapshot — the strict load's refusal is the `config` answer below (the
+  // executor's own refusal of the refused opt-ins retired with the keys,
+  // plans/0321 B3).
+  config: ProjectConfig
   tree: "clean" | "dirty" | "unreadable"
   activeProgress: boolean
   legacyHandover?: string
@@ -128,12 +132,6 @@ export type ExecutorSnapshot = {
   synthesis?: SynthesisAssembly
 }
 
-function configBlock(config: ExecutorSnapshot["config"]): Blocked | undefined {
-  if (config.testByDriver || config.handoverTest || config.acceptanceGate?.length) {
-    return { kind: "blocked", reason: "config", actor: "person", detail: "Executor mode requires testByDriver, handoverTest, and acceptanceGate to be disabled." }
-  }
-}
-
 // The doc-lane render fact (plans/0099 D11; fed on the executor path by
 // plans/0319 Stage A2): true exactly for a doc lane's unit — a
 // documentation-scoped unit holding a same-tree lease. The coordinator
@@ -153,8 +151,6 @@ function docLaneOf(state: ExecutorSnapshot, task: Task | undefined): boolean {
 }
 
 function admissionBlock(state: ExecutorSnapshot): Extract<ExecutorPreview, { kind: "blocked" | "human" }> | undefined {
-  const refused = configBlock(state.config)
-  if (refused) return refused
   if (state.tree === "unreadable") {
     return { kind: "blocked", reason: "unreadable", actor: "person", detail: "Git cannot read the workspace. Inspect the repository before resuming." }
   }
@@ -472,8 +468,6 @@ async function snapshotStep(dir: string, continuationUnit?: string, checkout = d
   } catch (error) {
     return { kind: "blocked", reason: "config", actor: "person", detail: String(error) }
   }
-  const refused = configBlock(config)
-  if (refused) return refused
 
   const tree = await readExecutorTree(dir)
   const state: ExecutorSnapshot = { config, tree, activeProgress: false, continuationUnit }

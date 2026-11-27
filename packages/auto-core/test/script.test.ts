@@ -29,7 +29,7 @@ describe("laneLogDir (plans/0151 D1, the environment seam)", () => {
 
 describe("runScript", () => {
   let dir: string
-  // Output file of a run (the caller always names it; test runs archive as test.<n>.out).
+  // Output file of a run (the caller always names it).
   const outOf = () => join(scriptTmpDir(dir), "run.out")
 
   beforeEach(async () => {
@@ -103,7 +103,7 @@ describe("runScript", () => {
     expect(await Bun.file(outOf()).text()).not.toContain("second")
   }, 5_000)
 
-  test("output lands at the opts.out path (--test-by-driver's ordered archiving)", async () => {
+  test("output lands at the opts.out path (a driver-run script's output capture)", async () => {
     const script = join(dir, "check.sh")
     await Bun.write(script, "#!/usr/bin/env bash\necho t-out\necho t-err >&2\nexit 5\n")
     await chmod(script, 0o755)

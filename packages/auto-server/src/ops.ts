@@ -272,8 +272,8 @@ async function requireConfig(project: RegisteredProject, what: string): Promise<
 }
 
 // The constitutional keys an init/amend request may carry (the config-file
-// spellings of the CLI's CONFIG_FLAGS). acceptanceGate, build and the lanes
-// table have no flag (plans/0049 G9; plans/0096 D9) and stay hand-edited;
+// spellings of the CLI's CONFIG_FLAGS). build and the lanes table have no
+// flag (plans/0049 G9; plans/0096 D9) and stay hand-edited;
 // the retired flag spellings are not accepted either — the API speaks the
 // file's language, and its refusal texts point the caller at the accepted
 // set. A retired key has its own arm below, teaching the retirement.
@@ -283,8 +283,6 @@ const CONFIG_REQUEST_KEYS = [
   "contextLimit",
   "idleTime",
   "idleMax",
-  "testByDriver",
-  "handoverTest",
   "autoNumber",
   "wrapup",
   "phases",
@@ -326,8 +324,15 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
   const given = raw as Record<string, unknown>
   for (const key of Object.keys(given)) {
     if ((CONFIG_REQUEST_KEYS as readonly string[]).includes(key)) continue
-    if (key === "acceptanceGate" || key === "build" || key === "lanes") {
+    if (key === "build" || key === "lanes") {
       fail(`config.${key} is a config key with no flag (hand-edited in ${CONFIG_FILE}); the init and amend operations carry no such key`)
+    }
+    // plans/0321 B3: the refused opt-ins' request tombstones, the same shape.
+    if (key === "testByDriver" || key === "handoverTest") {
+      fail(`config.${key} is retired (plans/0321 B3): no grant hands its tests to a driver under the executor protocol; the fix operation drops a stored copy (POST /projects/<project>/fix)`)
+    }
+    if (key === "acceptanceGate") {
+      fail("config.acceptanceGate is retired (a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md, plans/0321 B3); the fix operation drops a stored copy (POST /projects/<project>/fix)")
     }
     // plans/0325 D2: the request tombstone — the CLI's --subtask refusal in
     // the file's language, a permanent parse-time teaching refusal.
@@ -367,7 +372,7 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
     if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1440) explicit.idleMax = value
     else if (value !== undefined) fail("config.idleMax takes an integer 0..1440 (minutes; 0 = no cap); defaults to 0")
   }
-  for (const key of ["testByDriver", "handoverTest", "autoNumber", "wrapup"] as const) {
+  for (const key of ["autoNumber", "wrapup"] as const) {
     const value = given[key]
     if (typeof value === "boolean") explicit[key] = value
     else if (value !== undefined) fail(`config.${key} takes true|false`)
@@ -410,14 +415,14 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
     // --tree-lanes (plans/0096 D10): the execution tier, frozen like every
     // project attribute; off = the key is absent from config.json (Tier 0,
     // the default). The lanes.* knobs beside it (caches, treeBudgetMB,
-    // sparseFloor) are hand-edited like acceptanceGate/build — no request
-    // grammar for a table.
+    // sparseFloor) are hand-edited like build — no request grammar for a
+    // table.
     const value = given.treeLanes
     if (value === "off") treeLanes = "off"
     else if (value === "auto" || value === "on") {
       treeLanes = value
       explicit.treeLanes = value
-    } else if (value !== undefined) fail("config.treeLanes takes off|auto|on (the execution tier: off = process parallelism in one tree, the default; auto = the preflight probe picks sparse CoW worktree lanes when the filesystem and budget allow; on = the full worktree per lane); the lanes.* knobs beside it are hand-edited like acceptanceGate and build")
+    } else if (value !== undefined) fail("config.treeLanes takes off|auto|on (the execution tier: off = process parallelism in one tree, the default; auto = the preflight probe picks sparse CoW worktree lanes when the filesystem and budget allow; on = the full worktree per lane); the lanes.* knobs beside it are hand-edited like build")
   }
   let scanExempt: string[] | undefined
   {
@@ -602,9 +607,6 @@ async function runConfigOp(kind: "init" | "amend", request: OpRequest): Promise<
       },
       wording: {
         modeKey: "config.mode",
-        handoverKey: "config.handoverTest",
-        handoverTestKey: "config.testByDriver: true",
-        handoverRemedy: 'send both ({"config":{"testByDriver":true,"handoverTest":true}}), or handoverTest false',
         intentKey: "config.intent",
         intentTail: ". A bundle enters the target through the staged creation (POST /projects, config.intent naming a bundle) or the CLI's init --intent — this operation revises the key only",
         identityPairRemedy: "",
@@ -790,7 +792,6 @@ async function runClose(request: OpRequest): Promise<OpOutcome> {
       cascade: given.cascade === true,
       changes,
       phases: loaded.config.phases,
-      acceptanceGate: loaded.config.acceptanceGate,
     })
   } finally {
     lock.release()
@@ -845,7 +846,6 @@ async function runTaskAdd(request: OpRequest): Promise<OpOutcome> {
       isolate: loaded.config.isolate,
       newTask: title,
       autoNumber: loaded.config.autoNumber,
-      testByDriver: loaded.config.testByDriver,
       // The latent sibling of plans/0288's audit: no reachable arm of the
       // prelude reads the pack over the task-add route today, but the key
       // rides so the shape cannot bite when one grows.
@@ -919,7 +919,6 @@ async function runPlan(request: OpRequest): Promise<OpOutcome> {
       scanExempt: loaded.config.scanExempt,
       isolate: loaded.config.isolate,
       autoNumber: loaded.config.autoNumber,
-      testByDriver: loaded.config.testByDriver,
       // The latent sibling of plans/0288's audit (the prelude's scaffold arm
       // needs a phase flag this operation never passes): the key rides for
       // the day an arm grows.
@@ -987,8 +986,6 @@ async function runTransferOp(request: OpRequest): Promise<OpOutcome> {
       scanExempt: config.scanExempt,
       isolate: config.isolate,
       autoNumber: config.autoNumber,
-      testByDriver: config.testByDriver,
-      acceptanceGate: config.acceptanceGate,
       // The active intent pack (plans/0288, 0286 F1's fix): the advance's
       // pack-dependent halves (the wall's admission instrument above all)
       // read the project's own materialized pack — the dropped key read the

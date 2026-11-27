@@ -9,12 +9,12 @@ import { rangeChangedFiles, scriptGuardCheck, scriptGuardSnapshot, git, commitTr
 import { laneTouches, parseLaneReceipt, type TestLane } from "./intent/test-lanes"
 import { log } from "./log"
 
-// Driver-run scripts (--test-by-driver) live under the target directory's tmp/
-// subdirectory: tmp/test.sh is the request marker, test.<n>.out holds each
-// run's output in sequence; the referenced script itself sits in test/. Being
-// inside the working directory, sessions can read the files directly, which
-// avoids /tmp permission trouble. run/init keep tmp/ and .auto/logs/ in
-// .gitignore (see ensureGitignore), so the unified-commit rules are unaffected.
+// Driver-run scripts live under the target directory's tmp/ subdirectory
+// (scriptTmpDir). Being inside the working directory, sessions can read the
+// files directly, which avoids /tmp permission trouble. init keeps tmp/ and
+// .auto/ in .gitignore (see ensureGitignore), so the unified-commit rules
+// are unaffected. (The --test-by-driver request marker tmp/test.sh and its
+// test.<n>.out outputs retired with the refused opt-ins, plans/0321 B3.)
 // The lane log directory (src/regression.ts's background slot and the round
 // close's close-time runs) keeps its logs outside the tree under /tmp/auto/,
 // the path the lane protocol itself prescribes.
@@ -255,8 +255,8 @@ async function isExecutable(path: string): Promise<boolean> {
 
 // —— Driver-run test lanes (plans/0096 D5) ——
 //
-// The --test-by-driver channel's parallel half: after a task's execution
-// sessions ended and their shares committed (the tree frozen at a known
+// The driver-run lane family: after a task's execution sessions ended and
+// their shares committed (the tree frozen at a known
 // state), the project's declared lane table runs as the driver's own
 // background processes — the cheap lanes concurrently, an anchor only once
 // they green (an anchor started beside a red cheap lane is a doomed long

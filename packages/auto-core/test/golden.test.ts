@@ -86,9 +86,10 @@ const duties = (letter: PhaseLetter) => renderText(`{{> ${planDutiesPartial(phas
 
 const resolves: ResolveItem[] = [{ at: 0, task: task.id, phase: "m", round: 1, source: "driver", question: "strategy A or B?" }]
 
-// Common switch combination for task-level renders: covers the
-// testByDriver/handoverTest conditional blocks and mode injection.
-const execOpts = { testByDriver: true, handoverTest: true, mode: migrate }
+// Common switch combination for task-level renders: mode injection (the
+// testByDriver/handoverTest conditional blocks left with the driver-run test
+// channel — plans/0321 B3).
+const execOpts = { mode: migrate }
 
 // The test-lane table pack (plans/0096 D3/D4): the built-in default pack with
 // a project `### test-lanes` section spliced into `## quality` — the golden
@@ -132,7 +133,6 @@ describe("golden render snapshots", () => {
       taskId: task.id,
       taskBlock: `# ${task.id}: ${task.title}\n\n${task.body}`,
       doneList: "- [done] T-001: build the schema",
-      testByDriver: true,
       phase: "m",
       phaseName: "Implementation",
       contextBudget: "32.0k",
@@ -165,10 +165,10 @@ describe("golden render snapshots", () => {
     // lead arranges its streams for the width they will actually get.
     golden("whole-adaptive-parallel-medium", renderWhole(facts, views.plan, views.task, docs, { ...execOpts, budget: true, adaptive: true, parallel: "medium" }))
     // The lane table in play (plans/0096 D4): the protocol block beside the
-    // self-check constraint, with the channel clause under the driver channel
-    // and without it — the two renders differ by exactly that clause.
-    golden("whole-testlanes", renderWhole(laneFacts, views.plan, views.task, docs, { mode: migrate, budget: true, testByDriver: true }))
-    golden("whole-testlanes-plain", renderWhole(laneFacts, views.plan, views.task, docs, { mode: migrate, budget: true }))
+    // self-check constraint. (A `-plain` twin stood here, differing by the
+    // driver channel's clause alone; the clause left with the channel —
+    // plans/0321 B3 — and the two renders fell byte-identical.)
+    golden("whole-testlanes", renderWhole(laneFacts, views.plan, views.task, docs, { mode: migrate, budget: true }))
     golden("wrapup", renderWrapup(facts, views.plan, views.task, docs, { mode: migrate, resolves }))
     // The wrap-up charter's receipts clause under the same table (0083's
     // inspection principle extended to lane receipts).
@@ -183,8 +183,8 @@ describe("golden render snapshots", () => {
   })
 
   // The standalone work order (plans/0076, T-137): the constitution preamble
-  // (the agents-block single source's second rendering, TEST_PRINCIPLE
-  // present under the switch) + the fresh whole-task session's prompt for a
+  // (the agents-block single source's second rendering — four paragraphs
+  // since plans/0321 B3) + the fresh whole-task session's prompt for a
   // ready task (T-003, pending, no checklist — so the split clause is
   // offered), under the attended question flag. The steer switch is on at
   // the unset default, so the render carries the lead's own flags; the
@@ -192,7 +192,7 @@ describe("golden render snapshots", () => {
   test("the standalone work order", async () => {
     golden(
       "work-order",
-      await workOrder("/repo", plan, plan.tasks[2]!, { testByDriver: true, handoverTest: true, mode: migrate }),
+      await workOrder("/repo", plan, plan.tasks[2]!, { mode: migrate }),
     )
   })
 

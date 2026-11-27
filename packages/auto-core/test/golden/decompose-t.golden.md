@@ -45,7 +45,6 @@ This session completes the task-background understanding and the subtask decompo
    - Split by test surface / scenario family: each item corresponds to one test file or to one family of closely related scenarios;
    - Keep writing tests apart from fixing defects: implementation defects that the tests expose are appended as separate fix items, not mixed
      into the test-writing item;
-   - With --test-by-driver enabled, test items hand their checks to the DRIVER as test/ scripts;
 5. Write the decomposition into docs/T-002/subtasks.md (the subtask index) as Markdown checklist items. Each item opens with a
    short title and a colon (the other subtask sessions see only the titles of the items that are not theirs); the description must be
    self-contained (the executing session can finish the item from it alone, plus the item's todo.md, the shared-context
@@ -97,7 +96,7 @@ need no retrofit.
 Cross-task reference discipline (this file is the background/navigation source for downstream subtask sessions; a previous task's completion
 narrative flowing in through a reference is misread by a downstream session as a sign that this task is already done):
 - Point cross-task references only at phase-level single sources (rulings/contracts/ledger); never leave a pointer to a previous task's wrap-up narrative;
-- Borrowing a previous task-level wrap-up artifact (report/batch record/testhandoff and the like) as a format or precedent is allowed, but the
+- Borrowing a previous task-level wrap-up artifact (report/batch record and the like) as a format or precedent is allowed, but the
   reference must carry the qualification "artifact of another, already completed task — format template only";
 - Excerpt the points you need instead of sending the reader back to a whole document: quote the content directly, leave no pointer a
   downstream session would have to read end to end.
@@ -105,5 +104,5 @@ narrative flowing in through a reference is misread by a downstream session as a
 Document placement rules: every document of a task (T-NNN) goes inside that task's own directory docs/T-NNN/ (digest context.md,
 shared-context index shared.md, decomposition checklist subtasks.md, wrap-up report report.md — the verification session's alone, never a
 task session's write); subtask artifacts go to
-docs/T-NNN/S<two-digit index>/index.md, a subtask-level test handover to testhandoff.md beside it;
+docs/T-NNN/S<two-digit index>/index.md;
 do not create flat task files at the top level of docs/.

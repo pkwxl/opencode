@@ -266,7 +266,7 @@ const NO_SCAFFOLD = "(the active intent pack carries no planning-input scaffold 
 
 // —— the inventory ——
 
-type Key = { type?: string; shape?: string; testByDriver?: boolean } & Fact
+type Key = { type?: string; shape?: string } & Fact
 type Row = Key & { pack: string; [name: string]: unknown }
 type Inventory = {
   combinations: Array<{ pack: string; modes: string[]; types: string[]; stamped: string[] }>
@@ -283,7 +283,7 @@ type Inventory = {
   summary: Record<string, number>
 }
 
-const ROW_KEYS = ["pack", "type", "shape", "testByDriver", "docLane", "standing", "ledger", "modes", "packs", "refused", "events", "data", "sources", "deltaBlock", "leftover"]
+const ROW_KEYS = ["pack", "type", "shape", "docLane", "standing", "ledger", "modes", "packs", "refused", "events", "data", "sources", "deltaBlock", "leftover"]
 const rowLine = (row: Row) => `{${ROW_KEYS.filter((key) => key in row).map((key) => `${JSON.stringify(key)}:${JSON.stringify(row[key])}`).join(",")}}`
 
 // One record per line, so a composition change reads as a line diff.
@@ -419,28 +419,28 @@ describe("the composition census (plans/0319 Stage A1; plans/0322)", () => {
       }
       const scaffold = planningInputScaffold(loadIntents(c.dir), c.pack) ?? NO_SCAFFOLD
       for (const [state, make] of BLOCK_STATES) {
-        for (const testByDriver of [false, true]) {
-          const guidance = make(scaffold)
-          const block = await traced(() => renderAgentsBlock({ testByDriver, ...(guidance ? { guidance } : {}) }))
-          tally.renders++
-          if (block.events.length !== 0) throw new Error(`the AGENTS.md block rendered through the engine (${c.pack}/${state}) — its exit moved; the census reads it as an engine surface`)
-          // The sections the block carries, each found by its content: the
-          // constitution and guidance constants, then the pack's sections.
-          const carried = (candidates: Record<string, string>, prefix: string) => Object.entries(candidates).filter(([, text]) => block.output!.includes(text)).map(([name]) => `${prefix}/${name}`)
-          const sources = [...carried(BLOCK_CONSTANTS, "frame:block"), ...[...c.index].filter(([text]) => block.output!.includes(text)).map(([, ids]) => ids.join("|"))]
-          for (const src of sources) if (!src.startsWith("frame:block/")) dataBound.add(`${c.pack}|${src}`)
-          const leftover = leftoverTags(block.output!)
-          tally.leftover += leftover.length
-          // The block varies by pack through the phase state's scaffold alone.
-          const packScoped = state.startsWith("phase")
-          addRow(
-            "agents-block",
-            [packScoped ? c.pack : "", state, testByDriver, packScoped ? "" : JSON.stringify(sources)],
-            { pack: packScoped ? c.pack : "*", shape: state, testByDriver, sources, ...(leftover.length ? { leftover } : {}) },
-            "packs",
-            c.pack,
-          )
-        }
+        const guidance = make(scaffold)
+        const block = await traced(() => renderAgentsBlock(guidance ? { guidance } : {}))
+        tally.renders++
+        if (block.events.length !== 0) throw new Error(`the AGENTS.md block rendered through the engine (${c.pack}/${state}) — its exit moved; the census reads it as an engine surface`)
+        // The sections the block carries, each found by its content: the
+        // constitution and guidance constants, then the pack's sections.
+        const carried = (candidates: Record<string, string>, prefix: string) => Object.entries(candidates).filter(([, text]) => block.output!.includes(text)).map(([name]) => `${prefix}/${name}`)
+        const sources = [...carried(BLOCK_CONSTANTS, "frame:block"), ...[...c.index].filter(([text]) => block.output!.includes(text)).map(([, ids]) => ids.join("|"))]
+        for (const src of sources) if (!src.startsWith("frame:block/")) dataBound.add(`${c.pack}|${src}`)
+        const leftover = leftoverTags(block.output!)
+        tally.leftover += leftover.length
+        // The block varies by pack through the phase state's scaffold alone
+        // (and by no config since plans/0321 B3 — the test principle's
+        // switch left with the refused opt-ins).
+        const packScoped = state.startsWith("phase")
+        addRow(
+          "agents-block",
+          [packScoped ? c.pack : "", state, packScoped ? "" : JSON.stringify(sources)],
+          { pack: packScoped ? c.pack : "*", shape: state, sources, ...(leftover.length ? { leftover } : {}) },
+          "packs",
+          c.pack,
+        )
       }
     }
 
@@ -460,7 +460,7 @@ describe("the composition census (plans/0319 Stage A1; plans/0322)", () => {
     }
 
     // The rows' order: the combination's, then the phase type's, the
-    // shape's (as text), the test-principle flag's.
+    // shape's (as text), then the row's own flags.
     const packRank = (pack: string) => (pack === "*" ? combos.length : combos.findIndex((c) => c.pack === pack))
     const rank = (row: Row) => [row.shape === undefined ? 0 : 1, packRank(row.pack), row.type === undefined ? -1 : combos[packRank(row.pack)].types.findIndex((entry) => entry.type === row.type)]
     const surfaces = Object.fromEntries(
@@ -471,7 +471,7 @@ describe("the composition census (plans/0319 Stage A1; plans/0322)", () => {
           const left = rank(a)
           const right = rank(b)
           for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return left[i]! - right[i]!
-          return `${a.shape ?? ""}${Number(a.testByDriver ?? 0)}${Number(a.docLane ?? 0)}${Number(a.standing ?? 0)}${Number(a.ledger ?? 0)}`.localeCompare(`${b.shape ?? ""}${Number(b.testByDriver ?? 0)}${Number(b.docLane ?? 0)}${Number(b.standing ?? 0)}${Number(b.ledger ?? 0)}`)
+          return `${a.shape ?? ""}${Number(a.docLane ?? 0)}${Number(a.standing ?? 0)}${Number(a.ledger ?? 0)}`.localeCompare(`${b.shape ?? ""}${Number(b.docLane ?? 0)}${Number(b.standing ?? 0)}${Number(b.ledger ?? 0)}`)
         })
         return [surface, rows]
       }),

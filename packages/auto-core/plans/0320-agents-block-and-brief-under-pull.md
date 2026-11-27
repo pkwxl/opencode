@@ -454,6 +454,10 @@ built here (P21).
   it waits for is one: retire the four keys and their teachings (a P13
   lockstep — tombstones, the `test-protocol` partial, `src/testrun.ts`, the
   pins across three packages) or rule a channel back in.
+  **Enacted by plans/0327** (2026-11-28, on the maintainer's word at
+  plans/0321 B0): retire — the three keys (`subtask` aside, plans/0325) and
+  their teachings retired in one lockstep across the three packages; this
+  docket is taken.
 - **(b) Nothing renders the guidance away under pull.** `ensurePointer` is
   called without a guidance state by `src/config-op.ts` (init and amend) and
   `src/config-fix.ts` (fix) alone. Under push `run`'s preflight rendered the

@@ -102,8 +102,9 @@ import { wallBoundary, wallPrecheckFindings, type WallCtx } from "./wall"
 
 // The advance's input: the config-derived options the deterministic transfer
 // reads — relocated here from loop-preflight.ts and shrunk to exactly the
-// nine fields this module and its callees consume (plans/0317; the
-// push-era type's other 24 fields died with the module). Every field is
+// seven fields this module and its callees consume (plans/0317; the
+// push-era type's other 24 fields died with the module, the test channel's
+// two with the refused opt-ins — plans/0321 B3). Every field is
 // config-typed and primitive; the daemon's transfer operation builds the
 // literal from the project's config.
 export type RunAllOpts = {
@@ -116,13 +117,6 @@ export type RunAllOpts = {
   // config.build: the target's build command for the round-close report at
   // the complete route (plans/0049 G8).
   build?: string
-  // --test-by-driver (config.testByDriver): the execution protocol for
-  // test/compile/build commands, passed to the analysis gate and the
-  // formulation scaffold.
-  testByDriver?: boolean
-  // config.acceptanceGate: phase types gated on a human's acceptance
-  // (plans/0049 G7).
-  acceptanceGate?: string[]
   // The active intent pack's name (plans/0079 §2): config `intent`. Absent =
   // the built-in default pack.
   intent?: string
@@ -257,7 +251,7 @@ async function transferAdvance(directory: string, opts: RunAllOpts): Promise<num
   // the person's decision — naming survey.md, the forks and the release
   // line; the release's other halves (installApprovedBrief, the completePhase
   // re-check) run inside the advance the next invocation performs.
-  const gates = phaseGates(route.phase, opts.acceptanceGate)
+  const gates = phaseGates(route.phase)
   if (gates.includes("human")) {
     const problems = await phaseGateProblems(directory, route.phase, ["human"])
     if (problems.length) {
@@ -304,7 +298,7 @@ async function advanceDeterministic(directory: string, round: number, opts: RunA
     }
     // The completion boundary: the human gate first (no tokens, the person's
     // document act), then the handover, then the apply.
-    const gates = phaseGates(route.phase, opts.acceptanceGate)
+    const gates = phaseGates(route.phase)
     if (gates.includes("human")) {
       const problems = await phaseGateProblems(directory, route.phase, ["human"])
       if (problems.length) {
@@ -580,10 +574,10 @@ async function openRoundClose(directory: string, round: number, phase: PhaseUnit
   // findings document's introducing commit, the update's own pathspec
   // commit — idempotent, so every kill point below re-derives.
   for (const line of await updateAssuranceBaselines(directory, round)) log(line)
-  // The phase's own gates (an acceptanceGate config covering implement is
-  // honored): read-only ahead of the rename, like the handover path's
-  // pre-check; completePhase's own re-check is the choke point either way.
-  const gates = phaseGates(phase, opts.acceptanceGate)
+  // The phase's own gates: read-only ahead of the rename, like the handover
+  // path's pre-check; completePhase's own re-check is the choke point either
+  // way.
+  const gates = phaseGates(phase)
   const problems = gates.length ? await phaseGateProblems(directory, phase, gates) : []
   if (problems.length) {
     await logGateStop(directory, phase, problems, undefined)
@@ -649,7 +643,7 @@ async function projectStart(directory: string, round: number, opts: RunAllOpts):
   if (analysisOn && round === 1 && !(await roundRoot(directory, 1))) {
     // The walkthrough itself is shared with plan's rows 0a–0d (analysisGate):
     // the command token and the manual flag are the only differences.
-    const gate = await analysisGate(directory, "transfer", { testByDriver: opts.testByDriver, manual: false })
+    const gate = await analysisGate(directory, "transfer", { manual: false })
     if (gate.type === "stop") {
       for (const line of gate.lines) log(line)
       return gate.code
@@ -683,7 +677,7 @@ async function projectStart(directory: string, round: number, opts: RunAllOpts):
 // construction.
 async function establishStop(directory: string, round: number, opts: RunAllOpts, before: string[]): Promise<number> {
   const surface = surfaceOf()
-  const setup = await establishRoundSetup(directory, round, { phases: opts.phases!, isolate: opts.isolate, testByDriver: opts.testByDriver })
+  const setup = await establishRoundSetup(directory, round, { phases: opts.phases!, isolate: opts.isolate })
   const ok = setup.type === "ok" ? setup : undefined
   const name = roundDirName(round)
   // An open round's establishment carries the seed's goal (the resolved
@@ -744,7 +738,6 @@ async function establishStop(directory: string, round: number, opts: RunAllOpts,
     // planning input — the todo's other person-owned input.
     const scaffold = planningInputScaffold(loadIntents(directory), opts.intent ?? "default")
     await ensurePointer(directory, {
-      testByDriver: opts.testByDriver,
       guidance: {
         kind: "phase",
         phase: phaseKey(ok.units[0]!).id,

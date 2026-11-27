@@ -104,6 +104,60 @@ test("previews project-start; a stored subtask mode answers blocked config carry
   expect(Object.keys(ACTOR_OF_REASON)).not.toContain("subtask")
 })
 
+// plans/0321 B3 (the maintainer's word at B0: retire): the executor's own
+// refusal of the refused opt-ins — "Executor mode requires testByDriver,
+// handoverTest, and acceptanceGate to be disabled" — retired with the keys.
+// A stored value naming the retired channel is the strict load's refusal now:
+// the same `blocked` `config` every failing config key answers, carrying the
+// loader's message; the tool's own floors load ignored — one refusal traded
+// for another, no stored value changing meaning.
+const RETIRED_OPT_INS = [
+  ["testByDriver", true, "no grant hands its tests to a driver under the executor protocol"],
+  ["handoverTest", true, "no test handover document is written under the executor protocol"],
+  ["acceptanceGate", ["implement"], "a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md"],
+] as const
+const retiredOptIn = (key: string, value: unknown, why: string) => ({
+  kind: "blocked",
+  reason: "config",
+  actor: "person",
+  detail: expect.stringContaining(`${key}: ${JSON.stringify(value)} is retired (${why}`),
+})
+
+test("a stored refused opt-in answers blocked config carrying the loader's message — at the preview, the menu and a claim; the tool's own floors load ignored (plans/0321 B3)", async () => {
+  const dir = project()
+  for (const [key, value] of [["testByDriver", false], ["handoverTest", false], ["acceptanceGate", []]] as const) {
+    write(dir, CONFIG_FILE, JSON.stringify({ [key]: value }))
+    expect(await readExecutorPreview(dir), key).toMatchObject({ kind: "human", gate: "project-start" })
+  }
+  for (const [key, value, why] of RETIRED_OPT_INS) {
+    write(dir, CONFIG_FILE, JSON.stringify({ [key]: value }))
+    expect(await readExecutorPreview(dir), key).toMatchObject(retiredOptIn(key, value, why))
+  }
+  // The admission's own refusal is gone with the keys: no arm of the executor
+  // names them (the reader ratchet's refused class retired with its last
+  // members), and the `config` reason stays for what still answers it — a
+  // missing file, a value the strict load refuses.
+  const steps = readFileSync(join(import.meta.dir, "..", "src", "executor-steps.ts"), "utf8")
+  expect(steps).not.toContain("configBlock")
+  expect(steps).not.toContain("Executor mode requires")
+  expect(steps).not.toMatch(/\b(testByDriver|handoverTest|acceptanceGate)\b/)
+  expect(BLOCK_REASONS).toContain("config")
+  // At the claims: the menu and a claim carry the same refusal, and the
+  // claim proceeds once the key is gone.
+  const executable = executableProject()
+  const coordinator = await openExecutorCoordinator(executable)
+  try {
+    write(executable, CONFIG_FILE, JSON.stringify({ handoverTest: true }))
+    expect(await coordinator.claim(holder)).toMatchObject(retiredOptIn("handoverTest", true, RETIRED_OPT_INS[1][2]))
+    expect(JSON.stringify(await coordinator.ready(holder))).toContain("handoverTest: true is retired")
+    write(executable, CONFIG_FILE, JSON.stringify({}))
+    expect(JSON.stringify(await coordinator.ready(holder))).not.toContain("is retired")
+    expect(await coordinator.claim(holder)).toMatchObject({ kind: "execute" })
+  } finally {
+    await coordinator.close()
+  }
+})
+
 // 0290 F4c's fix 0294: the not-ready detail names its cause class, never
 // the bare unit name — the held row and the targeted answer diagnosable
 // apart (the ledger's pin against the plan's edge, the field's measured

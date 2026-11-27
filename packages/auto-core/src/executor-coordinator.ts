@@ -756,11 +756,12 @@ async function formulationProblems(dir: string, grant: Extract<Grant, { kind: "f
 // HANDOVER_SECTIONS' own function) and the OPEN-status lint
 // (constraintPitfallResolves, an AUTO-RESOLVE marker under "Constraints and
 // pitfalls" is status laundering). The acceptance-draft half of the push
-// collect never applies on the protocol (executor mode refuses
-// acceptanceGate, configBlock's own arm — the draft cannot exist); the
-// write-time charter check is a default-off experiment-switch session the
-// grant does not carry (0276's own precedent for push-side session
-// concerns). Content quality stays the person's boundary review (the
+// collect never applies on the protocol (the distill render supplies no
+// acceptance document — the prompt's acceptance arms stay unbound, the
+// composition census's unbound list; the gate itself is a phase type's own
+// `Gate:` declaration since plans/0321 B3); the write-time charter check is
+// a default-off experiment-switch session the grant does not carry (0276's
+// own precedent for push-side session concerns). Content quality stays the person's boundary review (the
 // advance's stop and the phase gates) exactly as push-side — this collect is
 // grammars alone (P7), its problems the holder's own remedy (rewrite the
 // document, a write inside its family) — replayable, never escalated. The

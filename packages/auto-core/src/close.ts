@@ -16,7 +16,7 @@
 //
 // AUTO-DECISION (options/result shape; the design pins only the option names
 // and leaves the refinement open): closeUnit takes
-// { reason, cascade?, changes?, phases, acceptanceGate } and returns
+// { reason, cascade?, changes?, phases } and returns
 // { type, lines } with type "closed" (exit 0), "refused" (exit 1 — usage,
 // blocked or dirty) or "failed" (exit 2 — the close commit or the close-out
 // check). `lines` is the complete printable output, so the shell command is a
@@ -30,7 +30,7 @@
 // close commit, which is what asking for a stash says.
 import { readdir, rm } from "node:fs/promises"
 import { join } from "node:path"
-import { roundDirName, taskDoc } from "./docpaths"
+import { archivedTestHandoff, latestHandoffSeq, roundDirName, taskDoc } from "./docpaths"
 import { validHandover } from "./document/roles"
 import { parseIndex, renameUnitDone, tickIndexLine, unitStatePaths, type UnitRef } from "./document/unit"
 import { changedFiles, commitTree, driverStateFile, headSha, repoRoots, stashTree, unitBaseline, unitViolations } from "./git"
@@ -51,7 +51,6 @@ import type { PhaseGate } from "./phases/registry"
 import { forgetProgress, peekProgress } from "./resume"
 import { surfaceOf } from "./shell"
 import { forgetUnits, loadPlan, qualifiedPhase, type Plan, type Task } from "./tasks"
-import { removeHandoffChain } from "./testrun"
 
 // How a dirty worktree is handled (plans/0053 D20): "commit" folds the
 // changes into the close commit (listed in its body); "stash" stashes every
@@ -67,8 +66,6 @@ type CloseOptions = {
   // The project's phases value (config `phases`); "m" refuses round and
   // phase targets (the single phase of m mode never closes).
   phases: string
-  // Config `acceptanceGate`, for the gates a closed phase records as skipped.
-  acceptanceGate?: readonly string[]
 }
 
 type CloseResult = { type: "closed" | "refused" | "failed"; lines: string[] }
@@ -265,7 +262,7 @@ export async function closeUnit(dir: string, ref: string, opts: CloseOptions): P
     // A valid handover (the phase was distilled, then a gate held it) is
     // kept; an invalid partial one (an interrupted distillation) is replaced.
     if (!validHandover(existing)) {
-      await Bun.write(join(dir, handover), await mechanicalHandover(phase, reason, phaseGates(phase.unit, opts.acceptanceGate), dir))
+      await Bun.write(join(dir, handover), await mechanicalHandover(phase, reason, phaseGates(phase.unit), dir))
       handovers.push(handover)
     }
     await renameUnitDone(dir, phaseRef(phase.unit))
@@ -282,7 +279,7 @@ export async function closeUnit(dir: string, ref: string, opts: CloseOptions): P
   const folded = opts.changes === "stash" ? [] : [...leftovers, ...(opts.changes === "commit" ? other : [])]
   const body = closeBody(
     closingTasks,
-    closingPhases.map((phase) => ({ ref: qualifiedPhase(phase.unit), gates: phaseGates(phase.unit, opts.acceptanceGate) })),
+    closingPhases.map((phase) => ({ ref: qualifiedPhase(phase.unit), gates: phaseGates(phase.unit) })),
     folded,
     stashLines,
   )
@@ -519,6 +516,20 @@ function closeBody(
   return parts.join("\n")
 }
 
+// Remove a test handover document and all its archived copies — the retired
+// test channel's document chain (plans/0023; the channel itself left with the
+// refused opt-ins, plans/0321 B3, and this cleanup is its one surviving
+// reader): a left-over chain has no reader left and goes with its unit, as
+// it did at the channel's own task completion. Historical handover content
+// is carried by git commits, not kept around in worktree files. Moved here
+// from src/testrun.ts when that module died.
+async function removeHandoffChain(dir: string, handoff: string): Promise<void> {
+  for (let n = await latestHandoffSeq(dir, handoff); n > 0; n--) {
+    await rm(join(dir, archivedTestHandoff(handoff, n)), { force: true })
+  }
+  await rm(join(dir, handoff), { force: true })
+}
+
 // Clear the resumable records of the closed units only (D19): these records
 // resume their own unit, and closing another unit does not change what that
 // unit's session knows.
@@ -543,8 +554,9 @@ async function clearRecords(dir: string, tasks: readonly ClosingTask[], closedPh
   }
 
   // The session handover and the test-handover chains of the closed tasks,
-  // task and subtask level, removed the way task completion removes them; the
-  // deletions of the tracked files land in the close commit. The verification
+  // task and subtask level — the latter a retired channel's left-over
+  // documents, which no other act clears; the deletions of the tracked files
+  // land in the close commit. The verification
   // loop's gap list (plans/0083 D3) joins them: transient like handoff.md,
   // and a closed task's verification never re-runs to clear it itself.
   for (const id of ids) {

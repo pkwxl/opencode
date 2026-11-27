@@ -69,9 +69,8 @@ const positional: string[] = []
 // retired watchdog extras --verify-idle/--verify-max keep the courtesy for the
 // same reason — their rename notices own the whole line, and without the
 // swallow their value would leak as a stray positional, plans/0195 D1);
-// --verbose/--interactive/--dryrun/--test-by-driver/
-// --handover-test/--new-session/--auto-number/--no-auto-number/--wrapup/
-// --no-wrapup plus --cascade/--commit-changes/--stash-changes (shared by close and plan
+// --verbose/--interactive/--dryrun/--new-session/--auto-number/
+// --no-auto-number/--wrapup/--no-wrapup plus --cascade/--commit-changes/--stash-changes (shared by close and plan
 // --force-close), --append (plan's alone) and --keep/--abandon (land's alone,
 // plans/0074 U-L2) are boolean flags: presence means
 // true, and only a literally following true/false is swallowed. Every flag
@@ -172,7 +171,7 @@ const repeatFlags = new Map<string, string[]>()
 // and a following true/false swallowed. (--probe was one of these before its
 // command retired — plans/0296; the shape it taught stays the rule for the
 // rest: a token-spending opt-out is never silently ignored.)
-const BOOLEAN_FLAGS = new Set(["verbose", "interactive", "dryrun", "test-by-driver", "handover-test", "new-session", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "amend", "force", "cascade", "commit-changes", "stash-changes", "append", "keep", "abandon", "scaffold", "round", "phase", "from-bundle", "resynthesize", "check"])
+const BOOLEAN_FLAGS = new Set(["verbose", "interactive", "dryrun", "new-session", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "amend", "force", "cascade", "commit-changes", "stash-changes", "append", "keep", "abandon", "scaffold", "round", "phase", "from-bundle", "resynthesize", "check"])
 for (let i = 1; i < args.length; i++) {
   const arg = args[i]!
   if (arg === "-i") {
@@ -332,7 +331,7 @@ interface CommandHelp {
   options: readonly string[] // OPTION_HELP keys, in the view's display order
 }
 const FROZEN_OPTIONS =
-  "project-constitution options (-m/--mode, --agent, --context-limit, --idle-time, --idle-max, --intent, --test-by-driver, --handover-test, --auto-number/--no-auto-number, --wrapup/--no-wrapup, --phases, --parallel, --tree-lanes, --scan-exempt, --isolate) are frozen by init into .opencode/auto/config.json (versioned, shared with the repo, human-editable); the run command that once took them is retired (plans/0283)"
+  "project-constitution options (-m/--mode, --agent, --context-limit, --idle-time, --idle-max, --intent, --auto-number/--no-auto-number, --wrapup/--no-wrapup, --phases, --parallel, --tree-lanes, --scan-exempt, --isolate) are frozen by init into .opencode/auto/config.json (versioned, shared with the repo, human-editable); the run command that once took them is retired (plans/0283)"
 const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
   [
     "init",
@@ -426,20 +425,6 @@ const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
       "init's alone: amend refuses --phases outright (plans/0137 — a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in docs/analysis.md, the next transfer re-deriving the unstarted tail; the config key is init-stamped machinery), and a mid-round re-init must keep the completed phases and the directories holding work (the prefix guard)",
   ],
   [
-    "test-by-driver",
-    "--test-by-driver [true] moves compile/test/build/lint execution rights to the driver: execution-type sessions no longer run such commands in-session; instead they write the commands as scripts into test/ " +
-      "and put the script path in tmp/test.sh for the driver, which merges stdout/stderr into tmp/test.<n>.out and feeds the exit code and output file back to the session for the AI to judge",
-  ],
-  [
-    "handover-test",
-    "--handover-test requires --test-by-driver: when a session's context reaches its cap, hand over at the moment it next initiates a test — the driver first commits the finalized pinned script and sources, " +
-      "and has the AI write remaining work that does not depend on test results to disk plus a handover document (subtask sessions: docs/<task>/S<two-digit>/testhandoff.md; whole-task sessions: docs/<task>/testhandoff.md) before ending the session; " +
-      "the document is archived as testhandoff-<n>.md with one more commit to confirm the handover, and only then does the test run (what gets tested is exactly that commit's tree); " +
-      "a new session reads the results and continues, avoiding repeated trial-and-error in an oversized context. " +
-      "If the handover is interrupted, the next run locates the breakpoint from the document's file and commit state (wrap-up unfinished → fork from the finalized point and redo the wrap-up; written → add the missing commit and run the script). " +
-      "Set OPENCODE_AUTO_HANDOVER_CONCURRENT=on to restore the old concurrent timing (tests start right after finalization, parallel to the session wrap-up, testing the finalized snapshot)",
-  ],
-  [
     "auto-number",
     "--auto-number / --no-auto-number auto-numbering switch (default --auto-number = on; --no-auto-number is the opt-out): task numbers (T-NNN) never repeat among the target directory's task artifacts — " +
       "the next free number is derived from them (the highest number any task index lists or any docs/T-* path holds, + 1) and phase planning sessions continue from it (no longer restarting from T-001 each phase); " +
@@ -463,7 +448,7 @@ const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
       "(and parallel session lanes) against it, no extra checkouts; on = tier 2, the full git worktree per concurrent task (each lane holds the whole checkout, merged back serially); " +
       "auto = the run's preflight probes the filesystem and the declared lanes.treeBudgetMB budget — reflink-capable (btrfs/XFS) and within budget it runs tier 1, sparse CoW worktree lanes (a --no-checkout worktree materialized over the unit's Touches: by reflink, " +
       "with the project's declared lanes.caches cache homes injected per lane), else it falls through to tier 0 with the reason logged. " +
-      "The lanes.caches / lanes.treeBudgetMB / lanes.sparseFloor knobs beside it are hand-edited in .opencode/auto/config.json like acceptanceGate and build",
+      "The lanes.caches / lanes.treeBudgetMB / lanes.sparseFloor knobs beside it are hand-edited in .opencode/auto/config.json like build",
   ],
   [
     "scan-exempt",
@@ -551,8 +536,8 @@ const COMMANDS: readonly CommandHelp[] = [
     name: "init",
     summary: "write a project's config layer as a stateless full overwrite (config.json, opencode.json, the agent contract, the AGENTS.md block, .gitignore)",
     synopsis:
-      "opencode-auto init [dir] [-m|--mode <name>] [--agent opencode|claude] [--idle-time [1-120]] [--idle-max [1-1440]] [--context-limit [n]] [--phases <admtvk subsequence with m | type-id list>] [--intent <name>] [--test-by-driver [true|false]] [--handover-test [true|false]] [--auto-number|--no-auto-number] [--wrapup|--no-wrapup] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]... [--name <name> --email <email>] [-f|--force]",
-    options: ["frozen", "init", "mode", "prompt", "phases", "test-by-driver", "handover-test", "auto-number", "wrapup", "agent", "parallel", "tree-lanes", "scan-exempt", "isolate", "force", "run-lock"],
+      "opencode-auto init [dir] [-m|--mode <name>] [--agent opencode|claude] [--idle-time [1-120]] [--idle-max [1-1440]] [--context-limit [n]] [--phases <admtvk subsequence with m | type-id list>] [--intent <name>] [--auto-number|--no-auto-number] [--wrapup|--no-wrapup] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]... [--name <name> --email <email>] [-f|--force]",
+    options: ["frozen", "init", "mode", "prompt", "phases", "auto-number", "wrapup", "agent", "parallel", "tree-lanes", "scan-exempt", "isolate", "force", "run-lock"],
   },
 
 
@@ -588,8 +573,8 @@ const COMMANDS: readonly CommandHelp[] = [
     name: "amend",
     summary: "change the config keys given and keep the rest, rewriting what renders from the config",
     synopsis:
-      "opencode-auto amend [dir] [-m|--mode <name>] [--agent opencode|claude] [--idle-time [1-120]] [--idle-max [1-1440]] [--context-limit [n]] [--intent <name>] [--test-by-driver [true|false]] [--handover-test [true|false]] [--auto-number|--no-auto-number] [--wrapup|--no-wrapup] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]...|none [--brief <text> | --brief-file <path>]  # revise the config per key (the phases key excepted — init-stamped machinery, plans/0137: a round reshapes by its roadmap line)",
-    options: ["frozen", "amend", "mode", "prompt", "phases", "test-by-driver", "handover-test", "auto-number", "wrapup", "agent", "parallel", "tree-lanes", "scan-exempt", "isolate"],
+      "opencode-auto amend [dir] [-m|--mode <name>] [--agent opencode|claude] [--idle-time [1-120]] [--idle-max [1-1440]] [--context-limit [n]] [--intent <name>] [--auto-number|--no-auto-number] [--wrapup|--no-wrapup] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]...|none [--brief <text> | --brief-file <path>]  # revise the config per key (the phases key excepted — init-stamped machinery, plans/0137: a round reshapes by its roadmap line)",
+    options: ["frozen", "amend", "mode", "prompt", "phases", "auto-number", "wrapup", "agent", "parallel", "tree-lanes", "scan-exempt", "isolate"],
   },
   {
     name: "fix",
@@ -864,11 +849,24 @@ const COMMIT_FLAG_RETIRED =
 const SUBTASK_FLAG_RETIRED =
   "is retired (plans/0325): whole-task sessions are the only mode — every grant runs the whole task and hands over by the protocol. " +
   "A stored `subtask: \"off\"` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)"
+// plans/0321 B3: the two flags of the refused opt-ins, the commit flag's
+// shape — the test channel they selected is retired (under the executor
+// protocol a coding agent holding a grant runs its own checks; no test
+// handover document is written), and each notice teaches the stored key's
+// rule beside it.
+const TEST_BY_DRIVER_FLAG_RETIRED =
+  "is retired (plans/0321 B3): no grant hands its tests to a driver under the executor protocol — a coding agent holding a grant runs its own checks. " +
+  "A stored `testByDriver: false` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)"
+const HANDOVER_TEST_FLAG_RETIRED =
+  "is retired (plans/0321 B3): no test handover document is written under the executor protocol. " +
+  "A stored `handoverTest: false` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)"
 const PROBE_FLAG_RETIRED =
   "is retired with models (plans/0296, the opencode severance): the model registry was push-mode carriage — this tool spawns no agent session, ever, so there is no fleet to probe; the agents that work a project are external coding agents claiming grants over the executor protocol, each bringing its own model"
 const RETIRED_FLAGS: Record<string, string | { command: string; notice: string }> = {
   commit: COMMIT_FLAG_RETIRED,
   subtask: SUBTASK_FLAG_RETIRED,
+  "test-by-driver": TEST_BY_DRIVER_FLAG_RETIRED,
+  "handover-test": HANDOVER_TEST_FLAG_RETIRED,
   verify: COMPLETION_RETIRED,
   review: COMPLETION_RETIRED,
   early: COMPLETION_RETIRED,
@@ -888,7 +886,7 @@ const RETIRED_FLAGS: Record<string, string | { command: string; notice: string }
 const KNOWN_FLAGS = new Set([...VALUE_FLAGS, ...BOOLEAN_FLAGS, ...Object.keys(RETIRED_FLAGS), "continue", "commit-subtask", "verify-idle", "verify-max"])
 // The config flags: the project attributes init freezes into config.json and
 // amend changes one by one (plans/0052 D25); run refuses every one of them.
-const CONFIG_FLAGS = ["mode", "agent", "context-limit", "idle-time", "idle-max", "test-by-driver", "handover-test", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"]
+const CONFIG_FLAGS = ["mode", "agent", "context-limit", "idle-time", "idle-max", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"]
 // install-prompts takes exactly one option: --check
 // (plans/0164's read-only drift gate); status, release, driver-helper
 // and clarify stay flagless (release certifies the destination as it stands —
@@ -1263,9 +1261,8 @@ if (command === "init" || command === "amend" || command === "reset" || (command
 // behavioural refusal. Exit codes: 0 closed; 1 refused or usage error; 2 the
 // close commit or the close-out check failed.
 // AUTO-DECISION (config load): reuse loadRunConfig, the strict load run and
-// plan share, instead of a phases/acceptanceGate-only reader. close needs
-// config.phases (the m-mode round/phase refusal) and config.acceptanceGate
-// (the skipped-gates record); the shared load adds only the mode check and
+// plan share, instead of a phases-only reader. close needs config.phases (the
+// m-mode round/phase refusal); the shared load adds only the mode check and
 // the fixHint, and a config that cannot load strictly leaves nothing to close
 // into — one strict loader is easier to keep honest than a second lighter
 // one. Like plan, a directory without config.json is refused outright rather
@@ -1283,7 +1280,6 @@ if (command === "close") {
     cascade: flagOn("cascade"),
     changes,
     phases: config.phases,
-    acceptanceGate: config.acceptanceGate,
   })
   lock.release()
   exitWithResult(result, "closed", "refused")
@@ -1684,8 +1680,8 @@ async function loadRunConfig(directory: string): Promise<{ config: ProjectConfig
   return { config, mode }
 }
 
-// The banner of run and plan: the legacy-mode note, the driver-run tests line,
-// the config summary and, when phased, the phase progress line — the core's
+// The banner of run and plan: the legacy-mode note, the config summary
+// and, when phased, the phase progress line — the core's
 // one emitter family (auto-core src/banner.ts, plans/0193 D1), rendered here
 // through the log sink.
 
@@ -1767,8 +1763,8 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
   // --tree-lanes (auto-core plans/0096 D10): the execution tier of the lanes
   // machinery, frozen like every project attribute; off = the key is absent
   // from config.json (Tier 0, the default). The lanes.* knobs beside it
-  // (caches, treeBudgetMB, sparseFloor) are hand-edited like
-  // acceptanceGate/build — no flag grammar for a table.
+  // (caches, treeBudgetMB, sparseFloor) are hand-edited like build — no
+  // flag grammar for a table.
   const treeLanes = flags.get("tree-lanes")
   if (treeLanes !== undefined && !["off", "auto", "on"].includes(treeLanes)) {
     console.error("--tree-lanes takes off|auto|on (the execution tier: off = process parallelism in one tree, the default; auto = the preflight probe picks sparse CoW worktree lanes when the filesystem and budget allow; on = the full worktree per lane)")
@@ -1889,11 +1885,6 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
   if (parallel !== undefined && parallel !== "none") explicit.parallel = parallel as ProjectConfig["parallel"]
   if (treeLanes === "auto" || treeLanes === "on") explicit.treeLanes = treeLanes
   if (exemptGlobs.length) explicit.scanExempt = exemptGlobs
-  // --test-by-driver / --handover-test: boolean constitutional options
-  // accepted by init/amend (bare or true turns them on, false off), merged
-  // through explicit (amend semantics).
-  if (flags.has("test-by-driver")) explicit.testByDriver = flags.get("test-by-driver") !== "false"
-  if (flags.has("handover-test")) explicit.handoverTest = flags.get("handover-test") !== "false"
   // --auto-number/--no-auto-number: a boolean on/off pair (auto numbering on
   // or off), likewise constitutional boolean options merged through explicit
   // (amend semantics); both at once contradict themselves and are a usage
@@ -2157,9 +2148,6 @@ if (command === "init" || command === "amend") {
     },
     wording: {
       modeKey: "--mode",
-      handoverKey: "--handover-test",
-      handoverTestKey: "--test-by-driver",
-      handoverRemedy: "give --test-by-driver as well (or --handover-test false), e.g. opencode-auto amend <dir> --test-by-driver --handover-test",
       intentKey: "--intent",
       intentTail: "",
       identityPairRemedy: ", or pass --name <name> --email <email> to have init write the repository-local identity",
@@ -2506,7 +2494,6 @@ if (command === "driver-helper") {
       phases: config.phases,
       build: config.build,
       scanExempt: config.scanExempt,
-      acceptanceGate: config.acceptanceGate,
     })
     for (const line of brief) console.log(line)
     process.exit(0)

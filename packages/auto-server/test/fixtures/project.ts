@@ -52,9 +52,10 @@ export const TASK_2_DOC = `# ${TASK_2}: the second widget\nPhase: R-01.P01\n\n##
 
 // A committed one-task (or two-task) project in m mode. With no `config` the
 // core's defaults apply; with one, the full config is written through the
-// core's own saver (the acceptance-gate variant (acceptanceGate:
-// ["implement"], no acceptance document) is how a fixture run reaches the
-// phase gate's exit 2). The round setup and the task documents ride the
+// core's own saver (the acceptance-gate variant it once took — config
+// `acceptanceGate`, no acceptance document — is retired, plans/0321 B3; a
+// phase gate is a type's own `Gate:` declaration now). The round setup and
+// the task documents ride the
 // core's own writers (establishRound), committed as the clean baseline the
 // start gate demands. No agent contract and no opencode.json are seeded
 // (plans/0296 — the host's own configuration files, read by nothing under

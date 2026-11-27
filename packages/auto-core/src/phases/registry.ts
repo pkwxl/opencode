@@ -22,7 +22,9 @@ export type PhaseLetter = (typeof PHASE_LETTERS)[number]
 // before the phase is marked done (phases.ts completePhase):
 // - verdict: the phase directory's verdict.md result line; `Result: FAIL` blocks;
 // - acceptance: the phase directory's acceptance.md must carry the human's
-//   `Accepted: yes`. Builtin types get it from config `acceptanceGate`;
+//   `Accepted: yes`. A custom type declares it in its `Gate:` line (config
+//   `acceptanceGate`, which once added it to builtin types, is retired —
+//   plans/0321 B3);
 // - human (plans/0081 D14.3): the phase directory's survey.md — zero `Fork:`
 //   lines (or the person's `Clarified: yes`) completes the phase, at least
 //   one open fork holds it open for the person. Shipped on the re-work
@@ -73,11 +75,10 @@ export type PhaseTypeEntry = {
   reasoning: Tier
   // The type produces code work (plans/0083 D9): builtin `implement` and
   // `test` carry it, a custom type declares it with `Code-work: yes` beside
-  // `Reasoning:`. The --test-by-driver channel's active condition derives
-  // from it — `testByDriver && codeWork(phase)` — so the protocol runs only
-  // in code-producing phases; absent = not code work (the channel is off for
-  // the type). Derivation, not configuration: the config keys keep their
-  // constitutional on/off meaning.
+  // `Reasoning:`. Read by the level's depth guidance (src/prompt-plan.ts —
+  // the parallelism subsection renders for code-work phases); absent = not
+  // code work. (The driver-run test channel's scope derived from it too,
+  // before that channel retired with the refused opt-ins, plans/0321 B3.)
   codeWork?: boolean
   // The sealed reference wall (plans/0132 D1): a type carrying `Wall: seal`
   // is the sealing phase — its close (or any later transfer past it, the
@@ -140,8 +141,7 @@ export const BUILTIN_PHASE_TYPES: readonly PhaseTypeEntry[] = [
     hasTasks: true,
     gates: [],
     reasoning: "simple",
-    // 0083 D9's review ruling: test in — the test type's sessions also route
-    // their checks through the driver-run channel.
+    // 0083 D9's review ruling: test in — the test type is code work.
     codeWork: true,
     origin: "builtin",
   },
@@ -275,14 +275,13 @@ export function planDutiesPartial(entry: PhaseTypeEntry): string {
   return `plan-duties-${entry.dutiesRef}`
 }
 
-// The --test-by-driver channel's derived scope (plans/0083 D9): the protocol
-// runs only in code-producing phases. An absent entry is the no-phase mode's
-// single implement phase by definition ("m" is implement), and the required
-// builtin type of every phased flow carries the flag — so the answer stays
-// `true` for every phase-less render, exactly the pre-0083 behavior of the
-// raw flag. Gates that read it: the test-protocol render (prompt.ts baseCtx),
-// runExecSession, the engine's test concern and the capability clamp — all
-// derive from this one function, never from the config keys.
+// Whether a phase's type produces code work (plans/0083 D9). An absent
+// entry is the no-phase mode's single implement phase by definition ("m" is
+// implement), and the required builtin type of every phased flow carries the
+// flag — so the answer stays `true` for every phase-less render. Read by the
+// level's depth guidance (src/prompt-plan.ts). (The driver-run test channel's
+// protocol derived its scope from this same function before the channel
+// retired with the refused opt-ins, plans/0321 B3.)
 export function codeWork(entry: { codeWork?: boolean } | undefined): boolean {
   return (entry ?? phaseType(REQUIRED_TYPE))!.codeWork === true
 }

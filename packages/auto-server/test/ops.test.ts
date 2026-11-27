@@ -109,7 +109,7 @@ async function phasedProject(prefix: string, phases: string, config: Partial<imp
   // missing brief is no finding — the analysis flow owns the start.
   await ensureInitGitignore(dir)
   await establishRound(dir, { phases })
-  await ensurePointer(dir, { testByDriver: false })
+  await ensurePointer(dir)
   await gitOf(dir)("add", "-A")
   await gitOf(dir)("commit", "-qm", "baseline")
   return dir
@@ -361,7 +361,9 @@ describe("the lifecycle operations (P1d)", () => {
       const name = h.register(dir)
       for (const [config, fragment] of [
         [{ bogus: 1 }, "not a constitutional key"],
-        [{ acceptanceGate: ["implement"] }, "no flag"],
+        [{ acceptanceGate: ["implement"] }, "config.acceptanceGate is retired"],
+        [{ testByDriver: true }, "config.testByDriver is retired (plans/0321 B3)"],
+        [{ handoverTest: false }, "config.handoverTest is retired (plans/0321 B3)"],
         [{ "context-limit": 32 }, "camelCase"],
         [{ contextLimit: 0 }, "positive integer"],
         [{ agent: "cursor" }, "opencode|claude"],
@@ -385,6 +387,21 @@ describe("the lifecycle operations (P1d)", () => {
           "config.subtask is retired (plans/0325): whole-task sessions are the only mode; the fix operation drops a stored copy (POST /projects/<project>/fix)",
         )
       }
+      // plans/0321 B3 D2: the refused opt-ins' request tombstones, the same
+      // shape — any value answers 400 from its own arm, the booleans the API
+      // once accepted and the gate list it once called hand-edited.
+      for (const [key, value, notice] of [
+        ["testByDriver", true, "config.testByDriver is retired (plans/0321 B3): no grant hands its tests to a driver under the executor protocol; the fix operation drops a stored copy (POST /projects/<project>/fix)"],
+        ["testByDriver", false, "config.testByDriver is retired (plans/0321 B3): no grant hands its tests to a driver under the executor protocol; the fix operation drops a stored copy (POST /projects/<project>/fix)"],
+        ["handoverTest", true, "config.handoverTest is retired (plans/0321 B3): no grant hands its tests to a driver under the executor protocol; the fix operation drops a stored copy (POST /projects/<project>/fix)"],
+        ["handoverTest", false, "config.handoverTest is retired (plans/0321 B3): no grant hands its tests to a driver under the executor protocol; the fix operation drops a stored copy (POST /projects/<project>/fix)"],
+        ["acceptanceGate", ["implement"], "config.acceptanceGate is retired (a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md, plans/0321 B3); the fix operation drops a stored copy (POST /projects/<project>/fix)"],
+        ["acceptanceGate", [], "config.acceptanceGate is retired (a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md, plans/0321 B3); the fix operation drops a stored copy (POST /projects/<project>/fix)"],
+      ] as const) {
+        const retired = await h.call("POST", `/projects/${name}/init`, h.config, { config: { [key]: value } })
+        expect(retired.status, `${key}: ${JSON.stringify(value)}`).toBe(400)
+        expect(String(retired.body.error), key).toBe(notice)
+      }
       await rm(dir, { recursive: true, force: true })
     })
   })
@@ -393,13 +410,17 @@ describe("the lifecycle operations (P1d)", () => {
     await withOps(async (h) => {
       const dir = await phasedProject("auto-ops-amend-", "am")
       const name = h.register(dir)
-      const amended = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { contextLimit: 128, testByDriver: true, handoverTest: true } })
+      const amended = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { contextLimit: 128, wrapup: false } })
       expect(amended.status).toBe(200)
-      expect(has(amended.body, "✓ amended (contextLimit, testByDriver, handoverTest)")).toBe(true)
+      expect(has(amended.body, "✓ amended (contextLimit, wrapup)")).toBe(true)
       const stored = JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())
       expect(stored.contextLimit).toBe(128)
       expect(stored.mode).toBe("migrate")
-      expect(stored.testByDriver).toBe(true)
+      expect(stored.wrapup).toBe(false)
+      // a fresh project stores neither refused opt-in (plans/0321 B3)
+      expect(stored).not.toHaveProperty("testByDriver")
+      expect(stored).not.toHaveProperty("handoverTest")
+      expect(stored).not.toHaveProperty("acceptanceGate")
       // no key → 400
       expect((await h.call("POST", `/projects/${name}/amend`, h.config, { config: {} })).status).toBe(400)
       // the retired subtask key is a request tombstone on amend too, beside a live key (plans/0325)
@@ -411,16 +432,29 @@ describe("the lifecycle operations (P1d)", () => {
       const gated = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { wrapup: false }, confirm: true })
       expect(gated.status).toBe(400)
       expect(String(gated.body.error)).toContain("no overwrite confirmation to answer")
-      // handoverTest without testByDriver (effective values) is refused
-      const dependent = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { testByDriver: false } })
-      expect(dependent.status).toBe(409)
-      expect(String(dependent.body.error)).toContain("requires config.testByDriver")
+      // the refused opt-ins are request tombstones on amend too, beside a
+      // live key (plans/0321 B3 — the handover-requires-test refusal that
+      // once answered here retired with both keys)
+      for (const key of ["testByDriver", "handoverTest", "acceptanceGate"] as const) {
+        const optIn = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { [key]: key === "acceptanceGate" ? [] : true, contextLimit: 64 } })
+        expect(optIn.status, key).toBe(400)
+        expect(String(optIn.body.error), key).toContain(`config.${key} is retired`)
+      }
+      // the refusals wrote nothing: the file is re-read, not the earlier parse
+      expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())).toEqual(stored)
       // a broken config loads strictly nowhere: the refusal names fix
       await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, phases: "am", commit: false }, null, 2)}\n`)
       const strict = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { contextLimit: 64 } })
       expect(strict.status).toBe(409)
       expect(String(strict.body.error)).toContain("commit: false is retired")
       expect(linesOf(strict.body).some((line) => line.startsWith("fix: "))).toBe(true)
+      // a stored refused opt-in likewise (plans/0321 B3): the strict load's
+      // refusal carries the retirement, and the fix operation is named
+      await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, phases: "am", testByDriver: true }, null, 2)}\n`)
+      const optIn = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { contextLimit: 64 } })
+      expect(optIn.status).toBe(409)
+      expect(String(optIn.body.error)).toContain("testByDriver: true is retired (no grant hands its tests to a driver under the executor protocol, plans/0321 B3): remove the key")
+      expect(linesOf(optIn.body).some((line) => line.startsWith("fix: "))).toBe(true)
       // nothing to amend on an uninitialized directory
       const blank = await gitBlank("auto-ops-noconfig-")
       const blankName = h.register(blank)
@@ -1006,7 +1040,7 @@ describe("the lifecycle operations (P1d)", () => {
       // none (plans/0133), and a missing brief is no finding; opencode.json
       // and the agent contract are the host's own since plans/0296 — nothing
       // left to complete
-      await ensurePointer(dir, { testByDriver: false })
+      await ensurePointer(dir)
       await ensureInitGitignore(dir)
       const git = gitOf(dir)
       await git("add", "-A")

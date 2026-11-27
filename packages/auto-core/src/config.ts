@@ -39,23 +39,10 @@ export type ProjectConfig = {
   // Thousands of tokens (same unit as the CLI; the run side injects it into
   // Opts ×1000).
   contextLimit: number
-  // Minutes, 1..120. The general watchdog of the driver-executed scripts (the
-  // test scripts of --test-by-driver).
+  // Minutes, 1..120. The general watchdog of the driver-executed scripts.
   idleTime: number
   // Minutes, 0 = unset, 1..1440.
   idleMax: number
-  // --test-by-driver: the right to execute test/compile/build commands moves
-  // to the driver. When on, execution sessions do not run such commands
-  // directly; instead the command is written as a script into the test/
-  // directory and the script path into tmp/test.sh to tell the driver to
-  // execute it; the driver merges stdout/stderr into a single file and feeds
-  // the exit code and output file back into the session.
-  testByDriver: boolean
-  // --handover-test (needs testByDriver): when a test fails and the session
-  // context reaches its limit, the AI is required to write a handover document
-  // and a new session continues from it, preventing repeated trial and error
-  // inside a huge context.
-  handoverTest: boolean
   // --auto-number: auto numbering — task numbers (T-NNN) never repeat among
   // the target directory's task artifacts; the next available number is
   // derived on demand from those artifacts (the highest number any task
@@ -75,11 +62,6 @@ export type ProjectConfig = {
   // implement, M3.6); "m" = no phases declared, a single run. config.json may
   // also hold a JSON array; it is normalized to the comma string on load.
   phases: string
-  // Phase types whose phases wait for a human's `Accepted: yes` in their
-  // acceptance.md before they are marked done (M4.2, plans/0049 G7/G9; a
-  // custom type can carry the gate itself with `Gate: acceptance`). Optional,
-  // hand-edited; absent = no builtin type is gated.
-  acceptanceGate?: string[]
   // The target's own build command, run in the target directory by the
   // round-close gate (M4.2, plans/0049 G8/G9). Optional, hand-edited; absent =
   // the build check is skipped.
@@ -103,7 +85,7 @@ export type ProjectConfig = {
   // The tier-1 lane knobs the project declares (plans/0096 D9): the cache
   // homes injected into lane workers with their concurrency class, the
   // working-tree budget the `auto` probe weighs, and the sparse floor.
-  // Hand-edited like acceptanceGate/build (no init flag); strictly validated
+  // Hand-edited like build (no init flag); strictly validated
   // at load (lanesOf below) so a hand edit hears the same refusal init would.
   lanes?: LanesConfig
   // Path globs, relative to the target directory, of deliverable files the
@@ -128,7 +110,7 @@ export type ProjectConfig = {
   // wall-clock budget every executor grant carries (the wire `budget` field);
   // the lease window (budget + 5 minutes of grace) and the hard age cap
   // (twice the window) are the lease grammar's fixed relations of it, computed
-  // from whichever budget is in force. Hand-edited like acceptanceGate/build
+  // from whichever budget is in force. Hand-edited like build
   // (no init flag); strictly validated at load so a hand edit hears the same
   // refusal init would. Absent = the coordinator's default 60 (plans/0246
   // D4 c), the clock byte-identical (P10).
@@ -140,8 +122,6 @@ export const CONFIG_DEFAULTS: ProjectConfig = {
   contextLimit: 64,
   idleTime: 10,
   idleMax: 0,
-  testByDriver: false,
-  handoverTest: false,
   autoNumber: true,
   wrapup: true,
   phases: "m",
@@ -199,7 +179,7 @@ async function readConfigRecord(dir: string): Promise<unknown> {
 // is gone. The names stay reserved forever — no future key may reuse one, or a
 // stale config would be quietly reinterpreted (plans/0052 D3; the process-doc
 // root of plans/0036 F18 therefore needs a name other than destDir).
-const RETIRED_KEYS: Record<string, { retired: (value: unknown) => boolean; why: string; message: (value: unknown) => string }> = {
+export const RETIRED_KEYS: Record<string, { retired: (value: unknown) => boolean; why: string; message: (value: unknown) => string }> = {
   // 2026-09-15, plans/0021-commit-boundary-design.md D7: the unit-commit clean
   // gate, SHA baseline and recovery rollback anchor all assume commits are on.
   // 2026-09-29 (plans/0061 R13): the key went with the code-side switch the
@@ -245,6 +225,40 @@ const RETIRED_KEYS: Record<string, { retired: (value: unknown) => boolean; why: 
     retired: (value) => value !== undefined && value !== "off" && value !== "ondemand",
     why: "whole-task sessions are the only mode",
     message: (value) => `subtask: ${JSON.stringify(value)} is retired (whole-task sessions are the only mode, plans/0325): remove the key`,
+  },
+  // 2026-11-27, plans/0321 B3 (the maintainer's word at B0: retire), on
+  // plans/0320 (a)'s docket: the refused opt-ins. Under the executor protocol
+  // no grant hands its tests to a driver and no test handover document is
+  // written — the admission refused a project setting either key, so the
+  // option could block a project and enable nothing. Value-sensitive by
+  // `subtask`'s precedent (plans/0325 D1): `false` is the spelling init
+  // itself wrote under every project (CONFIG_DEFAULTS), naming the only mode
+  // there is, so it loads and is ignored like an unknown key; `true` named a
+  // channel that no longer exists and fails strictly — one refusal traded for
+  // another (`blocked` `config` carrying this message where the admission's
+  // own refusal stood), no stored value changing meaning. `fix` drops every
+  // stored copy, named with its value.
+  testByDriver: {
+    retired: (value) => value !== undefined && value !== false,
+    why: "no grant hands its tests to a driver under the executor protocol",
+    message: (value) => `testByDriver: ${JSON.stringify(value)} is retired (no grant hands its tests to a driver under the executor protocol, plans/0321 B3): remove the key`,
+  },
+  handoverTest: {
+    retired: (value) => value !== undefined && value !== false,
+    why: "no test handover document is written under the executor protocol",
+    message: (value) => `handoverTest: ${JSON.stringify(value)} is retired (no test handover document is written under the executor protocol, plans/0321 B3): remove the key`,
+  },
+  // Hand-edited only (no init flag; init never wrote it). An empty list is
+  // the spelling of "no type is gated" — the only state there is — and loads
+  // ignored; a non-empty list gated builtin types through a config channel
+  // that no longer exists. The gate itself stays a phase type's own: a
+  // custom type declares `Gate: acceptance` (src/phases/custom.ts), which the
+  // executor path honors (phaseGates) — the message teaches that remedy.
+  acceptanceGate: {
+    retired: (value) => value !== undefined && !(Array.isArray(value) && value.length === 0),
+    why: "a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md",
+    message: (value) =>
+      `acceptanceGate: ${JSON.stringify(value)} is retired (a phase type declares its own gates — \`Gate: acceptance\` in its .opencode/auto/phases/<type>.md, plans/0321 B3): remove the key`,
   },
 }
 
@@ -335,11 +349,9 @@ export function formatProjectConfig(config: ProjectConfig): string {
     `mode ${config.mode}${config.intent !== undefined && config.intent !== DEFAULT_INTENT ? ` · intent ${config.intent}` : ""}` +
     ` · agent ${config.agent ?? "opencode"}` +
     ` · watchdog ${watchdog}` +
-    (config.testByDriver ? ` · test-by-driver on${config.handoverTest ? "(handover)" : ""}` : "") +
     (config.autoNumber ? " · auto-number on" : "") +
     (config.wrapup ? "" : " · wrapup off") +
     ` · context-limit ${config.contextLimit}k` +
-    (config.acceptanceGate?.length ? ` · acceptance gate ${config.acceptanceGate.join(",")}` : "") +
     (config.build ? " · build set" : "") +
     (config.parallel ? ` · parallel ${config.parallel}` : "") +
     (config.treeLanes ? ` · tree-lanes ${config.treeLanes}` : "") +
@@ -380,10 +392,6 @@ const CONFIG_KEY_HINTS: Record<string, string> = {
   "idle-time": "--idle-time <value>",
   idleMax: "--idle-max <value>",
   "idle-max": "--idle-max <value>",
-  testByDriver: "--test-by-driver",
-  "test-by-driver": "--test-by-driver",
-  handoverTest: "--handover-test",
-  "handover-test": "--handover-test",
   autoNumber: "--auto-number (use --no-auto-number to turn off)",
   "auto-number": "--auto-number (use --no-auto-number to turn off)",
   "no-auto-number": "--auto-number (use --no-auto-number to turn off)",
@@ -454,32 +462,23 @@ export function validateProjectConfig(raw: unknown, dir: string): ProjectConfig 
   const clashes = phaseTypeRoleProblems(types.filter((entry) => entry.origin === "project").map((entry) => entry.type))
   if (clashes.length) throw new Error(clashes.join("\n"))
   if (resolvePhases(phases, types) === null) throw new Error(`${CONFIG_FILE} phases is invalid: ${phasesProblem(phases, types)}`)
-  // commit is refused above (RETIRED_KEYS) for every stored value but true,
-  // which loads and is ignored like an unknown key — the key itself went with
-  // the code-side switch the git service seam replaced (plans/0061 R13).
-  const testByDriver = booleanOf("testByDriver", pick("testByDriver"))
-  const handoverTest = booleanOf("handoverTest", pick("handoverTest"))
-  if (handoverTest && !testByDriver) {
-    throw new Error(`${CONFIG_FILE} handoverTest requires testByDriver: true`)
-  }
   return {
     mode,
     intent,
     agent: agentOf(record.agent),
     contextLimit,
-    testByDriver,
-    handoverTest,
     autoNumber: booleanOf("autoNumber", pick("autoNumber")),
     wrapup: booleanOf("wrapup", pick("wrapup")),
     // The watchdog keys were renamed from verifyIdle/verifyMax (the old names
-    // carried over from the already-retired verify scripts; they now govern
-    // test script execution); the old keys are read as a fallback only while
+    // carried over from the already-retired verify scripts; their reader —
+    // the driver-run test scripts' watchdog — left with the push session
+    // layer, plans/0317, and is docketed at plans/0321 B2); the old keys are
+    // read as a fallback only while
     // the new ones are missing, never migrated back in writing — the next
     // init naturally fixes the new keys.
     idleTime: intInRange("idleTime", record.idleTime ?? record.verifyIdle ?? CONFIG_DEFAULTS.idleTime, 1, 120, "minutes"),
     idleMax: intInRange("idleMax", record.idleMax ?? record.verifyMax ?? CONFIG_DEFAULTS.idleMax, 0, 1440, "minutes, 0 = unset"),
     phases,
-    acceptanceGate: acceptanceGateOf(record.acceptanceGate, types.map((entry) => entry.type)),
     build: record.build === undefined ? undefined : stringOf("build", record.build),
     parallel: parallelOf(record.parallel),
     treeLanes: treeLanesOf(record.treeLanes),
@@ -681,18 +680,6 @@ export function isolateProblem(dir: string, path: string): string | undefined {
     return `"${path}" holds no .git — isolate designates nested repositories (the directories repoRoots finds)`
   }
   return undefined
-}
-
-// acceptanceGate: an array of distinct known phase type ids; absent or [] = none.
-function acceptanceGateOf(value: unknown, known: readonly string[]): string[] | undefined {
-  if (value === undefined) return undefined
-  if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
-    throw new Error(`${CONFIG_FILE} acceptanceGate must be an array of phase type ids`)
-  }
-  const unknown = value.filter((item) => !known.includes(item))
-  if (unknown.length) throw new Error(`${CONFIG_FILE} acceptanceGate names unknown phase type(s) ${unknown.join(", ")} (known: ${known.join(", ")})`)
-  if (new Set(value).size !== value.length) throw new Error(`${CONFIG_FILE} acceptanceGate lists a phase type twice`)
-  return value.length ? value : undefined
 }
 
 function stringOf(key: string, value: unknown): string {

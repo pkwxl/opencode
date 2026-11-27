@@ -39,6 +39,4 @@ Constraints:
 
 End the session as soon as the gaps are closed and re-checked, so the re-verification can start from scratch. Your final reply goes back to DRIVER — keep it to a few lines (which gaps you closed, where); the details live in the files you wrote.
 
-{{> test-protocol}}
-
 <!-- auto: eof -->

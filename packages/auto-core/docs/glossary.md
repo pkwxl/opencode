@@ -189,7 +189,7 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 | 勾选 | tick | `- [x]` |
 | 台账 | ledger | Live uses: the proxy-answer ledger `.auto/resolves.json` and the obligation ledger of a synthesized formulation (`coverage.md` O-/C- rows, `plans/0097`). The phase ledger is retired (the phase index replaced it) |
 | 义务台账 | obligation ledger | The synthesized formulation's quote-anchored O-/C- rows in `docs/T-NNN/coverage.md` (`plans/0097`) |
-| 交接文档 | handover document | `handoff.md`, `testhandoff-<n>.md` |
+| 交接文档 | handover document | `handoff.md`; `testhandoff-<n>.md` — the test handover's, a retired channel's file the close removes (plans/0327 B3) |
 | 形检 | shape check | `src/doccheck.ts` |
 | 非平凡 | non-trivial | Shape-check criterion |
 | 终止符 | eof marker | `<!-- auto: eof -->` |
@@ -231,7 +231,7 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 | 回滚 | rollback | Git-level undo of a unit |
 | 人工门 | human gate | `plans/0049` |
 | 阶段门 | phase gate | `plans/0036` |
-| 验收门 | acceptance gate | `Gate: acceptance`, config `acceptanceGate` |
+| 验收门 | acceptance gate | A phase type's own `Gate: acceptance` (custom types, `src/phases/custom.ts`); config `acceptanceGate` — which gated builtin types — retired with plans/0327 B3 (a builtin type carries no acceptance gate) |
 | 知识边界 | knowledge boundary | The working-directory boundary (`src/external-dirs.ts`, plans/0122; 0147): an out-of-tree read denies in unattended runs unless the person's `external_directory` allow covers it — every top-level root symlink contributes the allow, and the reference target stays read-only (an `edit` deny in every form the live tools ask, 0188 D3); the sealed reference wall builds on it |
 | 密封引用墙 | sealed reference wall | The cleanroom wall closed as a machine boundary at the person's advance (`src/wall.ts`, plans/0132; amended 0189, 0190): declared by a phase type's `Wall:` field, closed by one wall commit at the sealing threshold (the door removal, the self-stamped allows retired), its closed predicate re-derived from disk and git at every boundary — reference knowledge stays out of the deliverable |
 
@@ -244,16 +244,16 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 | 中断恢复 | interruption recovery | `src/resume.ts`, `src/resume-gate.ts` |
 | 恢复保真 | recovery fidelity | `OPENCODE_AUTO_STRICT_RESUME` |
 | 进度记录 | progress record | `.auto/progress.json` |
-| 测试交接 | test handover | `--handover-test`, `src/exec-session.ts` |
+| 测试交接 | test handover | Retired with plans/0327 B3 (the refused opt-ins, on plans/0320 (a)'s docket): `--handover-test` named a session's handover document (`testhandoff.md`) at a failed test under the context cap, a new session continuing from it — under the executor protocol no grant hands its tests to a driver and no test handover document is written; the close removes a push-era chain |
 | 会话交接 | session handover | Context budget (every whole-task session, a stream of a split, a fix round — standing since 0130): usage notices, a session-decided handover document, the hard-wall hint as last resort (0056; 0130) |
 | 墙 | wall | The context-budget wall: 2×cap, raised to a quarter of a large model window, capped at 80% of the window (`steerWall`, `plans/0059` D6) |
 | 定版 | freeze | Frozen commit (#1), frozen point, frozen tree |
 | 续跑会话 | continuation session | The session that continues after a handover |
-| 在途 | in-flight | In-flight record `.auto/handover.json` |
+| 在途 | in-flight | In-flight record `.auto/handover.json` (a retired channel's record — the close's cleanup its one reader since plans/0327 B3) |
 | 断点 | breakpoint | Where recovery resumes |
 | 认领 | claim | A session is claimed for reuse |
 | 锚点 | anchor | The message a fork starts from |
-| 归档 | archive | `testhandoff-<n>.md` |
+| 归档 | archive | Retired with plans/0327 B3: `testhandoff-<n>.md`, the test handover document's archived copies (the close removes a chain a push-era project carries) |
 | 采纳(外来提交) | adoption (foreign-commit adoption) | A resume that finds the person's commits in an interrupted unit's range adopts them — readable drift alone (plans/0145; 0183 D3's bound), the close-out re-anchoring at the current HEAD so the range still contains only driver commits; never a stop or a rollback (P4's derivation wording, 0225 D1) |
 
 ## Model routing and failures
@@ -343,8 +343,8 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 | 生命周期命令 | lifecycle command | `transfer` (the advance command), `plan` (dispatch) and `close` (with `plan --append` / `--force-close`): the commands that move a round's lifecycle (`plans/0052`, `plans/0053`; re-keyed by 0101) |
 | 配置层 | config layer | What `init` writes and `reset` removes |
 | 全量覆盖 | full overwrite | `init` (its only semantics); the baseline read drops retired keys and names them (`loadOverwriteBaseline`, `plans/0052` D4) |
-| 已退役键 | retired key | A config key that fails loading strictly: `commit: false`, `verify: true`, a contract-name `agent`, `source`, `destDir`, and `subtask` at any value but the tool's own `off` / `ondemand` (which load and are ignored, plans/0325) (`RETIRED_KEYS` in `src/config.ts`) |
-| 墓碑键名 | tombstone key name | A retired key's name, reserved for good and never reused with a new meaning: `source`, `destDir` (`plans/0052` D3), `subtask` (`plans/0325`) |
+| 已退役键 | retired key | A config key that fails loading strictly: `commit: false`, `verify: true`, a contract-name `agent`, `source`, `destDir`, and `subtask` at any value but the tool's own `off` / `ondemand` (which load and are ignored, plans/0325), and `testByDriver` / `handoverTest` at any value but `false` and `acceptanceGate` at any value but `[]` (which load and are ignored, plans/0327 B3) (`RETIRED_KEYS` in `src/config.ts`) |
+| 墓碑键名 | tombstone key name | A retired key's name, reserved for good and never reused with a new meaning: `source`, `destDir` (`plans/0052` D3), `subtask` (`plans/0325`), `testByDriver`, `handoverTest`, `acceptanceGate` (`plans/0327` B3) |
 | 先校验后写盘 | validate, then write | `init` finishes every check before its first write (`plans/0052` D7) |
 | 增量修订 | amend | Change the named config keys, keep the rest: the `amend` command (`plans/0052` D25); `init --amend` and the `continue` command retired with P3c (`plans/0053`) |
 | 配置修复 | config fix | The `fix` command: repair the config layer by rule, never resetting a key (`src/config-fix.ts`, `plans/0052` D10–D11) |
@@ -421,7 +421,7 @@ Write these verbatim, in backticks, and never translate or paraphrase them. Stor
 | Pair | Rule |
 |---|---|
 | handover / handoff | Prose says **handover**. `handoff` survives only in file names and some identifiers (`handoff.md`, `testhandoff-<n>.md`, `handoff-steer.md`, `handoffStatus`). |
-| 交接 | Say which one: **phase handover** (between phases), **test handover** (`--handover-test`), **session handover** (context budget). |
+| 交接 | Say which one: **phase handover** (between phases), **session handover** (context budget); **test handover** is retired (plans/0327 B3) — say so when the push era is meant. |
 | 回退 / 回滚 / 回落 | **revert to pending** (unit status) / **rollback** (git) / **fallback** (next option). |
 | 降级 | **failover** for models under quota; **capability degradation** for missing agent capabilities. |
 | failover / failback / fallback | Away from the preferred model / back to it / any generic next option. |

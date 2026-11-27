@@ -211,6 +211,36 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     expect(await fixHint(dir)).toBe(`fix: opencode-auto fix ${dir}`)
   })
 
+  // plans/0321 B3: the refused opt-ins, the same rule — value-sensitive at the
+  // load (the tool's own floors ignored, the rest strict), and `fix` drops
+  // every stored copy all the same, named with its value. The pair the
+  // loader once refused by its own check (handoverTest without testByDriver)
+  // is a plain drop now.
+  test("fix drops every stored copy of the refused opt-ins, named with its value — the tool's own floors included (plans/0321 B3)", async () => {
+    for (const [key, values, why] of [
+      ["testByDriver", [false, true, "true"], "no grant hands its tests to a driver under the executor protocol"],
+      ["handoverTest", [false, true], "no test handover document is written under the executor protocol"],
+      ["acceptanceGate", [[], ["implement"]], "a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md"],
+    ] as const) {
+      for (const value of values) {
+        await seedInit(dir, { ...CONFIG_DEFAULTS, [key]: value })
+        const plan = await planFix(dir)
+        expect(plan.skipped, `${key}: ${JSON.stringify(value)}`).toBeUndefined()
+        expect(fixable(plan).map((finding) => finding.problem)).toEqual([`${key}: ${JSON.stringify(value)} is retired (${why})`])
+        await applyFix(plan)
+        expect(await readConfig(dir)).toEqual(CONFIG_DEFAULTS)
+        expect((await planFix(dir)).findings).toEqual([])
+      }
+    }
+    await seedInit(dir, { ...CONFIG_DEFAULTS, handoverTest: true })
+    expect((await planFix(dir)).findings.map((finding) => finding.class)).toEqual(["fixable"])
+    await applyFix(await planFix(dir))
+    expect(await readConfig(dir)).toEqual(CONFIG_DEFAULTS)
+    await seedInit(dir, { ...CONFIG_DEFAULTS, testByDriver: true })
+    await expect(loadProjectConfig(dir)).rejects.toThrow("testByDriver: true is retired")
+    expect(await fixHint(dir)).toBe(`fix: opencode-auto fix ${dir}`)
+  })
+
   test("moving source into a missing brief starts from empty (plans/0081 D11: no stub, no missing-brief finding)", async () => {
     await seedInit(dir, { ...CONFIG_DEFAULTS, source: { dir: "legacy", path: "pkg" } })
     await rm(join(dir, BRIEF), { force: true })
@@ -306,10 +336,13 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
   })
 
   test("manual findings are reported only, and the artifact rules are skipped", async () => {
-    await seedInit(dir, { commit: false, handoverTest: true })
+    // (The example was `handoverTest` without `testByDriver` before plans/0321
+    // B3 retired both — a fixable drop now; a key outside its range is the
+    // manual case: which value was meant is a person's decision.)
+    await seedInit(dir, { commit: false, contextLimit: 0 })
     const plan = await planFix(dir)
     expect(fixable(plan).map((finding) => finding.problem)).toEqual(["commit: false is retired (unified commit is a completion condition)"])
-    expect(manual(plan)).toEqual([{ class: "manual", path: CONFIG, problem: "handoverTest requires testByDriver: true" }])
+    expect(manual(plan)).toEqual([{ class: "manual", path: CONFIG, problem: "contextLimit must be a positive integer (thousands of tokens)" }])
     expect(plan.skipped).toBe(".opencode/auto/config.json does not load")
     expect(formatFixPlan(plan)).toContain("  skipped: the AGENTS.md block and .gitignore checks (.opencode/auto/config.json does not load)")
     await applyFix(plan)
@@ -326,16 +359,22 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
   })
 
   test("artifact rules: missing or stale artifacts are rewritten; the brief is never written (plans/0081 D11)", async () => {
-    await seedInit(dir, { ...CONFIG_DEFAULTS, testByDriver: true })
+    await seedInit(dir)
     await rm(join(dir, BRIEF), { force: true })
     const agents = await Bun.file(join(dir, "AGENTS.md")).text()
-    await writeFile(join(dir, "AGENTS.md"), `${agents}\n<!-- opencode-auto:old:start -->\nstale\n<!-- opencode-auto:old:end -->\n`)
+    // A tampered block (the differ arm — before plans/0321 B3 a stored
+    // `testByDriver: true` supplied it) beside the stray legacy block.
+    await writeFile(
+      join(dir, "AGENTS.md"),
+      `${agents.replace("Commit principle:", "Commit principle (stale):")}\n<!-- opencode-auto:old:start -->\nstale\n<!-- opencode-auto:old:end -->\n`,
+    )
     const plan = await planFix(dir)
     expect(plan.findings.map((finding) => `${finding.path}: ${finding.problem}`)).toEqual([
       "AGENTS.md: the opencode-auto block differs from the current config render; 1 legacy/stray opencode-auto marker block(s)",
     ])
     await applyFix(plan)
     expect(await Bun.file(join(dir, "AGENTS.md")).text()).not.toContain("opencode-auto:old")
+    expect(await Bun.file(join(dir, "AGENTS.md")).text()).not.toContain("(stale)")
     // A missing brief is no finding and no write: seed it with init/amend --brief.
     expect(await Bun.file(join(dir, BRIEF)).exists()).toBe(false)
     expect((await planFix(dir)).findings).toEqual([])

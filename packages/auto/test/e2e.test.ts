@@ -238,8 +238,6 @@ describe("CLI parsing: run-side options and the config", () => {
         ["--context-limit", "64"],
         ["--idle-time", "10"],
         ["--idle-max", "0"],
-        ["--test-by-driver"],
-        ["--handover-test"],
         ["--auto-number"],
         ["--no-auto-number"],
         ["--wrapup"],
@@ -265,6 +263,12 @@ describe("CLI parsing: run-side options and the config", () => {
       expect(retired.code).toBe(1)
       expect(retired.err).toContain("--subtask is retired (plans/0325): whole-task sessions are the only mode")
       expect(retired.err).not.toContain("was frozen by init")
+      // The refused opt-ins' flags likewise (plans/0321 B3): globally
+      // retired, never the frozen-key text.
+      const optIn = await runCli(["close", "T-001", dir, "--reason", "r", "--handover-test"])
+      expect(optIn.code).toBe(1)
+      expect(optIn.err).toContain("--handover-test is retired (plans/0321 B3): no test handover document is written under the executor protocol")
+      expect(optIn.err).not.toContain("was frozen by init")
       // run answers its retirement notice ahead of the whole flag policy
       // (the notice carries no flag vocabulary at all)
       const run = await runCli(["run", dir, "--mode", "migrate"])
@@ -346,16 +350,6 @@ describe("CLI parsing: run-side options and the config", () => {
     }
   })
 
-  test("--handover-test requires --test-by-driver (init's constitutional check; run already refuses the whole flag)", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "auto-cli-frozen-lonely-"))
-    try {
-      const lonely = await runCli(["init", dir, "--handover-test"])
-      expect(lonely.code).toBe(1)
-      expect(lonely.err).toContain("--handover-test requires --test-by-driver")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
 
   test("unknown-option interception: a mistyped flag exits 1 with near-name hints; status refuses any option; intercepted before any write", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
@@ -494,8 +488,6 @@ describe("CLI: init freezes the project config", () => {
         contextLimit: 64,
         idleTime: 10,
         idleMax: 0,
-        testByDriver: false,
-        handoverTest: false,
         autoNumber: true,
         wrapup: true,
         phases: "m",
@@ -510,8 +502,6 @@ describe("CLI: init freezes the project config", () => {
     contextLimit: 64,
     idleTime: 10,
     idleMax: 0,
-    testByDriver: false,
-    handoverTest: false,
     autoNumber: true,
     wrapup: true,
     phases: "m",
@@ -521,12 +511,12 @@ describe("CLI: init freezes the project config", () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       expect((await runCli(["init", dir])).code).toBe(0)
-      expect((await runCli(["amend", dir, "--test-by-driver", "--context-limit", "128"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, testByDriver: true })
+      expect((await runCli(["amend", dir, "--no-wrapup", "--context-limit", "128"])).code).toBe(0)
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, wrapup: false })
       // Amend one more unrelated key: the two keys changed last time survive
       // as-is
       expect((await runCli(["amend", dir, "--agent", "claude"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, testByDriver: true, agent: "claude" })
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, wrapup: false, agent: "claude" })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -602,11 +592,91 @@ describe("CLI: init freezes the project config", () => {
     }
   })
 
+  // plans/0321 B3 D2: the two flags are permanent usage tombstones on every
+  // command — init and amend included — --probe's shape (plans/0296): the
+  // notice names the retirement and teaches the stored key's rule beside it.
+  // A bare flag, the =value form and the once-swallowed true/false form
+  // answer alike; nothing is written.
+  test("--test-by-driver and --handover-test are retired (plans/0321 B3): any form on init or amend is a usage error with exit 1 naming the retirement; nothing is written", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-retired-opt-ins-"))
+    try {
+      // A fresh init writes neither key (every init once wrote both false)
+      expect((await runCli(["init", dir])).code).toBe(0)
+      expect(await readConfig(dir)).not.toHaveProperty("testByDriver")
+      expect(await readConfig(dir)).not.toHaveProperty("handoverTest")
+      const before = await readConfig(dir)
+      for (const command of ["init", "amend"]) {
+        for (const [flag, notice] of [
+          ["--test-by-driver", "no grant hands its tests to a driver under the executor protocol — a coding agent holding a grant runs its own checks"],
+          ["--handover-test", "no test handover document is written under the executor protocol"],
+        ] as const) {
+          for (const args of [[flag], [flag, "true"], [`${flag}=false`], [flag, "false", "--context-limit", "128"]]) {
+            const refused = await runCli([command, dir, ...args])
+            expect(refused.code, `${command} ${args.join(" ")}`).toBe(1)
+            expect(refused.err, `${command} ${args.join(" ")}`).toContain(`${flag} is retired (plans/0321 B3): ${notice}`)
+            expect(refused.err).toContain("still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)")
+          }
+        }
+      }
+      expect(await readConfig(dir)).toEqual(before)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  // plans/0321 B3 D1: the stored keys at the CLI. The tool's own floors —
+  // false, which every init wrote — and an empty acceptanceGate list load
+  // ignored, the summary without their segments, and the next typed save
+  // drops them unnamed; any other value fails a strict load naming the
+  // retirement and the fix; and `fix` drops every stored copy, named with
+  // its value — the floors included.
+  test("a stored refused opt-in (plans/0321 B3): false and an empty list load and are ignored; true and a non-empty list fail a strict load naming fix; fix drops the keys named with their values", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
+    try {
+      expect((await runCli(["init", dir])).code).toBe(0)
+      const file = join(dir, ".opencode/auto/config.json")
+      await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, testByDriver: false, handoverTest: false, acceptanceGate: [] }, null, 2) + "\n")
+      const status = await runCli(["status", dir])
+      expect(status.code).toBe(0)
+      expect(status.out).toContain("⚙ project config (.opencode/auto/config.json): mode migrate · agent opencode · watchdog idle 10m/max unset")
+      expect(status.out).not.toContain("test-by-driver")
+      expect(status.out).not.toContain("acceptance gate")
+      const amended = await runCli(["amend", dir, "--context-limit", "128"])
+      expect(amended.code).toBe(0)
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128 })
+      for (const [key, value, why] of [
+        ["testByDriver", true, "no grant hands its tests to a driver under the executor protocol"],
+        ["handoverTest", true, "no test handover document is written under the executor protocol"],
+        ["acceptanceGate", ["implement"], "a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md"],
+      ] as const) {
+        await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, [key]: value }, null, 2) + "\n")
+        const refused = await runCli(["amend", dir, "--context-limit", "64"])
+        expect(refused.code, key).toBe(1)
+        expect(refused.err).toContain(`${key}: ${JSON.stringify(value)} is retired (${why}, plans/0321 B3): remove the key`)
+        expect(refused.err).toContain(`fix: opencode-auto fix ${dir}`)
+        expect(await readConfig(dir)).toMatchObject({ [key]: value })
+      }
+      // fix names each key once per old project — the tool's own floors
+      // included — and exits 1 until applied
+      await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, testByDriver: false, handoverTest: false }, null, 2) + "\n")
+      const dry = await runCli(["fix", dir, "--dryrun"])
+      expect(dry.code).toBe(1)
+      expect(dry.out).toContain("testByDriver: false is retired (no grant hands its tests to a driver under the executor protocol) → drop the key")
+      expect(dry.out).toContain("handoverTest: false is retired (no test handover document is written under the executor protocol) → drop the key")
+      const applied = await runCli(["fix", dir, "-f"])
+      expect(applied.code).toBe(0)
+      expect(await readConfig(dir)).toEqual(DEFAULT_CONFIG)
+      expect((await runCli(["fix", dir, "--dryrun"])).code).toBe(0)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test("init defaults to the full overwrite: keys not given fall back to their defaults, identical to a bare init in a clean environment", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--test-by-driver", "--context-limit", "128", "--agent", "claude"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, testByDriver: true, agent: "claude" })
+      expect((await runCli(["init", dir, "--no-wrapup", "--context-limit", "128", "--agent", "claude"])).code).toBe(0)
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, wrapup: false, agent: "claude" })
       // The bootstrap's repository holds the artifacts uncommitted; the
       // overwrite init's clean-tree gate needs the production commit between
       await commitFixture(dir)
@@ -655,12 +725,12 @@ describe("CLI: init freezes the project config", () => {
   test("init is idempotent: repeated runs with the same arguments produce constant artifacts", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--test-by-driver"])).code).toBe(0)
+      expect((await runCli(["init", dir, "--no-wrapup"])).code).toBe(0)
       const first = await readConfig(dir)
       const agentsFirst = await Bun.file(join(dir, "AGENTS.md")).text()
       await commitFixture(dir)
       for (let i = 0; i < 2; i++) {
-        expect((await runCli(["init", dir, "--test-by-driver"])).code).toBe(0)
+        expect((await runCli(["init", dir, "--no-wrapup"])).code).toBe(0)
       }
       expect(await readConfig(dir)).toEqual(first)
       expect(await Bun.file(join(dir, "AGENTS.md")).text()).toBe(agentsFirst)
@@ -697,7 +767,7 @@ describe("CLI: init freezes the project config", () => {
       expect(status.out).toContain('source is retired (the migration source and target are intent, not configuration): copy its value {"dir":"legacy","path":"pkg"} into .opencode/auto/brief.md, then remove the key')
       expect(status.out).toContain(`  fix: opencode-auto fix ${dir}`)
       // an amend would carry the keys over, so it stays strict
-      const amend = await runCli(["amend", dir, "--test-by-driver"])
+      const amend = await runCli(["amend", dir, "--no-wrapup"])
       expect(amend.code).toBe(1)
       expect(amend.err).toContain("source is retired")
       expect(amend.err).toContain(`fix: opencode-auto fix ${dir}`)
@@ -1249,29 +1319,36 @@ describe("CLI: init freezes the project config", () => {
     }
   })
 
-  test("init --test-by-driver/--handover-test freeze the config and refresh the AGENTS.md opencode-auto block's test section", async () => {
+  // plans/0321 B3: the block's test section left with the refused opt-ins. A
+  // fresh init appends the four-paragraph block; nothing a config can store
+  // brings the test principle back, and a stored refused opt-in is the
+  // strict load's refusal before any block write.
+  test("the AGENTS.md opencode-auto block carries no test section: init appends the four paragraphs, and no stored key brings the principle back (plans/0321 B3)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      const init = await runCli(["init", dir, "--test-by-driver", "--handover-test"])
+      const init = await runCli(["init", dir])
       expect(init.code).toBe(0)
       expect(init.out).toContain("appended: AGENTS.md opencode-auto block")
-      expect(await readConfig(dir)).toMatchObject({ testByDriver: true, handoverTest: true })
       const agents = await Bun.file(join(dir, "AGENTS.md")).text()
-      expect(agents).toContain("Test principle:")
-      expect(agents).toContain("compilation and test runs — build, typecheck, test suites")
+      expect(agents).toContain("This directory is driven by opencode-auto.")
+      expect(agents).toContain("Commit principle:")
+      expect(agents).toContain("Summary principle:")
+      expect(agents).toContain("Reference and storage conventions")
+      expect(agents).not.toContain("Test principle:")
+      expect(agents).not.toContain("tmp/test.sh")
+      expect(agents.match(/principle:/gi) ?? []).toHaveLength(2)
       // The agent contract is the host's own since plans/0296 — never init's
       // write (0072 U-B's move of the test protocol into the AGENTS.md block
-      // is asserted above; the contract file itself is absent).
+      // is undone by the retirement; the contract file itself is absent).
       expect(await Bun.file(join(dir, ".opencode/agent/auto.md")).exists()).toBe(false)
-      // An amend turning handover-test off keeps test-by-driver; turning
-      // test-by-driver off too leaves the block differing from the render (the
-      // test section should vanish), so the whole block refreshes
-      expect((await runCli(["amend", dir, "--handover-test", "false"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ testByDriver: true, handoverTest: false })
-      const off = await runCli(["amend", dir, "--test-by-driver", "false"])
-      expect(off.code).toBe(0)
-      expect(off.out).toContain("refreshed: AGENTS.md opencode-auto block (differed from the current config render)")
-      expect(await Bun.file(join(dir, "AGENTS.md")).text()).not.toContain("Test principle:")
+      // A stored refused opt-in is refused before any write — the block
+      // untouched, the retirement and the fix named.
+      const file = join(dir, ".opencode/auto/config.json")
+      await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, testByDriver: true }, null, 2) + "\n")
+      const refused = await runCli(["amend", dir, "--context-limit", "128"])
+      expect(refused.code).toBe(1)
+      expect(refused.err).toContain("testByDriver: true is retired (no grant hands its tests to a driver under the executor protocol, plans/0321 B3): remove the key")
+      expect(await Bun.file(join(dir, "AGENTS.md")).text()).toBe(agents)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -2470,7 +2547,7 @@ describe("CLI: the option policy's enumeration guard (0159)", () => {
   // identity pair and -f; amend: the config flags, the retired rename pair,
   // --commit-subtask and the brief pair (their own notices fire inside the
   // block, each naming the flag).
-  const CONFIG_FLAG_KEYS = ["mode", "agent", "context-limit", "idle-time", "idle-max", "test-by-driver", "handover-test", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"] as const
+  const CONFIG_FLAG_KEYS = ["mode", "agent", "context-limit", "idle-time", "idle-max", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"] as const
   const CONSUMED: Record<"init" | "amend", ReadonlySet<string>> = {
     init: new Set([...CONFIG_FLAG_KEYS, "brief", "brief-file", "name", "email", "force"]),
     amend: new Set([...CONFIG_FLAG_KEYS, "verify-idle", "verify-max", "commit-subtask", "brief", "brief-file"]),
@@ -2777,19 +2854,25 @@ describe("CLI: amend (plans/0052 D25)", () => {
       // only the config layer and no longer re-syncs the phase tail
       await establish(dir, "am")
       await rm(join(dir, ".opencode/auto/brief.md"), { force: true })
-      const amended = await runCli(["amend", dir, "--test-by-driver", "--parallel", "none", "--agent", "opencode"])
+      // A stale marker block: the amend re-renders it whole (the block varies
+      // with no config key since plans/0321 B3 — the test section the amend
+      // once brought back left with the refused opt-ins)
+      await Bun.write(join(dir, "AGENTS.md"), "# AGENTS.md\n\n<!-- opencode-auto:start -->\nstale\n<!-- opencode-auto:end -->\n")
+      const amended = await runCli(["amend", dir, "--no-wrapup", "--parallel", "none", "--agent", "opencode"])
       expect(amended.code).toBe(0)
-      expect(amended.out).toContain("✓ amended (--agent --test-by-driver --parallel); the other keys are unchanged")
+      expect(amended.out).toContain("✓ amended (--agent --no-wrapup --parallel); the other keys are unchanged")
+      expect(amended.out).toContain("refreshed: AGENTS.md opencode-auto block")
       const config = await readConfig(dir)
       // the phases key is init-stamped machinery (plans/0137): amend never
       // touches it — the value stays what init froze
-      expect(config).toMatchObject({ contextLimit: 32, phases: "am", testByDriver: true })
+      expect(config).toMatchObject({ contextLimit: 32, phases: "am", wrapup: false })
       expect(config).not.toHaveProperty("parallel")
       expect(config).not.toHaveProperty("agent")
       // the agent contract is the host's own since plans/0296: neither init
       // nor amend writes it
       expect(await Bun.file(join(dir, ".opencode/agent/auto.md")).exists()).toBe(false)
-      expect(await Bun.file(join(dir, "AGENTS.md")).text()).toContain("tmp/test.sh")
+      expect(await Bun.file(join(dir, "AGENTS.md")).text()).toContain("Commit principle:")
+      expect(await Bun.file(join(dir, "AGENTS.md")).text()).not.toContain("stale")
       // the round step is gone (plans/0053 D32): amend writes no phase state,
       // and with the phases key untouched there is no drift to reconcile
       expect(await stat(join(dir, "docs/R-01/P03-test")).catch(() => undefined)).toBeUndefined()
@@ -2802,7 +2885,7 @@ describe("CLI: amend (plans/0052 D25)", () => {
     }
   })
 
-  test("same checks as init, before any write: bad values, handoverTest ⇒ testByDriver, the prefix guard, a stored retired key", async () => {
+  test("same checks as init, before any write: bad values, a retired flag, the prefix guard, a stored retired key", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       expect((await runCli(["init", dir, "--phases", "adm"])).code).toBe(0)
@@ -2811,7 +2894,7 @@ describe("CLI: amend (plans/0052 D25)", () => {
       const config = await readConfig(dir)
       for (const [args, message] of [
         [["--subtask", "auto"], "--subtask is retired (plans/0325): whole-task sessions are the only mode"],
-        [["--handover-test"], "--handover-test requires --test-by-driver"],
+        [["--test-by-driver"], "--test-by-driver is retired (plans/0321 B3): no grant hands its tests to a driver under the executor protocol"],
         [["-m", "nope"], "--mode must be a registered mode"],
         [["--phases", "dm"], "--phases is retired on amend"],
       ] as [string[], string][]) {
@@ -2901,13 +2984,13 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
     try {
       expect((await runCli(["init", dir])).code).toBe(0)
       // a purely manual finding: the config parses and no key rule repairs it,
-      // but it still fails to load (handoverTest without testByDriver)
-      const stored = JSON.stringify({ ...CONFIG_DEFAULTS, handoverTest: true }, null, 2) + "\n"
+      // but it still fails to load (a key outside its range)
+      const stored = JSON.stringify({ ...CONFIG_DEFAULTS, contextLimit: 0 }, null, 2) + "\n"
       await Bun.write(join(dir, ".opencode/auto/config.json"), stored)
       const dry = await runCli(["fix", dir, "--dryrun"])
       expect(dry.code).toBe(1)
       expect(dry.out).toContain("config-layer findings in")
-      expect(dry.out).toContain("  manual: .opencode/auto/config.json: handoverTest requires testByDriver: true")
+      expect(dry.out).toContain("  manual: .opencode/auto/config.json: contextLimit must be a positive integer (thousands of tokens)")
       expect(dry.out).toContain("  skipped: the AGENTS.md block and .gitignore checks (.opencode/auto/config.json does not load)")
       expect(dry.out).toContain("dryrun: nothing was changed; the finding(s) above need a person")
       expect(dry.err).toContain("1 finding(s) need a person")
@@ -3000,11 +3083,11 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       expect((await runCli(["init", dir])).code).toBe(0)
-      await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ ...CONFIG_DEFAULTS, verify: true, handoverTest: true }, null, 2) + "\n")
+      await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ ...CONFIG_DEFAULTS, verify: true, contextLimit: 0 }, null, 2) + "\n")
       await commitFixture(dir)
       const fix = await runCli(["fix", dir])
       expect(fix.code).toBe(1)
-      expect(fix.out).toContain("  manual: .opencode/auto/config.json: handoverTest requires testByDriver: true")
+      expect(fix.out).toContain("  manual: .opencode/auto/config.json: contextLimit must be a positive integer (thousands of tokens)")
       expect(fix.out).toContain("  skipped: the AGENTS.md block and .gitignore checks (.opencode/auto/config.json does not load)")
       expect(fix.err).toContain("1 finding(s) need a person")
       expect(await readConfig(dir)).not.toHaveProperty("verify")
@@ -3672,9 +3755,16 @@ describe("CLI: reset de-initialization", () => {
   test("reset only accepts a directory argument and -f/--force", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      const bad = await runCli(["reset", dir, "--test-by-driver"])
+      const bad = await runCli(["reset", dir, "--context-limit", "64"])
       expect(bad.code).toBe(1)
       expect(bad.err).toContain("reset only accepts a directory argument and -f/--force")
+      // A retired flag is no reset option either: the policy's own answer,
+      // exit 1 (the globally retired notices answer on the commands whose
+      // policies wave them through — init, amend, close; plans/0321 B3 took
+      // the config flag this was).
+      const retired = await runCli(["reset", dir, "--test-by-driver"])
+      expect(retired.code).toBe(1)
+      expect(retired.err).toContain("unknown option --test-by-driver: reset only accepts a directory argument and -f/--force")
       expect((await runCli(["reset", dir, "--force"])).code).toBe(0)
       expect((await runCli(["reset", dir, "-f"])).code).toBe(0)
     } finally {
@@ -3758,8 +3848,8 @@ describe("CLI: the worktree cleanliness gate", () => {
     try {
       await git(dir, "init")
       expect((await runCli(["init", dir])).code).toBe(0)
-      expect((await runCli(["amend", dir, "--test-by-driver"])).code).toBe(0)
-      expect(await readConfigAt(dir)).toMatchObject({ testByDriver: true })
+      expect((await runCli(["amend", dir, "--no-wrapup"])).code).toBe(0)
+      expect(await readConfigAt(dir)).toMatchObject({ wrapup: false })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

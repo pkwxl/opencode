@@ -85,7 +85,8 @@ export type Opts = {
   // counts in thousands of tokens): the used-usage threshold for session reuse
   // is half of it, the ondemand session-handover wall 2x of it, raised to a
   // quarter of a large model window and clamped to 80% of the window (plans/
-  // 0056, plans/0059 D6; testrun.ts steerWall).
+  // 0056, plans/0059 D6; the steer construction that read it retired with
+  // the push session layer, plans/0317).
   contextLimit?: number
   // --permission's four levels: the handling policy for permission requests,
   // default ask-deny (see PermissionMode).
@@ -95,25 +96,6 @@ export type Opts = {
   // config's idleTime / idleMax are set in minutes).
   idleMs?: number
   maxMs?: number
-  // --test-by-driver: the execution protocol for test/compile/build commands
-  // (persisted as config.testByDriver, injected by run) — execution sessions
-  // (subtask/whole-task) do not run such commands directly inside the session;
-  // the command is written as a script into the test/ directory and the script
-  // path into tmp/test.sh for the driver to execute (its existence is the
-  // pending-execution request); the driver merges stdout/stderr into one
-  // tmp/test.<n>.out, and steers the exit code and output file path back into
-  // the original session for the AI to read and judge directly.
-  testByDriver?: boolean
-  // --handover-test (needs --test-by-driver, persisted in config): when a test
-  // fails (nonzero exit or watchdog timeout) and the session context has used
-  // up to contextLimit, the AI is required to write a handover document
-  // docs/<id>/testhandoff.md (a subtask session puts it at
-  // docs/<id>/S<two-digit seq>/testhandoff.md, whole-task/rework rounds name it
-  // at task level; it is cleared as soon as the subtask completes, so the next
-  // subtask does not misread a leftover handover) and end the session; the
-  // driver opens a new session to continue from it, preventing repeated trial
-  // and error inside a huge context.
-  handoverTest?: boolean
   // -m/--mode scenario mode (default migrate): passed through to the execution
   // and init prompt renders.
   mode?: ModeSpec
@@ -186,11 +168,12 @@ export type Opts = {
   // This session runs as a doc lane (plans/0099 D11's render fact carried
   // onto the session options by plans/0126 D3): a documentation-scoped unit
   // running as a concurrent in-process pipeline beside sibling lanes in this
-  // tree. The engine's test concern reads it — a doc-lane session never runs
-  // driver test scripts mid-session (the side-effect guard's whole-tree
-  // snapshot would sweep a sibling's in-flight writes); the wrap-up's test
-  // lanes cover the verification. Set only by the doc-lane dispatch; never
-  // by a person's CLI.
+  // tree. (Its first reader, the engine's test concern — a doc-lane session
+  // never ran driver test scripts mid-session — retired with the push
+  // session layer, plans/0317, the driver-run test channel itself with the
+  // refused opt-ins, plans/0321 B3; the wrap-up's test lanes cover the
+  // verification.) Set only by the doc-lane dispatch; never by a person's
+  // CLI.
   docLane?: boolean
   // The live sibling scopes beside this doc-lane unit (plans/0099 D10's
   // refusal fact carried onto the session options the way docLane was —

@@ -2,8 +2,10 @@
 // --export renders a ready unit's work order (constitution preamble + the
 // whole-task session's prompt under the attended flag, stdout, nothing
 // persisted), --adopt runs the driver half for the externally-driven unit —
-// validation, the test handover (the idle loop's replacement), the ticks and
-// renames, the unified commit with the Auto-Stage trailer. Fixtures in the
+// validation, the ticks and renames, the unified commit with the Auto-Stage
+// trailer. (The test handover the adopt once served first retired with the
+// refused opt-ins — plans/0321 B3: a marker under tmp/ is neither executed
+// nor consumed.) Fixtures in the
 // plan.test.ts shape: an established m-mode round whose phase lists tasks,
 // the worktree states simulated by hand (a standalone session writes files
 // and commits nothing — the constitution forbids it).
@@ -100,8 +102,8 @@ describe("planPrelude: --export (row 12, plans/0076)", () => {
       expect(result.lines).toHaveLength(1)
       const order = result.lines[0]!
       // The order opens with the full constitution (the single source's
-      // second rendering) — POINTER, COMMIT/SUMMARY/REFS; TEST_PRINCIPLE
-      // only under testByDriver, which is off here.
+      // second rendering) — POINTER, COMMIT/SUMMARY/REFS, four paragraphs;
+      // the test principle left with the refused opt-ins (plans/0321 B3).
       expect(order.startsWith(renderConstitutionPreamble())).toBe(true)
       expect(order).toContain("Commit principle:")
       expect(order).toContain("Summary principle:")
@@ -162,13 +164,16 @@ describe("planPrelude: --export (row 12, plans/0076)", () => {
 
 describe("planPrelude: --adopt (row 13, plans/0076)", () => {
   test(
-    "validates, runs the test handover, ticks and renames, commits with the Auto-Stage trailer",
+    "validates, ticks and renames, commits with the Auto-Stage trailer — a left-over test marker is neither executed nor consumed (plans/0321 B3)",
     withDir(async (dir) => {
       await fixture(dir, [
         { id: "T-001", done: true },
         { id: "T-002" },
       ])
-      // The standalone session's work: source, report, and its test request.
+      // The standalone session's work: source and report. A left-over
+      // marker of the retired driver-run test channel: the adopt neither
+      // executes nor consumes it — nothing teaches the marker any more, so
+      // a leftover is a stale file, never wiring for a later session.
       mkdirSync(join(dir, "src"), { recursive: true })
       writeFileSync(join(dir, "src", "feature.ts"), "export const feature = 1\n")
       await Bun.write(join(dir, "docs", "T-002", "report.md"), SESSION_REPORT)
@@ -177,19 +182,14 @@ describe("planPrelude: --adopt (row 13, plans/0076)", () => {
       mkdirSync(join(dir, "tmp"), { recursive: true })
       await Bun.write(join(dir, "tmp", "test.sh"), "test/check.sh\n")
       const headBefore = (await git(dir, "rev-parse", "HEAD")).trim()
-      // testByDriver on over the m-mode implement phase: the channel's
-      // derived condition serves, the handover executes (the P10 floor of
-      // plans/0206 D1 — byte-identical under a serving channel).
-      const result = await planPrelude(dir, { phases: "m", adopt: "T-002", testByDriver: true })
+      const result = await planPrelude(dir, { phases: "m", adopt: "T-002" })
       expect(result.type).toBe("stop")
       if (result.type !== "stop") return
       expect(result.code).toBe(0)
-      // The test handover ran (the idle loop's replacement): the marker was
-      // consumed, the output archived, the result reported back.
-      expect(await Bun.file(join(dir, "tmp", "test.sh")).exists()).toBe(false)
-      expect(await Bun.file(join(dir, "tmp", "test.1.out")).exists()).toBe(true)
-      expect(await read(dir, "tmp/test.1.out")).toBe("checking\n")
-      expect(result.lines.some((line) => line.includes("test handover executed (exit code 0)") && line.includes("tmp/test.1.out"))).toBe(true)
+      // Not executed (no archived run), not consumed, not reported.
+      expect(await Bun.file(join(dir, "tmp", "test.sh")).exists()).toBe(true)
+      expect(await Bun.file(join(dir, "tmp", "test.1.out")).exists()).toBe(false)
+      expect(result.lines.some((line) => /test handover|tmp\/test\.sh/.test(line))).toBe(false)
       // The ticks and the rename.
       expect(await Bun.file(join(dir, "docs", "T-002", "done.md")).exists()).toBe(true)
       expect(await Bun.file(join(dir, "docs", "T-002", "todo.md")).exists()).toBe(false)
@@ -336,7 +336,7 @@ describe("planPrelude: --adopt (row 13, plans/0076)", () => {
   )
 
   test(
-    "the test handover executes and reports even when the validation then blocks (the session's last request is never stranded)",
+    "a blocked validation names the unterminated document in a nested destination (plans/0108) — the adopt writes nothing, and a left-over test marker is left alone",
     withDir(async (dir) => {
       await fixture(dir, [
         { id: "T-001", done: true },
@@ -344,10 +344,9 @@ describe("planPrelude: --adopt (row 13, plans/0076)", () => {
       ])
       // plans/0108: the blocking write lands inside a nested destination
       // repository — an unterminated Markdown file the eof scan catches
-      // after the test handover already ran (a process-document reference
-      // alone no longer blocks: recorded for release, 0103 D2's second
-      // addendum — the reference in the notes is a counted finding beside
-      // the real blocker).
+      // (a process-document reference alone no longer blocks: recorded for
+      // release, 0103 D2's second addendum — the reference in the notes is
+      // a counted finding beside the real blocker).
       mkdirSync(join(dir, "dest", "src"), { recursive: true })
       await git(join(dir, "dest"), "init", "-q")
       await git(join(dir, "dest"), "config", "user.email", "t@example.com")
@@ -357,98 +356,48 @@ describe("planPrelude: --adopt (row 13, plans/0076)", () => {
       await Bun.write(join(dir, "test", "check.sh"), "exit 3\n")
       mkdirSync(join(dir, "tmp"), { recursive: true })
       await Bun.write(join(dir, "tmp", "test.sh"), "test/check.sh\n")
-      const result = await planPrelude(dir, { phases: "m", adopt: "T-002", testByDriver: true })
+      const result = await planPrelude(dir, { phases: "m", adopt: "T-002" })
       expect(result.type).toBe("stop")
       if (result.type !== "stop") return
       expect(result.code).toBe(1)
-      // The blocked lines still carry the executed test handover's report,
-      // and the marker was consumed either way.
-      expect(result.lines[0]).toContain("test handover executed (exit code 3)")
       expect(result.lines.some((line) => line.includes("dest/src/notes.md: missing last-line terminator"))).toBe(true)
-      expect(await Bun.file(join(dir, "tmp", "test.sh")).exists()).toBe(false)
+      // The marker of the retired channel: not executed, not consumed, not
+      // reported (plans/0321 B3 — the adopt once served it first).
+      expect(await Bun.file(join(dir, "tmp", "test.sh")).exists()).toBe(true)
+      expect(await Bun.file(join(dir, "tmp", "test.1.out")).exists()).toBe(false)
+      expect(result.lines.some((line) => /test handover|tmp\/test\.sh/.test(line))).toBe(false)
       expect(await Bun.file(join(dir, "docs", "T-002", "todo.md")).exists()).toBe(true)
     }),
   )
 
   test(
-    "the channel gate: with the driver test channel off, the session's marker is consumed and surfaced, never executed (plans/0206 D1)",
+    "a phased round's adopt: a FAIL report blocks the validation with no driver write",
     withDir(async (dir) => {
-      await fixture(dir, [
-        { id: "T-001", done: true },
-        { id: "T-002" },
-      ])
-      // The standalone session's work and its test request — the request
-      // written against the work order's own teaching (the channel is off,
-      // the preamble carries no TEST_PRINCIPLE), the 0165-094 shape: the
-      // adopt served what the export declared unservable.
-      mkdirSync(join(dir, "src"), { recursive: true })
-      writeFileSync(join(dir, "src", "feature.ts"), "export const feature = 1\n")
-      await Bun.write(join(dir, "docs", "T-002", "report.md"), SESSION_REPORT)
-      mkdirSync(join(dir, "test"), { recursive: true })
-      await Bun.write(join(dir, "test", "check.sh"), "echo should-not-run\n")
-      mkdirSync(join(dir, "tmp"), { recursive: true })
-      await Bun.write(join(dir, "tmp", "test.sh"), "test/check.sh\n")
-      const result = await planPrelude(dir, { phases: "m", adopt: "T-002" })
-      expect(result.type).toBe("stop")
-      if (result.type !== "stop") return
-      expect(result.code).toBe(0)
-      // Consumed, never executed: the marker gone, no archived run, no
-      // output — and the ⚠ rides the adopt's own outcome lines (the
-      // command's result output, not a log line), ahead of the adopted line.
-      expect(await Bun.file(join(dir, "tmp", "test.sh")).exists()).toBe(false)
-      expect(await Bun.file(join(dir, "tmp", "test.1.out")).exists()).toBe(false)
-      expect(result.lines[0]).toBe(
-        "⚠ T-002 left tmp/test.sh — a driver-test request — but --test-by-driver is off, so the channel will never serve it; " +
-          "the request was not executed and the marker was consumed (a leftover would read as wiring for later sessions)",
-      )
-      expect(result.lines.some((line) => line.startsWith("✓ T-002 adopted"))).toBe(true)
-    }),
-  )
-
-  test(
-    "the channel gate: the phase's type gates it too — testByDriver on over a non-code phase consumes the marker, the ⚠ riding a blocked adopt",
-    withDir(async (dir) => {
-      // A phased round whose current phase is analysis (not code work): the
-      // export renders TEST_PRINCIPLE under testByDriver, but the channel's
-      // derived condition (0083 D9: the flag AND the phase's code work) is
-      // off for the phase — the adopt serves the same condition the session
-      // was taught.
+      // A phased round whose current phase is analysis: the adopt validates
+      // the unit of the phase the route names now, and the FAIL verdict
+      // blocks before any tick or rename.
       await establishRound(dir, { phases: "amt" })
       const phase = (await readPhases(dir))!.phases[0]!
       await Bun.write(join(dir, phase.dir, "tasks.md"), renderTaskIndex("R-01.P01", [{ id: "T-001", title: "task T-001" }]))
       mkdirSync(join(dir, "docs", "T-001"), { recursive: true })
       await Bun.write(join(dir, "docs", "T-001", "todo.md"), taskDoc("T-001"))
       await commitAll(dir)
-      // The session's work (a FAIL report blocks the validation — the ⚠
-      // must ride the blocked arm's lines the same way) and its request.
+      // The session's work, with a FAIL report.
       mkdirSync(join(dir, "src"), { recursive: true })
       writeFileSync(join(dir, "src", "feature.ts"), "export const feature = 1\n")
       await Bun.write(
         join(dir, "docs", "T-001", "report.md"),
         ["# T-001 report", "", "The verification failed and the gap is not closed.", "", "Result: FAIL the checks do not pass", "", "<!-- auto: eof -->", ""].join("\n"),
       )
-      mkdirSync(join(dir, "test"), { recursive: true })
-      await Bun.write(join(dir, "test", "check.sh"), "echo should-not-run\n")
-      mkdirSync(join(dir, "tmp"), { recursive: true })
-      await Bun.write(join(dir, "tmp", "test.sh"), "test/check.sh\n")
-      const result = await planPrelude(dir, { phases: "amt", adopt: "T-001", testByDriver: true })
+      const result = await planPrelude(dir, { phases: "amt", adopt: "T-001" })
       expect(result.type).toBe("stop")
       if (result.type !== "stop") return
       expect(result.code).toBe(1)
-      // Never executed (no archived run), the marker consumed, the ⚠ first
-      // in the blocked lines with the phase named as the reason.
-      expect(await Bun.file(join(dir, "tmp", "test.sh")).exists()).toBe(false)
-      expect(await Bun.file(join(dir, "tmp", "test.1.out")).exists()).toBe(false)
-      expect(result.lines[0]).toBe(
-        "⚠ T-001 left tmp/test.sh — a driver-test request — but the phase (analysis) is not a code-work phase, so the channel will never serve it; " +
-          "the request was not executed and the marker was consumed (a leftover would read as wiring for later sessions)",
-      )
-      expect(result.lines[1]).toContain("T-001 adopt blocked")
-      expect(result.lines[1]).toContain("the task report concluded Result: FAIL")
+      expect(result.lines[0]).toContain("T-001 adopt blocked")
+      expect(result.lines[0]).toContain("the task report concluded Result: FAIL")
       expect(await Bun.file(join(dir, "docs", "T-001", "todo.md")).exists()).toBe(true)
     }),
   )
-
   test(
     "the mutual exclusions: export and adopt together, and the planning input under either, are refused",
     withDir(async (dir) => {

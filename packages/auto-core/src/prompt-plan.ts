@@ -28,8 +28,8 @@ import { renderText, type Ctx } from "./template"
 // the builtin design/implement/test duties without touching core partials.
 // The ctx (plans/0095 D4): the planning renders used to pass an empty one,
 // which rendered a pack's `{{phaseName}}` as empty parens and silently
-// dropped its `{{#if testByDriver}}` line; callers now thread the two facts
-// the pack texts reference, and the empty default keeps older callers whole.
+// dropped its delta-keyed lines; callers now thread the facts the pack texts
+// reference, and the empty default keeps older callers whole.
 export function planDutyText(facts: PromptFacts, entry: PhaseEntry, ctx: Ctx = {}): string {
   const own = entry.planDuties ?? dutiesForPhase(facts.pack, entry.dutiesRef)
   return renderText(own ?? `{{> plan-duties-${entry.dutiesRef}}}`, ctx).trimEnd()
@@ -104,7 +104,6 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
   mode?: ModeSpec
   trimmedPhases?: boolean
   parallel?: ParallelLevel
-  testByDriver?: boolean
   // The round's measured delta (plans/0244 D1): the pre-rendered block
   // (assurance.renderDeltaBlock) spliced verbatim after the mode preamble —
   // the driver-measured commit range / grouped stat / changed names every
@@ -284,7 +283,6 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
     // is a boolean presence, the block's own copy renders at its splice).
     const duties = planDutyText(facts, input.phase!, {
       phaseName: input.phase!.name,
-      ...(input.testByDriver ? { testByDriver: true } : {}),
       ...(input.delta?.trim() ? { delta: true } : {}),
     })
     parts.push(

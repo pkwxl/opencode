@@ -99,12 +99,14 @@ describe("phase gates in completePhase (plans/0049 G7)", () => {
     expect(acceptanceMark("Accepted: Yes\n")).toEqual({ present: true, accepted: false })
   })
 
-  test("phaseGates: the type's own gates plus acceptance from config acceptanceGate", () => {
-    const unit = (type: string) => ({ round: "R-01", id: "P01", type, entry: phaseType(type)!, dir: "" })
+  test("phaseGates: the type's own gates alone — a custom type's `Gate:` line is the acceptance gate's one channel (plans/0321 B3: config acceptanceGate is retired)", () => {
+    const unit = (type: string, entry = phaseType(type)!) => ({ round: "R-01", id: "P01", type, entry, dir: "" })
     expect(phaseGates(unit("design"))).toEqual([])
-    expect(phaseGates(unit("design"), ["design"])).toEqual(["acceptance"])
     expect(phaseGates(unit("acceptance"))).toEqual(["verdict"])
-    expect(phaseGates(unit("acceptance"), ["acceptance", "design"])).toEqual(["verdict", "acceptance"])
+    // The gate a config list once added to a builtin type is the type's own
+    // declaration now: a custom type carrying it, and the builtin left bare.
+    const review = parsePhaseTypeFile("review", ["# Review", "", "Gate: acceptance", "", "## plan duties", "", "Read the work against its acceptance.", "", "<!-- auto: eof -->", ""].join("\n"))
+    expect(phaseGates(unit("review", review))).toEqual(["acceptance"])
   })
 
   test(
@@ -476,7 +478,7 @@ describe("the human clarification gate (plans/0081 D14.3)", () => {
   })
 })
 
-describe("config keys acceptanceGate / build (plans/0049 G9)", () => {
+describe("config key build (plans/0049 G9)", () => {
   const write = (dir: string, config: object) => {
     mkdirSync(join(dir, ".opencode/auto"), { recursive: true })
     writeFileSync(join(dir, ".opencode/auto/config.json"), JSON.stringify(config))
@@ -485,24 +487,19 @@ describe("config keys acceptanceGate / build (plans/0049 G9)", () => {
   test(
     "valid values load; absent keys stay undefined",
     withDir(async (dir) => {
-      write(dir, { phases: "adm", acceptanceGate: ["design", "implement"], build: "make" })
+      write(dir, { phases: "adm", build: "make" })
       const config = await loadProjectConfig(dir)
-      expect(config.acceptanceGate).toEqual(["design", "implement"])
       expect(config.build).toBe("make")
       write(dir, { phases: "adm" })
       const bare = await loadProjectConfig(dir)
-      expect(bare.acceptanceGate).toBeUndefined()
       expect(bare.build).toBeUndefined()
     }),
   )
 
   test(
-    "unknown types, repeats, non-arrays and an empty build are rejected",
+    "an empty build is rejected",
     withDir(async (dir) => {
       for (const [value, pattern] of [
-        [{ acceptanceGate: ["nope"] }, /unknown phase type\(s\) nope/],
-        [{ acceptanceGate: ["design", "design"] }, /lists a phase type twice/],
-        [{ acceptanceGate: "design" }, /must be an array/],
         [{ build: "" }, /build must be a non-empty string/],
       ] as const) {
         write(dir, { phases: "adm", ...value })

@@ -1,7 +1,8 @@
 // The run banner and its phase line — the one emitter family every shell and
 // the status view render through (plans/0193 D1, the shell-mirror remediation:
 // the shells' hand-maintained copies drifted by lockstep misses — the worker's
-// banner lacking 0142's testByDriver clause, both shells' missing-index remedy
+// banner lacking 0142's test channel's clause (the channel itself retired
+// with the refused opt-ins, plans/0321 B3), both shells' missing-index remedy
 // teaching `plan` where the core's own status view taught `transfer` for
 // phased projects). The lines return as data; the sinks (a shell's log call,
 // status's printer) stay at the callers — the core renders, the shells print.
@@ -12,21 +13,15 @@ import { surfaceOf } from "./shell"
 // The run banner of `run`, `plan` and the hidden `_lane` (and the worker
 // entry of a service shell — byte-identical lines so a tailing client cannot
 // tell the shells apart, the posture the worker's own header states): the
-// legacy-mode note, the driver-run tests line (0142 D3's full clause — the
-// channel serves code-work phases; a session elsewhere runs such a check
-// itself, never through tmp/test.sh), the config summary and, when phased,
-// the phase progress line. The legacy note names the CLI's `fix` command in
+// legacy-mode note, the config summary and, when phased, the phase progress
+// line. (0142 D3's driver-run tests line, rendered under `testByDriver`,
+// retired with the refused opt-ins, plans/0321 B3.) The legacy note names
+// the CLI's `fix` command in
 // both shells' today shape (the service shell's config-fix routes are its
 // operations; the note's wording is the standing posture both shells print).
 export async function runBannerLines(dir: string, config: ProjectConfig): Promise<string[]> {
   const lines: string[] = []
   if (await legacyModeFallback(dir)) lines.push(`ℹ mode taken from the legacy persisted value in .auto/config.json; run opencode-auto fix ${dir} to write the full config`)
-  if (config.testByDriver) {
-    lines.push(
-      `⚙ tests run by the driver: sessions put scripts in test/ and write the script path to tmp/test.sh to request execution; the driver merges stdout/stderr into tmp/test.<n>.out and feeds it back to the session; the channel serves code-work phases (elsewhere a session runs such a check itself, never through tmp/test.sh)` +
-        (config.handoverTest ? "; on test failure with context at its cap, a handover document switches to a fresh session" : ""),
-    )
-  }
   lines.push(`⚙ project config (.opencode/auto/config.json): ${formatProjectConfig(config)}`)
   if (config.phases !== "m") lines.push(await phasesLine(dir, config.phases))
   return lines

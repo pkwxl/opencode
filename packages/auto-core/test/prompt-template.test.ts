@@ -217,8 +217,10 @@ describe("digest-rule partial and cross-task reference discipline (L2, plans/002
     expect(text).toContain("Point cross-task references only at phase-level single sources (rulings/contracts/ledger)")
     expect(text).toContain("artifact of another, already completed task — format template only")
     expect(text).toContain("Excerpt the points you need instead of sending the reader back to a whole document")
-    // The characterization duty names the preceding task-level wrap-up artifact family (report/batch record/testhandoff)
-    expect(text).toContain("report/batch record/testhandoff")
+    // The characterization duty names the preceding task-level wrap-up artifact family (report/batch record) — the test handover
+    // document left the family with the driver-run test channel (plans/0321 B3)
+    expect(text).toContain("report/batch record")
+    expect(text).not.toContain("testhandoff")
     // The background line spells out the misread consequence: a preceding completion narrative flowing in gets misread by downstream sessions as this task already done
     expect(text).toContain("misread by a downstream session as a sign that this task is already done")
     expect(text).not.toMatch(/\{\{|\}\}/)

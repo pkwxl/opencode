@@ -51,8 +51,9 @@ export type Handover = {
   // run counts as complete and recovery never runs it again, referencing the
   // persisted output through this record (see the design document
   // plans/0023-test-handover-early-design.md §M).
-  // The structure matches TestRunInfo (a structured declaration avoids the
-  // handover → prompt reverse dependency).
+  // A structured declaration (it once mirrored the render layer's
+  // TestRunInfo — that type left with the driver-run test channel,
+  // plans/0327 B3 — and avoids a handover → prompt reverse dependency).
   ran?: {
     script: string
     seq: number

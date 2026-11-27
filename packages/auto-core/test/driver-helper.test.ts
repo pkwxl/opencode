@@ -510,7 +510,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     // that remains of planFix — a recorded posture, not a finding against
     // the layer, so the person-facing row stays quiet (a channel line here
     // would send the pen after the one key the design forbids amending).
-    await ensurePointer(dir, { testByDriver: false })
+    await ensurePointer(dir)
     write(dir, ".gitignore", ".auto/\ntmp/\n/.opencode/auto/models.json\n")
     await git(dir, "add", "-A")
     await git(dir, "commit", "-qm", "covered round")

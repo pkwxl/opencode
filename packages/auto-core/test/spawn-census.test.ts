@@ -2,8 +2,8 @@
 // driver's OPENCODE_AUTO_* variables never reach a child the driver runs —
 // holds only while every Bun.spawn site states its environment. A site that
 // spawns without an `env` key inherits process.env whole (the measured W1
-// incident's mechanism, replayed through --test-by-driver, a test lane, the
-// regression slot or the round-close build); the census makes each naked
+// incident's mechanism, replayed through a test lane, the regression slot
+// or the round-close build); the census makes each naked
 // spawn a conscious, documented allowlist entry instead of an accident.
 import { describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"

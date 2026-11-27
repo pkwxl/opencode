@@ -139,10 +139,8 @@ export const REPO_LANE: readonly string[] = [
   "test/script.test.ts",
   "test/subtask-shape.test.ts",
   "test/task-add.test.ts",
-  "test/testrun.test.ts",
   // The standalone work-order routes (plans/0076, T-137): the adopt fixtures
-  // drive the unified commit and the test handover's script execution over
-  // real git repositories under temp dirs.
+  // drive the unified commit over real git repositories under temp dirs.
   "test/work-order.test.ts",
 ]
 

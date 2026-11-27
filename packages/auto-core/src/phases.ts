@@ -434,11 +434,13 @@ export function clarifiedMark(text: string): boolean {
 }
 
 // The gates a phase must pass before it is marked done (plans/0049 G7): its
-// type's own, plus acceptance when config `acceptanceGate` lists the type.
-export function phaseGates(unit: PhaseUnit, acceptanceGate: readonly string[] = []): PhaseGate[] {
-  const gates = [...unit.entry.gates]
-  if (acceptanceGate.includes(unit.type) && !gates.includes("acceptance")) gates.push("acceptance")
-  return gates
+// type's own — a builtin type's fixed list, a custom type's `Gate:` line
+// (src/phases/custom.ts), which may declare acceptance itself. (A config
+// `acceptanceGate` once added the acceptance gate to listed builtin types;
+// the key retired with the refused opt-ins, plans/0321 B3 — the type's own
+// declaration is the one channel.)
+export function phaseGates(unit: PhaseUnit): PhaseGate[] {
+  return [...unit.entry.gates]
 }
 
 // Why a phase may not be marked done yet; empty = every gate passes.

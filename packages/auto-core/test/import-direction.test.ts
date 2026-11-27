@@ -359,7 +359,6 @@ const CLASSIFIED: Record<string, Domain> = {
   // the green path's baseline citations; called from the close arms.
   "close-audit": "driver",
   "templates.d": "driver",
-  testrun: "driver",
   usage: "driver",
 }
 
@@ -392,7 +391,8 @@ const CLASSIFIED: Record<string, Domain> = {
 //   already reaches for its effects (git, handover, stats); keeping them in
 //   pipeline would force a permanent exception list onto a rule the plan
 //   states as absolute, and E1's touch set allows no src edit that would
-//   remove the edges instead).
+//   remove the edges instead). testrun itself died with the test channel
+//   (plans/0321 B3); `script` keeps its kernel seat.
 // - AUTO-DECISION: §4.10 names no home for some driver modules; the omitted
 //   get the placement their imports and role give them: `git-ops` (kernel —
 //   the git service's home, beside git and unit-commit), `resolve` (kernel —
@@ -419,7 +419,6 @@ const SUBDOMAIN: Record<string, Subdomain> = {
   resume: "kernel",
   handover: "kernel",
   resolve: "kernel",
-  testrun: "kernel",
   script: "kernel",
   // The assurance family (plans/0244): the round-delta measurement, the
   // assurance table, the due set and the cover-set check — the run's

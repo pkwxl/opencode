@@ -362,7 +362,7 @@ describe("clarify: the survey release (plans/0116 D1/D4)", () => {
     // Byte-equivalence at the gate: the same problems pass that the hand
     // edit clears, and the brief proposal is in force for the install.
     const state = (await readPhases(dir, 1))!
-    expect(await phaseGateProblems(dir, state.phases[0]!, phaseGates(state.phases[0]!, []))).toEqual([])
+    expect(await phaseGateProblems(dir, state.phases[0]!, phaseGates(state.phases[0]!))).toEqual([])
     expect(briefProposal(surveyText)).toContain("clean-room reimplementation")
     // The advance applies the landed handover and installs the approved brief.
     const phase = state.phases[0]!

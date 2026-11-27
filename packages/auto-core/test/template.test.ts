@@ -177,8 +177,6 @@ describe("built-in template registry", () => {
       finalReview: "2",
       planDuties: "- duties",
       verify: true,
-      testByDriver: true,
-      handoverTest: true,
       contextBudget: "32.0k",
       fine: true,
       fromFile: true,

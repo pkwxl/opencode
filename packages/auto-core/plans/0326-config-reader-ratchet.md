@@ -193,6 +193,13 @@ body names and holds them equal to the docket's refused rows — a refused
 key cannot be cited into `READERS` and leave (the review's bypass, closed)
 — and each row names the other reads, so B3 takes key and reader together.
 
+**Taken at B3 (plans/0327, 2026-11-28):** the three refused rows left with
+their keys, and the `refused` class with them — the docket is seven rows,
+all `unread` (six for B2, `parallel` for B4), its pinned size seven. A
+refused key returns now only as a retired key in `RETIRED_KEYS`, where
+`test/config.test.ts` holds its home by equality and
+`test/executor-steps.test.ts` its answer.
+
 ## D4 — The first measurement: `treeLanes: "auto"` has no reader
 
 0321's disposition table assigns B1 one measurement: "whether `auto` has a

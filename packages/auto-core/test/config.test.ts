@@ -9,6 +9,7 @@ import {
   loadOverwriteBaseline,
   loadProjectConfig,
   mergeProjectConfig,
+  RETIRED_KEYS,
   saveProjectConfig,
   scanExemptProblem,
   splitGlobList,
@@ -97,8 +98,6 @@ describe("loadProjectConfig", () => {
         ["phases", "mm"],
         ["phases", "mx"],
         ["phases", 42],
-        ["testByDriver", "yes"],
-        ["handoverTest", 1],
         ["autoNumber", "yes"],
         ["autoNumber", 1],
         ["wrapup", "yes"],
@@ -182,20 +181,59 @@ describe("loadProjectConfig", () => {
     }
   })
 
-  test("handoverTest requires testByDriver, otherwise it throws", async () => {
+  // plans/0321 B3 (the refused opt-ins, on plans/0320 (a)'s docket; the
+  // maintainer's word at B0: retire): value-sensitive retired keys by
+  // `subtask`'s precedent — the tool's own floors (`false`, which init wrote
+  // under every project; an empty acceptanceGate list) load and are ignored
+  // like an unknown key; every other value named a channel that no longer
+  // exists and fails strictly, naming the retirement. The pair the loader
+  // once judged (handoverTest requires testByDriver) is two retired values
+  // now — one refusal traded for another.
+  test("testByDriver, handoverTest and acceptanceGate are retired (plans/0321 B3): absent from the defaults; a stored false or empty list loads and is ignored; true, a non-boolean, a non-empty list and a typo fail strictly, naming the retirement", async () => {
     const dir = tempDir()
     try {
-      writeConfig(dir, JSON.stringify({ handoverTest: true }))
-      await expect(loadProjectConfig(dir)).rejects.toThrow(/handoverTest requires testByDriver/)
+      for (const key of ["testByDriver", "handoverTest", "acceptanceGate"]) expect(key in CONFIG_DEFAULTS, key).toBe(false)
+      for (const [key, value] of [["testByDriver", false], ["handoverTest", false], ["acceptanceGate", []]] as const) {
+        writeConfig(dir, JSON.stringify({ [key]: value }))
+        expect(await loadProjectConfig(dir), key).toEqual(CONFIG_DEFAULTS)
+      }
+      for (const value of [true, "true", "yes", 1, 0, null]) {
+        for (const [key, why] of [
+          ["testByDriver", "no grant hands its tests to a driver under the executor protocol"],
+          ["handoverTest", "no test handover document is written under the executor protocol"],
+        ] as const) {
+          writeConfig(dir, JSON.stringify({ [key]: value }))
+          await expect(loadProjectConfig(dir), `${key}: ${JSON.stringify(value)}`).rejects.toThrow(`${key}: ${JSON.stringify(value)} is retired (${why}, plans/0321 B3): remove the key`)
+        }
+      }
+      for (const value of [["implement"], ["design", "implement"], ["nope"], "implement", {}, true]) {
+        writeConfig(dir, JSON.stringify({ acceptanceGate: value }))
+        await expect(loadProjectConfig(dir), JSON.stringify(value)).rejects.toThrow(
+          `acceptanceGate: ${JSON.stringify(value)} is retired (a phase type declares its own gates — \`Gate: acceptance\` in its .opencode/auto/phases/<type>.md, plans/0321 B3): remove the key`,
+        )
+      }
       writeConfig(dir, JSON.stringify({ testByDriver: true, handoverTest: true }))
-      const config = await loadProjectConfig(dir)
-      expect(config.testByDriver).toBe(true)
-      expect(config.handoverTest).toBe(true)
-      expect(CONFIG_DEFAULTS.testByDriver).toBe(false)
-      expect(CONFIG_DEFAULTS.handoverTest).toBe(false)
+      await expect(loadProjectConfig(dir)).rejects.toThrow("testByDriver: true is retired")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  // The one home of retired keys (P5): its membership is the ruled list, and
+  // a name never leaves it (a stale config would be quietly reinterpreted —
+  // plans/0052 D3). A retirement edits this list in its own lockstep.
+  test("RETIRED_KEYS is exactly the ruled tombstones — every name a key the tool once wrote or read", () => {
+    expect(Object.keys(RETIRED_KEYS)).toEqual([
+      "commit",
+      "verify",
+      "agent",
+      "source",
+      "destDir",
+      "subtask",
+      "testByDriver",
+      "handoverTest",
+      "acceptanceGate",
+    ])
   })
 
   test("valid phases values read back as is", async () => {
@@ -262,7 +300,6 @@ describe("loadProjectConfig", () => {
       const config: ProjectConfig = {
         ...CONFIG_DEFAULTS,
         contextLimit: 128,
-        testByDriver: true,
         phases: "admtvk",
       }
       await saveProjectConfig(dir, config)
@@ -364,6 +401,26 @@ describe("loadOverwriteBaseline (plans/0052 D4: the full-overwrite init baseline
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  // plans/0321 B3: the same rule for the refused opt-ins — a failing value is
+  // discarded and named; the tool's own floors sink with the overwrite unnamed.
+  test("a stored refused opt-in is discarded and named; the tool's own floors are simply gone with the overwrite (plans/0321 B3)", async () => {
+    const dir = tempDir()
+    try {
+      writeConfig(dir, JSON.stringify({ testByDriver: true, handoverTest: false, acceptanceGate: ["implement"], contextLimit: 128 }))
+      await expect(loadProjectConfig(dir)).rejects.toThrow("testByDriver: true is retired")
+      const { config, retired } = await loadOverwriteBaseline(dir)
+      expect(config).toEqual({ ...CONFIG_DEFAULTS, contextLimit: 128 })
+      expect(retired).toEqual([
+        { key: "testByDriver", value: true, why: "no grant hands its tests to a driver under the executor protocol" },
+        { key: "acceptanceGate", value: ["implement"], why: "a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md" },
+      ])
+      writeConfig(dir, JSON.stringify({ testByDriver: false, handoverTest: false, acceptanceGate: [] }))
+      expect(await loadOverwriteBaseline(dir)).toEqual({ config: CONFIG_DEFAULTS, retired: [] })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe("legacy fallback (.auto/config.json)", () => {
@@ -448,9 +505,9 @@ describe("mergeProjectConfig and formatProjectConfig", () => {
     expect(formatProjectConfig({ ...CONFIG_DEFAULTS, phases: "admtvk" })).not.toContain("phases")
     // the subtask key rides nowhere in it either (plans/0325: the option is retired)
     expect(formatProjectConfig(CONFIG_DEFAULTS)).not.toContain("subtask")
-    // the tests-run-by-driver key enters the summary; the handover modifier follows handoverTest
-    expect(formatProjectConfig({ ...CONFIG_DEFAULTS, testByDriver: true })).toContain("· test-by-driver on ·")
-    expect(formatProjectConfig({ ...CONFIG_DEFAULTS, testByDriver: true, handoverTest: true })).toContain("· test-by-driver on(handover) ·")
+    // the refused opt-ins ride nowhere in it either (plans/0321 B3: retired)
+    expect(formatProjectConfig(CONFIG_DEFAULTS)).not.toContain("test-by-driver")
+    expect(formatProjectConfig(CONFIG_DEFAULTS)).not.toContain("acceptance gate")
     // auto numbering on by default enters the summary (stable-refs D5); off removes the segment
     expect(formatProjectConfig(CONFIG_DEFAULTS)).toContain("· auto-number on ·")
     expect(formatProjectConfig({ ...CONFIG_DEFAULTS, autoNumber: false })).not.toContain("auto-number")
