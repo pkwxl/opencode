@@ -387,7 +387,17 @@ from it (`projects` scope). Creation is generalized beyond the retired
 "<absolute path>"}`, the destination's own parent the anchor (operator-owned,
 no group or public write), the basename the project name (a `"name"` field
 overrides), an optional `"config"` object the init the staged creation runs
-with. The staging is the same engine: a private stage directory, the init,
+with. A `config.intent` naming a bundle the daemon holds — built-in, or
+registered by the shell — selects it (plans/0324 D3): the creation resolves
+and parses the bundle before booking (a name, never a directory; a failing
+parse answers 400 with its message and books nothing), the staged init
+materializes it and stamps the manifest's phases, mode, subtask, parallel
+and wrapup where the request gave none — the CLI's `init --intent`
+derivation — and a request naming `mode` or `phases` beside it answers 400,
+teaching the omission. A value naming no bundle stays a plain pack name.
+The staged init is the one place the API materializes a bundle: the init
+operation over an existing project revises the `intent` key only. The
+staging is the same engine: a private stage directory, the init,
 the no-replace publication, the registration — every kill point
 re-derivable, a retried request idempotent. Removal refuses 409 beside a
 live coordinator or run (the stop taught: `DELETE /runs/<id>`, the run id

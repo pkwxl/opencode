@@ -356,6 +356,21 @@ staged creation is idempotent). Existing directories require the operator's
 usual `register` command. Review and commit the generated init files before
 starting work.
 
+`config.intent` naming a bundle the daemon holds selects it (auto-core
+plans/0324 D3) — a built-in (`cleanroom`, `faithful`, `faithful-lean`) or a
+registered one, by name and never by directory:
+
+```json
+{"directory":"/absolute/project-root/clean-widget","config":{"intent":"cleanroom"}}
+```
+
+The staged init materializes the bundle's files and stamps its manifest's
+phases, mode, subtask, parallel and wrapup where the request gave none — the
+CLI's `init --intent` derivation. Name neither `mode` nor `phases` beside a
+bundle (400, teaching the omission); a bundle that fails its parse answers
+400 with its message and books nothing. The `init` operation over an
+existing project still revises the `intent` key only.
+
 `DELETE /projects/<project>` (the same `projects` scope) removes a registry
 entry: it refuses 409 beside a live coordinator or run (the stop taught —
 `DELETE /runs/<id>`, the run id named) and beside a run lock held by a

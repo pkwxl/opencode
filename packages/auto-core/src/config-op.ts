@@ -81,7 +81,9 @@ export type ConfigOpWording = {
   handoverRemedy: string
   // The intent key's spelling in its refusal ("--intent" | "config.intent")
   // and the refusal's trailing clause ("" on the CLI; the request-side note
-  // that bundle materialization is the CLI's init --intent alone).
+  // that the operation revises the key only — a bundle enters a target
+  // through the CLI's init --intent, or through the daemon's staged
+  // creation, which hands the parsed bundle to this sequence, 0324 D3).
   intentKey: string
   intentTail: string
   // The identity refusal's flag-pair clause (the CLI teaches --name/--email;

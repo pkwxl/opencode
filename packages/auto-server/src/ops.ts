@@ -61,6 +61,7 @@ import {
 import { applyFix, fixHint, formatFixPlan, planFix } from "@opencode-ai/auto-core/config-fix"
 import { runConfigSequence } from "@opencode-ai/auto-core/config-op"
 import { closeUnit, type CloseChanges } from "@opencode-ai/auto-core/close"
+import type { IntentBundle } from "@opencode-ai/auto-core/bundle"
 import { acquireRunLock, liveRunLock, lockLines, type LockState } from "@opencode-ai/auto-core/lock"
 import { loadModes } from "@opencode-ai/auto-core/mode"
 import { planPrelude } from "@opencode-ai/auto-core/plan"
@@ -92,6 +93,11 @@ export type OpRequest = {
   // the query.
   body: Record<string, unknown> | undefined
   query: URLSearchParams
+  // The parsed bundle the staged creation selected by name (plans/0324 D3 —
+  // the creation engine's own input, the CLI's `init --intent` derivation,
+  // handed to the init op alone). Never read from a request body: the init
+  // operation over an existing project revises the `intent` key only.
+  bundle?: IntentBundle
 }
 
 export type OpOutcome = { status: number; body: Record<string, unknown> }
@@ -396,13 +402,15 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
   }
   {
     // The active intent pack's name (plans/0079 §2): the plain config-key
-    // revision — the bundle materialization channel (`init --intent
-    // <bundle>` writing the pack into the target) is the CLI's alone; the
+    // revision — this operation revises the key against the packs the
+    // target already holds. A bundle is materialized by the staged creation
+    // (`POST /projects` with config.intent naming a bundle the daemon holds,
+    // plans/0324 D3), or by the CLI's `init --intent <bundle>`; the
     // pack-existence check runs on the merged value below, where the
     // project's own .opencode/auto/intents/ files are in view.
     const value = given.intent
     if (typeof value === "string" && value.trim()) explicit.intent = value
-    else if (value !== undefined) fail("config.intent takes an intent pack name (a materialized bundle's pack, or a .opencode/auto/intents/<name>.md file of the target); defaults to the built-in default pack. Materializing a bundle into the target is the CLI's init --intent — the API revises the key only")
+    else if (value !== undefined) fail("config.intent takes an intent pack name (a materialized bundle's pack, or a .opencode/auto/intents/<name>.md file of the target); defaults to the built-in default pack. A bundle enters the target through the staged creation (POST /projects, config.intent naming a bundle) or the CLI's init --intent — this operation revises the key only")
   }
   let treeLanes: "off" | "auto" | "on" | undefined
   {
@@ -573,6 +581,10 @@ async function runConfigOp(kind: "init" | "amend", request: OpRequest): Promise<
         ...(keys.scanExempt !== undefined ? { scanExempt: keys.scanExempt } : {}),
         ...(keys.isolate !== undefined ? { isolate: keys.isolate } : {}),
       },
+      // The staged creation's bundle (plans/0324 D3): the CLI's own two
+      // inputs to the sequence, passed by the init op alone — an amend
+      // request never carries one.
+      ...(!amend && request.bundle !== undefined ? { bundle: request.bundle, bundleIntent: request.bundle.name } : {}),
       io: {
         line: (text) => {
           lines.push(text)
@@ -601,7 +613,7 @@ async function runConfigOp(kind: "init" | "amend", request: OpRequest): Promise<
         handoverTestKey: "config.testByDriver: true",
         handoverRemedy: 'send both ({"config":{"testByDriver":true,"handoverTest":true}}), or handoverTest false',
         intentKey: "config.intent",
-        intentTail: ". Materializing an intent bundle into the target is the CLI's init --intent — the API revises the key only",
+        intentTail: ". A bundle enters the target through the staged creation (POST /projects, config.intent naming a bundle) or the CLI's init --intent — this operation revises the key only",
         identityPairRemedy: "",
         amendGiven: [
           ...Object.keys(keys.explicit),

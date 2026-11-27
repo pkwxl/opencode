@@ -5,6 +5,7 @@ import {
 } from "node:fs"
 import { createHash, randomUUID } from "node:crypto"
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
+import { parseIntentBundle, registeredIntentBundles, resolveIntentBundle, type IntentBundle } from "@opencode-ai/auto-core/bundle"
 import { CONFIG_DEFAULTS } from "@opencode-ai/auto-core/config"
 import { initializeRepository } from "@opencode-ai/auto-core/git"
 import { loadIntents } from "@opencode-ai/auto-core/intent/load"
@@ -55,6 +56,27 @@ function canonicalJSON(value: unknown): string {
   return JSON.stringify(value)
 }
 
+// The bundle `config.intent` selects (plans/0324 D3): a built-in or a
+// registered bundle by its name — never a directory, which is the CLI's
+// `init --intent <path>` form and is not read here. The CLI's own two steps,
+// resolveIntentBundle then parseIntentBundle, judged before any write: a
+// value naming no bundle leaves the plain-pack rule standing, and a bundle
+// that fails its parse is the refusal the caller answers 400. The trust
+// statement: the caller holds the projects scope and already names a
+// directory to create, so selecting a bundle by name widens nothing the
+// request can write — the coordinator launches nothing from it (0296).
+type BundleSelection = { bundle?: IntentBundle; refusal?: string }
+
+async function selectBundle(config: Record<string, unknown> | undefined): Promise<BundleSelection> {
+  const name = config?.intent
+  if (typeof name !== "string" || !registeredIntentBundles().includes(name)) return {}
+  try {
+    return { bundle: parseIntentBundle((await resolveIntentBundle(name))!) }
+  } catch (error) {
+    return { refusal: `config.intent "${name}": ${error instanceof Error ? error.message : String(error)}` }
+  }
+}
+
 // The generalized creation engine (plans/0284): the request names the
 // directory to create — no operator-declared roots at boot, the destination's
 // own parent the anchor, validated per request (operator-owned, no group or
@@ -79,6 +101,9 @@ export function openProjectCreation(store: DaemonStore, checkpoint?: (point: Che
         (config !== undefined && (config === null || typeof config !== "object" || Array.isArray(config)))) {
       return fail(400, "Provide the directory to create (an absolute path whose parent exists), an optional project name, and optional init config.")
     }
+    // The shape check above is the whole judgment: from here `config` is an
+    // object or absent.
+    const given = config as Record<string, unknown> | undefined
     const name = rawName ?? basename(rawDirectory)
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(name)) {
       return fail(400, `the project name "${name}" (the directory's basename, or the request's name) must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}`)
@@ -132,12 +157,33 @@ export function openProjectCreation(store: DaemonStore, checkpoint?: (point: Che
         intent = { root: target.identity, directory, owner, config: requested, stage: `.auto-create-${randomUUID()}` }
         try {
           const fresh = join(anchored, intent.stage)
+          // A bundle-selected creation (plans/0324 D3) is judged first: the
+          // bundle's own mode file and phase types are not on disk until the
+          // staged init materializes them, so the request's mode and phases
+          // arms below could only refuse what the bundle is about to write —
+          // the stamps are the bundle's whole point, and the request names
+          // neither. The other keys stay the request's: an explicit key wins
+          // over the manifest's stamp (the sequence's own rule).
+          const selected = await selectBundle(given)
+          if (selected.refusal !== undefined) return fail(400, selected.refusal)
+          const named = selected.bundle === undefined || given === undefined ? [] : ["mode", "phases"].filter((key) => key in given)
+          if (named.length) {
+            return fail(
+              400,
+              `config.intent "${given?.intent}" names a bundle: its manifest stamps config.mode and config.phases, so the request names neither — omit ${named.map((key) => `config.${key}`).join(" and ")} and the bundle's own values apply`,
+            )
+          }
           const { mode, explicit } = parseConfigKeys(fresh, JSON.parse(requested))
           if (mode !== undefined && !Object.hasOwn(loadModes(fresh), mode)) {
             return fail(400, "config.mode must name a registered mode available to a new project.")
           }
-          if (explicit.intent !== undefined && !Object.hasOwn(loadIntents(fresh), explicit.intent)) {
-            return fail(400, "config.intent must name an intent pack available to a new project.")
+          // A parsed bundle satisfies the intent check itself: its pack
+          // materializes before the config is written.
+          if (explicit.intent !== undefined && selected.bundle === undefined && !Object.hasOwn(loadIntents(fresh), explicit.intent)) {
+            return fail(
+              400,
+              `config.intent must name an intent pack available to a new project, or a bundle by name (the bundles this daemon holds: ${registeredIntentBundles().join(", ")}); a bundle directory is the CLI's init --intent`,
+            )
           }
           if ((explicit.handoverTest ?? CONFIG_DEFAULTS.handoverTest) && !(explicit.testByDriver ?? CONFIG_DEFAULTS.testByDriver)) {
             return fail(400, "config.handoverTest requires config.testByDriver: true.")
@@ -179,6 +225,12 @@ export function openProjectCreation(store: DaemonStore, checkpoint?: (point: Che
           checkpoint?.("directory")
         }
         if (!intent.initialized) {
+          // The selection is judged again here, not carried from the booking:
+          // a retried request re-resolves the bundle by name — the record
+          // holds the config alone (P6), and a bundle that no longer parses
+          // refuses before the stage is touched.
+          const selected = await selectBundle(given)
+          if (selected.refusal !== undefined) return fail(400, selected.refusal)
           // An interrupted init can leave any prefix of the config surfaces.
           // Restart it in the pinned private directory from its empty state.
           for (const entry of readdirSync(workspace)) rmSync(join(workspace, entry), { recursive: true, force: true })
@@ -187,6 +239,10 @@ export function openProjectCreation(store: DaemonStore, checkpoint?: (point: Che
           const outcome = await init.run({
             project: { name, directory: workspace, registered: "" },
             body: { config: JSON.parse(intent.config) },
+            // The parsed bundle rides the init op into the sequence — the
+            // CLI's own derivation (plans/0324 D3); the route's init op
+            // never carries one.
+            ...(selected.bundle !== undefined ? { bundle: selected.bundle } : {}),
             query: new URLSearchParams(),
           })
           if (outcome.status !== 200) return outcome

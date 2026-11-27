@@ -19,10 +19,14 @@ word):** the demand table's grammar and its reader (`src/demands.ts`), the
 `demand` rows on the menu, the survey's header, and the lockstep — the
 protocol doc's `pending` bullet, the manual floor's clause, the structure
 row and the glossary's two terms; the census's inventory, the goldens and
-the server's menu pins did not move. S3 waits. The calls the ruling takes
-beyond the playbook's letter are listed under "For the review"; the calls
-S2's landing took where the ruling left a detail open, under D2's enactment
-note.
+the server's menu pins did not move. **S3 is enacted (2026-11-27, on the
+maintainer's word):** creation selects a bundle by the name `config.intent`
+carries — resolved and parsed before booking, handed to the init op and
+through it to the standing sequence, whose code did not move; the init op
+over an existing project revises the key only, pinned. The calls the ruling
+takes beyond the playbook's letter are listed under "For the review"; the
+calls each landing took where the ruling left a detail open, under D2's and
+D3's enactment notes.
 
 The playbook draws its own boundary and this ruling keeps it: the tool
 reports each project's own demand rows, the launcher routes. Seats, routes,
@@ -74,10 +78,11 @@ letter), **plans/0271** (the `pending` list's kind vocabulary, `question |
 gate`: a third kind is ruled beside `gate`, at S2 — the list's letter, the
 pending person items derived from the documents, stands), **plans/0284**
 (creation's "optional config the init runs with": a `config.intent` naming a
-bundle becomes a selection, at S3 — the init op over an existing project
-keeps "revises the key only"), **plans/0319** (its disposition row for
-`POST /projects`, owner Stage E: the shape is ruled here; the row's owner
-stands until the maintainer words the slice). Re-read, each standing as
+bundle became a selection at S3 — enacted 2026-11-27; the init op over an
+existing project keeps "revises the key only"), **plans/0319** (its
+disposition row for `POST /projects`, owner Stage E: the shape is ruled here
+and enacted by this ruling's S3, 2026-11-27 — the row's disposition is this
+ruling's). Re-read, each standing as
 written: **plans/0100 D4** (person-edited files authoritative and never
 written — it is why D1's duty reaches an edited lane only by the person's
 act), **plans/0153 D2** (the catalog is "a project document the duty names,
@@ -101,7 +106,14 @@ alone; S1 — enacted — the pack's two duty subsections, the two phase
 files, the mode and `test/bundle.test.ts`; S2 — enacted — `src/docpaths.ts`,
 `src/demands.ts`, `src/executor-coordinator.ts`, the survey phase file,
 `docs/protocol.md`, `prompts/executor.md`, `docs/structure.md`,
-`docs/glossary.md` and their tests.
+`docs/glossary.md` and their tests; S3 — enacted —
+`../auto-server/src/project-creation.ts`, `../auto-server/src/ops.ts`,
+`docs/protocol.md` (the lifecycle paragraph) and
+`../auto-server/test/project-creation.test.ts`; its lockstep beside the
+table's rows: `../auto-server/docs/daemon.md`, `../auto-server/README.md`
+(the creation section), `docs/shell-contract.md` (`registerIntentBundle`'s
+second consumer), `docs/structure.md` (two rows), and one comment each in
+`src/config-op.ts` and `src/bundle.ts`.
 
 | home | carries | this ruling |
 |---|---|---|
@@ -114,15 +126,15 @@ files, the mode and `test/bundle.test.ts`; S2 — enacted — `src/docpaths.ts`,
 | `src/docpaths.ts` | the document paths | **changed** (S2: `DEMANDS_DOC`) |
 | `src/demands.ts` (new, the document domain) | the table's grammar and its reader | **new** (S2, D2) |
 | `docs/demands.md` in the target | the record: one table, the project's rows | **new** (S2): no bundle seed |
-| `src/bundle.ts` | the bundle layout and the one document seed | **held**: no seed — "a wider `docs/` subtree waits for a second real consumer" stands; an empty table is not one |
+| `src/bundle.ts` | the bundle layout and the one document seed; the name table | **held**: no seed — "a wider `docs/` subtree waits for a second real consumer" stands; an empty table is not one; S3 changed one comment (the name table's production reader) |
 | `src/executor-coordinator.ts` (`MenuPending`, `menu()`) | the menu's `pending` rows | **changed** (S2: the `demand` kind, read beside the admission) |
 | `src/executor-steps.ts` (`admissionBlock`) | the gates | **held**: the admission's first-block order is not widened |
 | the landing fence (`permitted` in `src/executor-coordinator.ts`, `roleOf` in `src/document/roles.ts`) | who may write what | **held**: the table is freeform to the fence, as the catalog and the assurance table are |
-| `docs/protocol.md`, `prompts/executor.md` | the wire's spec and its manual floor | **changed** (S2: the `pending` bullet and one floor clause; S3: the lifecycle paragraph) |
-| `../auto-server/src/project-creation.ts`, `../auto-server/src/ops.ts` | the lifecycle's creation call | **changed** (S3, D3 — docketed to 0319 Stage E until the maintainer words it) |
-| `src/config-op.ts` | the init/amend sequence | **held**: it already takes a parsed bundle; D3 threads the parameter, the sequence does not move |
+| `docs/protocol.md`, `prompts/executor.md` | the wire's spec and its manual floor | **changed** (S2: the `pending` bullet and one floor clause; S3: the lifecycle paragraph — the manual floor's creation sentence stands as written) |
+| `../auto-server/src/project-creation.ts`, `../auto-server/src/ops.ts` | the lifecycle's creation call | **changed** (S3, D3 — enacted 2026-11-27) |
+| `src/config-op.ts` | the init/amend sequence | **held**: it already takes a parsed bundle; D3 threads the parameter, the sequence's code does not move (S3 amended one comment — the `intentTail` description) |
 | `docs/structure.md`, `docs/glossary.md` | the module index, the terms | **changed** (S2: one row; the terms *demand*, *shared home*) |
-| `test/bundle.test.ts`, `test/demands.test.ts` (new), `test/executor-steps.test.ts`, `test/import-direction.test.ts`, `test/lanes.ts`, `test/manual-prompts-ratchet.test.ts` (S2: the floor clause's both-sides arm), `../auto-server/test/project-creation.test.ts` | the pins | **changed**, per slice |
+| `test/bundle.test.ts`, `test/demands.test.ts` (new), `test/executor-steps.test.ts`, `test/import-direction.test.ts`, `test/lanes.ts`, `test/manual-prompts-ratchet.test.ts` (S2: the floor clause's both-sides arm), `../auto-server/test/project-creation.test.ts` (S3) | the pins | **changed**, per slice |
 | `test/intent-guarantees.test.ts`, the composition census and its inventory, `test/golden/*.golden.md`, `../auto-server/test/executor-e2e.test.ts` | the standing pins | **held**: wording moves no inventory row, no golden pins a bundle, the menu's key set does not change |
 | this document, `plans/INDEX.md` (this row and the pointers on rows 0134, 0153, 0271, 0284 and 0319), `AGENTS.md` (the navigation line) | the ruling's record | **changed** — this change |
 
@@ -467,6 +479,48 @@ nothing from it (0296).
 **Enactment.** S3 is docketed to 0319 Stage E, and may land ahead as its own
 slice on the maintainer's word — 0320's precedent.
 
+**Enacted (S3, 2026-11-27, on the maintainer's word).** `project-creation.ts`
+resolves and parses the bundle before booking and hands it to the init op;
+`ops.ts` carries it on the op request (`bundle`, never read from a request
+body) into `runConfigSequence` as `bundle` and `bundleIntent`; the
+sequence's code did not move. The calls the landing took where the ruling
+left a detail open:
+
+- *A name, never a path — the test.* A value is a bundle iff it stands in
+  `registeredIntentBundles()` — the built-ins beside the registrations; then
+  the CLI's two steps verbatim (`resolveIntentBundle`, `parseIntentBundle`),
+  so no directory is ever read. A value outside the table keeps the plain-pack
+  rule and its standing refusal, which now teaches the held bundles. That
+  table's comment called it a test seam with no production reader; the
+  landing re-titled it — the one change in `src/bundle.ts`.
+- *Where the judgment stands.* The bundle arms sit inside the booking's
+  validation, ahead of `parseConfigKeys` — the request's phases arm judges
+  against the empty stage's built-ins and could only refuse the bundle's own
+  types — and a refusal returns before the record is saved: no record, no
+  stage, the name free. The mode and phases arm is judged for a bundle that
+  parsed, and names the keys to omit.
+- *The retry.* The selection is judged again where the init runs, never
+  carried from the booking: the record holds the config alone (P6), so a
+  retried request re-resolves the bundle by name, and a bundle that no longer
+  parses refuses before the stage is wiped. The recovery suite now runs over
+  a bundle-selected request at every kill point.
+- *`subtask` under a bundle.* The creation's own floor (`subtask: "off"`,
+  landed with the staged engine in the executor preview — 0248–0251,
+  `b52ed40fb`; stated by no plan; a created project is the executor
+  surface's) stands under a bundle that stamps another value: the floor
+  rides the config the init receives, so the manifest's stamp yields to it
+  as to any key the request names. The three shipped bundles stamp `off`
+  themselves. A registered bundle that stamps `ondemand` is the test's
+  fixture — the key named wins, the floor un-named stands.
+- *The messages.* A failing bundle answers `config.intent "<name>": <the
+  parse's message>`. The init op's two `intent` refusals and daemon.md's
+  "CLI-side too" sentence named the CLI as the only materializing channel;
+  they name both now, and the staged init as the API's one.
+- *The init op's standing rule, pinned.* `POST /projects/<project>/init`
+  naming a bundle the target does not hold answers the pack-existence
+  refusal in the standing words; naming a pack the target holds revises the
+  key and writes no bundle file.
+
 ## Field facts for the daemon's next move
 
 **Two lanes will be refused at their next claim under the code at
@@ -525,7 +579,8 @@ The calls this ruling takes beyond the playbook's letter:
    row.
 5. **The names** — `D-NN` and `home round` for the playbook's `SD-NN` and
    `baseline round`.
-6. **S3's timing** — Stage E, or ahead on the maintainer's word.
+6. **S3's timing** — Stage E, or ahead on the maintainer's word (worded
+   ahead; enacted 2026-11-27).
 
 ## The slices (ruled now, enacted on the maintainer's word; each always-green)
 
@@ -533,7 +588,7 @@ The calls this ruling takes beyond the playbook's letter:
 |---|---|---|---|
 | S1 — the duty (**enacted 2026-11-27**) | the six passages of D1 | `test/bundle.test.ts` — one anchor per passage; the pack's self-ratchet `test/intent-guarantees.test.ts` unchanged | the composition census: no inventory row moves; the goldens: none pins a bundle |
 | S2 — the demand rows (**enacted 2026-11-27**) | `src/docpaths.ts`, `src/demands.ts`, `src/executor-coordinator.ts`, `phases/survey.md` (the table's path and header), `docs/protocol.md`, `prompts/executor.md`, `docs/structure.md`, `docs/glossary.md` | `test/demands.test.ts` — the grammar, each refusal, the floor; `test/executor-steps.test.ts` — rows after the gate rows, both arms, a malformed row listed, the byte-identical floor; `test/bundle.test.ts` — the survey's header held to the code's columns, no bundle seeding the table; `test/import-direction.test.ts` (`demands` classified), `test/lanes.ts`; `test/manual-prompts-ratchet.test.ts` — the floor clause's both-sides arm | the server's menu pins — held |
-| S3 — creation | `../auto-server/src/project-creation.ts`, `../auto-server/src/ops.ts`, `docs/protocol.md` (the lifecycle paragraph) | `../auto-server/test/project-creation.test.ts` — a bundle-selected creation publishes the materialized files and the stamp; an unknown name and a failing bundle answer 400 and book nothing; a request naming `mode` or `phases` answers 400; the init op's standing rule pinned | the lifecycle's two floor pins (`test/manual-prompts-ratchet.test.ts`) |
+| S3 — creation (**enacted 2026-11-27**) | `../auto-server/src/project-creation.ts`, `../auto-server/src/ops.ts`, `docs/protocol.md` (the lifecycle paragraph) | `../auto-server/test/project-creation.test.ts` — a bundle-selected creation publishes the materialized files and the stamp; an unknown name and a failing bundle answer 400 and book nothing; a request naming `mode` or `phases` answers 400; the init op's standing rule pinned | the lifecycle's two floor pins (`test/manual-prompts-ratchet.test.ts`) |
 
 S1's drafts said "recorded as a demand" without a path; S2 — landed once
 the grammar existed — added the table's path and header. The three slices
@@ -556,6 +611,12 @@ are independent of one another.
 - **The faithful bundles** — no consumer.
 - **Teaching the dead assert ahead of the claim** — Stage E2's, as 0323
   docketed; the field facts above are its evidence.
+- **The sequence's two bundle refusals spell the CLI's `--intent`** on every
+  shell (`src/config-op.ts`: the manifest mode not registered, a failed
+  materialization). S3 made them reachable from the daemon's staged creation,
+  by a registered bundle that is broken where its parse cannot see. A
+  wording field is the fix, when a consumer meets the line; the sequence is
+  this ruling's held home.
 
 ---
 

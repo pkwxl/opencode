@@ -859,9 +859,12 @@ experiment environment), `release` (the person's release gate — the
 containment findings a round records block at that CLI-side moment),
 `install-prompts` (the manual-driver prompt suite's resync into the
 target's `prompts/`) and `driver-helper` (the person-proxy brief).
-Materializing an intent bundle into a target (`init --intent <bundle>`) is
-CLI-side too — the API revises the `intent` key against packs the target
-already holds.
+Materializing an intent bundle into an existing target (`init --intent
+<bundle>`) is CLI-side too — the init operation revises the `intent` key
+against packs the target already holds. A bundle enters through creation
+instead (auto-core plans/0324 D3): `POST /projects` with `config.intent`
+naming a bundle the daemon holds — built-in, or registered — materializes
+it in the staged init, by name and never by directory.
 
 ## The confinement launcher (`serve --launch <script>`, plans/0162)
 

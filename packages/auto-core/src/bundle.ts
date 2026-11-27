@@ -396,8 +396,11 @@ export function registerIntentBundle(name: string, files: IntentBundleFiles): vo
   registered.set(name, { ...files })
 }
 
-// Test seam: no production caller lists the registrations — tests assert it;
-// the shells register, resolveIntentBundle consumes.
+// The names a request may select a bundle by — the built-ins beside the
+// registrations: tests assert the table, and the daemon's staged creation
+// reads it to tell a bundle's name from a plain pack's, by name and never a
+// directory (plans/0324 D3). The shells register, resolveIntentBundle
+// consumes.
 export function registeredIntentBundles(): string[] {
   return [...new Set([...Object.keys(builtinBundles()), ...registered.keys()])].sort()
 }
