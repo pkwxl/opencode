@@ -80,6 +80,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 ### Project surfaces and the person's commands
 
 - Project config (constitutional options in `.opencode/auto/config.json`) → `src/config.ts` (0004)
+- The `subtask` option's retirement (the key, the CLI flag, the API key, the bundle stamp, the `subtask` block reason — ruled; one lockstep, waiting on the maintainer's word) → `src/config.ts` (`RETIRED_KEYS`) + `src/config-fix.ts` + `src/opts.ts` + `src/bundle.ts` + `src/config-op.ts` + `src/executor-steps.ts` (`configBlock`) + `../auto/src/index.ts` (`RETIRED_FLAGS`) + `../auto-server/src/ops.ts` + `../auto-server/src/project-creation.ts` + `docs/protocol.md` (the addressing and Tombstones blocks) + `plans/0325-subtask-option-retirement.md`
 - The `fix` rule table (fixable/manual/info) → `src/config-fix.ts` (0052; 0135; 0136; 0215)
 - The shared shell-seam surfaces (the run banner and phases line, the init/amend sequence `runConfigSequence`) → `src/banner.ts` + `src/config.ts`/`src/config-op.ts` (0193)
 - External-directory allows and the working-directory knowledge boundary → `src/external-dirs.ts` (0122; 0147; 0155; 0188)
