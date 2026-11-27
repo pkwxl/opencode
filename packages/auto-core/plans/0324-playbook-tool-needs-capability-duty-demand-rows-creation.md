@@ -13,8 +13,16 @@ named, each landing on the maintainer's word. **S1 is enacted (2026-11-27,
 on the maintainer's word):** the six passages of D1, as drafted and each
 re-wrapped to its home's width, and one anchor per passage in
 `test/bundle.test.ts`; the composition census's inventory and the goldens
-did not move. S2 and S3 wait. The calls it takes beyond the playbook's
-letter are listed under "For the review".
+did not move. The same word amended the `## init` clause's subject — "the
+brief names that home". **S2 is enacted (2026-11-27, on the maintainer's
+word):** the demand table's grammar and its reader (`src/demands.ts`), the
+`demand` rows on the menu, the survey's header, and the lockstep — the
+protocol doc's `pending` bullet, the manual floor's clause, the structure
+row and the glossary's two terms; the census's inventory, the goldens and
+the server's menu pins did not move. S3 waits. The calls the ruling takes
+beyond the playbook's letter are listed under "For the review"; the calls
+S2's landing took where the ruling left a detail open, under D2's enactment
+note.
 
 The playbook draws its own boundary and this ruling keeps it: the tool
 reports each project's own demand rows, the launcher routes. Seats, routes,
@@ -89,8 +97,11 @@ the work (D1), through the record that holds a demand (D2), to the person's
 surface that lists it; creation rides along (D3). The playbook's section 9
 is the family's first consumer. The home-set, measured at ruling time. Every
 disposition is *at enactment*; the ruling's own change landed the last row
-alone, and S1 — enacted — the pack's two duty subsections, the two phase
-files, the mode and `test/bundle.test.ts`.
+alone; S1 — enacted — the pack's two duty subsections, the two phase
+files, the mode and `test/bundle.test.ts`; S2 — enacted — `src/docpaths.ts`,
+`src/demands.ts`, `src/executor-coordinator.ts`, the survey phase file,
+`docs/protocol.md`, `prompts/executor.md`, `docs/structure.md`,
+`docs/glossary.md` and their tests.
 
 | home | carries | this ruling |
 |---|---|---|
@@ -111,7 +122,7 @@ files, the mode and `test/bundle.test.ts`.
 | `../auto-server/src/project-creation.ts`, `../auto-server/src/ops.ts` | the lifecycle's creation call | **changed** (S3, D3 — docketed to 0319 Stage E until the maintainer words it) |
 | `src/config-op.ts` | the init/amend sequence | **held**: it already takes a parsed bundle; D3 threads the parameter, the sequence does not move |
 | `docs/structure.md`, `docs/glossary.md` | the module index, the terms | **changed** (S2: one row; the terms *demand*, *shared home*) |
-| `test/bundle.test.ts`, `test/demands.test.ts` (new), `test/executor-steps.test.ts`, `test/import-direction.test.ts`, `test/lanes.ts`, `../auto-server/test/project-creation.test.ts` | the pins | **changed**, per slice |
+| `test/bundle.test.ts`, `test/demands.test.ts` (new), `test/executor-steps.test.ts`, `test/import-direction.test.ts`, `test/lanes.ts`, `test/manual-prompts-ratchet.test.ts` (S2: the floor clause's both-sides arm), `../auto-server/test/project-creation.test.ts` | the pins | **changed**, per slice |
 | `test/intent-guarantees.test.ts`, the composition census and its inventory, `test/golden/*.golden.md`, `../auto-server/test/executor-e2e.test.ts` | the standing pins | **held**: wording moves no inventory row, no golden pins a bundle, the menu's key set does not change |
 | this document, `plans/INDEX.md` (this row and the pointers on rows 0134, 0153, 0271, 0284 and 0319), `AGENTS.md` (the navigation line) | the ruling's record | **changed** — this change |
 
@@ -206,14 +217,18 @@ steps.
 ```
 
 `phases/survey.md` — the catalog paragraph, after "…the criteria themselves
-ride the brief's methodology, never the template." (S2 appends the table's
-path and header, D2):
+ride the brief's methodology, never the template." (S2 — enacted — closes
+the clause with the table's path and header, the text under D2):
 
 ```
 Where the project consumes capabilities from a home it does not own, each
 such row names its seat — the platform's own, the shared home the brief
 declares, or this project's — and a capability the pinned home does not
-publish is recorded as a demand: never a private copy, never a park.
+publish is recorded as a demand — one row of the demand table
+`docs/demands.md` (the header above; ids `D-NN`, stable and never
+renumbered; `state` `open` until a ruling routes it; `blocking` `soft`
+unless the brief's methodology makes the round depend on it): never a
+private copy, never a park.
 ```
 
 `phases/audit.md` — "scope discipline (nothing the specification does not
@@ -228,11 +243,12 @@ tree: a wired demand has its call site, an open demand's leg refuses)
 
 `modes/cleanroom.md`, `## init` — in the declarations paragraph, between
 "its interface shapes" and "and it never states the divergence corpus
-location":
+location" (the subject amended to the brief at S1's enactment, on the
+maintainer's word):
 
 ```
 ; where the deliverable consumes capabilities from a home it does not own,
-it names that home and the pin;
+the brief names that home and the pin;
 ```
 
 `modes/cleanroom.md`, `## exec` — a paragraph after the paradigm paragraph:
@@ -358,6 +374,34 @@ holds the duty's header to the code's columns (P13).
 **Lockstep (P13).** The `MenuPending` type, `docs/protocol.md`'s `pending`
 bullet, one clause in `prompts/executor.md`, and the tests, in one change.
 
+**Enacted (S2, 2026-11-27, on the maintainer's word).** `src/demands.ts` as
+ruled: `parseDemandTable` lists every well-formed row whatever its state and
+every malformed row, in table order — the menu selects the open and the
+chartered; `readDemandTable` answers undefined when the document is absent,
+holds no table, or holds no entry. The calls the landing took where the
+ruling left a detail open:
+
+- *The header's place.* The clause says "the header above", so the header
+  line stands above it — a one-sentence lead before the catalog paragraph
+  (`docs/demands.md`, one row per demand; its columns the driver's grammar,
+  exact) and the line itself. `test/bundle.test.ts` holds the taught header
+  to `DEMAND_COLUMNS`, both directions.
+- *The head.* The separator row is judged one cell per column (the assurance
+  reader judges its cells' shape alone). "A second table may not" reads as
+  one malformed entry naming that table's first line; its rows are never
+  read.
+- *The cells.* `capability` is required; `home round` and `ruling` are
+  required of a chartered, published or wired row and unjudged on an open
+  or withdrawn one; `consumed at` and `consumers` are free and may be
+  empty. A refusal names the row by its id, or by its line when it carries
+  none.
+- *A read that fails* reads as absent — the assurance reader's own rule.
+- *The manual floor's arm.* `test/manual-prompts-ratchet.test.ts` gained a
+  both-sides arm for the new clause (the suite's own pattern, 0203) — a
+  test home beyond the slices table's list.
+- *No seed, pinned.* `test/bundle.test.ts` holds that no shipped bundle
+  carries the table and that the bundle layout refuses the path.
+
 **What stays with the workspace, by the playbook's own line.** The
 launcher's dispatch table, the steward's ruling vocabulary, the seats table,
 and the hold on `blocking: hard` — the sealer and the publisher hold,
@@ -449,9 +493,10 @@ the tool changes.
 
 **The brief outranks the tool's text.** By 0134 D3's order the brief stands
 above prompt blocks. The playbook's rules block names the catalog's
-`## Substrate demands` section as the row's home; once S2 lands, the block
-and the profiles must name `docs/demands.md` instead, or a session obeying
-the brief writes where the tool does not read. The playbook's own rollout
+`## Substrate demands` section as the row's home; S2 has landed
+(2026-11-27), so the block and the profiles must now name `docs/demands.md`
+instead, or a session obeying the brief writes where the tool does not
+read. The playbook's own rollout
 covers it — "each met need retires its interim" — and the adoption is one
 re-stamp of the block per lane.
 
@@ -487,12 +532,12 @@ The calls this ruling takes beyond the playbook's letter:
 | slice | homes | tests | the standing pins |
 |---|---|---|---|
 | S1 — the duty (**enacted 2026-11-27**) | the six passages of D1 | `test/bundle.test.ts` — one anchor per passage; the pack's self-ratchet `test/intent-guarantees.test.ts` unchanged | the composition census: no inventory row moves; the goldens: none pins a bundle |
-| S2 — the demand rows | `src/docpaths.ts`, `src/demands.ts`, `src/executor-coordinator.ts`, `phases/survey.md` (the table's path and header), `docs/protocol.md`, `prompts/executor.md`, `docs/structure.md`, `docs/glossary.md` | `test/demands.test.ts` — the grammar, each refusal, the floor; `test/executor-steps.test.ts` — rows after the gate rows, both arms, a malformed row listed, the byte-identical floor; `test/bundle.test.ts` — the survey's header held to the code's columns; `test/import-direction.test.ts` (`demands` classified), `test/lanes.ts` | the server's menu pins |
+| S2 — the demand rows (**enacted 2026-11-27**) | `src/docpaths.ts`, `src/demands.ts`, `src/executor-coordinator.ts`, `phases/survey.md` (the table's path and header), `docs/protocol.md`, `prompts/executor.md`, `docs/structure.md`, `docs/glossary.md` | `test/demands.test.ts` — the grammar, each refusal, the floor; `test/executor-steps.test.ts` — rows after the gate rows, both arms, a malformed row listed, the byte-identical floor; `test/bundle.test.ts` — the survey's header held to the code's columns, no bundle seeding the table; `test/import-direction.test.ts` (`demands` classified), `test/lanes.ts`; `test/manual-prompts-ratchet.test.ts` — the floor clause's both-sides arm | the server's menu pins — held |
 | S3 — creation | `../auto-server/src/project-creation.ts`, `../auto-server/src/ops.ts`, `docs/protocol.md` (the lifecycle paragraph) | `../auto-server/test/project-creation.test.ts` — a bundle-selected creation publishes the materialized files and the stamp; an unknown name and a failing bundle answer 400 and book nothing; a request naming `mode` or `phases` answers 400; the init op's standing rule pinned | the lifecycle's two floor pins (`test/manual-prompts-ratchet.test.ts`) |
 
-S1's drafts say "recorded as a demand" without a path; S2 adds the table's
-path and header once the grammar exists. The three slices are independent of
-one another.
+S1's drafts said "recorded as a demand" without a path; S2 — landed once
+the grammar existed — added the table's path and header. The three slices
+are independent of one another.
 
 ## Residuals (docketed, not this change)
 

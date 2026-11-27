@@ -25,10 +25,10 @@ suite, the property suite, the divergence scan behind a bare target name, the ac
 anchor); the brief states the wall kind; it declares the platform contract — the target
 platform's abstractions the deliverable must build on: its execution model, its
 memory/isolation discipline, its interface shapes; where the deliverable consumes
-capabilities from a home it does not own, it names that home and the pin; and it never
-states the divergence corpus location — the corpus is a driver-side location outside the
-platform boundary whose exact path is the person's driver-side fact, an environment fact
-for the person, never session-visible content (a corpus path in any session-rendered
+capabilities from a home it does not own, the brief names that home and the pin; and it
+never states the divergence corpus location — the corpus is a driver-side location outside
+the platform boundary whose exact path is the person's driver-side fact, an environment
+fact for the person, never session-visible content (a corpus path in any session-rendered
 surface, the brief included, is a wall breach).
 
 ## exec

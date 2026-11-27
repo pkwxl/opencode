@@ -57,6 +57,12 @@ fork's recommended default. The survey decides what the person's approved decisi
 decide and records the derivation for the person to veto; the person disposes only of the
 genuine forks — never write the person's `Clarified:` line, not even as an example (indented or fenced): the release counts it only as the person's own whole line or inside their trailing `## Release` section, and a survey carrying a proposed `## Project brief` holds for the person's release too.
 
+The demand table — `docs/demands.md`, one row per demand: a capability the project
+consumes from a home it does not own, which the pinned home does not publish. Its columns
+are the driver's grammar, exact:
+
+| id | capability | consumed at | consumers | state | blocking | home round | ruling |
+
 The capability catalog — `docs/capability-catalog.md`, the project's standing enumeration
 baseline. One row per capability: its stable id and anchor, level, contract strength,
 status, dependencies, evidence, spec version, acceptance case; the statuses Required,
@@ -68,11 +74,14 @@ layering is reproducible from the rows; the criteria themselves ride the brief's
 methodology, never the template. Where the project consumes capabilities from a home it
 does not own, each such row names its seat — the platform's own, the shared home the brief
 declares, or this project's — and a capability the pinned home does not publish is
-recorded as a demand: never a private copy, never a park. And the rows stay
-identifier-clean: ids, anchor names, statuses, evidence kinds and public specification
-vocabulary alone — never the reference's private identifiers, never a reference file:line.
-The catalog is a standing in-tree document every later phase reads; the specification
-notes' identifier hygiene binds it the same way.
+recorded as a demand — one row of the demand table `docs/demands.md` (the header above;
+ids `D-NN`, stable and never renumbered; `state` `open` until a ruling routes it;
+`blocking` `soft` unless the brief's methodology makes the round depend on it): never a
+private copy, never a park. And the rows stay identifier-clean: ids, anchor names,
+statuses, evidence kinds and public specification vocabulary alone — never the reference's
+private identifiers, never a reference file:line. The catalog is a standing in-tree
+document every later phase reads; the specification notes' identifier hygiene binds it the
+same way.
 
 The survey also proposes the declarations a cleanroom project owes, as part of its environment
 facts and its `## Project brief` proposal: the lane rows — build, the paradigm-constraint

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path"
 import { CONFIG_FILE } from "../src/config"
 import { materializeIntentBundle, parseIntentBundle, resolveIntentBundle } from "../src/bundle"
 import { HANDOVER_SECTIONS } from "../src/document/roles"
+import { DEMANDS_DOC } from "../src/docpaths"
 import { readExecutorFollowUp, readExecutorPreview } from "../src/executor-steps"
 import { executorTypeCatalog, openExecutorCoordinator } from "../src/executor-coordinator"
 import { constructFormulation } from "../src/formulate"
@@ -2095,4 +2096,127 @@ test("the verify grant over a ledger-bearing formulation unit judges the plan ro
   const plain = await readExecutorFollowUp(ordinary, { kind: "verify", unit: "T-004", baseline: "a1b2c3d", head: "e4f5a6b" })
   if (plain.kind !== "verify") throw new Error(JSON.stringify(plain))
   expect(plain.prompt).not.toContain(framing)
+})
+
+// plans/0324 D2: the demand rows on the menu. docs/demands.md is read at
+// every menu beside the admission — never through it, whose first-block
+// order would hold the rows behind a standing gate — and its rows follow the
+// gate rows and stand before the held row, on both arms alike: a holder with
+// live leases reads them as a fresh claimant does. One row per open or
+// chartered demand in table order (first-declared first), the table's own
+// cells on the wire; a row failing its grammar is listed as itself; the
+// other states are not listed. The rows hold nothing — a claimable unit
+// stays claimable beside them (P8): what a demand routes is the person's.
+const DEMAND_TABLE = [
+  "# Demands",
+  "",
+  "| id | capability | consumed at | consumers | state | blocking | home round | ruling |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- |",
+  "| D-01 | a capability the home does not publish | the consuming seam | its consumers | open | soft | — | — |",
+  "| D-02 | a routed capability | its seam | its consumers | chartered | hard | home R-03 | ruling 7 |",
+  "| D-03 | a published capability | its seam | its consumers | published | soft | home R-03 | ruling 7 |",
+  "| D-04 | a wired capability | its seam | its consumers | wired | soft | home R-03 | ruling 7 |",
+  "| D-05 | a withdrawn capability | its seam | its consumers | withdrawn | soft | home R-03 | ruling 7 |",
+  "| D-06 | a row off its state | its seam | its consumers | pending | soft | — | — |",
+  "| SD-07 | a row off the workspace's own id shape | its seam | its consumers | open | soft | — | — |",
+  "| D-08 | a capability after the malformed rows | its seam | its consumers | open | hard | — | — |",
+  "",
+].join("\n")
+const demand = (id: string) => ({ kind: "demand" as const, document: "docs/demands.md", id })
+const LISTED = [
+  { ...demand("D-01"), capability: "a capability the home does not publish", consumedAt: "the consuming seam", consumers: "its consumers", state: "open", blocking: "soft", homeRound: "", ruling: "" },
+  { ...demand("D-02"), capability: "a routed capability", consumedAt: "its seam", consumers: "its consumers", state: "chartered", blocking: "hard", homeRound: "home R-03", ruling: "ruling 7" },
+  { kind: "demand", document: "docs/demands.md", malformed: 'docs/demands.md: row "D-06": state must be open, chartered, published, wired or withdrawn, got: pending' },
+  { kind: "demand", document: "docs/demands.md", malformed: 'docs/demands.md: row "SD-07": id must be D-NN (D- and at least two digits), got: SD-07' },
+  { ...demand("D-08"), capability: "a capability after the malformed rows", consumedAt: "its seam", consumers: "its consumers", state: "open", blocking: "hard", homeRound: "", ruling: "" },
+] as const
+const DEMAND_HEAD = ["# Demands", "", "| id | capability | consumed at | consumers | state | blocking | home round | ruling |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+const OPEN_ROW = [...DEMAND_HEAD, "| D-01 | a capability the home does not publish | the consuming seam | its consumers | open | soft | — | — |", ""].join("\n")
+test("the menu lists the demand rows after the gate rows, in table order, a malformed row as itself (plans/0324 D2)", async () => {
+  const { dir, document } = surveyReleaseProject()
+  write(dir, DEMANDS_DOC, DEMAND_TABLE)
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    // The gate row leads; the open and the chartered demand follow in table
+    // order, each malformed row at its place carrying the parser's message,
+    // and the row after them still read. Published, wired and withdrawn
+    // rows are not listed — the need asks for the open and the chartered.
+    expect((await coordinator.ready(holder)).pending).toEqual([{ kind: "gate", gate: "survey-release", document }, ...LISTED])
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("both menu arms carry the demand rows, and the rows hold no claim (plans/0324 D2)", async () => {
+  const dir = executableProject()
+  write(dir, DEMANDS_DOC, OPEN_ROW)
+  commitFixture(dir)
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    // A fresh claimant: the work is claimable beside the rows — nothing is
+    // refused for a demand (P8).
+    expect(await coordinator.ready({ ...holder, token: "worker-2" })).toMatchObject({
+      claimable: [{ unit: "T-001", kinds: ["execute"] }],
+      pending: [LISTED[0]],
+    })
+    // A holder with a live lease reads the same rows on the lease arm.
+    const grant = await coordinator.claim(holder)
+    if (grant.kind !== "execute") throw new Error(JSON.stringify(grant))
+    expect(await coordinator.ready(holder)).toMatchObject({ claimable: [], leases: [{ step: grant.id }], pending: [LISTED[0]] })
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("the demand rows stand before the held row, and are read beside a standing admission — never behind it (plans/0324 D2)", async () => {
+  // A standing blocked admission (the pack's own grammar fault): its held
+  // row is the menu's last, the demand rows ahead of it.
+  const dir = packProject({ project: GUARANTEES("whole: definitely maybe\n") }, { intent: "project" })
+  write(dir, DEMANDS_DOC, DEMAND_TABLE)
+  commitFixture(dir)
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    expect(await coordinator.ready(holder)).toMatchObject({
+      claimable: [],
+      pending: [...LISTED, { kind: "blocked", reason: "config", actor: "person", detail: expect.stringMatching(/malformed asserts line/) }],
+    })
+  } finally {
+    await coordinator.close()
+  }
+  // A standing gate: no round established — the project-start gate row
+  // leads, and the demand rows are not held behind the gate.
+  const bare = project()
+  write(bare, DEMANDS_DOC, OPEN_ROW)
+  const started = await openExecutorCoordinator(bare)
+  try {
+    expect((await started.ready(holder)).pending).toEqual([
+      { kind: "gate", gate: "project-start", document: "docs/analysis.md" },
+      LISTED[0],
+    ])
+  } finally {
+    await started.close()
+  }
+})
+
+test("no demand table, no rows: the menu is byte-identical (plans/0324 D2)", async () => {
+  const dir = parkProject()
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    const floor = await coordinator.ready(holder)
+    expect(floor.pending).toEqual([])
+    // A document with no table, and a table with no row, are the floor's
+    // twins. Each shape is committed as it lands — an uncommitted document
+    // is dirt, and dirt is the clean gate's own held row, not the floor.
+    const committed = (text: string) => {
+      write(dir, DEMANDS_DOC, text)
+      git(dir, "add", DEMANDS_DOC)
+      git(dir, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Demands")
+    }
+    committed("# Demands\n\nNo demand stands yet.\n")
+    expect(await coordinator.ready(holder)).toEqual(floor)
+    committed([...DEMAND_HEAD, ""].join("\n"))
+    expect(await coordinator.ready(holder)).toEqual(floor)
+  } finally {
+    await coordinator.close()
+  }
 })

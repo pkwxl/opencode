@@ -225,6 +225,15 @@ export const ANALYSIS_DOC = join("docs", "analysis.md")
 // standing data, session-readable); the loader is src/assurance.ts.
 export const ASSURANCE_DOC = join("docs", "assurance.md")
 
+// The demand table (plans/0324 D2): docs/demands.md, the assurance table's
+// twin — a project's demands on a home it does not own, one row per
+// capability the pinned home does not publish. Target-declared committed
+// data and never seeded: the table is the project's own, and a project with
+// no demand has no file. Absent = the byte-identical floor: no rows, nothing
+// renders. Freeform to the landing fence, like the catalog and the assurance
+// table; the reader is src/demands.ts.
+export const DEMANDS_DOC = join("docs", "demands.md")
+
 // —— Archived copies of the test handover document (test-handover
 // front-loading design D4) ——
 //

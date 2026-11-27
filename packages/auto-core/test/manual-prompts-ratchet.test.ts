@@ -376,6 +376,23 @@ describe("manual prompt ratchet", () => {
     expect(coordinator).toContain('waiting: { unit: string; title: string; blocker: string }[]')
   })
 
+  // plans/0324 D2 (the demand rows on the menu): the executor prompt's one
+  // clause, pinned beside the producer's anchors — the rows read from the
+  // demand table beside the admission (never through its first-block
+  // order), the table's own cells riding the wire, a malformed row listed
+  // as itself. The rows' behavior lives in test/executor-steps.test.ts, the
+  // grammar in test/demands.test.ts, the wire's letter in docs/protocol.md's
+  // `pending` bullet.
+  test("the executor prompt reads the menu's demand rows as the person's to route — they hold no claim (plans/0324)", () => {
+    const executor = text("executor.md")
+    const coordinator = src("executor-coordinator.ts")
+    const demands = src("demands.ts")
+    expect(executor).toContain("`pending` rows of kind `demand` — a demand on a home the project does not own, or a `malformed` row of `docs/demands.md` — are the person's to route and hold no claim")
+    expect(coordinator).toContain('| ({ kind: "demand"; document: string } & (DemandRow | DemandMalformed))')
+    expect(coordinator).toContain("for (const entry of (await readDemandTable(dir)) ?? []) {")
+    expect(demands).toContain('export const DEMAND_COLUMNS = ["id", "capability", "consumed at", "consumers", "state", "blocking", "home round", "ruling"] as const')
+  })
+
   // plans/0273 (0264-05's fix): the settled-holder terminal on the executor
   // prompt, pinned beside the producer's anchors — the same-token verify
   // claim over a booked report answering with the additive `settled` step

@@ -205,14 +205,23 @@ qualified phase id for the boundary (distill).
   the scope letter: `unit-effective` + the `undeclared: "freeform"` floor,
   or `none`).
 - **`pending`** — the pending person items: `gate` rows (the gate and its
-  document), derived from the documents, and — when the claimable set is
-  empty — the lane's own held row (plans/0287): the derivation's first
-  `wait`/`blocked` answer (`kind`, `reason`, `actor`, `detail` — the step
-  vocabulary's own shapes), so an empty `claimable` never sits beside a
-  silent cause (0285's honesty gap). The `not-ready` detail names its
-  cause class (plans/0294): the ledger's continuation pin — its remedy
-  the person's document channels — the plan's dependency edge naming the
-  units waited on, or the index's own status.
+  document), derived from the documents; `demand` rows after them
+  (plans/0324 D2) — the project's demands on a home it does not own, read
+  from the demand table `docs/demands.md` at every menu, a holder with live
+  leases reading them as a fresh claimant does: one row per `open` or
+  `chartered` demand in table order, carrying the table's own cells (`id`,
+  `capability`, `consumedAt`, `consumers`, `state`, `blocking`,
+  `homeRound`, `ruling`), and a row that fails the table's grammar listed
+  as `malformed` with the parser's message — never hidden, never read as
+  no demand; they record and surface and hold nothing: no claim is refused
+  for them, and what a demand routes is the person's; and — when the
+  claimable set is empty — the lane's own held row (plans/0287): the
+  derivation's first `wait`/`blocked` answer (`kind`, `reason`, `actor`,
+  `detail` — the step vocabulary's own shapes), so an empty `claimable`
+  never sits beside a silent cause (0285's honesty gap). The `not-ready`
+  detail names its cause class (plans/0294): the ledger's continuation pin
+  — its remedy the person's document channels — the plan's dependency edge
+  naming the units waited on, or the index's own status.
 - **`waiting`** — the parked units (plans/0308): `{ unit, title, blocker }`
   rows for every unit whose recorded park names a blocker not yet done —
   the dependency waits ordinary progress clears (the blocker is, or

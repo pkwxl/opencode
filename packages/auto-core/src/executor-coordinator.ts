@@ -6,7 +6,8 @@ import { join, relative } from "node:path"
 import { auditDueRows } from "./close-audit"
 import { loadProjectConfig } from "./config"
 import { docShapeProblems } from "./doccheck"
-import { taskDoc, taskDocPaths } from "./docpaths"
+import { taskDoc, taskDocPaths, DEMANDS_DOC } from "./docpaths"
+import { readDemandTable, type DemandMalformed, type DemandRow } from "./demands"
 import { namesRowId } from "./assurance"
 import { constraintPitfallResolves, handoffStatus, parkDirective, parseResult, roleOf, validHandover, HANDOVER_SECTIONS } from "./document/roles"
 import { parseIndex, tickedIndex } from "./document/unit"
@@ -183,8 +184,16 @@ type LeaseKey = { step: string; lease: string }
 // 0308: every wait/blocked row carries the addressing `actor` beside its
 // reason (the liveness ruling — a held row the reading agent cannot act on
 // is the silent cause again, named for a role that cannot clear it).
+// 0324 D2: the `demand` rows beside the gates — the project's demands on a
+// home it does not own, read from the demand table at every menu (both arms
+// alike). The gates' own shape (`kind`, `document`) around the table's own
+// cells, never a projection (one grammar, P5); a row that failed its grammar
+// rides as `malformed` with the parser's message, listed rather than hidden
+// (P12). They record and surface and hold nothing: no claim is refused for
+// them (P8) — what a demand routes is the person's, never the coordinator's.
 type MenuPending =
   | { kind: "gate"; gate: "project-start" | "survey-release"; document: string }
+  | ({ kind: "demand"; document: string } & (DemandRow | DemandMalformed))
   | { kind: "wait"; reason: "lease-held" | "in-flight" | "not-ready"; actor: Actor; detail: string }
   | { kind: "blocked"; reason: "isolation" | "commitFailed" | "attemptsExhausted" | "fixBudget" | "config" | "subtask" | "unreadable" | "cleanTree" | "mutualPark"; actor: Actor; detail: string }
 type Menu = {
@@ -1880,6 +1889,15 @@ export async function openExecutorCoordinator(
     const pending: MenuPending[] = admission?.kind === "human"
       ? [{ kind: "gate", gate: admission.gate, document: admission.document }]
       : []
+    // The demand rows (0324 D2) follow the gate rows on both arms — read
+    // beside the admission, never through it: the admission's first-block
+    // order would hold the rows behind a standing gate. One row per open or
+    // chartered demand in table order (first-declared first), every malformed
+    // row as itself; no table, no rows — the byte-identical floor (P10).
+    for (const entry of (await readDemandTable(dir)) ?? []) {
+      if ("malformed" in entry) pending.push({ kind: "demand", document: DEMANDS_DOC, ...entry })
+      else if (entry.state === "open" || entry.state === "chartered") pending.push({ kind: "demand", document: DEMANDS_DOC, ...entry })
+    }
     // 0308: the parked waits ride both menu arms — a holder with live
     // leases reads the same lane state a fresh claimant does.
     const parkPlan = await readExecutorParkPlan(dir)

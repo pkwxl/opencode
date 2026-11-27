@@ -152,6 +152,12 @@ const CLASSIFIED: Record<string, Domain> = {
   // subtask state protocol moved into document/state.ts in M2.3)
   docpaths: "document",
   doccheck: "document",
+  // The demand table's grammar and reader (plans/0324 D2): the assurance
+  // table's twin, seated in the document domain — a leaf over docpaths'
+  // path alone (it reads one file and judges its table: no git, no
+  // receipts, the reasons its twin sits in the driver's kernel), consumed
+  // by the executor coordinator's menu.
+  demands: "document",
   // The round brief docs/R-NN/round.md: stub and section readers (M4.2, plans/0049 G2).
   "round-brief": "document",
   // The project brief .opencode/auto/brief.md: stub and reader (plans/0052 D9),

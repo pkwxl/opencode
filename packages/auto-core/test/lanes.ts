@@ -193,6 +193,10 @@ export const UNIT_LANE: readonly string[] = [
   "test/confirm.test.ts",
   "test/constitution-ratchet.test.ts",
   "test/docpaths.test.ts",
+  // The demand table (plans/0324 D2): the pure grammar and each refusal
+  // over strings, the reader's floor over a temp directory — no repository,
+  // no spawn. The menu's rows ride test/executor-steps.test.ts's lane.
+  "test/demands.test.ts",
   "test/document-spec.test.ts",
   "test/document-state.test.ts",
   "test/document-unit.test.ts",

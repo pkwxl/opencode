@@ -10,6 +10,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { materializeIntentBundle, bundleFileMap, parseIntentBundle, registerIntentBundle, registeredIntentBundles, resolveIntentBundle, type IntentBundleFiles } from "../src/bundle"
 import { dueSet, readAssuranceTable } from "../src/assurance"
+import { DEMAND_COLUMNS, parseDemandTable, type DemandRow } from "../src/demands"
+import { DEMANDS_DOC } from "../src/docpaths"
 import { loadIntents, packSubsection, parseIntentFile, planningInputScaffold } from "../src/intent/load"
 import { guaranteesProblem, parseGuaranteeAsserts } from "../src/intent/guarantees"
 import { parseTestLanes, testLanesProblem } from "../src/intent/test-lanes"
@@ -507,10 +509,47 @@ describe("bundle sources", () => {
     //    dimension — never a ninth dimension and a ninth assurance row.
     expect(duties("audit")).toContain("scope discipline (nothing the specification does not ask for — and, where the brief names a shared home, no private copy of a capability seated there beside the home's published surface")
     // 5. The brief's declarations: the shared home and the pin are the
-    //    brief's to name — the clause inside the declarations sentence.
-    expect(flat(mode.init)).toContain("its interface shapes; where the deliverable consumes capabilities from a home it does not own, it names that home and the pin; and it never states the divergence corpus location")
+    //    brief's to name — the clause inside the declarations sentence (its
+    //    subject the brief, never the deliverable).
+    expect(flat(mode.init)).toContain("its interface shapes; where the deliverable consumes capabilities from a home it does not own, the brief names that home and the pin; and it never states the divergence corpus location")
     // 6. The phase-neutral half, for every grant that writes code.
     expect(flat(mode.exec)).toContain("One the home does not publish at the pin is a recorded demand, never code: the consuming site lands the seam and leaves the leg unwired, refusing loudly")
+  })
+
+  // The survey teaches the header (plans/0324 D2, S2): a grammar the tool
+  // defines is taught where the tool teaches its document grammars. The
+  // catalog paragraph names the demand table's path and its header, and
+  // this pin holds the taught header to the code's own columns, both
+  // directions (P13): the survey cannot teach a column the reader refuses,
+  // and the reader cannot grow a column the survey does not teach.
+  test("the shipped survey teaches the demand table's header exactly as the code reads it (plans/0324 D2)", async () => {
+    const files = await resolveIntentBundle("cleanroom")
+    const bundle = parseIntentBundle(files!)
+    const duties = bundle.types.find((entry) => entry.type === "survey")!.planDuties!
+    const header = duties.split("\n").find((line) => line.trim().startsWith("|"))!
+    expect(header.split("|").slice(1, -1).map((cell) => cell.trim())).toEqual([...DEMAND_COLUMNS])
+    // The path and the header's cell rules, the ruling's clause verbatim;
+    // the header it points at stands above it, and the path taught is the
+    // path read.
+    const clause = "recorded as a demand — one row of the demand table `docs/demands.md` (the header above; ids `D-NN`, stable and never renumbered; `state` `open` until a ruling routes it; `blocking` `soft` unless the brief's methodology makes the round depend on it): never a private copy, never a park."
+    expect(duties.replace(/\s+/g, " ")).toContain(clause)
+    expect(duties.indexOf(clause.slice(0, 60))).toBeGreaterThan(duties.indexOf(header))
+    expect(clause).toContain(`\`${DEMANDS_DOC}\``)
+    // The taught grammar parses under the reader: the taught id shape, the
+    // taught first state and the taught first blocking are the reader's own.
+    const separator = `| ${DEMAND_COLUMNS.map(() => "---").join(" | ")} |`
+    const taught = parseDemandTable([header, separator, "| D-01 | a capability | a seam | its consumers | open | soft | — | — |", ""].join("\n")) as DemandRow[]
+    expect(taught).toEqual([{ id: "D-01", capability: "a capability", consumedAt: "a seam", consumers: "its consumers", state: "open", blocking: "soft", homeRound: "", ruling: "" }])
+  })
+
+  // No seed (plans/0324 D2): the table is the project's own data — a
+  // project with no demand has no file — and the bundle layout's one
+  // document seed (the assurance table) stands.
+  test("no shipped bundle seeds a demand table: the bundle layout keeps its one document seed (plans/0324 D2)", async () => {
+    for (const name of ["cleanroom", "faithful", "faithful-lean"]) {
+      expect(Object.keys((await resolveIntentBundle(name))!), name).not.toContain(DEMANDS_DOC)
+    }
+    expect(() => parseIntentBundle({ ...CLEANROOM, [DEMANDS_DOC]: "# Demands\n" })).toThrow("outside the bundle layout")
   })
 
   // The two-lane concurrency model (plans/0126 D1): every shipped pack — the
