@@ -66,6 +66,18 @@ describe("protocol-doc ratchet (core, plans/0280)", () => {
     expect(entries[0]).toContain("premature")
   })
 
+  // 0325 D3: a block reason that leaves the wire has no code tombstone — no
+  // answer can carry it once the arm is gone — so the spec's Tombstones block
+  // is the record. The pin holds the record to the vocabulary's absence, both
+  // directions: the line names the reason, and no reason of that name exists.
+  test("the tombstone section records the retired block reason, and the vocabulary no longer carries it (plans/0325)", () => {
+    expect(block("Tombstones").filter((line) => line.startsWith("block reason: "))).toEqual([
+      "block reason: subtask — the executor's subtask requirement (plans/0246; plans/0325): the option is retired, whole-task sessions the only mode; a stored subtask other than off or ondemand answers blocked config",
+    ])
+    expect(BLOCK_REASONS).not.toContain("subtask")
+    expect(Object.keys(ACTOR_OF_REASON)).not.toContain("subtask")
+  })
+
   test("the spec names itself the single source and the ratchet its enforcement", () => {
     expect(doc).toContain("single, maintained specification")
     expect(doc).toContain("protocol-doc ratchet")

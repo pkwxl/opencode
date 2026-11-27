@@ -49,7 +49,7 @@ function project() {
   const dir = mkdtempSync(join(tmpdir(), "executor-distill-"))
   projects.push(dir)
   git(dir, "init")
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off" }))
+  write(dir, CONFIG_FILE, JSON.stringify({}))
   return dir
 }
 

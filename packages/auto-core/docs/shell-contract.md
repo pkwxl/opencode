@@ -112,6 +112,10 @@ The dated blocks below are historical absorb notices, newest governing: where a 
 
 Shells add tasks through task-add and revise phase plans through formulation inputs. The push append option and session are retired.
 
+**Changes shells must absorb when refreshing the core snapshot (the `subtask` option's retirement, `plans/0325`, 2026-11-27):**
+
+- **The `subtask` option is gone; the `--subtask` flag retires**: whole-task sessions are the only mode, so `ProjectConfig.subtask`, `CONFIG_DEFAULTS.subtask`, `Opts.subtask`, `SUBTASK_MODES` and `SubtaskMode` (`auto-core/opts`), the bundle manifest's `subtask` field and `stamps.subtask`, and the executor's `subtask` block reason are deleted. A shell drops the flag's parsing and treats it as a retired value flag — a usage error whose notice names the retirement, still swallowing its argument so the value is never mistaken for the directory (`packages/auto`'s `RETIRED_FLAGS` is the reference); a request surface answers the key with 400 from its own arm (`packages/auto-server`'s `parseConfigKeys`); a bundle manifest still carrying the stamp fails its parse. A stored `subtask: "off"` or `"ondemand"` still loads and is ignored; any other stored value fails loading strictly with the retired message, and `fix` drops every stored copy.
+
 ## D. Branches and merge flow
 
 | Branch | Responsibility |

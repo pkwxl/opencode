@@ -236,7 +236,6 @@ describe("CLI parsing: run-side options and the config", () => {
         ["--mode", "migrate"],
         ["--agent", "claude"],
         ["--context-limit", "64"],
-        ["--subtask", "auto"],
         ["--idle-time", "10"],
         ["--idle-max", "0"],
         ["--test-by-driver"],
@@ -259,6 +258,13 @@ describe("CLI parsing: run-side options and the config", () => {
         expect(refused.err).toContain("opencode-auto amend <dir>")
         expect(refused.err).toContain("close takes no config options")
       }
+      // --subtask is no config flag any more (plans/0325): globally retired,
+      // the interception's notice answers close ahead of its own option
+      // policy — never the frozen-key text an amend flag would teach.
+      const retired = await runCli(["close", "T-001", dir, "--reason", "r", "--subtask", "auto"])
+      expect(retired.code).toBe(1)
+      expect(retired.err).toContain("--subtask is retired (plans/0325): whole-task sessions are the only mode")
+      expect(retired.err).not.toContain("was frozen by init")
       // run answers its retirement notice ahead of the whole flag policy
       // (the notice carries no flag vocabulary at all)
       const run = await runCli(["run", dir, "--mode", "migrate"])
@@ -486,7 +492,6 @@ describe("CLI: init freezes the project config", () => {
       expect(await readConfig(dir)).toEqual({
         mode: "migrate",
         contextLimit: 64,
-        subtask: "off",
         idleTime: 10,
         idleMax: 0,
         testByDriver: false,
@@ -503,7 +508,6 @@ describe("CLI: init freezes the project config", () => {
   const DEFAULT_CONFIG = {
     mode: "migrate",
     contextLimit: 64,
-    subtask: "off",
     idleTime: 10,
     idleMax: 0,
     testByDriver: false,
@@ -517,50 +521,82 @@ describe("CLI: init freezes the project config", () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       expect((await runCli(["init", dir])).code).toBe(0)
-      expect((await runCli(["amend", dir, "--test-by-driver", "--context-limit", "128", "--subtask", "auto"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, testByDriver: true, subtask: "auto" })
-      // Amend one more unrelated key: the three keys changed last time survive
+      expect((await runCli(["amend", dir, "--test-by-driver", "--context-limit", "128"])).code).toBe(0)
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, testByDriver: true })
+      // Amend one more unrelated key: the two keys changed last time survive
       // as-is
       expect((await runCli(["amend", dir, "--agent", "claude"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, testByDriver: true, subtask: "auto", agent: "claude" })
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, testByDriver: true, agent: "claude" })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
   })
 
-  test("--subtask takes true, the planned pipeline (auto-core plans/0059 D1); a stored JSON boolean true reads as it, and bare --subtask takes the default off", async () => {
+  // plans/0325 D2: the flag is a permanent usage tombstone on every command
+  // — init and amend included — the commit flag's shape: the notice names the
+  // retirement and teaches the stored key's two tracks beside it. A bare
+  // flag and a valued one answer alike, and the value is swallowed (never a
+  // stray positional), nothing written.
+  test("--subtask is retired (plans/0325): any form on init or amend is a usage error with exit 1 naming the retirement; nothing is written", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--subtask", "true"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, subtask: "true" })
-      expect((await runCli(["amend", dir, "--subtask"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual(DEFAULT_CONFIG)
-      // A hand-edited boolean: amend loads it as "true" and writes the string back.
-      await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ ...DEFAULT_CONFIG, subtask: true }))
-      expect((await runCli(["status", dir])).out).toContain("subtask true")
-      expect((await runCli(["amend", dir, "--context-limit", "128"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, subtask: "true" })
+      // A fresh init writes no subtask key at all
+      expect((await runCli(["init", dir])).code).toBe(0)
+      expect(await readConfig(dir)).not.toHaveProperty("subtask")
+      const before = await readConfig(dir)
+      for (const command of ["init", "amend"]) {
+        for (const args of [["--subtask"], ["--subtask", "true"], ["--subtask=off"], ["--subtask", "auto", "--context-limit", "128"]]) {
+          const refused = await runCli([command, dir, ...args])
+          expect(refused.code).toBe(1)
+          expect(refused.err).toContain("--subtask is retired (plans/0325): whole-task sessions are the only mode")
+          expect(refused.err).toContain('A stored `subtask: "off"` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)')
+        }
+      }
+      expect(await readConfig(dir)).toEqual(before)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
   })
 
-  test("--subtask ondemand is off's permanent synonym (auto-core plans/0130 D1): accepted at init and amend, written and read back as the canonical off", async () => {
+  // plans/0325 D1: the stored key's two tracks at the CLI. The tool's own
+  // spellings — off, and ondemand (what an older init wrote) — name the only
+  // mode there is and load ignored, the summary losing its segment; any other
+  // value fails a strict load naming the retirement and the fix; and `fix`
+  // drops every stored copy, named with its value — off included.
+  test("a stored subtask (plans/0325): off and ondemand load and are ignored; auto, true and the boolean fail a strict load naming fix; fix drops the key named with its value", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--subtask", "ondemand"])).code).toBe(0)
-      // The mode merged into off (the context-handover protocol standing for
-      // every whole-task session); the boolean-true spelling's own treatment,
-      // so a stamped "ondemand" config never breaks across the upgrade.
+      expect((await runCli(["init", dir])).code).toBe(0)
+      const file = join(dir, ".opencode/auto/config.json")
+      for (const value of ["off", "ondemand"]) {
+        await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, subtask: value }, null, 2) + "\n")
+        const status = await runCli(["status", dir])
+        expect(status.code).toBe(0)
+        expect(status.out).toContain("⚙ project config (.opencode/auto/config.json): mode migrate · agent opencode · watchdog idle 10m/max unset")
+        expect(status.out).not.toContain("subtask")
+        // A strict load over the stored copy succeeds too
+        const amended = await runCli(["amend", dir, "--context-limit", "128"])
+        expect(amended.code).toBe(0)
+        expect(await readConfig(dir)).toMatchObject({ contextLimit: 128 })
+      }
+      for (const value of ["auto", "true", true]) {
+        await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, subtask: value }, null, 2) + "\n")
+        const refused = await runCli(["amend", dir, "--context-limit", "64"])
+        expect(refused.code).toBe(1)
+        expect(refused.err).toContain(`subtask: ${JSON.stringify(value)} is retired (whole-task sessions are the only mode, plans/0325): remove the key`)
+        expect(refused.err).toContain(`fix: opencode-auto fix ${dir}`)
+        expect(await readConfig(dir)).toMatchObject({ subtask: value })
+      }
+      // fix names the key once per old project — the tool's own off included
+      // — and exits 1 until applied
+      await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, subtask: "off" }, null, 2) + "\n")
+      const dry = await runCli(["fix", dir, "--dryrun"])
+      expect(dry.code).toBe(1)
+      expect(dry.out).toContain('subtask: "off" is retired (whole-task sessions are the only mode) → drop the key')
+      const applied = await runCli(["fix", dir, "-f"])
+      expect(applied.code).toBe(0)
       expect(await readConfig(dir)).toEqual(DEFAULT_CONFIG)
-      expect((await runCli(["amend", dir, "--subtask", "ondemand"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual(DEFAULT_CONFIG)
-      // A hand-edited "ondemand" value reads as off too, and the next amend
-      // writes the canonical spelling.
-      await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ ...DEFAULT_CONFIG, subtask: "ondemand" }))
-      expect((await runCli(["status", dir])).out).toContain("subtask off")
-      expect((await runCli(["amend", dir, "--context-limit", "128"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128 })
+      expect((await runCli(["fix", dir, "--dryrun"])).code).toBe(0)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -569,12 +605,12 @@ describe("CLI: init freezes the project config", () => {
   test("init defaults to the full overwrite: keys not given fall back to their defaults, identical to a bare init in a clean environment", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--test-by-driver", "--context-limit", "128", "--subtask", "auto", "--agent", "claude"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, testByDriver: true, subtask: "auto", agent: "claude" })
+      expect((await runCli(["init", dir, "--test-by-driver", "--context-limit", "128", "--agent", "claude"])).code).toBe(0)
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, testByDriver: true, agent: "claude" })
       // The bootstrap's repository holds the artifacts uncommitted; the
       // overwrite init's clean-tree gate needs the production commit between
       await commitFixture(dir)
-      // A bare init: the four keys changed above all return to their defaults
+      // A bare init: the three keys changed above all return to their defaults
       expect((await runCli(["init", dir])).code).toBe(0)
       expect(await readConfig(dir)).toEqual(DEFAULT_CONFIG)
       // Strictly identical to a bare init's output in a clean environment
@@ -619,12 +655,12 @@ describe("CLI: init freezes the project config", () => {
   test("init is idempotent: repeated runs with the same arguments produce constant artifacts", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--test-by-driver", "--subtask", "auto"])).code).toBe(0)
+      expect((await runCli(["init", dir, "--test-by-driver"])).code).toBe(0)
       const first = await readConfig(dir)
       const agentsFirst = await Bun.file(join(dir, "AGENTS.md")).text()
       await commitFixture(dir)
       for (let i = 0; i < 2; i++) {
-        expect((await runCli(["init", dir, "--test-by-driver", "--subtask", "auto"])).code).toBe(0)
+        expect((await runCli(["init", dir, "--test-by-driver"])).code).toBe(0)
       }
       expect(await readConfig(dir)).toEqual(first)
       expect(await Bun.file(join(dir, "AGENTS.md")).text()).toBe(agentsFirst)
@@ -1199,7 +1235,6 @@ describe("CLI: init freezes the project config", () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       const bad = [
-        ["--subtask", "fast"],
         ["--context-limit", "0"],
         ["--idle-time", "999"],
         ["--idle-max", "0.5"],
@@ -1257,8 +1292,12 @@ describe("CLI: init freezes the project config", () => {
       // the phases key rides nowhere in the summary (plans/0137: init-stamped
       // machinery) — the phase tree below carries the operative list
       expect(status.out).not.toContain("· phases")
+      // the retired subtask key rides nowhere in it either (plans/0325)
+      expect(status.out).not.toContain("subtask")
       expect(status.out).toContain("[▶] P01-implement")
       expect(status.out).toContain("[ ] T-001 sample task")
+      // A stored subtask other than off/ondemand is one config that fails to
+      // load strictly (plans/0325) — the list still prints below the ⚠ line
       await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ subtask: "fast" }))
       const broken = await runCli(["status", dir])
       expect(broken.code).toBe(0)
@@ -2431,7 +2470,7 @@ describe("CLI: the option policy's enumeration guard (0159)", () => {
   // identity pair and -f; amend: the config flags, the retired rename pair,
   // --commit-subtask and the brief pair (their own notices fire inside the
   // block, each naming the flag).
-  const CONFIG_FLAG_KEYS = ["mode", "agent", "context-limit", "subtask", "idle-time", "idle-max", "test-by-driver", "handover-test", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"] as const
+  const CONFIG_FLAG_KEYS = ["mode", "agent", "context-limit", "idle-time", "idle-max", "test-by-driver", "handover-test", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"] as const
   const CONSUMED: Record<"init" | "amend", ReadonlySet<string>> = {
     init: new Set([...CONFIG_FLAG_KEYS, "brief", "brief-file", "name", "email", "force"]),
     amend: new Set([...CONFIG_FLAG_KEYS, "verify-idle", "verify-max", "commit-subtask", "brief", "brief-file"]),
@@ -2771,7 +2810,7 @@ describe("CLI: amend (plans/0052 D25)", () => {
       await completeLetters(dir, ["a"])
       const config = await readConfig(dir)
       for (const [args, message] of [
-        [["--subtask", "sometimes"], "--subtask takes off|auto|true|ondemand"],
+        [["--subtask", "auto"], "--subtask is retired (plans/0325): whole-task sessions are the only mode"],
         [["--handover-test"], "--handover-test requires --test-by-driver"],
         [["-m", "nope"], "--mode must be a registered mode"],
         [["--phases", "dm"], "--phases is retired on amend"],

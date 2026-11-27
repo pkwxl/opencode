@@ -35,7 +35,6 @@ import { loadPhaseTypes } from "@opencode-ai/auto-core/phases/custom"
 import { PRESET_FORM, phasesProblem, type PhaseTypeEntry } from "@opencode-ai/auto-core/phases/registry"
 import { renderStatus } from "@opencode-ai/auto-core/status"
 import { roundDirName } from "@opencode-ai/auto-core/docpaths"
-import { SUBTASK_MODES, type PermissionMode, type SubtaskMode } from "@opencode-ai/auto-core/opts"
 import { parseIntentBundle, resolveIntentBundle, type IntentBundle } from "@opencode-ai/auto-core/bundle"
 import { setShellProfile, shellProfile, surfaceOf } from "@opencode-ai/auto-core/shell"
 
@@ -60,11 +59,11 @@ const command = args[0]
 
 const flags = new Map<string, string>()
 const positional: string[] = []
-// --agent/--server/--wait-answer/--wait-between/--context-limit/--subtask/
+// --agent/--server/--wait-answer/--wait-between/--context-limit/
 // --prompt/--file/--permission/--idle-time/--idle-max/--mode/--phases/--parallel/
 // --scan-exempt/--max-sessions/--reason (shared by close and plan --force-close)/--force-close
 // and --new-task (plan's alone) are value flags (they swallow the next token; the retired
-// --implement-file/--implement-prompt/--commit swallow one too, so their argument is
+// --implement-file/--implement-prompt/--commit/--subtask swallow one too, so their argument is
 // never mistaken for the directory, auto-core plans/0053 D13; init's retired
 // -p/--prompt keeps swallowing one for the same reason, plans/0053 D31; the
 // retired watchdog extras --verify-idle/--verify-max keep the courtesy for the
@@ -333,7 +332,7 @@ interface CommandHelp {
   options: readonly string[] // OPTION_HELP keys, in the view's display order
 }
 const FROZEN_OPTIONS =
-  "project-constitution options (-m/--mode, --agent, --context-limit, --subtask, --idle-time, --idle-max, --intent, --test-by-driver, --handover-test, --auto-number/--no-auto-number, --wrapup/--no-wrapup, --phases, --parallel, --tree-lanes, --scan-exempt, --isolate) are frozen by init into .opencode/auto/config.json (versioned, shared with the repo, human-editable); the run command that once took them is retired (plans/0283)"
+  "project-constitution options (-m/--mode, --agent, --context-limit, --idle-time, --idle-max, --intent, --test-by-driver, --handover-test, --auto-number/--no-auto-number, --wrapup/--no-wrapup, --phases, --parallel, --tree-lanes, --scan-exempt, --isolate) are frozen by init into .opencode/auto/config.json (versioned, shared with the repo, human-editable); the run command that once took them is retired (plans/0283)"
 const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
   [
     "init",
@@ -552,7 +551,7 @@ const COMMANDS: readonly CommandHelp[] = [
     name: "init",
     summary: "write a project's config layer as a stateless full overwrite (config.json, opencode.json, the agent contract, the AGENTS.md block, .gitignore)",
     synopsis:
-      "opencode-auto init [dir] [-m|--mode <name>] [--agent opencode|claude] [--subtask [off|auto|true|ondemand]] [--idle-time [1-120]] [--idle-max [1-1440]] [--context-limit [n]] [--phases <admtvk subsequence with m | type-id list>] [--intent <name>] [--test-by-driver [true|false]] [--handover-test [true|false]] [--auto-number|--no-auto-number] [--wrapup|--no-wrapup] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]... [--name <name> --email <email>] [-f|--force]",
+      "opencode-auto init [dir] [-m|--mode <name>] [--agent opencode|claude] [--idle-time [1-120]] [--idle-max [1-1440]] [--context-limit [n]] [--phases <admtvk subsequence with m | type-id list>] [--intent <name>] [--test-by-driver [true|false]] [--handover-test [true|false]] [--auto-number|--no-auto-number] [--wrapup|--no-wrapup] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]... [--name <name> --email <email>] [-f|--force]",
     options: ["frozen", "init", "mode", "prompt", "phases", "test-by-driver", "handover-test", "auto-number", "wrapup", "agent", "parallel", "tree-lanes", "scan-exempt", "isolate", "force", "run-lock"],
   },
 
@@ -589,7 +588,7 @@ const COMMANDS: readonly CommandHelp[] = [
     name: "amend",
     summary: "change the config keys given and keep the rest, rewriting what renders from the config",
     synopsis:
-      "opencode-auto amend [dir] [-m|--mode <name>] [--agent opencode|claude] [--subtask [off|auto|true|ondemand]] [--idle-time [1-120]] [--idle-max [1-1440]] [--context-limit [n]] [--intent <name>] [--test-by-driver [true|false]] [--handover-test [true|false]] [--auto-number|--no-auto-number] [--wrapup|--no-wrapup] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]...|none [--brief <text> | --brief-file <path>]  # revise the config per key (the phases key excepted — init-stamped machinery, plans/0137: a round reshapes by its roadmap line)",
+      "opencode-auto amend [dir] [-m|--mode <name>] [--agent opencode|claude] [--idle-time [1-120]] [--idle-max [1-1440]] [--context-limit [n]] [--intent <name>] [--test-by-driver [true|false]] [--handover-test [true|false]] [--auto-number|--no-auto-number] [--wrapup|--no-wrapup] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]...|none [--brief <text> | --brief-file <path>]  # revise the config per key (the phases key excepted — init-stamped machinery, plans/0137: a round reshapes by its roadmap line)",
     options: ["frozen", "amend", "mode", "prompt", "phases", "test-by-driver", "handover-test", "auto-number", "wrapup", "agent", "parallel", "tree-lanes", "scan-exempt", "isolate"],
   },
   {
@@ -859,10 +858,17 @@ const COMMIT_FLAG_RETIRED =
   "is retired: committing cannot be turned off — the driver commits all changes after every session ends (unified commits are the " +
   "completion condition). A stored commit: true in .opencode/auto/config.json still loads and is ignored; any other stored value " +
   "fails loading (opencode-auto fix <dir> drops the key)"
+// plans/0325 D2: the flag's own tombstone, the commit flag's shape — the
+// option it selected is retired (whole-task sessions the only mode), and the
+// notice teaches the stored key's two tracks beside it.
+const SUBTASK_FLAG_RETIRED =
+  "is retired (plans/0325): whole-task sessions are the only mode — every grant runs the whole task and hands over by the protocol. " +
+  "A stored `subtask: \"off\"` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)"
 const PROBE_FLAG_RETIRED =
   "is retired with models (plans/0296, the opencode severance): the model registry was push-mode carriage — this tool spawns no agent session, ever, so there is no fleet to probe; the agents that work a project are external coding agents claiming grants over the executor protocol, each bringing its own model"
 const RETIRED_FLAGS: Record<string, string | { command: string; notice: string }> = {
   commit: COMMIT_FLAG_RETIRED,
+  subtask: SUBTASK_FLAG_RETIRED,
   verify: COMPLETION_RETIRED,
   review: COMPLETION_RETIRED,
   early: COMPLETION_RETIRED,
@@ -882,7 +888,7 @@ const RETIRED_FLAGS: Record<string, string | { command: string; notice: string }
 const KNOWN_FLAGS = new Set([...VALUE_FLAGS, ...BOOLEAN_FLAGS, ...Object.keys(RETIRED_FLAGS), "continue", "commit-subtask", "verify-idle", "verify-max"])
 // The config flags: the project attributes init freezes into config.json and
 // amend changes one by one (plans/0052 D25); run refuses every one of them.
-const CONFIG_FLAGS = ["mode", "agent", "context-limit", "subtask", "idle-time", "idle-max", "test-by-driver", "handover-test", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"]
+const CONFIG_FLAGS = ["mode", "agent", "context-limit", "idle-time", "idle-max", "test-by-driver", "handover-test", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"]
 // install-prompts takes exactly one option: --check
 // (plans/0164's read-only drift gate); status, release, driver-helper
 // and clarify stay flagless (release certifies the destination as it stands —
@@ -1695,17 +1701,6 @@ async function loadRunConfig(directory: string): Promise<{ config: ProjectConfig
 // human, today's behavior); 1..10 rounds when given — null marks an invalid
 // value (a bare flag among them: the budget is never implied).
 
-// --subtask absent/bare = off (the default since 2026-10-04; auto was
-// plans/0059 D1's original default); null marks an invalid value. The four
-// values are the core's SUBTASK_MODES (auto-core plans/0059 D1: true is the
-// planned pipeline auto used to be, auto the adaptive mode; ondemand is off's
-// permanent synonym since auto-core plans/0130 D1 — accepted here, the core's
-// config boundary reads and writes it as the canonical off).
-function parseSubtask(raw: string | undefined): SubtaskMode | null {
-  if (raw === undefined || raw === "") return "off"
-  return (SUBTASK_MODES as readonly string[]).includes(raw) ? (raw as SubtaskMode) : null
-}
-
 // --permission absent/bare = ask-deny; null marks an invalid value.
 
 // --wait-answer/--wait-between absent (no flag) = 0 (no wait); bare = the
@@ -1794,11 +1789,6 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
       process.exit(1)
     }
   }
-  const subtask = parseSubtask(flags.get("subtask"))
-  if (subtask === null) {
-    console.error(`--subtask takes ${SUBTASK_MODES.join("|")}; defaults to off`)
-    process.exit(1)
-  }
   const contextLimit = parseContextLimit(flags.get("context-limit"))
   if (contextLimit === null) {
     console.error("--context-limit takes a positive integer (unit: k tokens); defaults to 64")
@@ -1876,7 +1866,7 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
       process.exit(1)
     }
   }
-  // Only explicitly given keys enter the merge: bare --subtask and its kin
+  // Only explicitly given keys enter the merge: a bare flag and its kin
   // take their own defaults, and options never given leave the existing config
   // alone.
   const explicit: Partial<ProjectConfig> = {}
@@ -1892,7 +1882,6 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
     process.exit(1)
   }
   if (intentName !== undefined) explicit.intent = intentName
-  if (flags.has("subtask")) explicit.subtask = subtask
   if (flags.has("context-limit")) explicit.contextLimit = contextLimit
   if (flags.has("idle-time")) explicit.idleTime = idleTime
   if (flags.has("idle-max")) explicit.idleMax = idleMax

@@ -13,9 +13,9 @@ the executor protocol** (a daemon's `POST /projects/<project>/executor/claim`; `
 registers the project), and the person's acts — the boundary advance, the release, the task add — are the
 daemon's **operations** (`POST /projects/<project>/transfer` / `clarify` / `plan` / `tasks` / `reconcile` over REST with
 a token — `reconcile` the executor ledger's dead-letter reconciliation, plans/0287). The work itself is unchanged in shape: task units (the phase's task index `tasks.md` +
-`docs/T-NNN/`), whole-task sessions under the standing handover protocol (`subtask: off` the default,
-`auto` adaptive decomposition), the unified commit after every session, planned checking and acceptance —
-when the result line at the end of a task report says `Result: FAIL` the task blocks for a person (see
+`docs/T-NNN/`), whole-task sessions under the standing handover protocol, the unified commit after every
+session, planned checking and acceptance — when the result line at the end of a task report says
+`Result: FAIL` the task blocks for a person (see
 [Acceptance result line](#acceptance-result-line-result-passfail)) — and precise interruption recovery from
 the progress record. The references for the daemon and the protocol: the `../auto-server` package's
 [README](../auto-server/README.md) and [docs/daemon.md](../auto-server/docs/daemon.md) (register, serve,
@@ -211,7 +211,7 @@ remaining keys to defaults.
 **Breaking change (plans/0283)**: `run`, `plan`, `transfer`, `clarify` and the hidden `_lane` entry are
 retired — every invocation answers the retirement notice with exit code 1 (see
 [The push commands are retired](#the-push-commands-are-retired-plans0283)). The constitutional options
-(`-m/--mode`, `--agent`, `--context-limit`, `--subtask`, `--idle-time`, `--idle-max`, `--test-by-driver`,
+(`-m/--mode`, `--agent`, `--context-limit`, `--idle-time`, `--idle-max`, `--test-by-driver`,
 `--handover-test`, `--auto-number`/`--no-auto-number`, `--phases`, `--parallel`, `--tree-lanes`,
 `--scan-exempt`, `--isolate`, `--intent`) stay fixed by `init` as project attributes (the strict commands
 — `close`, `land` — still refuse any of them with the amend revision hint). `--commit` is retired entirely
@@ -232,7 +232,7 @@ describes how this run executes and how a person watches it → run.**
 | `mode` | A registered mode name | `migrate` | Prompt-level scenario mode, see [Mode layer](#mode-layer--m--mode) |
 | `agent` | `opencode` / `claude` | `opencode` (key not written) | The coding agent that drives every session (M6.1); `OPENCODE_AUTO_AGENT` overrides it per run. In older versions this key held a contract name (e.g. `auto`); reading one is an error telling you to delete the key (`fix` deletes it) — the contract is always `.opencode/agent/auto.md`. See [agent selection](#opencode-server-and-agent-selection) |
 | `contextLimit` | Positive integer (thousand tokens) | `64` | The context budget baseline; the context-handover wall is 2x, raised to a quarter of a large model window and capped at 80% of the window (every whole-task session and fix round since the protocol became standing; see [Execution pipeline](#execution-pipeline)) |
-| `subtask` | `off` / `auto` / `true` / `ondemand` | `off` (changed from `auto` on 2026-10-04) | Subtask splitting, see [Execution pipeline](#execution-pipeline); the JSON boolean `true` reads as `"true"`, and `ondemand` — the mode that once carried the context-handover protocol alone — is `off`'s permanent synonym (the protocol is standing for every whole-task session), read and written back as `off` |
+| `subtask` | **Retired** | — | Whole-task sessions are the only mode (auto-core plans/0325): the pipeline the option selected left with the push session layer. A stored `off` or `ondemand` (what an older init wrote) loads and is ignored like an unknown key; any other stored value fails loading with exit 1 (`fix` deletes the key); any `--subtask` form is a usage error |
 | `idleTime` | 1..120 (minutes) | `10` | The no-progress window for driver-managed scripts (test scripts); the old key name `verifyIdle` is read as a fallback when the new key is missing (`fix` renames it in place) |
 | `idleMax` | 0..1440 (minutes, 0 = no limit) | `0` | The absolute duration cap for driver-managed scripts; the old key name `verifyMax` is read as a fallback when the new key is missing (`fix` renames it in place) |
 | `verify` | **Retired** | — | Task-level acceptance was retired (2026-09-21): an existing config with `verify: true` fails loading with exit 1 (delete the key — `fix` does it — and plan acceptance as tasks or use the v phase); `false` or absent is ignored |
@@ -343,7 +343,7 @@ Compatibility and migration:
 | Overwriting an existing config with a dirty worktree | Exit code 1 + a list of uncommitted files (including nested repositories/submodules); `-f`/`--force` skips it |
 | Overwriting an existing config on an interactive terminal | Asks for confirmation `[y/N]`; anything but `y` cancels with no changes; non-TTY (CI/scripts) overwrites directly |
 | An existing PLAN.md (with `verify:` / `verified:` / `final:` field lines, `T-F<k>` tasks) | Not read since M3.4; migrate the tasks into task units (see [Task unit format](#task-unit-format)) to continue |
-| Switching `subtask` mid-run | Tasks whose checklist was already injected resume from their ticked state (progress is recorded per task, never mixed across tasks); new tasks run under the new setting; switching mid-run is discouraged |
+| Retired option `--subtask` (any value, on any command; the `subtask` config key) | Exit code 1 + retirement notice (whole-task sessions are the only mode, auto-core plans/0325); a stored `subtask: "off"` or `"ondemand"` still loads and is ignored, any other stored value fails with exit 1 (`fix` deletes the key and keeps the rest) |
 | Changing `mode` mid-run | Only the prompt copy changes (modes do not enter the scheduling state machine) |
 | Turning `commit` off | No longer possible: `commit: false` was retired on 2026-09-15, and on 2026-09-29 the flag and the config key went entirely — any `--commit` form is exit 1 + retirement notice; a stored `commit: true` loads and is ignored, any other stored value fails with exit 1 (`fix` deletes the key and keeps the rest; or delete it by hand, or a no-argument `init` full overwrite — dropping and printing the key) |
 
@@ -357,7 +357,6 @@ Compatibility and migration:
 | `--intent <name>` | The active intent pack, written to the config's `intent` key (auto-core plans/0079; default = the built-in `default` pack, key not written): the name must be a pack the loader resolves in this directory (built-in plus `.opencode/auto/intents/`). On `init` the value may instead name an **intent bundle** — a built-in one (`cleanroom` ships with the tool: the Clean-Room Redesign workflow — spec read, design, implement, test, spec-compliance audit, with the clean-room boundary carried by its pack and mode), a registered bundle, or a directory holding a `bundle.json` manifest with `phases/`, `intents/` and `modes/` files. A bundle is validated as a whole (nothing written on a parse failure), materialized into the ordinary `.opencode/auto/` surfaces, and stamps `intent`, `phases`, `mode` and any manifest config keys (explicit flags win over the manifest; the bundle's phase sequence uses the comma form of full type ids only). `amend` takes plain pack names |
 | `--parallel <none\|low\|medium\|high>` | The parallel planning level, written to the config's `parallel` key (default/`none` writes no key): the planning prompts arrange tasks for parallel execution at that level; a run's width (the daemon's run request `maxSessions`) activates concurrent execution — see [Parallel execution](#parallel-execution-parallel---max-sessions) |
 | `--tree-lanes <off\|auto\|on>` | The execution tier of concurrent runs, written to the config's `treeLanes` key (auto-core plans/0096; default/`off` writes no key): `off` = tier 0, process parallelism in one tree (serial task sessions, the tests as parallel driver processes — no worktrees); `auto` = the preflight probe picks tier 1's sparse CoW worktree lanes when the filesystem reflinks and the `lanes.treeBudgetMB` budget allows, logging the tier and its reason; `on` = tier 2, the full worktree per lane. The `lanes` object (`caches`, `treeBudgetMB`, `sparseFloor`) is hand-edited — see [Parallel execution](#parallel-execution-parallel---max-sessions) |
-| `--subtask [mode]` | Subtask splitting, written to the config (default/bare flag `off` — changed from `auto` on 2026-10-04): `auto` is adaptive decomposition — one lead session works the task under `ondemand`'s handover protocol, and may split the remaining work into 2–5 streams, each run in a fork of the lead, when the driver's guard finds that it pays; `true` is the planned pipeline (a decompose session, then one session per subtask — what `auto` meant before auto-core plans/0059); `off` disables splitting and one session completes the whole task; `ondemand` hands over and continues when the context reaches 2x `contextLimit`. See [Execution pipeline](#execution-pipeline) |
 | `--idle-time [1-120]` | The no-progress window for driver-managed scripts (minutes, default/bare flag 10; the old name `--verify-idle` was renamed — appearing errors with guidance): the driver polls the size of the output file (`tmp/test.<n>.out`, stdout/stderr merged into one file) and terminates the script only after no growth is sustained for the window (exit code recorded as 124); as long as output keeps growing, the runtime is unlimited |
 | `--idle-max [1-1440]` | The absolute runtime cap for driver-managed scripts (minutes, default/bare flag unset; the old name `--verify-max` was renamed): a backstop against scripts looping forever while printing; when set to a positive integer, exceeding the total duration terminates the script regardless of output |
 | `--context-limit [n]` | The context budget baseline (unit: thousand tokens, default/bare flag 64), written to the config; a new session starts once the previous session's used tokens reach half of it (32k by default), effective alongside the 50% share threshold |
@@ -384,8 +383,8 @@ the daemon's transfer operation — its plan operation in `m` mode) and starts n
 
 `opencode-auto amend [dir] --<key-option> <value> ...` rewrites the given config keys and keeps the rest at
 their existing values (auto-core plans/0052 D25; the old spelling `init --amend` is retired, folded into this
-command). It accepts the same key options and values as init (`-m/--mode`, `--agent`, `--subtask`,
-`--idle-time`, `--idle-max`, `--context-limit`, `--test-by-driver`,
+command). It accepts the same key options and values as init (`-m/--mode`, `--agent`, `--idle-time`,
+`--idle-max`, `--context-limit`, `--test-by-driver`,
 `--handover-test`, `--auto-number`/`--no-auto-number`, `--wrapup`/`--no-wrapup`, `--parallel`, `--tree-lanes`,
 `--scan-exempt`, `--intent` a plain pack name, and `--isolate <rel-path>` repeatable with `none` clearing
 the key); value-range validation and the `handoverTest` pairing check share their code with init, and the
@@ -1284,89 +1283,11 @@ driver never parses them and its environment scrub passes them through.
 ## Execution pipeline
 
 The driver runs a pipeline for every task, and **index ticks, the `todo.md` → `done.md` rename and
-`.auto/units.json` are written by the driver alone**. How a task executes is decided by the project config's
-`subtask` key (`off` is the default — changed from `auto` on 2026-10-04):
-
-`subtask: auto` (adaptive decomposition; auto-core plans/0059): the task runs as one lead
-session under the same context-budget protocol as `subtask: ondemand` below, and its prompt carries a split
-rule. By default the lead finishes the task itself, handing over by time as `ondemand` does. It may split
-only when the remaining work is 2–5 substantial streams that each change their own files, and only once the
-driver's first usage notice (half the wall) has arrived: it then builds the shared foundation itself, writes
-one line per stream into `docs/T-NNN/subtasks.md` (`- [ ] <title>: <what, where, how to verify> Depends: S01
-Artifacts: <paths>`) and ends. The driver checks the split mechanically — 2 to 5 lines, a valid dependency
-graph, no path declared by two streams unless one depends on the other, the lead's final context at least
-half the wall:
-
-- **Taken**: the driver writes each stream's `S<nn>/todo.md` from its line, commits the lead's work with the
-  checklist as the task's `exec` commit, and the streams run one at a time, each in a fork of the lead, then
-  the common wrap-up. A fork already holds everything the lead read, so its prompt is a short delta: the
-  stream's line, the other streams by title, the files changed since the split when the stream waits for an
-  earlier one, checks targeted at the stream, and the task's full verification in the last stream. A stream
-  runs under the same context-budget protocol and may hand itself over: a new session continues it from
-  `docs/T-NNN/handoff.md`, and the stream still closes with one commit. The lead's final context figure is
-  kept with the split in `.auto/units.json`, so every stream — and every stream of a resumed run — can fork
-  the lead on an agent that cannot read an ended session's size back (claude). Without a fork (the lead's
-  session is gone, or the fork fails) a stream starts in a new session with the full subtask prompt.
-- **Rejected**: `subtasks.md` is removed, the lead's work is committed, and a fork of the lead is told why and
-  finishes the task (when the fork fails, a new session with the full prompt). There is no second split: a
-  `subtasks.md` written after that is removed.
-
-Without usage notices (`OPENCODE_AUTO_STEER=off`, or an agent that takes no mid-turn messages), with an agent
-that cannot fork sessions (every stream is a fork of the lead; under a model registry, any agent the run may
-use — the run start prints a degradation note naming it), or when the task already has a checklist written by
-hand, the lead gets no split rule and runs exactly as `ondemand`. A
-stored `"subtask": "auto"` keeps this meaning with no migration; `amend --subtask off` returns to one whole-task
-session per task.
-
-`subtask: true` (the planned pipeline — what `auto` meant before auto-core plans/0059):
-
-1. **Decompose** (when `docs/T-NNN/subtasks.md` has no checklist yet): one session analyzes the task and
-   writes `docs/T-NNN/subtasks.md` (a Markdown checklist — the task's subtask checklist itself) plus each
-   subtask directory's `todo.md`. Producing no valid file is retried once automatically with feedback;
-   failing again blocks.
-2. **Execute subtask by subtask**: all execution sessions within a task (decompose/subtask/repair/wrap-up)
-   form one chain, and every prompt in the chain opens a **fresh session** (each prompt carries its full
-   context and does not depend on the previous session's memory; in-chain session reuse was removed, and the
-   former `OPENCODE_AUTO_REUSE_SESSION` knob is retired and ignored). Every session end
-   unconditionally prints two stats lines: line 1 `◉ session ended: context n% (used/limit tokens), time X
-   (cumulative Y / N turns)` (pure-AI time, accumulated across interruptions), line 2 the token breakdown
-   (in/out/thinking/cache-read/cache-write/hit-rate/cost); sessions taken over by
-   interruption recovery print them too; task completion / phase close-out / round completion each add
-   their own conclusion line (cumulative time and token breakdowns across interruptions at each level;
-   stats live in `.auto/stats.json` in the target directory, the file deleted when zeroed).
-   A subtask session gets no context-budget protocol (auto-core plans/0056 D1): no usage notices, no
-   handover; one that outgrows the budget runs into the provider's own compaction or limit errors and the
-   session-error retry path. A subtask handover document an earlier release left (`docs/T-NNN/handoff.md`)
-   is still read on resume, and deleted once the subtask completes.
-   The subtask session self-checks its own work; after the session ends the driver renames the subtask's
-   `todo.md` to `done.md` and ticks the matching line in subtasks.md.
-   Each checklist line opens with a short title (`- [ ] <title>: <description> Artifacts: <paths>`), and a
-   subtask session sees the other items by title only. It runs the checks aimed at its own changes, not the
-   full suite; the last item then runs the task's full acceptance verification once, so the decompose
-   session plans no separate close-out item. An item is sized so that its own work — what its session reads
-   and writes beyond the context it starts with — is on the order of half the context budget. Under the
-   default fork base (`OPENCODE_AUTO_FORK_BASE=digest`) a subtask session is told it inherits the
-   task-background digest alone (the files the decompose session read are not in its context). The
-   decompose session's fine-grained criteria are off by default since auto-core plans/0059: their
-   premise, no re-reading cost between subtasks, holds only for the `session` fork base.
-3. **Wrap-up**: see the common part below.
-
-`subtask: off` (splitting disabled — the **default**, changed from `auto` on 2026-10-04): one session completes
-the whole task, then the common wrap-up runs; if
-the session fails to finish there is **no repair rerun** — the driver reverts the task status to `pending`
-and halts with exit code 2, for a person to improve the task documents and rerun.
-
-`subtask: ondemand` (handover on demand; auto-core plans/0056): the task runs as a single session that manages
-its own context against a **wall** — twice the configured `contextLimit`, raised to a quarter of the model's
-window when that is larger and capped at 80% of the window (at the default 64k: 102k on a 128k window, 128k
-on a 160k–512k window, 250k on a 1M window). The driver steers one-line `[DRIVER] context: …` usage notices
-into the running session at about 50% and 85% of the wall; they are information, not interrupts. The session
-decides when to hand over:
-at a natural boundary it writes progress, key decisions, verified facts, dead ends and next steps to
-`docs/T-NNN/handoff.md` (last line `Status: continue|done`; the older Chinese spelling is still readable) and
-ends, and the driver opens a new session that continues from the handover document until the task completes.
-Only a session that reaches the wall itself gets the hard-wall hint to write the document at once.
-`OPENCODE_AUTO_STEER=off` turns the protocol off (no notices, no hint, a written document ignored).
+`.auto/units.json` are written by the driver alone**. The `subtask` key that once decided how a task
+executes is **retired** (auto-core plans/0325 — whole-task sessions are the only mode; the stored key's and
+the flag's behavior are in the compatibility table under
+[Project configuration](#project-configuration-opencodeautoconfigjson)): its four mode descriptions (`auto`,
+`true`, `off`, `ondemand`) retired with the key.
 
 Common part (**wrap-up**): one session updates docs/ and `docs/T-NNN/report.md` (a summary of each
 subtask's output) coherently; after the session ends the driver runs the unified commit. The driver then
@@ -2178,8 +2099,7 @@ with them the `plan` command itself (plans/0283): either option on any command i
 code 1), the message pointing at the phase's `plan-input.md` — written with your agent directly, read by
 the formulation grant (see
 [The round lifecycle over the daemon](#the-round-lifecycle-over-the-daemon-transfer-clarify-plan-tasks)).
-`init` starts no AI sessions and no longer defaults `subtask` to `ondemand` or `wrapup` to off because of
-these options.
+`init` starts no AI sessions and no longer defaults `wrapup` to off because of these options.
 
 Planning under `phases = "m"` shares the same phase planning session with the phased flow (auto-core
 plans/0053 D12):

@@ -49,9 +49,9 @@ describe("loadProjectConfig", () => {
   test("unknown keys are ignored (forward compatible) and missing keys fall back to defaults; the retired verify key at false (a legacy init artifact) is ignored the same way", async () => {
     const dir = tempDir()
     try {
-      writeConfig(dir, `{"subtask": "off", "verify": false, "futureKey": {"nested": 1}}`)
+      writeConfig(dir, `{"verify": false, "futureKey": {"nested": 1}}`)
       const config = await loadProjectConfig(dir)
-      expect(config).toEqual({ ...CONFIG_DEFAULTS, subtask: "off" })
+      expect(config).toEqual(CONFIG_DEFAULTS)
       expect("verify" in config).toBe(false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -81,8 +81,9 @@ describe("loadProjectConfig", () => {
         ["idleMax", 1441],
         ["contextLimit", 0],
         ["contextLimit", 64.5],
+        // subtask is retired (plans/0325): every value but the tool's own
+        // off/ondemand fails strictly, the message naming the key
         ["subtask", "fast"],
-        // only true has a JSON boolean alias (plans/0059 D1); false never was a value
         ["subtask", false],
         ["subtask", "TRUE"],
         // verify is retired (plans/0044 D2): true fails strictly, the message names the key
@@ -112,26 +113,25 @@ describe("loadProjectConfig", () => {
     }
   })
 
-  test("subtask takes off|auto|true|ondemand (ondemand read back as its synonym off since plans/0130 D1); the JSON boolean true is the pipeline's \"true\"; the default is off (2026-10-04 flip; auto was 0059 D1's)", async () => {
+  // plans/0325 D1: the option is retired — whole-task sessions the only mode
+  // — and its tombstone is value-sensitive by `verify`'s precedent (0044 D2):
+  // the two spellings the tool itself wrote name the only mode there is, so
+  // they load and are ignored like an unknown key; every other value named a
+  // mode that no longer exists and fails strictly, naming the retirement.
+  test("subtask is retired (plans/0325): absent from the defaults; a stored off or ondemand loads and is ignored; auto, true, the boolean and a typo fail strictly, naming the retirement", async () => {
     const dir = tempDir()
     try {
-      expect(CONFIG_DEFAULTS.subtask).toBe("off")
-      for (const [value, read] of [
-        ["off", "off"],
-        ["auto", "auto"],
-        ["true", "true"],
-        // The merge's synonym (plans/0130 D1): accepted forever, canonicalized
-        // at load — the boolean-true spelling's own treatment, so the next
-        // amend writes "off" and a stamped "ondemand" config never breaks.
-        ["ondemand", "off"],
-      ] as const) {
+      expect("subtask" in CONFIG_DEFAULTS).toBe(false)
+      for (const value of ["off", "ondemand"]) {
         writeConfig(dir, JSON.stringify({ subtask: value }))
-        expect((await loadProjectConfig(dir)).subtask).toBe(read)
+        expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
       }
-      writeConfig(dir, JSON.stringify({ subtask: true }))
-      expect(await loadProjectConfig(dir)).toEqual({ ...CONFIG_DEFAULTS, subtask: "true" })
-      writeConfig(dir, JSON.stringify({ subtask: "sometimes" }))
-      await expect(loadProjectConfig(dir)).rejects.toThrow("subtask must be off|auto|true|ondemand")
+      for (const value of ["auto", "true", true, "sometimes", false]) {
+        writeConfig(dir, JSON.stringify({ subtask: value }))
+        await expect(loadProjectConfig(dir)).rejects.toThrow(
+          `subtask: ${JSON.stringify(value)} is retired (whole-task sessions are the only mode, plans/0325): remove the key`,
+        )
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -344,6 +344,26 @@ describe("loadOverwriteBaseline (plans/0052 D4: the full-overwrite init baseline
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  // plans/0325 D1: the value-sensitive retired key at the overwrite — a
+  // failing subtask value is discarded and named with its value, the tool's
+  // own off sinks with the overwrite unnamed (an ignored key, not a finding).
+  test("a stored subtask mode is discarded and named; the tool's own off is simply gone with the overwrite (plans/0325)", async () => {
+    const dir = tempDir()
+    try {
+      writeConfig(dir, JSON.stringify({ subtask: "auto", contextLimit: 128 }))
+      await expect(loadProjectConfig(dir)).rejects.toThrow('subtask: "auto" is retired')
+      const { config, retired } = await loadOverwriteBaseline(dir)
+      expect(config).toEqual({ ...CONFIG_DEFAULTS, contextLimit: 128 })
+      expect(retired).toEqual([{ key: "subtask", value: "auto", why: "whole-task sessions are the only mode" }])
+      writeConfig(dir, JSON.stringify({ subtask: "off" }))
+      expect(await loadOverwriteBaseline(dir)).toEqual({ config: CONFIG_DEFAULTS, retired: [] })
+      writeConfig(dir, JSON.stringify({ subtask: "ondemand" }))
+      expect(await loadOverwriteBaseline(dir)).toEqual({ config: CONFIG_DEFAULTS, retired: [] })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe("legacy fallback (.auto/config.json)", () => {
@@ -407,8 +427,8 @@ describe("mergeProjectConfig and formatProjectConfig", () => {
   const existing: ProjectConfig = { ...CONFIG_DEFAULTS, idleMax: 30, agent: "claude" }
 
   test("merge: only explicitly given keys override, undefined counts as not given", () => {
-    expect(mergeProjectConfig(existing, { subtask: "off" })).toEqual({ ...existing, subtask: "off" })
-    expect(mergeProjectConfig(existing, { subtask: undefined, mode: "migrate" })).toEqual(existing)
+    expect(mergeProjectConfig(existing, { contextLimit: 32 })).toEqual({ ...existing, contextLimit: 32 })
+    expect(mergeProjectConfig(existing, { contextLimit: undefined, mode: "migrate" })).toEqual(existing)
     // a repeated init without arguments (no explicit keys) does not reset the existing config
     expect(mergeProjectConfig(existing, {})).toEqual(existing)
     expect(mergeProjectConfig(CONFIG_DEFAULTS, {})).toEqual(CONFIG_DEFAULTS)
@@ -420,12 +440,14 @@ describe("mergeProjectConfig and formatProjectConfig", () => {
 
   test("the summary line carries every key's effective value; the phases key rides nowhere in it (plans/0137: init-stamped machinery)", () => {
     expect(formatProjectConfig(CONFIG_DEFAULTS)).toBe(
-      "mode migrate · agent opencode · subtask off · watchdog idle 10m/max unset · auto-number on · context-limit 64k",
+      "mode migrate · agent opencode · watchdog idle 10m/max unset · auto-number on · context-limit 64k",
     )
     expect(formatProjectConfig(existing)).toBe(
-      "mode migrate · agent claude · subtask off · watchdog idle 10m/max 30m · auto-number on · context-limit 64k",
+      "mode migrate · agent claude · watchdog idle 10m/max 30m · auto-number on · context-limit 64k",
     )
     expect(formatProjectConfig({ ...CONFIG_DEFAULTS, phases: "admtvk" })).not.toContain("phases")
+    // the subtask key rides nowhere in it either (plans/0325: the option is retired)
+    expect(formatProjectConfig(CONFIG_DEFAULTS)).not.toContain("subtask")
     // the tests-run-by-driver key enters the summary; the handover modifier follows handoverTest
     expect(formatProjectConfig({ ...CONFIG_DEFAULTS, testByDriver: true })).toContain("· test-by-driver on ·")
     expect(formatProjectConfig({ ...CONFIG_DEFAULTS, testByDriver: true, handoverTest: true })).toContain("· test-by-driver on(handover) ·")

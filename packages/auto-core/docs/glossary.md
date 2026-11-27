@@ -60,8 +60,8 @@ The canonical English term for each concept we discuss in Chinese. Code, comment
 | 轮关闭 | round close | `src/round-close.ts` |
 | 无阶段模式 | no-phase mode | The implicit `R-01/P01-implement` |
 | 流水线 | pipeline (task pipeline) | `runTask`: decompose → subtasks or whole → wrap-up → close-out |
-| 计划流水线 | planned pipeline | `--subtask true`: a decompose session writes the checklist upfront, one session per subtask, then the wrap-up — what `auto` meant before `plans/0059` |
-| 自适应拆分 | adaptive decomposition | `--subtask auto` (the default was flipped to `off` on 2026-10-04, `plans/0059` D1's later ruling): one lead session; a split only where the guard finds it pays |
+| 计划流水线 | planned pipeline | Retired with plans/0325 (the `subtask` option — whole-task sessions are the only mode): its `--subtask true` named a decompose session that writes the checklist upfront, one session per subtask, then the wrap-up — what `auto` meant before `plans/0059` |
+| 自适应拆分 | adaptive decomposition | Retired with plans/0325 (the `subtask` option — whole-task sessions are the only mode): its `--subtask auto` (the default was flipped to `off` on 2026-10-04, `plans/0059` D1's later ruling) named one lead session; a split only where the guard finds it pays |
 | 阶段循环 / 任务循环 / 子任务循环 | phase loop / task loop / subtask loop | `loop-phase.ts` / `loop-task.ts` / `execute.ts` |
 | 阶段路由 | phase routing | Route values `complete` / `plan` / `execute` / `handover` / `blocked` |
 | 边界停止 | boundary stop | run's default `--boundary stop` shape: the run ends at the current phase's clean end naming `transfer`; `--boundary flow` the continuous crossing (`plans/0101` D1) |
@@ -343,8 +343,8 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 | 生命周期命令 | lifecycle command | `transfer` (the advance command), `plan` (dispatch) and `close` (with `plan --append` / `--force-close`): the commands that move a round's lifecycle (`plans/0052`, `plans/0053`; re-keyed by 0101) |
 | 配置层 | config layer | What `init` writes and `reset` removes |
 | 全量覆盖 | full overwrite | `init` (its only semantics); the baseline read drops retired keys and names them (`loadOverwriteBaseline`, `plans/0052` D4) |
-| 已退役键 | retired key | A config key that fails loading strictly: `commit: false`, `verify: true`, a contract-name `agent`, `source`, `destDir` (`RETIRED_KEYS` in `src/config.ts`) |
-| 墓碑键名 | tombstone key name | A retired key's name, reserved for good and never reused with a new meaning: `source`, `destDir` (`plans/0052` D3) |
+| 已退役键 | retired key | A config key that fails loading strictly: `commit: false`, `verify: true`, a contract-name `agent`, `source`, `destDir`, and `subtask` at any value but the tool's own `off` / `ondemand` (which load and are ignored, plans/0325) (`RETIRED_KEYS` in `src/config.ts`) |
+| 墓碑键名 | tombstone key name | A retired key's name, reserved for good and never reused with a new meaning: `source`, `destDir` (`plans/0052` D3), `subtask` (`plans/0325`) |
 | 先校验后写盘 | validate, then write | `init` finishes every check before its first write (`plans/0052` D7) |
 | 增量修订 | amend | Change the named config keys, keep the rest: the `amend` command (`plans/0052` D25); `init --amend` and the `continue` command retired with P3c (`plans/0053`) |
 | 配置修复 | config fix | The `fix` command: repair the config layer by rule, never resetting a key (`src/config-fix.ts`, `plans/0052` D10–D11) |
@@ -430,7 +430,7 @@ Write these verbatim, in backticks, and never translate or paraphrase them. Stor
 | quota window / usage window | Prose says **quota window**. `usage window` survives in the log lines (the usage-window lines, the wait line's "the weekly usage window resets …") and in the agent interface's comments. |
 | tier | Two kinds: the **usage tier** (`UsageTier`, 0038) and the **reasoning tier** (the registry's deep/simple, 0055; a phase type's is its **execute tier**). English prose names the kind. |
 | wrap-up / close-out | AI session writing the report / driver checks and commit after it. |
-| decomposition / split | **Decomposition** is the planned pipeline's upfront decompose session (`--subtask true`); a **split** is auto's lead handing its remaining work to streams at execution time. "Adaptive decomposition" names the mode, not a session. |
+| decomposition / split | **Decomposition** is the planned pipeline's upfront decompose session; a **split** is the adaptive mode's lead handing its remaining work to streams at execution time. "Adaptive decomposition" names the mode, not a session. |
 | stream / subtask | A **stream** is a subtask of a taken split: the same layout and close-out, but forked from the lead and prompted with the fan-out delta; the planned pipeline's items stay **subtasks**. |
 | 关闭 / 轮关闭 / 收口 | **close** a unit (a person's `close`: done without delivering, `Closed:`) / **round close** (the G8 gate before the next round) / **close-out** (the driver's checks and commit after every unit). |
 | artifact / deliverable / process document | Anything a unit produces / what the project ships / driver-facing records the deliverable must not reference. |

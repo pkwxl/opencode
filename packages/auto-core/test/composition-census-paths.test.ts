@@ -75,7 +75,7 @@ function project(config: Record<string, unknown> = {}) {
   git(dir, "init")
   // The ignore set init writes (the driver workdir is never git dirt).
   write(dir, ".gitignore", ".auto/\ntmp/\n")
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", ...config }))
+  write(dir, CONFIG_FILE, JSON.stringify({ ...config }))
   return dir
 }
 // A phased project's open round: the current phase (the given type), an

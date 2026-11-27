@@ -6,7 +6,7 @@ import { CONFIG_FILE } from "../src/config"
 import { materializeIntentBundle, parseIntentBundle, resolveIntentBundle } from "../src/bundle"
 import { HANDOVER_SECTIONS } from "../src/document/roles"
 import { DEMANDS_DOC } from "../src/docpaths"
-import { readExecutorFollowUp, readExecutorPreview } from "../src/executor-steps"
+import { ACTOR_OF_REASON, BLOCK_REASONS, readExecutorFollowUp, readExecutorPreview } from "../src/executor-steps"
 import { executorTypeCatalog, openExecutorCoordinator } from "../src/executor-coordinator"
 import { constructFormulation } from "../src/formulate"
 import { loadPhaseTypes } from "../src/phases/custom"
@@ -30,11 +30,14 @@ function git(dir: string, ...args: string[]) {
   return result.stdout.toString()
 }
 
-function project(subtask = "off") {
+// An initialized project (the config file's presence is the initialization;
+// its keys are the defaults). plans/0325: the `subtask` floor the fixtures
+// once wrote is gone with the key.
+function project() {
   const dir = mkdtempSync(join(tmpdir(), "executor-preview-"))
   projects.push(dir)
   git(dir, "init")
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask }))
+  write(dir, CONFIG_FILE, JSON.stringify({}))
   return dir
 }
 
@@ -74,9 +77,31 @@ test("previews the serial loop's ready task and renders its brief without writin
   expect(git(dir, "rev-parse", "HEAD")).toBe(head)
 })
 
-test("previews project-start and refuses subtask mode before that gate", async () => {
-  expect(await readExecutorPreview(project())).toMatchObject({ kind: "human", gate: "project-start" })
-  expect(await readExecutorPreview(project("auto"))).toMatchObject({ kind: "blocked", reason: "subtask" })
+// plans/0325 D1/D3: the `subtask` block reason left the wire with the option.
+// A stored value naming a mode that no longer exists is the strict load's
+// refusal now — `blocked` `config`, the same refusal every failing config
+// key answers, carrying the loader's message — and the tool's own spellings
+// load ignored: one refusal traded for another, no stored value changing
+// meaning.
+const RETIRED_SUBTASK = {
+  kind: "blocked",
+  reason: "config",
+  actor: "person",
+  detail: expect.stringContaining('subtask: "auto" is retired (whole-task sessions are the only mode, plans/0325): remove the key'),
+}
+
+test("previews project-start; a stored subtask mode answers blocked config carrying the loader's message, and the tool's own spellings load ignored", async () => {
+  const dir = project()
+  expect(await readExecutorPreview(dir)).toMatchObject({ kind: "human", gate: "project-start" })
+  for (const value of ["off", "ondemand"]) {
+    write(dir, CONFIG_FILE, JSON.stringify({ subtask: value }))
+    expect(await readExecutorPreview(dir)).toMatchObject({ kind: "human", gate: "project-start" })
+  }
+  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "auto" }))
+  expect(await readExecutorPreview(dir)).toMatchObject(RETIRED_SUBTASK)
+  // No answer can carry the retired reason: the vocabulary no longer has it.
+  expect(BLOCK_REASONS).not.toContain("subtask")
+  expect(Object.keys(ACTOR_OF_REASON)).not.toContain("subtask")
 })
 
 // 0290 F4c's fix 0294: the not-ready detail names its cause class, never
@@ -187,7 +212,7 @@ function nestedProject() {
   git(join(dir, "vendor"), "init")
   git(join(dir, "vendor"), "add", ".")
   git(join(dir, "vendor"), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Nested fixture")
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", isolate: ["vendor"] }))
+  write(dir, CONFIG_FILE, JSON.stringify({ isolate: ["vendor"] }))
   const path = phase(dir, "implement")
   write(dir, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-001 Ship the nested change\n")
   write(dir, `${path}/handover.md`, PHASE_HANDOVER)
@@ -486,7 +511,7 @@ test("a same-channel zombie cannot renew or settle its successor's lease", async
 // byte-identical to the pre-key clock).
 function leaseProject(executorLease: number) {
   const dir = project()
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", executorLease }))
+  write(dir, CONFIG_FILE, JSON.stringify({ executorLease }))
   const path = phase(dir, "implement")
   write(dir, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-001 Implement widget\n")
   write(dir, "docs/T-001/todo.md", "# Implement widget\n\nTouches: src/widget.ts\n\n## Scope\n\nImplement the widget.\n")
@@ -540,7 +565,7 @@ test("an executorLease declaration carries on the grant and scales the renewal w
 
 test("an invalid executorLease value answers the blocked config step naming the key and its range", async () => {
   const dir = executableProject()
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", executorLease: 0 }))
+  write(dir, CONFIG_FILE, JSON.stringify({ executorLease: 0 }))
   const coordinator = await openExecutorCoordinator(dir)
   try {
     expect(await coordinator.claim(holder)).toMatchObject({
@@ -761,17 +786,17 @@ test("FAIL routes to fix and fresh verification keeps the task's original baseli
     write(dir, "src/widget.ts", "export const widget = 1\n")
     expect(await coordinator.report(holder, execute.id, execute.lease, "ended")).toMatchObject({ kind: "landed" })
     write(dir, CONFIG_FILE, JSON.stringify({ subtask: "auto" }))
-    expect(await coordinator.claim(holder, "T-001", "verify")).toMatchObject({ kind: "blocked", reason: "subtask" })
-    expect(await coordinator.claim(worker, "T-001", "execute")).toMatchObject({ kind: "blocked", reason: "subtask" })
-    write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off" }))
+    expect(await coordinator.claim(holder, "T-001", "verify")).toMatchObject(RETIRED_SUBTASK)
+    expect(await coordinator.claim(worker, "T-001", "execute")).toMatchObject(RETIRED_SUBTASK)
+    write(dir, CONFIG_FILE, JSON.stringify({}))
     const first = await coordinator.claim(worker, "T-001", "verify")
     if (first.kind !== "verify") throw new Error(JSON.stringify(first))
     write(dir, "docs/T-001/gaps.md", "# Verification\n\n## Gaps\n\n### Gap 1 — Fix the value\n\nResult: FAIL expected value 2\n")
     expect(await coordinator.report(worker, first.id, first.lease, "ended")).toMatchObject({ kind: "landed", verdict: "fail", gapCount: 1 })
 
     write(dir, CONFIG_FILE, JSON.stringify({ subtask: "auto" }))
-    expect(await coordinator.claim(worker, "T-001", "fix")).toMatchObject({ kind: "blocked", reason: "subtask" })
-    write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off" }))
+    expect(await coordinator.claim(worker, "T-001", "fix")).toMatchObject(RETIRED_SUBTASK)
+    write(dir, CONFIG_FILE, JSON.stringify({}))
     expect((await coordinator.ready(worker)).claimable).toMatchObject([{ unit: "T-001", kinds: ["fix"] }])
     const fix = await coordinator.claim(worker, "T-001", "fix")
     if (fix.kind !== "fix") throw new Error(JSON.stringify(fix))
@@ -1737,7 +1762,7 @@ function packProject(packs: Record<string, string>, config: Record<string, unkno
   write(dir, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-001 Implement widget\n")
   write(dir, "docs/T-001/todo.md", "# Implement widget\n\nDepends: none\nTouches: src/widget.ts\n\n## Scope\n\nImplement the widget.\n")
   for (const [name, text] of Object.entries(packs)) write(dir, `.opencode/auto/intents/${name}.md`, text)
-  if (Object.keys(config).length) write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", ...config }))
+  if (Object.keys(config).length) write(dir, CONFIG_FILE, JSON.stringify({ ...config }))
   commitFixture(dir)
   return dir
 }
@@ -1794,7 +1819,7 @@ test("a composed prompt the active pack's charter refuses answers the blocked co
   // render gate's, at the grant's own derivation.
   const phases = "survey,spec-read,design,implement,test,audit"
   const dir = project()
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", intent: "cleanroom", mode: "migrate", phases }))
+  write(dir, CONFIG_FILE, JSON.stringify({ intent: "cleanroom", mode: "migrate", phases }))
   await materializeIntentBundle(dir, parseIntentBundle((await resolveIntentBundle("cleanroom"))!))
   const path = phase(dir, "implement")
   write(dir, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-001 Implement widget\n")
@@ -1812,7 +1837,7 @@ test("a composed prompt the active pack's charter refuses answers the blocked co
     expect((await coordinator.ready(holder)).claimable).toEqual([])
     // Nothing was booked: the composition holds once the person selects the
     // pack's own mode, and the same claim renders its grant.
-    write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", intent: "cleanroom", mode: "cleanroom", phases }))
+    write(dir, CONFIG_FILE, JSON.stringify({ intent: "cleanroom", mode: "cleanroom", phases }))
     commitFixture(dir)
     expect(await coordinator.claim(holder)).toMatchObject({ kind: "execute", unit: "T-001", attempt: 1 })
   } finally {
@@ -1845,7 +1870,7 @@ const floorPack = (asserts: string) => [
 async function floorProject(asserts: string, type = "implement", declare?: (dir: string) => void) {
   const dir = project()
   write(dir, ".gitignore", ".auto/\ntmp/\n")
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", intent: "verify" }))
+  write(dir, CONFIG_FILE, JSON.stringify({ intent: "verify" }))
   write(dir, ".opencode/auto/intents/verify.md", floorPack(asserts))
   declare?.(dir)
   const path = phase(dir, type)
@@ -1990,7 +2015,7 @@ test("a doc lane's execute and verify grants carry the concurrency clause, and n
     await serial.close()
   }
   const lane = project()
-  write(lane, CONFIG_FILE, JSON.stringify({ subtask: "off", treeLanes: "on" }))
+  write(lane, CONFIG_FILE, JSON.stringify({ treeLanes: "on" }))
   const path = phase(lane, "implement")
   write(lane, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-001 Implement widget\n")
   write(lane, "docs/T-001/todo.md", "# Implement widget\n\nDepends: none\nTouches: src/widget.ts\n\n## Scope\n\nImplement the widget.\n")
@@ -2019,7 +2044,7 @@ test("a doc lane's execute and verify grants carry the concurrency clause, and n
   // The ignore set init writes: the driver workdir is never git dirt, and
   // the person's commit below must not sweep the executor's ledger in.
   write(relane, ".gitignore", ".auto/\ntmp/\n")
-  write(relane, CONFIG_FILE, JSON.stringify({ subtask: "off", treeLanes: "on" }))
+  write(relane, CONFIG_FILE, JSON.stringify({ treeLanes: "on" }))
   const relanePath = phase(relane, "implement")
   write(relane, `${relanePath}/tasks.md`, "# Tasks\n\n- [ ] T-001 Implement widget\n")
   write(relane, "docs/T-001/todo.md", "# Implement widget\n\nDepends: none\nTouches: src/widget.ts\n\n## Scope\n\nImplement the widget.\n")

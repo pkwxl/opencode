@@ -10,7 +10,7 @@ import { DaemonStore } from "../src/store"
 import { fixtureProject, gitOf, TASK, TASK_2, TASK_2_DOC } from "./fixtures/project"
 
 test("the daemon routes authenticated executor requests to one launcher-confined coordinator and recovers across restarts", async () => {
-  const directory = await fixtureProject("auto-executor-e2e-", { subtask: "off" })
+  const directory = await fixtureProject("auto-executor-e2e-")
   const dataDir = await mkdtemp(join(tmpdir(), "auto-executor-data-"))
   const store = new DaemonStore(dataDir)
   const project = store.register(directory)
@@ -176,7 +176,7 @@ test("the daemon routes authenticated executor requests to one launcher-confined
 }, 20_000)
 
 test("the daemon grants and settles concurrent worktree leases through protocol 1", async () => {
-  const directory = await fixtureProject("auto-executor-lanes-e2e-", { subtask: "off", treeLanes: "on" }, 2)
+  const directory = await fixtureProject("auto-executor-lanes-e2e-", { treeLanes: "on" }, 2)
   const dataDir = await mkdtemp(join(tmpdir(), "auto-executor-lanes-data-"))
   const store = new DaemonStore(dataDir)
   const project = store.register(directory)
@@ -246,7 +246,7 @@ test("the daemon grants and settles concurrent worktree leases through protocol 
 // beside the standing execute-shaped fields, and the kind vocabulary the
 // request layer admits (the unknown word still stops and asks).
 test("formulation can stop before output and a successor can recover a pending settlement through the wire", async () => {
-  const directory = await fixtureProject("auto-executor-formulate-", { subtask: "off" })
+  const directory = await fixtureProject("auto-executor-formulate-")
   const git = gitOf(directory)
   // The phase's standing formulation unit (the driver-written Formulate:
   // field carrying the owning phase's qualified id) over the fixture's
@@ -386,7 +386,7 @@ test("formulation can stop before output and a successor can recover a pending s
 // teaching the person's transfer, never a verify row), and the kind
 // vocabulary the request layer admits.
 test("the distill grant kind rides the wire beside the standing kinds", async () => {
-  const directory = await fixtureProject("auto-executor-distill-", { subtask: "off" })
+  const directory = await fixtureProject("auto-executor-distill-")
   const git = gitOf(directory)
   // The handover route over the fixture's implicit implement phase: the
   // task done (its done.md and the index tick), the phase itself still
@@ -465,7 +465,7 @@ test("the distill grant kind rides the wire beside the standing kinds", async ()
 // share (a FAIL landing identically — the no-fix rule: no fix grant ever
 // spins off the audit), and the kind vocabulary the request layer admits.
 test("the audit grant kind rides the wire beside the standing kinds", async () => {
-  const directory = await fixtureProject("auto-executor-audit-", { subtask: "off" })
+  const directory = await fixtureProject("auto-executor-audit-")
   const git = gitOf(directory)
   // The round's standing close-audit unit (the marker field the close
   // arms' constructor writes) over the fixture's implicit implement phase:
@@ -565,7 +565,7 @@ test("the audit grant kind rides the wire beside the standing kinds", async () =
 }, 20_000)
 
 test("an open round accepts a task, constructs its close audit, and closes after audit verification", async () => {
-  const directory = await fixtureProject("auto-executor-round-", { phases: "implement", subtask: "off" })
+  const directory = await fixtureProject("auto-executor-round-", { phases: "implement" })
   const dataDir = await mkdtemp(join(tmpdir(), "auto-executor-data-"))
   const git = gitOf(directory)
   const store = new DaemonStore(dataDir)
@@ -677,7 +677,7 @@ test("an open round accepts a task, constructs its close audit, and closes after
 // spawned it refuses 409 teaching the stop (DELETE /runs/<id>, the run id
 // named); the stop landed, the entry goes and GET /projects reflects it.
 test("the project lifecycle's removal: 409 beside a live coordinator with the stop taught, then the delete lands", async () => {
-  const directory = await fixtureProject("auto-executor-lifecycle-", { subtask: "off" })
+  const directory = await fixtureProject("auto-executor-lifecycle-")
   const dataDir = await mkdtemp(join(tmpdir(), "auto-executor-data-"))
   const store = new DaemonStore(dataDir)
   const project = store.register(directory)

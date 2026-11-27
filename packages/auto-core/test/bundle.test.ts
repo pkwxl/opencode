@@ -25,7 +25,7 @@ import { renderText } from "../src/template"
 // around the builtins, the cleanroom pack (with the repair duties the
 // mechanism's bounded loop consumes as content), the cleanroom mode.
 const CLEANROOM: IntentBundleFiles = {
-  "bundle.json": JSON.stringify({ name: "cleanroom", phases: "spec-read,design,implement,test,audit", subtask: "ondemand" }, null, 2) + "\n",
+  "bundle.json": JSON.stringify({ name: "cleanroom", phases: "spec-read,design,implement,test,audit" }, null, 2) + "\n",
   "phases/spec-read.md": [
     "# Spec read",
     "",
@@ -116,11 +116,29 @@ describe("parseIntentBundle", () => {
     const bundle = parseIntentBundle(CLEANROOM)
     expect(bundle.name).toBe("cleanroom")
     expect(bundle.phases).toBe("spec-read,design,implement,test,audit")
-    expect(bundle.stamps).toEqual({ subtask: "ondemand" })
+    expect(bundle.stamps).toEqual({})
     expect(bundle.mode).toBe("cleanroom")
     expect(Object.keys(bundle.files.phases).sort()).toEqual(["audit", "spec-read"])
     expect(bundle.files.pack).toBeDefined()
     expect(bundle.files.mode).toBeDefined()
+  })
+
+  // plans/0325 D2: the `subtask` stamp retires with the config key it
+  // stamped — the bundle grammar's own tombstone. A manifest carrying it
+  // fails its parse naming the retirement whatever the value (the arm sits
+  // ahead of the unknown-field line, so it is no spelling lesson), and the
+  // stamp vocabulary that remains is parallel and wrapup.
+  test("a manifest carrying subtask fails its parse naming the retirement; the stamps are parallel and wrapup alone (plans/0325)", () => {
+    const manifest = (fields: Record<string, unknown>): IntentBundleFiles => ({
+      ...CLEANROOM,
+      "bundle.json": JSON.stringify({ name: "cleanroom", phases: "spec-read,implement", ...fields }),
+    })
+    expect(Object.keys(parseIntentBundle(manifest({ parallel: "high", wrapup: false })).stamps).sort()).toEqual(["parallel", "wrapup"])
+    for (const value of ["off", "ondemand", "auto", "true", true]) {
+      expect(() => parseIntentBundle(manifest({ subtask: value }))).toThrow(
+        "bundle.json subtask is retired (plans/0325): whole-task sessions are the only mode — remove the stamp",
+      )
+    }
   })
 
   test("invalid bundles throw naming the offending part, writing nothing", () => {
@@ -132,7 +150,7 @@ describe("parseIntentBundle", () => {
       [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "adm" }) }, /is a letter preset; a bundle manifest uses the comma form/],
       [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "review,implement" }) }, /phases is invalid/],
       [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "design,implement", extra: 1 }) }, /unknown field\(s\) extra/],
-      [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "spec-read,implement", subtask: "sometimes" }) }, /subtask must be off\|auto\|true\|ondemand/],
+      [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "spec-read,implement", subtask: "sometimes" }) }, /subtask is retired \(plans\/0325\): whole-task sessions are the only mode — remove the stamp/],
       [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "spec-read,implement", wrapup: "yes" }) }, /wrapup must be true\|false/],
       [{ ...without(CLEANROOM, "intents/cleanroom.md"), "intents/other.md": CLEANROOM["intents/cleanroom.md"]!.replace("# cleanroom", "# other") }, /must be named like the bundle/],
       [{ ...without(CLEANROOM, "modes/cleanroom.md"), "modes/other.md": CLEANROOM["modes/cleanroom.md"]!.replace("# cleanroom", "# other") }, /must be named like the bundle/],
@@ -302,7 +320,11 @@ describe("bundle sources", () => {
     const files = await resolveIntentBundle("cleanroom")
     expect(files).toBeDefined()
     const bundle = parseIntentBundle(files!)
-    expect(bundle).toMatchObject({ name: "cleanroom", phases: "survey,spec-read,design,implement,test,audit", mode: "cleanroom", stamps: { subtask: "off" } })
+    // plans/0325 D2: the shipped manifest carries no `subtask` stamp (the
+    // field is the bundle grammar's tombstone).
+    expect(JSON.parse(files!["bundle.json"]!)).not.toHaveProperty("subtask")
+    expect(bundle).toMatchObject({ name: "cleanroom", phases: "survey,spec-read,design,implement,test,audit", mode: "cleanroom" })
+    expect(bundle.stamps).toEqual({})
     // The leading survey phase (plans/0081 D14): the human clarification gate
     // over the phase directory's survey.md, survey.md its standard artifact.
     const survey = bundle.types.find((entry) => entry.type === "survey")
@@ -638,10 +660,11 @@ describe("bundle sources", () => {
       expect(Object.keys(files!).sort()).toEqual(["bundle.json", `intents/${name}.md`, `modes/${name}.md`, "phases/survey.md"])
       const bundle = parseIntentBundle(files!)
       // The builtin skeleton: the comma form of the five builtin ids, no
-      // custom phase types shipped, the off subtask stamp (flipped from
-      // ondemand 2026-10-05, matching the run default), the mode named like
-      // the bundle.
-      expect(bundle).toMatchObject({ name, phases: "survey,analysis,design,implement,test,acceptance", mode: name, stamps: { subtask: "off" } })
+      // custom phase types shipped, no stamp (the subtask stamp retired with
+      // its key, plans/0325), the mode named like the bundle.
+      expect(JSON.parse(files!["bundle.json"]!)).not.toHaveProperty("subtask")
+      expect(bundle).toMatchObject({ name, phases: "survey,analysis,design,implement,test,acceptance", mode: name })
+      expect(bundle.stamps).toEqual({})
       expect(bundle.types.map((entry) => entry.type)).toEqual(["survey"])
       expect(bundle.files.phases).toEqual({ survey: expect.stringContaining("Fork:") })
       const dir = tempDir()

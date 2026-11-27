@@ -56,6 +56,22 @@ function canonicalJSON(value: unknown): string {
   return JSON.stringify(value)
 }
 
+// The pre-0325 creation floor (plans/0325, "An in-flight creation at the
+// upgrade"): every record the earlier daemon booked holds `subtask: "off"`
+// — the floor it added under the request's own config, a key since retired.
+// Read without that member the record is the request's config again, so the
+// retry of the same request is the same request, not the 409 whose remedy
+// could never succeed. One normalization at the one read, over a private
+// ledger no other code reads; it retires with the last record that daemon
+// wrote. The stage's own config.json keeps its copy — a key the loader
+// ignores (the value-sensitive tombstone, plans/0325 D1).
+function withoutRetiredFloor(config: string): string {
+  const parsed = JSON.parse(config) as Record<string, unknown> | null
+  if (parsed === null || typeof parsed !== "object" || parsed.subtask !== "off") return config
+  delete parsed.subtask
+  return canonicalJSON(parsed)
+}
+
 // The bundle `config.intent` selects (plans/0324 D3): a built-in or a
 // registered bundle by its name — never a directory, which is the CLI's
 // `init --intent <path>` form and is not read here. The CLI's own two steps,
@@ -125,7 +141,9 @@ export function openProjectCreation(store: DaemonStore, checkpoint?: (point: Che
     }
     const target: Root = { path: parent, identity: identity(parentInfo) }
     const destination = Buffer.from(name + "\0")
-    const requested = canonicalJSON({ subtask: "off", ...config })
+    // The request's config is the init's config: the creation adds no floor
+    // (the `subtask: "off"` it once stamped went with the key, plans/0325).
+    const requested = canonicalJSON(config ?? {})
     mkdirSync(ledger, { recursive: true, mode: 0o700 })
     const lockDir = realpathSync(ledger)
     if (liveRunLock(lockDir)) return fail(409, "Project creation is busy. Retry the same request.")
@@ -198,8 +216,15 @@ export function openProjectCreation(store: DaemonStore, checkpoint?: (point: Che
           (intent.initialized && !intent.identity) || (intent.registered && !intent.initialized)) {
         return fail(409, "The project creation record is invalid. Ask the operator to inspect it.")
       }
-      if (!same(intent.root, target.identity) || intent.directory !== directory || intent.owner !== owner || intent.config !== requested) {
+      if (!same(intent.root, target.identity) || intent.directory !== directory || intent.owner !== owner || withoutRetiredFloor(intent.config) !== requested) {
         return fail(409, "A different creation request owns this project name. Retry the original request or choose a new name.")
+      }
+      // A record recognized through the retired floor (withoutRetiredFloor)
+      // takes the request's config and saves it — the one rewrite, so the
+      // init below and every later read see the request's own config.
+      if (intent.config !== requested) {
+        intent.config = requested
+        save(intent)
       }
       const staged = join(anchored, intent.stage)
       const existing = directoryAt(join(anchored, name))

@@ -78,7 +78,6 @@ import {
 import { loadPhaseTypes } from "@opencode-ai/auto-core/phases/custom"
 import { phasesProblem, PRESET_FORM } from "@opencode-ai/auto-core/phases/registry"
 import { roundDirName } from "@opencode-ai/auto-core/docpaths"
-import { SUBTASK_MODES } from "@opencode-ai/auto-core/opts"
 import type { RegisteredProject, Scope } from "./store"
 import { RequestError } from "./request"
 
@@ -277,12 +276,11 @@ async function requireConfig(project: RegisteredProject, what: string): Promise<
 // table have no flag (plans/0049 G9; plans/0096 D9) and stay hand-edited;
 // the retired flag spellings are not accepted either — the API speaks the
 // file's language, and its refusal texts point the caller at the accepted
-// set.
+// set. A retired key has its own arm below, teaching the retirement.
 const CONFIG_REQUEST_KEYS = [
   "mode",
   "agent",
   "contextLimit",
-  "subtask",
   "idleTime",
   "idleMax",
   "testByDriver",
@@ -331,6 +329,11 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
     if (key === "acceptanceGate" || key === "build" || key === "lanes") {
       fail(`config.${key} is a config key with no flag (hand-edited in ${CONFIG_FILE}); the init and amend operations carry no such key`)
     }
+    // plans/0325 D2: the request tombstone — the CLI's --subtask refusal in
+    // the file's language, a permanent parse-time teaching refusal.
+    if (key === "subtask") {
+      fail("config.subtask is retired (plans/0325): whole-task sessions are the only mode; the fix operation drops a stored copy (POST /projects/<project>/fix)")
+    }
     if (key.includes("-")) {
       fail(`config.${key}: use the config-file spelling (camelCase — ${CONFIG_REQUEST_KEYS.join(", ")})`)
     }
@@ -353,16 +356,6 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
     const value = given.contextLimit
     if (typeof value === "number" && Number.isInteger(value) && value >= 1) explicit.contextLimit = value
     else if (value !== undefined) fail("config.contextLimit takes a positive integer (thousands of tokens); defaults to 64")
-  }
-  {
-    const value = given.subtask
-    // AUTO-DECISION (the JSON boolean true is accepted as "true"): the config
-    // file's own loader accepts it (plans/0059 D1 — the pipeline's name reads
-    // as a boolean, so a hand-edited config may well write it as one); the
-    // API accepts the file's spellings, no narrower.
-    if (value === true) explicit.subtask = "true"
-    else if (typeof value === "string" && (SUBTASK_MODES as readonly string[]).includes(value)) explicit.subtask = value as ProjectConfig["subtask"]
-    else if (value !== undefined) fail(`config.subtask takes ${SUBTASK_MODES.join("|")}; defaults to auto`)
   }
   {
     const value = given.idleTime

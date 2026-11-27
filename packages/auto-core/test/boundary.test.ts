@@ -37,7 +37,7 @@ describe("a taskless phase's boundary", () => {
     for (const unit of state.phases.slice(0, 2)) expect(await completePhase(f.dir, unit, [])).toEqual([])
     await f.commit("earlier phases complete")
     // The project config the executor coordinator requires (init's write).
-    await Bun.write(join(f.dir, CONFIG_FILE), JSON.stringify({ phases: "mtk", subtask: "off" }))
+    await Bun.write(join(f.dir, CONFIG_FILE), JSON.stringify({ phases: "mtk" }))
     await f.commit("executor configuration")
     const waiting = await captureRun(() => transferDeterministic(f.dir, { phases: "mtk" }))
     expect(waiting.code).toBe(2)

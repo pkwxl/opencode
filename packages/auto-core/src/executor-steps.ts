@@ -53,7 +53,7 @@ export const ACTORS = ["workflow", "executor", "person", "operator"] as const
 // gate rendering — so the doc's pinned table is one home, P5). The ratchet
 // pins both directions against docs/protocol.md's fenced block.
 export const WAIT_REASONS = ["lease-held", "in-flight", "gate", "not-ready"] as const
-export const BLOCK_REASONS = ["isolation", "commitFailed", "attemptsExhausted", "fixBudget", "config", "subtask", "unreadable", "cleanTree", "mutualPark"] as const
+export const BLOCK_REASONS = ["isolation", "commitFailed", "attemptsExhausted", "fixBudget", "config", "unreadable", "cleanTree", "mutualPark"] as const
 export type WaitReason = (typeof WAIT_REASONS)[number]
 export type BlockReason = (typeof BLOCK_REASONS)[number]
 export const ACTOR_OF_REASON: Record<WaitReason | BlockReason, Actor> = {
@@ -66,7 +66,6 @@ export const ACTOR_OF_REASON: Record<WaitReason | BlockReason, Actor> = {
   attemptsExhausted: "person",
   fixBudget: "person",
   config: "person",
-  subtask: "person",
   unreadable: "person",
   cleanTree: "person",
   mutualPark: "person",
@@ -87,7 +86,7 @@ export type ExecutorPreview =
   | { kind: "done" }
 
 export type ExecutorSnapshot = {
-  config: Pick<ProjectConfig, "subtask" | "testByDriver" | "handoverTest" | "acceptanceGate">
+  config: Pick<ProjectConfig, "testByDriver" | "handoverTest" | "acceptanceGate">
   tree: "clean" | "dirty" | "unreadable"
   activeProgress: boolean
   legacyHandover?: string
@@ -132,9 +131,6 @@ export type ExecutorSnapshot = {
 function configBlock(config: ExecutorSnapshot["config"]): Blocked | undefined {
   if (config.testByDriver || config.handoverTest || config.acceptanceGate?.length) {
     return { kind: "blocked", reason: "config", actor: "person", detail: "Executor mode requires testByDriver, handoverTest, and acceptanceGate to be disabled." }
-  }
-  if (config.subtask !== "off") {
-    return { kind: "blocked", reason: "subtask", actor: "person", detail: "Executor mode requires subtask: off." }
   }
 }
 

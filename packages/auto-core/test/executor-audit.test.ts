@@ -55,7 +55,7 @@ function project() {
   const dir = mkdtempSync(join(tmpdir(), "executor-audit-"))
   projects.push(dir)
   git(dir, "init")
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off" }))
+  write(dir, CONFIG_FILE, JSON.stringify({}))
   return dir
 }
 

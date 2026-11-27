@@ -1,5 +1,4 @@
 {
   "name": "cleanroom",
-  "phases": "survey,spec-read,design,implement,test,audit",
-  "subtask": "off"
+  "phases": "survey,spec-read,design,implement,test,audit"
 }

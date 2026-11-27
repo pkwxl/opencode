@@ -170,9 +170,9 @@ credential on stdout.
 ## Executor preview
 
 Issue a token with `token issue --scopes executor` to use the worker routes
-for a registered, standalone Git project configured with `subtask: off`.
-The first request starts a per-project coordinator through the same worker
-launcher as a normal run, including `serve --launch` when configured.
+for a registered, standalone Git project. The first request starts a
+per-project coordinator through the same worker launcher as a normal run,
+including `serve --launch` when configured.
 
 Send JSON with POST to `/projects/<project>/executor/<operation>`. Every
 request can include a `channel` string. Omitting it selects that token's
@@ -346,7 +346,7 @@ with the absolute directory, an optional name (the basename by default) and
 optional init config:
 
 ```json
-{"directory":"/absolute/project-root/widget","config":{"subtask":"off"}}
+{"directory":"/absolute/project-root/widget","config":{"phases":"adm"}}
 ```
 
 The daemon initializes a private staging directory beside the destination
@@ -365,8 +365,8 @@ registered one, by name and never by directory:
 ```
 
 The staged init materializes the bundle's files and stamps its manifest's
-phases, mode, subtask, parallel and wrapup where the request gave none — the
-CLI's `init --intent` derivation. Name neither `mode` nor `phases` beside a
+phases, mode, parallel and wrapup where the request gave none — the CLI's
+`init --intent` derivation. Name neither `mode` nor `phases` beside a
 bundle (400, teaching the omission); a bundle that fails its parse answers
 400 with its message and books nothing. The `init` operation over an
 existing project still revises the `intent` key only.

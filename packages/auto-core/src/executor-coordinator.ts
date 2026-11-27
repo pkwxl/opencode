@@ -195,7 +195,7 @@ type MenuPending =
   | { kind: "gate"; gate: "project-start" | "survey-release"; document: string }
   | ({ kind: "demand"; document: string } & (DemandRow | DemandMalformed))
   | { kind: "wait"; reason: "lease-held" | "in-flight" | "not-ready"; actor: Actor; detail: string }
-  | { kind: "blocked"; reason: "isolation" | "commitFailed" | "attemptsExhausted" | "fixBudget" | "config" | "subtask" | "unreadable" | "cleanTree" | "mutualPark"; actor: Actor; detail: string }
+  | { kind: "blocked"; reason: "isolation" | "commitFailed" | "attemptsExhausted" | "fixBudget" | "config" | "unreadable" | "cleanTree" | "mutualPark"; actor: Actor; detail: string }
 type Menu = {
   claimable: { unit: string; title: string; kinds: [Grant["kind"]]; touches?: readonly string[] }[]
   leases: (LeaseKey & Pick<Grant, "kind" | "deadline" | "attempt">)[]

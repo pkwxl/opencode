@@ -130,7 +130,7 @@ describe("the close-audit unit (plans/0244 D5, S4)", () => {
     fixtures.push(f)
     await establishRound(f.dir, { phases: "implement", open: { goal: "absorb fixes" } })
     // The project config the executor coordinator requires (init's write).
-    await Bun.write(join(f.dir, CONFIG_FILE), JSON.stringify({ phases: "implement", subtask: "off" }))
+    await Bun.write(join(f.dir, CONFIG_FILE), JSON.stringify({ phases: "implement" }))
     await f.commit("round setup")
     await seedDoneTask(f)
     await fillClose(f)
@@ -192,7 +192,7 @@ describe("the close-audit unit (plans/0244 D5, S4)", () => {
     fixtures.push(f)
     await establishRound(f.dir, { phases: "implement", open: { goal: "absorb fixes" } })
     // The project config the executor coordinator requires (init's write).
-    await Bun.write(join(f.dir, CONFIG_FILE), JSON.stringify({ phases: "implement", subtask: "off" }))
+    await Bun.write(join(f.dir, CONFIG_FILE), JSON.stringify({ phases: "implement" }))
     await f.commit("round setup")
     await seedDoneTask(f)
     await fillClose(f)
@@ -227,7 +227,7 @@ describe("the close-audit unit (plans/0244 D5, S4)", () => {
     fixtures.push(f)
     await establishRound(f.dir, { phases: "implement" })
     // The project config the executor coordinator requires (init's write).
-    await Bun.write(join(f.dir, CONFIG_FILE), JSON.stringify({ phases: "implement", subtask: "off" }))
+    await Bun.write(join(f.dir, CONFIG_FILE), JSON.stringify({ phases: "implement" }))
     await f.commit("round setup")
     await seedDoneTask(f)
     write(f.dir, "docs/R-01/round.md", renderRoundBrief(1).replace("## Close", "## Close\n\n- Everything restated into the target's own docs; nothing accepted as lost."))
@@ -288,7 +288,7 @@ describe("the close-audit unit (plans/0244 D5, S4)", () => {
     )
     await establishRound(f.dir, { phases: "implement,audit" })
     // The project config the executor coordinator requires (init's write).
-    await Bun.write(join(f.dir, CONFIG_FILE), JSON.stringify({ phases: "implement,audit", subtask: "off" }))
+    await Bun.write(join(f.dir, CONFIG_FILE), JSON.stringify({ phases: "implement,audit" }))
     await f.commit("round setup")
     write(f.dir, join(".opencode", "agent", "auto.md"), "contract\n")
     const implement = await f.phase(0)

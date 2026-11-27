@@ -365,7 +365,7 @@ describe("the lifecycle operations (P1d)", () => {
         [{ "context-limit": 32 }, "camelCase"],
         [{ contextLimit: 0 }, "positive integer"],
         [{ agent: "cursor" }, "opencode|claude"],
-        [{ subtask: "sometimes" }, "off|auto|true|ondemand"],
+        [{ subtask: "sometimes" }, "config.subtask is retired (plans/0325)"],
         [{ idleTime: 999 }, "1..120"],
         [{ phases: "xyz" }, "invalid"],
         [{ scanExempt: ["/abs"] }, "absolute"],
@@ -375,8 +375,16 @@ describe("the lifecycle operations (P1d)", () => {
         expect(String(answer.body.error)).toContain(fragment)
       }
       expect((await h.call("POST", `/projects/${name}/init`, h.config, { force: true })).status).toBe(400)
-      // the JSON boolean true is the file's own alias for subtask "true"
-      expect((await h.call("POST", `/projects/${name}/init`, h.config, { config: { subtask: true } })).status).toBe(200)
+      // plans/0325 D2: the retired subtask key is a request tombstone — any
+      // value answers 400 from its own arm, the boolean the API once accepted
+      // for "true" included, teaching the retirement and the fix operation.
+      for (const value of ["off", "ondemand", "auto", "true", true]) {
+        const retired = await h.call("POST", `/projects/${name}/init`, h.config, { config: { subtask: value } })
+        expect(retired.status).toBe(400)
+        expect(String(retired.body.error)).toBe(
+          "config.subtask is retired (plans/0325): whole-task sessions are the only mode; the fix operation drops a stored copy (POST /projects/<project>/fix)",
+        )
+      }
       await rm(dir, { recursive: true, force: true })
     })
   })
@@ -394,6 +402,11 @@ describe("the lifecycle operations (P1d)", () => {
       expect(stored.testByDriver).toBe(true)
       // no key → 400
       expect((await h.call("POST", `/projects/${name}/amend`, h.config, { config: {} })).status).toBe(400)
+      // the retired subtask key is a request tombstone on amend too, beside a live key (plans/0325)
+      const retired = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { subtask: "off", contextLimit: 64 } })
+      expect(retired.status).toBe(400)
+      expect(String(retired.body.error)).toContain("config.subtask is retired (plans/0325)")
+      expect(stored.contextLimit).toBe(128)
       // amend takes no gates: it discards no key
       const gated = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { wrapup: false }, confirm: true })
       expect(gated.status).toBe(400)

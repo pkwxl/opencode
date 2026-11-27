@@ -276,7 +276,7 @@ describe("transfer: the round-open shape (plans/0101 D2 shape 4, D5)", () => {
 describe("transfer: applying a phase boundary (plans/0101 D2 shapes 2/3)", () => {
   test("the boundary waits for distill, then applies the landed handover and constructs the next formulation", async () => {
     const dir = await repo()
-    await Bun.write(join(dir, CONFIG_FILE), JSON.stringify({ phases: "mt", subtask: "off" }))
+    await Bun.write(join(dir, CONFIG_FILE), JSON.stringify({ phases: "mt" }))
     await establishRound(dir, { phases: "mt", round: 1 })
     const phase = (await readPhases(dir, 1))!.phases[0]!
     const handover = join(phase.dir, "handover.md")
@@ -615,7 +615,7 @@ describe("transfer: the round-brief proposal channel (plans/0115)", () => {
   for (const round of ["R-01", "R-02"]) {
     test(`a released ${round} proposal continues through deterministic transfer to a pull grant`, async () => {
       const dir = await cleanRepo()
-      await Bun.write(join(dir, CONFIG_FILE), JSON.stringify({ subtask: "off", phases: "mt" }))
+      await Bun.write(join(dir, CONFIG_FILE), JSON.stringify({ phases: "mt" }))
       if (round === "R-02") await completeRound(dir, "mt")
       const roadmap = ["- R-01 mt — port the core", "- R-02 mt — verify the port"]
       await Bun.write(join(dir, "docs/analysis.md"), ANALYSIS(roadmap) + BRIEFS.replace("### R-01", `### ${round}`))

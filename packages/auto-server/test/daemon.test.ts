@@ -468,7 +468,7 @@ describe("the project lifecycle over REST (plans/0284)", () => {
     const store = new DaemonStore(dataDir)
     const projects = store.issueToken("projects", "lifecycle").token
     const read = store.issueToken("read", "reader").token
-    const directory = await fixtureProject("auto-server-lifecycle-", { subtask: "off" })
+    const directory = await fixtureProject("auto-server-lifecycle-")
     const registered = store.register(directory)
     const daemon = await startDaemon({ dataDir, port: 0 })
     const remove = () => fetch(`${daemon.url}/projects/${encodeURIComponent(registered.name)}`, { method: "DELETE", headers: { authorization: `Bearer ${projects}` } })

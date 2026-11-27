@@ -110,6 +110,10 @@ async function planKeys(dir: string): Promise<KeyPlan> {
   }
   if (retiredValue("commit", record.commit)) drop("commit", "commit: false is retired (unified commit is a completion condition)")
   if ("verify" in record) drop("verify", `verify: ${JSON.stringify(record.verify)} is retired (task-level acceptance was removed)`)
+  // plans/0325 D1: every stored copy, the tool's own `off` included (the
+  // value-sensitive retired key — off and ondemand load ignored, the rest
+  // fail strictly; a discard is named with its value either way).
+  if ("subtask" in record) drop("subtask", `subtask: ${JSON.stringify(record.subtask)} is retired (whole-task sessions are the only mode)`)
   if (retiredValue("agent", record.agent)) {
     drop("agent", `agent "${record.agent}" is a retired agent name`)
   }

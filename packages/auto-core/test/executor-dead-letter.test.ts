@@ -53,7 +53,7 @@ function project() {
   git(dir, "config", "user.name", "Executor test")
   git(dir, "config", "user.email", "executor@example.invalid")
   write(dir, ".gitignore", "/.auto/\n")
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off" }))
+  write(dir, CONFIG_FILE, JSON.stringify({}))
   write(dir, "docs/R-01/phases.md", "# Phases\n\n- [ ] P01 implement\n")
   write(dir, "docs/R-01/P01-implement/todo.md", "# Phase\n")
   write(dir, "docs/T-001/todo.md", "# Task 1\n\nDepends: none\n\n## Scope\n\nDo it.\n")
@@ -265,7 +265,7 @@ test("the reconcile act: the forced arm books a dead lease by name, refuses live
 
 test("a dead worktree lease over a person-completed unit reconciles beside its retained workspace", async () => {
   const dir = project()
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", treeLanes: "on" }))
+  write(dir, CONFIG_FILE, JSON.stringify({ treeLanes: "on" }))
   write(dir, "docs/T-001/todo.md", "# Task 1\n\nDepends: none\nTouches: src/one.ts\n\n## Scope\n\nDo it.\n")
   write(dir, "docs/T-002/todo.md", "# Task 2\n\nDepends: none\nTouches: src/two.ts\n\n## Scope\n\nDo it.\n")
   git(dir, "add", "-A")

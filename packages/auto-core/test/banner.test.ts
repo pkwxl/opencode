@@ -12,7 +12,7 @@ import { describe, expect, test } from "bun:test"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { establishRound } from "../src/phases"
-import { configKeyRevision } from "../src/config"
+import { CONFIG_KEY_SPELLINGS, configKeyRevision } from "../src/config"
 import { runBannerLines, phasesLine } from "../src/banner"
 import { setShellProfile, surfaceOf } from "../src/shell"
 import { withDirFactory } from "./fixtures/dir"
@@ -149,8 +149,12 @@ describe("configKeyRevision: the one frozen-key hint table (S29-07, plans/0193 D
     expect(configKeyRevision("wrapup").clause).toBe("opencode-auto amend <dir> --wrapup (use --no-wrapup to turn off)")
     expect(configKeyRevision("isolate").clause).toBe("opencode-auto amend <dir> --isolate <value>")
     expect(configKeyRevision("treeLanes").clause).toBe("opencode-auto amend <dir> --tree-lanes <value>")
-    for (const key of ["mode", "agent", "contextLimit", "subtask", "testByDriver", "autoNumber", "phases", "parallel", "intent", "treeLanes", "isolate", "scanExempt"]) {
+    for (const key of ["mode", "agent", "contextLimit", "testByDriver", "autoNumber", "phases", "parallel", "intent", "treeLanes", "isolate", "scanExempt"]) {
       expect(configKeyRevision(key).file).toBe(key === "phases" ? false : true)
     }
+    // plans/0325 D2: the retired subtask key is no config key any more — the
+    // table names neither spelling, and the generic clause never teaches an
+    // amend flag the CLI refuses.
+    expect(CONFIG_KEY_SPELLINGS).not.toContain("subtask")
   })
 })

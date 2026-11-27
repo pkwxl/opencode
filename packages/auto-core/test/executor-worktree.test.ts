@@ -36,7 +36,7 @@ function project(scopes = ["src/one.ts"]) {
   git(dir, "config", "user.name", "Executor test")
   git(dir, "config", "user.email", "executor@example.invalid")
   write(dir, ".gitignore", "/.auto/\n")
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", treeLanes: "on" }))
+  write(dir, CONFIG_FILE, JSON.stringify({ treeLanes: "on" }))
   write(dir, "docs/R-01/phases.md", "# Phases\n\n- [ ] P01 implement\n")
   write(dir, "docs/R-01/P01-implement/todo.md", "# Phase\n")
   const lines: string[] = []

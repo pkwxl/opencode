@@ -28,7 +28,6 @@ import { guaranteesProblem } from "./intent/guarantees"
 import { testLanesProblem } from "./intent/test-lanes"
 import type { ParallelLevel } from "./intent/types"
 import { parseModeFile } from "./mode"
-import { SUBTASK_MODES, type SubtaskMode } from "./opts"
 import { parsePhaseTypeFile } from "./phases/custom"
 import { BUILTIN_PHASE_TYPES, PRESET_FORM, phasesProblem, resolvePhases, type PhaseTypeEntry } from "./phases/registry"
 import { ASSURANCE_DOC } from "./docpaths"
@@ -72,7 +71,7 @@ export type IntentBundle = {
   // name when present, else none (the default mode stays).
   mode?: string
   // Further config stamps the manifest may carry.
-  stamps: { subtask?: SubtaskMode; parallel?: ParallelLevel; wrapup?: boolean }
+  stamps: { parallel?: ParallelLevel; wrapup?: boolean }
   // The bundle's parsed custom phase types: the entries a caller validating
   // the stamped phases value before materialization needs beside the types
   // already on disk (init's prefix guard).
@@ -107,7 +106,14 @@ export function parseIntentBundle(files: IntentBundleFiles): IntentBundle {
   }
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new Error(`${BUNDLE_MANIFEST} must be a JSON object`)
   const manifest = raw as Record<string, unknown>
-  const known = ["name", "phases", "mode", "subtask", "parallel", "wrapup"]
+  // The bundle grammar's own tombstone (plans/0325 D2): the `subtask` stamp
+  // retires with the config key it stamped. Refused by name ahead of the
+  // unknown-field line below, so a manifest still carrying it hears the
+  // retirement — a refused parse writes nothing, here and at POST /projects.
+  if ("subtask" in manifest) {
+    throw new Error(`${BUNDLE_MANIFEST} subtask is retired (plans/0325): whole-task sessions are the only mode — remove the stamp`)
+  }
+  const known = ["name", "phases", "mode", "parallel", "wrapup"]
   const unknownFields = Object.keys(manifest).filter((key) => !known.includes(key))
   if (unknownFields.length) throw new Error(`${BUNDLE_MANIFEST} has unknown field(s) ${unknownFields.join(", ")} (available: ${known.join(", ")})`)
   const name = manifest.name
@@ -205,12 +211,6 @@ export function parseIntentBundle(files: IntentBundleFiles): IntentBundle {
   }
   // The further stamps: config-shaped values only.
   const stamps: IntentBundle["stamps"] = {}
-  if (manifest.subtask !== undefined) {
-    if (typeof manifest.subtask !== "string" || !(SUBTASK_MODES as readonly string[]).includes(manifest.subtask)) {
-      throw new Error(`${BUNDLE_MANIFEST} subtask must be ${SUBTASK_MODES.join("|")}; got ${JSON.stringify(manifest.subtask)}`)
-    }
-    stamps.subtask = manifest.subtask as SubtaskMode
-  }
   if (manifest.parallel !== undefined) {
     if (typeof manifest.parallel !== "string" || manifest.parallel === "none" || !(["low", "medium", "high"] as readonly string[]).includes(manifest.parallel)) {
       throw new Error(`${BUNDLE_MANIFEST} parallel must be low|medium|high (none is the absence of the stamp); got ${JSON.stringify(manifest.parallel)}`)

@@ -159,6 +159,7 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
       idleMax: 60,
       source: { dir: "legacy", path: "pkg" },
       destDir: "app",
+      subtask: "off",
       futureKey: "kept",
     })
     await Bun.write(join(dir, BRIEF), "Migrate the parser first.\n")
@@ -169,6 +170,7 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     expect(text).toContain("  fix: .opencode/auto/config.json: commit: false is retired (unified commit is a completion condition) → drop the key")
     expect(text).toContain("verify: false is retired")
     expect(text).toContain('agent "build" is a retired agent name')
+    expect(text).toContain('subtask: "off" is retired (whole-task sessions are the only mode) → drop the key')
     expect(text).toContain("verifyIdle was renamed to idleTime → rename it to idleTime")
     expect(text).toContain("verifyMax was renamed to idleMax, which is also set → drop the key")
     expect(text).toContain("source is retired (the migration source and target are intent, not configuration) → move its value into .opencode/auto/brief.md under ## Source, then drop the key")
@@ -183,6 +185,30 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     expect(await loadProjectConfig(dir)).toMatchObject({ contextLimit: 32, idleTime: 15, idleMax: 60 })
     // Idempotent: a second pass finds nothing.
     expect((await planFix(dir)).findings).toEqual([])
+  })
+
+  // plans/0325 D1: the retired subtask key is value-sensitive at the load
+  // (off and ondemand ignored, the rest strict), and `fix` drops every
+  // stored copy all the same, named with its value — the verify rule's
+  // shape. The key names once per old project; a failing value's strict
+  // refusal carries the fix hint.
+  test("fix drops every stored subtask copy, named with its value — the tool's own off included (plans/0325)", async () => {
+    for (const value of ["off", "ondemand", "auto", "true", true]) {
+      await seedInit(dir, { ...CONFIG_DEFAULTS, subtask: value })
+      const plan = await planFix(dir)
+      expect(plan.skipped).toBeUndefined()
+      expect(fixable(plan).map((finding) => finding.problem)).toEqual([
+        `subtask: ${JSON.stringify(value)} is retired (whole-task sessions are the only mode)`,
+      ])
+      await applyFix(plan)
+      expect(await readConfig(dir)).toEqual(CONFIG_DEFAULTS)
+      expect((await planFix(dir)).findings).toEqual([])
+    }
+    await seedInit(dir, { ...CONFIG_DEFAULTS, subtask: "auto" })
+    await expect(loadProjectConfig(dir)).rejects.toThrow(
+      'subtask: "auto" is retired (whole-task sessions are the only mode, plans/0325): remove the key',
+    )
+    expect(await fixHint(dir)).toBe(`fix: opencode-auto fix ${dir}`)
   })
 
   test("moving source into a missing brief starts from empty (plans/0081 D11: no stub, no missing-brief finding)", async () => {

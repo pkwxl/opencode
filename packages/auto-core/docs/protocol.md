@@ -275,8 +275,8 @@ retry the operation once that run reaches a terminal state.
 The step vocabulary a claim can answer beside the grants: `wait` (with
 `reason`: `lease-held`, `in-flight`, `gate`, `not-ready` and a
 `retryAfter` where it applies), `blocked` (`isolation`, `commitFailed`,
-`attemptsExhausted`, `fixBudget`, `config`, `subtask`, `unreadable`,
-`cleanTree`, `mutualPark`), `human` (a gate naming its document),
+`attemptsExhausted`, `fixBudget`, `config`, `unreadable`, `cleanTree`,
+`mutualPark`), `human` (a gate naming its document),
 `phase-boundary` (the phase awaiting the person's transfer), `settled` (the
 same-token terminal naming the booked commit), and `done` (the round
 complete).
@@ -304,7 +304,6 @@ blocked commitFailed person
 blocked attemptsExhausted person
 blocked fixBudget person
 blocked config person
-blocked subtask person
 blocked unreadable person
 blocked cleanTree person
 blocked mutualPark person
@@ -391,7 +390,7 @@ with. A `config.intent` naming a bundle the daemon holds — built-in, or
 registered by the shell — selects it (plans/0324 D3): the creation resolves
 and parses the bundle before booking (a name, never a directory; a failing
 parse answers 400 with its message and books nothing), the staged init
-materializes it and stamps the manifest's phases, mode, subtask, parallel
+materializes it and stamps the manifest's phases, mode, parallel
 and wrapup where the request gave none — the CLI's `init --intent`
 derivation — and a request naming `mode` or `phases` beside it answers 400,
 teaching the omission. A value naming no bundle stays a plain pack name.
@@ -415,8 +414,8 @@ inputs.
 ## Tombstones
 
 The compatibility record — vocabulary this spec has removed. A removed
-route, kind, scope or stage word is listed here with its ruling, never
-silently reused (ids are never reused).
+route, kind, scope, stage word or block reason is listed here with its
+ruling, never silently reused (ids are never reused).
 
 ```protocol
 protocol: 1 — premature: the pre-0280 literal, retired by 0279's version ruling (preview-open at 0.1; old clients fail loudly at the handshake)
@@ -428,4 +427,5 @@ GET /, /app.js, /session — the web client (plans/0282); the daemon serves codi
 cli commands: run, plan, transfer, clarify, _lane (opencode-auto) and transfer <dir> (opencode-auto-server) — the push CLI commands (plans/0283): their channels are the daemon's operations and the protocol's grants, and each binary answers the word with a permanent usage tombstone naming the surface
 scope: probe — the model probe's tier (plans/0296): the models surface is gone with the push carriage — the tool spawns no agent session, ever, so no session is ever spawned to probe; five scopes remain
 cli command: models (opencode-auto) — the model registry's surface (plans/0296): the registry was push-mode carriage (the tool spawns no agent session, ever); the binary answers the word with a permanent usage tombstone naming the severance
+block reason: subtask — the executor's subtask requirement (plans/0246; plans/0325): the option is retired, whole-task sessions the only mode; a stored subtask other than off or ondemand answers blocked config
 ```

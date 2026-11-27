@@ -1,7 +1,7 @@
 # 0325 — The subtask option's retirement: the key, its grammars, its stamp and its block reason
 
-Status: **ruling, 2026-11-27 — drafted at the maintainer's order, for
-their review.** The maintainer's word in session: subtask is to be removed —
+Status: **ruling, 2026-11-27 — drafted at the maintainer's order for their
+review; accepted the same day, S1 enacted in one lockstep.** The maintainer's word in session: subtask is to be removed —
 so is the option unused already? Measured, yes: on the live path the
 `subtask` option does one thing, and that is refuse. The pipeline it
 selected left with the push session layer; what stands is the config key,
@@ -16,6 +16,19 @@ Stage B already ruled, and leaves the family's other halves where they stand
 (D5 names each). No code, template or test landed with the ruling itself;
 the enactment is one lockstep below, on the maintainer's word. The calls the
 ruling takes beyond the word "remove" are listed under "For the review".
+
+**S1 is enacted (2026-11-27, on the maintainer's word):** every **changed**
+row of the Category scope table, the three packages in one change — the key
+a value-sensitive entry of `RETIRED_KEYS` with its fix rule; the option's
+vocabulary gone whole; the bundle grammar's tombstone ahead of its
+unknown-field line, the three manifests without the line; the `subtask`
+block reason out of the wire; the CLI's usage tombstone; the API's 400 arm;
+the creation without its floor and with the ledger read; the teachings in
+lockstep. The composition census's inventory, the goldens and the manual
+floor did not move. The calls the landing took where the ruling left a
+detail open, and what it measured holding, are under "The enactment's
+notes". Green: typecheck clean in the three packages, auto-core 1752 pass /
+0 fail across 107 files, auto 135 / 1 skip / 0, auto-server 127 / 0.
 
 Derives: **P13** (D1–D3 — the option is a vocabulary: a config key, a flag,
 a request key, a manifest field and a block reason. It retires by conscious
@@ -41,7 +54,8 @@ the enactment waits on the maintainer's word).
 Amends none formally. Tier at enactment: mechanism — one config key, one
 flag, one request key, one manifest field, one block reason and their
 teachings; no prompt surface moves, so the composition census's inventory
-and the goldens do not. This change lands the ruling's record alone.
+and the goldens do not. The ruling's change landed the record alone; the
+enactment lands every changed row of the Category scope table.
 
 premises this ruling changes: **plans/0256** (stage 6's subtask family —
 "the config key" dies here, ahead of the slice; the family's rest stays with
@@ -316,16 +330,83 @@ The calls this ruling takes beyond the word "remove":
    prose here and keeps the rest: the section documents the retired push
    run, and rewriting it belongs to the demolition track's doc pass.
 
-## The enactment (one lockstep, on the maintainer's word; always-green)
+## The enactment (one lockstep, on the maintainer's word; always-green) — S1 enacted 2026-11-27
 
 | the change | the test home |
 |---|---|
-| S1 — the retirement: every **changed** row of the Category scope table, the three packages in one change | **core** — `test/config.test.ts`: the key absent from the defaults and the summary; a stored `off` and a stored `ondemand` load and are ignored; `auto`, `true` and the boolean fail strictly, naming the retirement; the overwrite baseline discards and names a failing value. `test/config-fix.test.ts`: `fix` drops every stored copy, named with its value. `test/bundle.test.ts`: the shipped manifests carry no `subtask`; a manifest carrying it fails its parse naming the retirement; `stamps` has two keys. `test/executor-steps.test.ts`: no `subtask` answer exists; a stored `auto` answers `blocked config` carrying the loader's message; the 28 fixture lines drop the key. `test/protocol-doc.test.ts`: the ratchet moves with the two blocks. **CLI** — `../auto/test/e2e.test.ts`: `--subtask` is a usage error on init and on amend, naming the retirement; the two named tests become the tombstone's; `DEFAULT_CONFIG` drops the key. **server** — `test/ops.test.ts`: `config.subtask` answers 400; `test/project-creation.test.ts`: a created project's config carries no `subtask`, and a ledger record carrying `subtask: "off"` is adopted by the retry of its request; `test/fixtures/project.ts` drops its `auto` default; `test/protocol-doc.test.ts`: the ratchet moves with the two blocks |
+| S1 — the retirement (**enacted 2026-11-27**): every **changed** row of the Category scope table, the three packages in one change | **core** — `test/config.test.ts`: the key absent from the defaults and the summary; a stored `off` and a stored `ondemand` load and are ignored; `auto`, `true` and the boolean fail strictly, naming the retirement; the overwrite baseline discards and names a failing value. `test/config-fix.test.ts`: `fix` drops every stored copy, named with its value. `test/bundle.test.ts`: the shipped manifests carry no `subtask`; a manifest carrying it fails its parse naming the retirement; `stamps` has two keys. `test/executor-steps.test.ts`: no `subtask` answer exists; a stored `auto` answers `blocked config` carrying the loader's message; the 28 fixture lines drop the key. `test/protocol-doc.test.ts`: the ratchet moves with the two blocks. **CLI** — `../auto/test/e2e.test.ts`: `--subtask` is a usage error on init and on amend, naming the retirement; the two named tests become the tombstone's; `DEFAULT_CONFIG` drops the key. **server** — `test/ops.test.ts`: `config.subtask` answers 400; `test/project-creation.test.ts`: a created project's config carries no `subtask`, and a ledger record carrying `subtask: "off"` is adopted by the retry of its request; `test/fixtures/project.ts` drops its `auto` default; `test/protocol-doc.test.ts`: the ratchet moves with the two blocks |
 
 The standing pins: the composition census's inventory and every golden
 unmoved; `test/manual-prompts-ratchet.test.ts` untouched (the manual floor
 never names the option); `test/constitution-ratchet.test.ts`'s `subtask`
-lines are the family's, and stand.
+lines are the family's, and stand. Held so at the enactment: none of the
+three moved.
+
+### The enactment's notes (S1, 2026-11-27)
+
+The calls the landing took where the ruling left a detail open, and what it
+measured holding:
+
+- **The ledger read.** `withoutRetiredFloor`
+  (`../auto-server/src/project-creation.ts`): the comparison reads the
+  record's config without a `subtask: "off"` member; a record so recognized
+  takes the request's config and is saved once — the init below and every
+  later read see the request's own config. A record differing by more than
+  the floor answers the standing 409 and is left as found.
+- **The tombstone's place.** The manifest arm sits ahead of the
+  unknown-field line, so a manifest carrying the stamp hears the retirement
+  at any value. The spec's Tombstones introduction widens by three words —
+  "or block reason" — so the new last line stands under its letter; the core
+  ratchet gains a pin both directions (the line present, the vocabulary
+  without the reason). The server arm's three pins — routes, scopes, the
+  version — read neither block and did not move.
+- **The flag's swallow.** `--subtask` stays a value flag — its argument
+  swallowed, never a stray positional, the retired `--commit`'s courtesy —
+  and joins `RETIRED_FLAGS` as a global entry; `CONFIG_FLAGS`, the
+  frozen-key hint table (so `CONFIG_KEY_SPELLINGS`) and the two synopses
+  lose it. The CLI's line importing `SUBTASK_MODES` carried one more name,
+  `type PermissionMode`, imported type-only and used nowhere: the line went
+  whole.
+- **Each teaching in its home's own form.** The CLI README: the config row
+  a **Retired** row (`commit`'s form), the compatibility table's mid-run row
+  a "Retired option" row, the options table without the flag row, and the
+  "Execution pipeline" section keeping its driver-exclusive-writes sentence
+  behind one retirement note where the four mode descriptions stood. The
+  server README's creation example carries `{"phases":"adm"}` — the example
+  must still show an optional init config. The glossary's two rows retire in
+  the register's form, and the decomposition row loses its one literal flag
+  spelling (`auto`'s becoming "the adaptive mode's"). The shell contract
+  gains its dated absorb notice.
+- **The tests.** Core — `test/config.test.ts` (the defaults and the summary
+  without the key; `off`/`ondemand` ignored; `auto`, `true`, the boolean and
+  a typo strict with the ruled message; the overwrite baseline),
+  `test/config-fix.test.ts` (every stored copy dropped, named with its
+  value; `fixHint` over a failing one), `test/bundle.test.ts` (the shipped
+  manifests without the line, the stamps two keys, the tombstone at five
+  values), `test/executor-steps.test.ts` (`blocked` `config` carrying the
+  loader's message at the preview and at three claims; no `subtask` in
+  either vocabulary; the fixture lines), `test/protocol-doc.test.ts` (the
+  new pin), `test/banner.test.ts` (the hint table naming neither spelling).
+  CLI — `test/e2e.test.ts`: the flag refused on init and amend in four
+  shapes with nothing written; the stored key's two tracks and `fix`'s drop
+  through the real binary; `close` answered by the interception; the two
+  policy tables. Server — `test/ops.test.ts` (the key a 400 on init at five
+  values and on amend beside a live key), `test/project-creation.test.ts`
+  (a created config without the key; the retired-stamp bundle answering 400
+  and booking nothing; a request's key outranking a manifest's stamp, now
+  measured over `wrapup`; the ledger record at the `booked` and the
+  `initialized` checkpoint adopted, a record differing past the floor
+  refused and untouched), `test/fixtures/project.ts` and the executor suites
+  without the key.
+- **Held, and measured holding.** The residue's own source comments still
+  name the flag — `src/prompt.ts` (`renderWhole`'s), `src/tasks.ts` (the
+  `Decompose:` field's), `src/document/state.ts`: held rows, which the
+  demolition slice deletes whole. In the CLI README, lines outside D4's
+  list still name the retired values — the "Execution pipeline" section's
+  recovery subsection (the rest of the section, the doc pass's by ruling),
+  the test-execution protocol's first paragraph, and the reference
+  conventions' checklist sentence: docketed under the residuals, each with
+  the owner its section already has.
 
 ## Residuals (docketed, not this change)
 
@@ -333,11 +414,25 @@ lines are the family's, and stand.
   checklist it writes into: the demolition track's subtask slice (0256
   stage 6), measured first.
 - **The prompt residue** — the decompose templates, the `adaptive` and
-  `solo` arms: 0256 stage 6's, or 0319's unbound-section docket.
+  `solo` arms: 0256 stage 6's, or 0319's unbound-section docket. Their
+  source comments naming the flag go with them (the enactment's notes).
 - **The document half** — `subtasks.md` and the `S<nn>/` storage: 0256
   stage 6's, each retirement its own lockstep.
-- **The CLI README's push-run prose** — "Execution pipeline" and its kin
-  describe the retired `run`: the demolition track's doc pass.
+- **The CLI README's push-run prose** — "Execution pipeline" (its recovery
+  subsection included) and its kin describe the retired `run`: the
+  demolition track's doc pass. Measured at the enactment, outside D4's list:
+  the test-execution protocol's first paragraph (`subtask: true`, `off` /
+  `ondemand`, `auto`'s lead) — this pass's.
+- **The CLI README's reference conventions' checklist sentence** — "under
+  `subtask: true` the decompose session will write …": the family's document
+  half's, with 0321 B3's retirement of the conventions' `subtasks.md`
+  sentences on the maintainer's word at B0.
+- **A ledger record carrying a `subtask` value other than `off`** — a
+  request that named it explicitly under the earlier daemon. Not normalized
+  (the ruling's letter is the floor): its identical retry reaches the init
+  operation's own 400, a retry without the key the different-request 409;
+  the operator's inspection of the ledger is the standing remedy for a
+  record the engine judges, and nothing further is ruled.
 - **0321 B1 and B2** — the reader ratchet and the seven keys with no reader:
   Stage B's, per its gate.
 - **`parallel`** — 0319's docket, untouched.

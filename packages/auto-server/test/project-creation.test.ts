@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { createHash, randomUUID } from "node:crypto"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { parseIntentBundle, registerIntentBundle, resolveIntentBundle, type IntentBundleFiles } from "@opencode-ai/auto-core/bundle"
@@ -73,13 +74,17 @@ for (const [label, config] of REQUESTS) {
       const creation = openProjectCreation(store)
       try {
         expect(await creation.request("intruder", { directory })).toMatchObject({ status: 409 })
-        expect(await creation.request("owner", { directory, config: { subtask: "auto" } })).toMatchObject({ status: 409 })
+        expect(await creation.request("owner", { directory, config: { contextLimit: 32 } })).toMatchObject({ status: 409 })
         const result = await creation.request("owner", { directory, config })
         expect(result).toMatchObject({ status: 200, body: { project: { name: "widget", directory } } })
         expect(await creation.request("owner", { directory, config })).toEqual(result)
         expect(store.listProjects()).toHaveLength(1)
         expect(readdirSync(root)).toEqual(["widget"])
-        expect(await Bun.file(join(directory, CONFIG_FILE)).json()).toMatchObject({ subtask: "off", ...config })
+        // plans/0325 D2: the creation adds no floor of its own — a created
+        // project's config carries no subtask key.
+        const created = await Bun.file(join(directory, CONFIG_FILE)).json()
+        expect(created).toMatchObject({ ...config })
+        expect(created).not.toHaveProperty("subtask")
         expect(existsSync(join(directory, ".opencode/auto/intents/cleanroom.md"))).toBe("intent" in config)
         expect(existsSync(join(directory, ".git"))).toBe(true)
         expect(await Bun.file(join(directory, "AGENTS.md")).text()).not.toContain("Interrupted init")
@@ -89,6 +94,84 @@ for (const [label, config] of REQUESTS) {
     })
   }
 }
+
+// plans/0325, "An in-flight creation at the upgrade": every record the
+// pre-0325 daemon booked holds the creation floor it added under the
+// request's own config — `subtask: "off"`, a key since retired. Read as it
+// stands, the retry of the same request computes another config and answers
+// the 409 whose remedy can never succeed, the name and its stage owned by a
+// record nothing clears. The read drops that member alone: the record is the
+// request's again, takes the request's config and saves it, and the creation
+// goes on — a `booked` record through the whole staged init, an
+// `initialized` one publishing its stage as it stands (its config.json
+// keeping a stored copy the loader ignores).
+linuxTest("a ledger record the pre-0325 daemon booked — config carrying the retired `subtask: \"off\"` floor — is adopted by the retry of its request (plans/0325)", async () => {
+  const { root, store } = fixture()
+  const ledger = join(store.dataDir, "project-creation")
+  mkdirSync(ledger, { recursive: true, mode: 0o700 })
+  const rootInfo = statSync(root, { bigint: true })
+  const identityOf = (dir: string) => {
+    const info = statSync(dir, { bigint: true })
+    return { dev: String(info.dev), ino: String(info.ino) }
+  }
+  const recordPath = (name: string) => join(ledger, `${createHash("sha256").update(join(root, name)).digest("hex").slice(0, 24)}-${name}.json`)
+  const recordOf = (name: string, config: string, stage: string, extra: Record<string, unknown> = {}) => ({
+    root: { dev: String(rootInfo.dev), ino: String(rootInfo.ino) },
+    directory: join(root, name),
+    owner: "owner",
+    config,
+    stage,
+    ...extra,
+  })
+  const readRecord = (name: string) => JSON.parse(readFileSync(recordPath(name), "utf8")) as { config: string }
+  // The old daemon's shape at its two open checkpoints: `booked` (the stage
+  // named, not yet made) and `initialized` (the stage holding a finished
+  // init, its config.json still carrying the floor).
+  const bookedStage = `.auto-create-${randomUUID()}`
+  writeFileSync(recordPath("booked"), JSON.stringify(recordOf("booked", '{"subtask":"off"}', bookedStage)), { mode: 0o600 })
+  const staged = join(root, "staged")
+  const stagedDir = `.auto-create-${randomUUID()}`
+  mkdirSync(join(root, stagedDir), { mode: 0o700 })
+  chmodSync(join(root, stagedDir), 0o700)
+  mkdirSync(join(root, stagedDir, ".opencode", "auto"), { recursive: true })
+  writeFileSync(join(root, stagedDir, ".opencode", "auto", "config.json"), `${JSON.stringify({ subtask: "off" })}\n`)
+  writeFileSync(
+    recordPath("staged"),
+    JSON.stringify(recordOf("staged", '{"subtask":"off"}', stagedDir, { identity: identityOf(join(root, stagedDir)), initialized: true })),
+    { mode: 0o600 },
+  )
+  // A record differing from the retry by more than the floor stays another
+  // request's: the same 409 as before, the record left as it was found.
+  const otherStage = `.auto-create-${randomUUID()}`
+  writeFileSync(recordPath("other"), JSON.stringify(recordOf("other", '{"contextLimit":32,"subtask":"off"}', otherStage)), { mode: 0o600 })
+  applyServerProfile()
+  const creation = openProjectCreation(store)
+  try {
+    // booked: the retry is the same request — the record takes the request's
+    // config, the staged init runs through publication, no key is written.
+    expect(await creation.request("owner", { directory: join(root, "booked") })).toMatchObject({ status: 200, body: { project: { name: "booked" } } })
+    expect(readRecord("booked").config).toBe("{}")
+    const config = await Bun.file(join(root, "booked", CONFIG_FILE)).json()
+    expect(config).toMatchObject({ mode: "migrate", phases: "m" })
+    expect(config).not.toHaveProperty("subtask")
+    expect(readdirSync(root)).not.toContain(bookedStage)
+    // initialized: the stage publishes as it stands, its stored copy kept —
+    // the loader ignores the tool's own spelling.
+    expect(await creation.request("owner", { directory: staged })).toMatchObject({ status: 200, body: { project: { name: "staged" } } })
+    expect(readRecord("staged").config).toBe("{}")
+    expect(await Bun.file(join(staged, CONFIG_FILE)).json()).toEqual({ subtask: "off" })
+    // the other request's record: refused, untouched, its stage left alone
+    const refused = await creation.request("owner", { directory: join(root, "other") })
+    expect(refused).toMatchObject({ status: 409 })
+    expect(String(refused.body.error)).toContain("A different creation request owns this project name")
+    expect(readRecord("other").config).toBe('{"contextLimit":32,"subtask":"off"}')
+    expect(existsSync(join(root, otherStage))).toBe(false)
+    expect(readdirSync(root).sort()).toEqual(["booked", "staged"])
+    expect(store.listProjects().map((project) => project.name).sort()).toEqual(["booked", "staged"])
+  } finally {
+    await creation.close()
+  }
+})
 
 linuxTest("creation is always mounted (plans/0284) and the projects grant authorizes the complete request", async () => {
   const { root, path, store } = fixture()
@@ -105,8 +188,8 @@ linuxTest("creation is always mounted (plans/0284) and the projects grant author
     expect((await request(daemon.url, reader, { directory: join(root, "widget") })).status).toBe(403)
     expect((await request(daemon.url, owner, { directory: "relative/widget" })).status).toBe(400)
     expect((await request(daemon.url, owner, { directory: join(path, "absent", "widget") })).status).toBe(400)
-    expect((await request(daemon.url, owner, { directory: join(root, "widget"), config: { subtask: "invalid" } })).status).toBe(400)
-    for (const config of [{ mode: "typo" }, { intent: "typo" }, { handoverTest: true }]) {
+    expect((await request(daemon.url, owner, { directory: join(root, "widget"), config: { contextLimit: 0 } })).status).toBe(400)
+    for (const config of [{ mode: "typo" }, { intent: "typo" }, { handoverTest: true }, { subtask: "off" }]) {
       const refused = await request(daemon.url, owner, { directory: join(root, "widget"), config })
       expect(refused.status).toBe(400)
       expect(await refused.json()).toMatchObject({ error: expect.stringContaining(`config.${Object.keys(config)[0]}`) })
@@ -174,15 +257,21 @@ linuxTest("a new project inside a Git worktree has its own repository", async ()
 })
 
 // A registered bundle the creation selects by name (plans/0324 D3): its
-// manifest stamps a subtask the shipped bundles do not, so the stamp, the key
-// that outranks it and the creation's own floor beneath it are all measured.
+// manifest stamps a config key the shipped bundles do not (wrapup), so the
+// stamp and the request's key that outranks it are both measured. (The
+// manifest once stamped subtask; a manifest carrying it is the bundle
+// grammar's tombstone since plans/0325 — measured in the refusals below.)
 const CREATION_FIXTURE: IntentBundleFiles = {
-  "bundle.json": JSON.stringify({ name: "creation-fixture", phases: "implement", subtask: "ondemand" }),
+  "bundle.json": JSON.stringify({ name: "creation-fixture", phases: "implement", wrapup: false }),
   "intents/creation-fixture.md": "# creation-fixture\n\n## acceptance\n\n### result-line\n\nWrite `Result: PASS`.\n",
   "modes/creation-fixture.md": "# creation-fixture\n\n## init\n\nFixture init.\n\n## exec\n\nFixture mode.\n",
 }
 registerIntentBundle("creation-fixture", CREATION_FIXTURE)
 registerIntentBundle("broken-fixture", { ...CREATION_FIXTURE, "bundle.json": "{ not json" })
+registerIntentBundle("retired-fixture", {
+  ...CREATION_FIXTURE,
+  "bundle.json": JSON.stringify({ name: "creation-fixture", phases: "implement", subtask: "off" }),
+})
 
 const text = (directory: string, rel: string) => Bun.file(join(directory, rel)).text()
 
@@ -197,13 +286,16 @@ linuxTest("a bundle-selected creation materializes the bundle and stamps its man
     const request = { directory, config: { intent: "cleanroom" } }
     const result = await creation.request("owner", request)
     expect(result).toMatchObject({ status: 200, body: { project: { name: "widget", directory } } })
-    // The stamps: the manifest's phases, the bundle's own mode, its name.
-    expect(await Bun.file(join(directory, CONFIG_FILE)).json()).toMatchObject({
+    // The stamps: the manifest's phases, the bundle's own mode, its name —
+    // and no subtask (plans/0325: the shipped manifest carries none, the
+    // creation adds no floor).
+    const config = await Bun.file(join(directory, CONFIG_FILE)).json()
+    expect(config).toMatchObject({
       intent: "cleanroom",
       mode: "cleanroom",
       phases: "survey,spec-read,design,implement,test,audit",
-      subtask: "off",
     })
+    expect(config).not.toHaveProperty("subtask")
     // The materialized surfaces are the resolved bundle's bytes, the
     // provenance sidecar and the one document seed with them.
     for (const [type, content] of Object.entries(bundle.files.phases)) {
@@ -232,16 +324,18 @@ linuxTest("a registered bundle is selected by name like a built-in; a key the re
   applyServerProfile()
   const creation = openProjectCreation(store)
   try {
-    // The manifest stamps subtask "ondemand": the request's own key wins.
+    // The manifest stamps wrapup false: the request's own key wins.
     const named = join(root, "named")
-    expect(await creation.request("owner", { directory: named, config: { intent: "creation-fixture", subtask: "auto" } })).toMatchObject({ status: 200 })
-    expect(await Bun.file(join(named, CONFIG_FILE)).json()).toMatchObject({ intent: "creation-fixture", mode: "creation-fixture", phases: "implement", subtask: "auto" })
-    // With no key named, the creation's own floor stands under the bundle
-    // (0265: a created project is the executor surface's, subtask off).
-    const floor = join(root, "floor")
-    expect(await creation.request("owner", { directory: floor, config: { intent: "creation-fixture" } })).toMatchObject({ status: 200 })
-    expect(await Bun.file(join(floor, CONFIG_FILE)).json()).toMatchObject({ subtask: "off" })
-    for (const directory of [named, floor]) {
+    expect(await creation.request("owner", { directory: named, config: { intent: "creation-fixture", wrapup: true } })).toMatchObject({ status: 200 })
+    expect(await Bun.file(join(named, CONFIG_FILE)).json()).toMatchObject({ intent: "creation-fixture", mode: "creation-fixture", phases: "implement", wrapup: true })
+    // With no key named, the manifest's stamp stands — and the creation
+    // floors nothing beneath it (plans/0325: the `subtask: "off"` the
+    // creation once added is gone with the key).
+    const stamped = join(root, "stamped")
+    expect(await creation.request("owner", { directory: stamped, config: { intent: "creation-fixture" } })).toMatchObject({ status: 200 })
+    expect(await Bun.file(join(stamped, CONFIG_FILE)).json()).toMatchObject({ wrapup: false })
+    expect(await Bun.file(join(stamped, CONFIG_FILE)).json()).not.toHaveProperty("subtask")
+    for (const directory of [named, stamped]) {
       expect(await text(directory, ".opencode/auto/intents/creation-fixture.md")).toBe(CREATION_FIXTURE["intents/creation-fixture.md"])
       expect(await text(directory, ".opencode/auto/modes/creation-fixture.md")).toBe(CREATION_FIXTURE["modes/creation-fixture.md"])
     }
@@ -270,6 +364,17 @@ linuxTest("an unknown name, a bundle directory and a failing bundle answer 400, 
     }
     const broken = await ask({ intent: "broken-fixture" })
     expect(broken).toMatchObject({ status: 400, body: { error: expect.stringContaining('config.intent "broken-fixture": bundle.json is not valid JSON') } })
+    // plans/0325 D2: a manifest still carrying the retired subtask stamp
+    // fails its parse — the creation answers 400 with the retirement.
+    const retired = await ask({ intent: "retired-fixture" })
+    expect(retired).toMatchObject({
+      status: 400,
+      body: {
+        error: expect.stringContaining(
+          'config.intent "retired-fixture": bundle.json subtask is retired (plans/0325): whole-task sessions are the only mode — remove the stamp',
+        ),
+      },
+    })
     for (const [config, omission] of [
       [{ intent: "cleanroom", mode: "m" }, "omit config.mode"],
       [{ intent: "cleanroom", phases: "m" }, "omit config.phases"],

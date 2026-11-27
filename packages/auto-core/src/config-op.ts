@@ -206,7 +206,6 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
   if (input.bundle) {
     if (keys.explicit.phases === undefined) config.phases = input.bundle.phases
     if (keys.mode === undefined && input.bundle.mode !== undefined) config.mode = input.bundle.mode
-    if (keys.explicit.subtask === undefined && input.bundle.stamps.subtask !== undefined) config.subtask = input.bundle.stamps.subtask
     if (keys.explicit.parallel === undefined && input.bundle.stamps.parallel !== undefined) config.parallel = input.bundle.stamps.parallel
     if (keys.explicit.wrapup === undefined && input.bundle.stamps.wrapup !== undefined) config.wrapup = input.bundle.stamps.wrapup
     config.intent = input.bundle.name

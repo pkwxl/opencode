@@ -89,7 +89,7 @@ async function synthesisProject() {
   // The ignore set init writes (the driver workdir is never git dirt); the
   // construction's unified commit would otherwise track .auto/ wholesale.
   write(dir, ".gitignore", ".auto/\ntmp/\n")
-  write(dir, CONFIG_FILE, JSON.stringify({ subtask: "off", intent: "verify" }))
+  write(dir, CONFIG_FILE, JSON.stringify({ intent: "verify" }))
   mkdirSync(join(dir, ".opencode", "auto", "intents"), { recursive: true })
   writeFileSync(join(dir, ".opencode", "auto", "intents", "verify.md"), CHARTER_PACK)
   write(dir, "docs/R-01/phases.md", "# Phases\n\n- [ ] P01 implement\n")

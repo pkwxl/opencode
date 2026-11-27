@@ -16,7 +16,6 @@ import { DEFAULT_INTENT, PARALLEL_LEVELS, TREE_LANES_SETTINGS, type LanesConfig,
 import { loadModes } from "./mode"
 import { loadPhaseTypes } from "./phases/custom"
 import { phasesProblem, resolvePhases } from "./phases/registry"
-import { SUBTASK_MODES, type SubtaskMode } from "./opts"
 import { phaseTypeRoleProblems, type AgentChoice } from "./switches"
 
 export { PARALLEL_LEVELS, type ParallelLevel }
@@ -40,7 +39,6 @@ export type ProjectConfig = {
   // Thousands of tokens (same unit as the CLI; the run side injects it into
   // Opts ×1000).
   contextLimit: number
-  subtask: SubtaskMode
   // Minutes, 1..120. The general watchdog of the driver-executed scripts (the
   // test scripts of --test-by-driver).
   idleTime: number
@@ -140,7 +138,6 @@ export type ProjectConfig = {
 export const CONFIG_DEFAULTS: ProjectConfig = {
   mode: "migrate",
   contextLimit: 64,
-  subtask: "off",
   idleTime: 10,
   idleMax: 0,
   testByDriver: false,
@@ -235,6 +232,20 @@ const RETIRED_KEYS: Record<string, { retired: (value: unknown) => boolean; why: 
   // 0133's duty split) and belong in brief.md.
   source: migrationParameter("source"),
   destDir: migrationParameter("destDir"),
+  // 2026-11-27, plans/0325 D1: the option is retired — whole-task sessions
+  // are the only mode, the pipeline it selected having left with the push
+  // session layer. Value-sensitive by `verify`'s precedent (0044 D2): `off`
+  // and `ondemand` are the spellings the tool itself wrote (init's default,
+  // the bundle stamp, the flag's and the API's acceptances — ondemand read
+  // as off since 0130 D1), naming the only mode there is, so they load and
+  // are ignored like an unknown key; every other value — auto, true, the
+  // boolean true, a typo — named a mode that no longer exists and fails
+  // strictly. `fix` drops every stored copy, named with its value.
+  subtask: {
+    retired: (value) => value !== undefined && value !== "off" && value !== "ondemand",
+    why: "whole-task sessions are the only mode",
+    message: (value) => `subtask: ${JSON.stringify(value)} is retired (whole-task sessions are the only mode, plans/0325): remove the key`,
+  },
 }
 
 // Whether a stored key holds a retired value (the rules above); `fix` drops or
@@ -268,12 +279,8 @@ export function mergeProjectConfig(existing: ProjectConfig, explicit: Partial<Pr
 // run; the bit survives a killed run) no longer blocks the healing write —
 // rename needs the directory's write, not the file's (the pre-0215 in-place
 // write had to chmod first or fail EACCES forever).
-// The synonym canonicalizes here too (plans/0130 D1): whatever the CLI passed,
-// the file never gains a fresh "ondemand" — the load path's treatment of a
-// hand-edited one, applied at the write boundary (fix's raw record path
-// deliberately preserves what it read; the next amend rewrites it).
 export async function saveProjectConfig(dir: string, config: ProjectConfig): Promise<void> {
-  await saveConfigRecord(dir, config.subtask === "ondemand" ? { ...config, subtask: "off" } : config)
+  await saveConfigRecord(dir, config)
 }
 
 // Writes a raw config record as it is (`fix` rewrites the file from its own
@@ -326,7 +333,7 @@ export function formatProjectConfig(config: ProjectConfig): string {
   const watchdog = `idle ${config.idleTime}m/max ${config.idleMax > 0 ? `${config.idleMax}m` : "unset"}`
   return (
     `mode ${config.mode}${config.intent !== undefined && config.intent !== DEFAULT_INTENT ? ` · intent ${config.intent}` : ""}` +
-    ` · agent ${config.agent ?? "opencode"} · subtask ${config.subtask}` +
+    ` · agent ${config.agent ?? "opencode"}` +
     ` · watchdog ${watchdog}` +
     (config.testByDriver ? ` · test-by-driver on${config.handoverTest ? "(handover)" : ""}` : "") +
     (config.autoNumber ? " · auto-number on" : "") +
@@ -369,7 +376,6 @@ const CONFIG_KEY_HINTS: Record<string, string> = {
   agent: "--agent <value>",
   contextLimit: "--context-limit <value>",
   "context-limit": "--context-limit <value>",
-  subtask: "--subtask <value>",
   idleTime: "--idle-time <value>",
   "idle-time": "--idle-time <value>",
   idleMax: "--idle-max <value>",
@@ -461,7 +467,6 @@ export function validateProjectConfig(raw: unknown, dir: string): ProjectConfig 
     intent,
     agent: agentOf(record.agent),
     contextLimit,
-    subtask: subtaskOf(pick("subtask")),
     testByDriver,
     handoverTest,
     autoNumber: booleanOf("autoNumber", pick("autoNumber")),
@@ -705,23 +710,4 @@ function intInRange(key: string, value: unknown, min: number, max: number, unit:
     throw new Error(`${CONFIG_FILE} ${key} must be an integer in ${min}..${max} (${unit})`)
   }
   return value
-}
-
-// subtask: off|auto|true|ondemand. The JSON boolean true is the same value as
-// "true" (plans/0059 D1: the pipeline's name reads as a boolean, so a
-// hand-edited config may well write it as one); the config is read back as the
-// string, so the next amend writes "true". "ondemand" is a permanent synonym
-// of "off" (plans/0130 D1: the context-handover protocol became standing for
-// every whole-task session, so the mode that existed to carry it merged into
-// off) — accepted forever, read back as the canonical "off", so the next amend
-// writes "off". The boolean-true spelling's own precedent, applied to a merge
-// the ruling itself created; a hard tombstone would break every stamped
-// `subtask: "ondemand"` config for naming a mode that no longer differs.
-// AUTO-RESOLVE: is the JSON boolean false accepted as "off"? -> no, it stays invalid (0059 D1 names only true as an alias; false never was a valid value, and reading it as off would widen the ruled contract).
-function subtaskOf(value: unknown): SubtaskMode {
-  if (value === true) return "true"
-  if (typeof value !== "string" || !(SUBTASK_MODES as readonly string[]).includes(value)) {
-    throw new Error(`${CONFIG_FILE} subtask must be ${SUBTASK_MODES.join("|")}`)
-  }
-  return value === "ondemand" ? "off" : (value as SubtaskMode)
 }
