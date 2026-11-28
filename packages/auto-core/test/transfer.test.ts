@@ -10,6 +10,7 @@ import { transferDeterministic } from "../src/transfer"
 import { openExecutorCoordinator } from "../src/executor-coordinator"
 import { constructPhaseFloor, readExecutorFollowUp, readExecutorPreview, readFormulationBaseInput } from "../src/executor-steps"
 import { CONFIG_FILE } from "../src/config"
+import { materializeIntentBundle, parseIntentBundle, resolveIntentBundle } from "../src/bundle"
 import { saveProgress } from "../src/resume"
 import { addTask } from "../src/task-add"
 import { completePhase, establishRound, phaseLabel, readPhases, renderPhaseTodo, type PhaseUnit } from "../src/phases"
@@ -1044,14 +1045,18 @@ describe("transfer: the open round (plans/0243 B — establish, absorb, close)",
   test("two consecutive rounds under two modes, no amend between them — each index its own record, each render under its own", async () => {
     const dir = await repo()
     await Bun.write(join(dir, ".gitignore"), ".auto/\ntmp/\n/AGENTS.md\n")
-    await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "mt", mode: "migrate" }))
+    await materializeIntentBundle(dir, parseIntentBundle((await resolveIntentBundle("faithful"))!))
+    const opts = { phases: "mt", intent: "faithful" }
+    await Bun.write(join(dir, CONFIG_FILE), JSON.stringify({ ...opts, mode: "faithful" }))
     await Bun.write(join(dir, "docs/analysis.md"), ANALYSIS(["- R-01 mt mode fix — port the core", "- R-02 mt mode debug — harden the port"]))
     await commitAll(dir, "setup")
     const config = await Bun.file(join(dir, ".opencode/auto/config.json")).text()
     // The render a round's floor would compose under, without composing it.
     const renderedMode = async (round: number) => (await readFormulationBaseInput(dir, { phase: (await readPhases(dir, round))!.phases[0]! })).input.mode?.name
     // Round 1: established from its line, under fix.
-    expect((await capture(() => transferDeterministic(dir, { phases: "mt" }))).code).toBe(0)
+    const first = await capture(() => transferDeterministic(dir, opts))
+    expect(first.code).toBe(0)
+    expect(first.lines.filter((line) => line.includes("mixed composition"))).toEqual([expect.stringContaining('R-01 roadmap line in docs/analysis.md selects mode "fix"')])
     await commitAll(dir, "round 1 start")
     expect((await readPhases(dir, 1))!.mode).toBe("fix")
     expect(await renderedMode(1)).toBe("fix")
@@ -1064,7 +1069,9 @@ describe("transfer: the open round (plans/0243 B — establish, absorb, close)",
     // Round 1 closes and round 2 opens from its own line — one advance, the
     // shape-4 continuation — under debug: no amend, the config's standing
     // mode untouched.
-    expect((await capture(() => transferDeterministic(dir, { phases: "mt" }))).code).toBe(0)
+    const second = await capture(() => transferDeterministic(dir, opts))
+    expect(second.code).toBe(0)
+    expect(second.lines.filter((line) => line.includes("mixed composition"))).toEqual([expect.stringContaining('R-02 roadmap line in docs/analysis.md selects mode "debug"')])
     await commitAll(dir, "round 2 start")
     expect((await readPhases(dir, 2))!.mode).toBe("debug")
     expect(await renderedMode(2)).toBe("debug")

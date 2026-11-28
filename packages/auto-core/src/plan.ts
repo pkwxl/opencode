@@ -21,7 +21,7 @@ import { ensurePointer } from "./agents-block"
 import { ACCEPTED_MARK } from "./document/roles"
 import { analysisProblems, renderAnalysisStub, releasedRoundBriefProposal, resolveRoundPhases, roundBriefNearMissNote, type RoundPhasesResolution } from "./analysis"
 import { briefProposal, BRIEF_FILE, BRIEF_PROPOSAL_HEADING, installBriefProposal, projectBriefText } from "./brief"
-import { nextRoundModeText, releasedRoadmapAdvance } from "./roadmap"
+import { nextRoundModeText, releasedRoadmapAdvance, roadmapModeNotices, roadmapRounds } from "./roadmap"
 import { ANALYSIS_DOC, roundBriefPath, roundDirName } from "./docpaths"
 import { dirtyStopLines, log } from "./log"
 import { loadModes, type ModeSpec } from "./mode"
@@ -156,7 +156,7 @@ export async function planPrelude(dir: string, opts: {
   phase?: boolean
   // The active intent pack's name (the config's `intent` key), for --phase's
   // scaffold lookup — the prelude is config-blind by design, the shell passes
-  // the one key the route needs.
+  // the key the route needs.
   intent?: string
   mode?: ModeSpec
 }): Promise<PlanPrelude> {
@@ -826,12 +826,12 @@ type EstablishSetup =
   // it names (a mode that does not load); absent is the phases arm's own.
   | { type: "invalid"; problem: string; remedy?: string }
   | { type: "error"; error: string }
-  | { type: "ok"; round: number; state: PhaseState; units: PhaseUnit[]; isolated: string[]; resolved: RoundPhasesResolution; branch: string }
+  | { type: "ok"; round: number; state: PhaseState; units: PhaseUnit[]; isolated: string[]; resolved: RoundPhasesResolution; branch: string; modeNotice?: string }
 
 export async function establishRoundSetup(
   dir: string,
   round: number,
-  opts: { phases: string; isolate?: string[] },
+  opts: { phases: string; isolate?: string[]; intent?: string },
 ): Promise<EstablishSetup> {
   const name = roundDirName(round)
   const resolved = await resolveRoundPhases(dir, round, opts.phases)
@@ -868,8 +868,10 @@ export async function establishRoundSetup(
   // meets the released document — strictly, naming the line, before anything
   // of the round is established. A mode file that does not load is the
   // loader's own failure and the establishment's error: the line may be right.
-  const mode = resolved.roadmap?.mode
-  if (mode !== undefined) {
+  const entry = resolved.roadmap
+  let modeNotice: string | undefined
+  if (entry?.mode !== undefined) {
+    const mode = entry.mode
     let registered: ReturnType<typeof loadModes>
     try {
       registered = loadModes(dir)
@@ -883,13 +885,14 @@ export async function establishRoundSetup(
         remedy: "the mode it names",
       }
     }
+    modeNotice = roadmapModeNotices([entry], opts.intent)[0]
   }
   let state: PhaseState | undefined
   try {
     // The line's mode rides into the establishment (plans/0321 A2): judged
     // strictly above, the name is the index's write-once record from here on —
     // the round renders under it whatever the line says later.
-    await establishRound(dir, { phases, round, ...(open ? { open } : {}), ...(mode !== undefined ? { mode } : {}) })
+    await establishRound(dir, { phases, round, ...(open ? { open } : {}), ...(entry?.mode !== undefined ? { mode: entry.mode } : {}) })
     state = await readPhases(dir, round)
   } catch (error) {
     return { type: "error", error: error instanceof Error ? error.message : String(error) }
@@ -899,7 +902,7 @@ export async function establishRoundSetup(
   await ensurePointer(dir, {
     guidance: { kind: "round", round: name, manual: opts.phases === "m", ...(open ? { open: true } : {}) },
   })
-  return { type: "ok", round, state: state!, units: state!.phases, isolated, resolved, branch }
+  return { type: "ok", round, state: state!, units: state!.phases, isolated, resolved, branch, modeNotice }
 }
 
 // —— The 0101 rendering helpers (plans/0102, the complexity-5 dedup) ——
@@ -1082,6 +1085,7 @@ export async function roadmapAdvanceStop(directory: string, next: number, afterC
 export function establishedLines(round: number, setup: Extract<EstablishSetup, { type: "ok" }>, established: string): string[] {
   const name = roundDirName(round)
   return [
+    ...(setup.modeNotice ? [setup.modeNotice] : []),
     `✓ round ${name} established: ${established}`,
     // The isolation line rides both G1 shapes: the round's commits land on
     // the round branch, the original branch never moves.
@@ -1211,7 +1215,7 @@ export async function analysisOrderLines(dir: string): Promise<string[]> {
 export async function analysisGate(
   dir: string,
   command: "plan" | "transfer",
-  opts: { manual: boolean },
+  opts: { manual: boolean; intent?: string },
 ): Promise<AnalysisGateOutcome> {
   const raw = await Bun.file(join(dir, ANALYSIS_DOC)).text().catch(() => undefined)
   if (raw === undefined) {
@@ -1242,7 +1246,8 @@ export async function analysisGate(
   }
   if (!clarifiedMark(raw)) {
     await ensurePointer(dir, { guidance: { kind: "analysis", manual: opts.manual } })
-    return { type: "stop", code: 2, lines: [...analysisAwaitingLines(dir, command, surveyForks(raw)), ...(await analysisOrderLines(dir))] }
+    const notices = opts.manual ? [] : roadmapModeNotices(roadmapRounds(raw), opts.intent)
+    return { type: "stop", code: 2, lines: [...analysisAwaitingLines(dir, command, surveyForks(raw)), ...notices, ...(await analysisOrderLines(dir))] }
   }
   // The release (row 0d's shape): the approved brief proposal installs
   // verbatim (the survey release's mechanism, D15.2 generalized); the caller

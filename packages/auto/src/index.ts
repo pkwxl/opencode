@@ -2321,11 +2321,13 @@ if (command === "sync") {
     process.exit(1)
   }
   if (plan.nothing !== undefined) {
+    if (plan.modeNotice) console.log(plan.modeNotice)
     console.log(`✓ nothing to sync: ${plan.nothing}`)
     process.exit(0)
   }
   const actionable = plan.entries.filter((entry) => entry.action !== "current")
   if (!actionable.length) {
+    if (plan.modeNotice) console.log(plan.modeNotice)
     console.log(`✓ nothing to sync: every materialized file of bundle "${plan.bundle}" matches the running binary's`)
     process.exit(0)
   }
@@ -2484,6 +2486,7 @@ if (command === "driver-helper") {
     const brief = await renderHelperBrief(directory, {
       phases: config.phases,
       mode: config.mode,
+      intent: config.intent,
       build: config.build,
       scanExempt: config.scanExempt,
     })

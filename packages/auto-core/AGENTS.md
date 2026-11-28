@@ -92,6 +92,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - The project brief (its install committing exactly the brief and its approved source document) → `src/brief.ts` (0081; 0133; 0158; 0207; 0209; 0215; 0236)
 - The AGENTS.md block (the driver's only content in the target's AGENTS.md; its readers under pull the person's agent and same-tree grant holders, a code worktree carrying no copy) → `src/agents-block.ts` + `src/protect.ts` (0054; 0158; 0320)
 - Bundle provenance, sync, and charter key ids → `src/provenance.ts` + `src/sync.ts` + `src/bundle.ts` + `src/intent/guarantees.ts` + `../auto/src/index.ts` (the `sync` row) (0100; 0158; 0214; 0215)
+- Bundle mode coherence at config selection, sync, and round release → `src/bundle.ts` + `src/config-op.ts` + `src/sync.ts` + `src/roadmap.ts` + `src/clarify.ts` + `src/plan.ts` (0333, enacting 0321 A5 with 0319 E3's shared mode check)
 - The release gate (clean-tree check + destination scan, read-only) → `src/release.ts` + `src/document/process-refs.ts` + `../auto/src/index.ts` (the `release` row) (0103; 0119; 0173; 0176)
 - Close and force-close → `src/close.ts` (0053; 0207; 0318)
 - Branch isolation and landing (config `isolate`, `land`) → `src/land.ts` + `src/git-land.ts` + `../auto/src/index.ts` (the `land` row) (0073; 0074; 0155; 0192)

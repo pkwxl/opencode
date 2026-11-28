@@ -99,7 +99,7 @@ import { join } from "node:path"
 import { GUIDANCE } from "./agents-block"
 import { analysisProblems } from "./analysis"
 import { coverSetObservation } from "./assurance"
-import { nextRoundModeText, roundModeText } from "./roadmap"
+import { nextRoundModeText, roadmapModeNotices, roadmapRounds, roundModeText } from "./roadmap"
 import { choiceMark, readBlockageDocs, rejectedMark } from "./blockage"
 import { provenanceComparison } from "./bundle"
 import { CONFIG_FILE } from "./config"
@@ -164,6 +164,8 @@ export type HelperBriefOpts = {
   phases: string
   /** config mode — the standing mode used when the round index carries no record. */
   mode?: string
+  /** config intent — the pack selected by the project. */
+  intent?: string
   /** config build — named in the round-close caveat, deliberately not run. */
   build?: string
   /** config scanExempt — the scan sites' exemption list. */
@@ -338,7 +340,10 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
           problems = []
         }
         if (problems.length) stopLines.push(...analysisHeldLines(dir, advance, problems), ...(await analysisOrderLines(dir)))
-        else if (!clarifiedMark(raw)) stopLines.push(...analysisAwaitingLines(dir, advance, surveyForks(raw)), ...(await analysisOrderLines(dir)))
+        else if (!clarifiedMark(raw)) {
+          const notices = manual ? [] : roadmapModeNotices(roadmapRounds(raw), opts.intent)
+          stopLines.push(...analysisAwaitingLines(dir, advance, surveyForks(raw)), ...notices, ...(await analysisOrderLines(dir)))
+        }
         else {
           // Released, not yet established: the next advance installs the
           // approved brief and opens R-01 under the roadmap's line.

@@ -24,8 +24,7 @@ import { bootstrapRepository, commitIdentityProblem, writeLocalIdentity } from "
 import { ensureInitGitignore } from "./gitignore"
 import { ensurePointer } from "./agents-block"
 import { loadIntents } from "./intent/load"
-import type { IntentBundle } from "./bundle"
-import { materializeIntentBundle } from "./bundle"
+import { bundleForIntent, bundleModeNotice, materializeIntentBundle, standingBundleModeRemedy, type IntentBundle } from "./bundle"
 import { BRIEF_FILE, writeBrief } from "./brief"
 import { loadModes } from "./mode"
 import { currentRound, plannedPhaseUnits, readPhases, type PhaseState } from "./phases"
@@ -271,6 +270,12 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
   }
 
   const warnings = discarded.map((item) => `⚠ full overwrite drops the retired key ${item.key} = ${JSON.stringify(item.value)}: ${item.why}`)
+  const modeNotice = bundleModeNotice(input.bundle ?? bundleForIntent(config.intent), config.mode, "the standing config", (expected) => {
+    if (!amend && input.bundle) return `Omit ${wording.modeKey} when installing this bundle to use its mode.`
+    if (!amend) return `Use ${wording.modeKey} "${expected}" at init to align the selection.`
+    return standingBundleModeRemedy(config.phases, expected)
+  })
+  if (modeNotice !== undefined) warnings.push(modeNotice)
   for (const warning of warnings) line(warning)
 
   // The mistouch gates (plain init overwriting an existing config only — a

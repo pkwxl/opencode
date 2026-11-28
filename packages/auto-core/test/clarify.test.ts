@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { clarifyGate } from "../src/clarify"
 import { renderAnalysisStub } from "../src/analysis"
+import { materializeIntentBundle, parseIntentBundle, resolveIntentBundle } from "../src/bundle"
 import { CLARIFIED_MARK, clarifiedMark, establishRound, phaseGateProblems, phaseGates, readPhases } from "../src/phases"
 import { briefProposal } from "../src/brief"
 import { transferDeterministic } from "../src/transfer"
@@ -104,6 +105,33 @@ const ANALYSIS = (clarified: boolean, roadmap = "- R-01 mt — port the core") =
 // The re-work bundle's survey type, as `init --intent` materializes it (the
 // transfer.test shape).
 const SURVEY_TYPE = ["# Survey", "", "Gate: human", "Phase-artifacts: survey.md", "", "## plan duties", "", "Inventory-level reading only.", "", "<!-- auto: eof -->", ""].join("\n")
+
+test("the analysis release names only the roadmap lines selecting a different bundle mode", async () => {
+  const dir = await repo()
+  await Bun.write(join(dir, ".gitignore"), ".auto/\ntmp/\n/AGENTS.md\n")
+  await git(dir, "add", ".gitignore")
+  await git(dir, "commit", "-qm", "ignore generated guidance")
+  await materializeIntentBundle(dir, parseIntentBundle((await resolveIntentBundle("faithful"))!))
+  const doc = join(dir, "docs/analysis.md")
+  await Bun.write(doc, ANALYSIS(false, [
+    "- R-01 mt mode fix — port the core",
+    "- R-02 mt mode faithful — extend the port",
+    "- R-03 open — maintain the port",
+  ].join("\n")))
+  const opts = { phases: "mt", intent: "faithful" }
+  const pending = await captureAdvance(() => transferDeterministic(dir, opts))
+  expect(pending.code).toBe(2)
+  expect(pending.lines.filter((line) => line.includes("mixed composition"))).toHaveLength(1)
+  expect(clarifiedMark(await Bun.file(doc).text())).toBe(false)
+
+  const result = await clarifyGate(dir, opts)
+  expect(result.type).toBe("released")
+  const notices = result.lines.filter((line) => line.includes("mixed composition"))
+  expect(notices).toHaveLength(1)
+  expect(notices[0]).toContain('R-01 roadmap line in docs/analysis.md selects mode "fix" and intent bundle "faithful" selects "faithful"')
+  expect(notices[0]).toContain("`mode faithful`")
+  expect(clarifiedMark(await Bun.file(doc).text())).toBe(true)
+})
 
 // A survey phase whose work is done and whose survey.md records one open
 // fork (the gate-held boundary state) — optionally without the survey

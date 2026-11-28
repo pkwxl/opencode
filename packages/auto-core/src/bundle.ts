@@ -2,11 +2,10 @@
 // intent" from a prompt-content pack (0031's degenerate form) into a
 // materializable unit — one directory carrying custom phase-type files, an
 // intent pack, a mode, and a manifest with the phase sequence and config
-// stamps. The runtime never reads a bundle: init materializes its files into
-// the target's .opencode/auto/{phases,intents,modes}/ and stamps the config
-// keys, and from then on the driver sees only the ordinary surfaces it
-// always reads. There is no drift copy — re-running init --intent
-// re-materializes the same bytes.
+// stamps. Init materializes its files into the target's
+// .opencode/auto/{phases,intents,modes}/ and stamps the config keys. Prompt
+// rendering reads these project surfaces. Selection checks use the bundle's
+// declarations for advisory comparison.
 //
 // Sources: a directory on disk (bundle.json plus the phases/ intents/ modes/
 // subtrees) or a shell registration (registerIntentBundle, the
@@ -30,7 +29,7 @@ import type { ParallelLevel } from "./intent/types"
 import { parseModeFile } from "./mode"
 import { parsePhaseTypeFile } from "./phases/custom"
 import { BUILTIN_PHASE_TYPES, PRESET_FORM, phasesProblem, resolvePhases, type PhaseTypeEntry } from "./phases/registry"
-import { ASSURANCE_DOC } from "./docpaths"
+import { ANALYSIS_DOC, ASSURANCE_DOC } from "./docpaths"
 import cleanroomManifest from "../templates/bundles/cleanroom/bundle.json" with { type: "file" }
 import cleanroomSurvey from "../templates/bundles/cleanroom/phases/survey.md" with { type: "file" }
 import cleanroomSpecRead from "../templates/bundles/cleanroom/phases/spec-read.md" with { type: "file" }
@@ -406,16 +405,45 @@ export function registeredIntentBundles(): string[] {
   return [...new Set([...Object.keys(builtinBundles()), ...registered.keys()])].sort()
 }
 
+// A project selects a pack by name. Only the named registry can identify
+// that pack's bundle here, without treating the selection as a directory.
+export function bundleForIntent(intent: string | undefined): IntentBundle | undefined {
+  if (intent === undefined) return undefined
+  const files = namedBundleFiles(intent)
+  return files === undefined ? undefined : parseIntentBundle(files)
+}
+
+// The bundle's stamp is the expected selection, including manifest overrides.
+// A bundle that makes no mode selection has no mismatch to report.
+export function bundleModeNotice(
+  bundle: IntentBundle | undefined,
+  mode: string | undefined,
+  selection: string,
+  remedy: (expected: string) => string,
+): string | undefined {
+  if (bundle?.mode === undefined || mode === undefined || mode === bundle.mode) return undefined
+  return `⚠ mixed composition: ${selection} selects mode "${mode}" and intent bundle "${bundle.name}" selects "${bundle.mode}". ${remedy(bundle.mode)}`
+}
+
+export function standingBundleModeRemedy(phases: string, expected: string): string {
+  return phases === "m"
+    ? "Choose an intent that fits the standing mode. The standing mode is set at init."
+    : `To use the bundle's mode in the next round, set \`mode ${expected}\` on its roadmap line in ${ANALYSIS_DOC}.`
+}
+
 // Resolve a bundle source: a registered name (shell-shipped, or shadowing a
 // built-in), a built-in bundle name, or a directory holding bundle.json (its
 // phases/ intents/ modes/ subtrees read in). undefined = the source names no
 // bundle (the value is a plain pack name instead).
 export async function resolveIntentBundle(source: string): Promise<IntentBundleFiles | undefined> {
-  const reg = registered.get(source)
-  if (reg !== undefined) return { ...reg }
-  const builtin = builtinBundles()[source]
-  if (builtin !== undefined) return { ...builtin }
+  const files = namedBundleFiles(source)
+  if (files !== undefined) return { ...files }
   return readBundleDirectory(source)
+}
+
+function namedBundleFiles(name: string): IntentBundleFiles | undefined {
+  const builtins = builtinBundles()
+  return registered.get(name) ?? (Object.hasOwn(builtins, name) ? builtins[name] : undefined)
 }
 
 async function readBundleDirectory(path: string): Promise<IntentBundleFiles | undefined> {

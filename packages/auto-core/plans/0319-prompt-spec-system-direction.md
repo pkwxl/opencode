@@ -468,6 +468,8 @@ behavior-preserving change — one slot at a time.
 - **E3 — the bundle as the coherence unit:** a mixed composition is named at
   init, amend and `sync` — detection, P8 — closing 0031's open question 1: a
   mode references no other layer's content; coherence is the bundle's.
+  Plans/0333 enacts the shared mode selection check with 0321 A5. It uses
+  the mode stamp from the bundle that supplies the selected intent pack.
 
 **Gate:** a field round run under an upgraded binary, recorded under 0255's
 instrument.

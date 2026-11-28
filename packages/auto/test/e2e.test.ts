@@ -4171,6 +4171,32 @@ describe("CLI: sync (auto-core plans/0100 D4/D5)", () => {
   const PACK = join(".opencode", "auto", "intents", "faithful.md")
   const STAMP = join(".opencode", "auto", "provenance.json")
 
+  test("init, amend, and a no-op sync report a mixed bundle mode without refusing", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-mixed-mode-"))
+    try {
+      const init = await runCli(["init", dir, "--intent", "faithful", "--mode", "fix"])
+      expect(init.code).toBe(0)
+      expect(init.out).toContain('mixed composition: the standing config selects mode "fix" and intent bundle "faithful" selects "faithful"')
+      expect(init.out).toContain("Omit --mode when installing this bundle")
+
+      const amend = await runCli(["amend", dir, "--parallel", "low"])
+      expect(amend.code).toBe(0)
+      expect(amend.out).toContain("mixed composition")
+      expect(amend.out).toContain("`mode faithful` on its roadmap line")
+
+      const config = Bun.file(join(dir, ".opencode", "auto", "config.json"))
+      const before = await config.text()
+      const sync = await runCli(["sync", dir, "--dryrun"])
+      expect(sync.code).toBe(0)
+      expect(sync.out).toContain("mixed composition")
+      expect(sync.out).toContain("every materialized file")
+      expect(await config.text()).toBe(before)
+      expect(JSON.parse(before).mode).toBe("fix")
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   // An initialized, committed faithful project whose pack and stamp predate
   // the charter family (the incident's shape, hand-aged as an older binary
   // would have left them). `unstamped` additionally removes the sidecar (the

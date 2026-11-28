@@ -342,7 +342,7 @@ describe("planSync's verdict over a broken config (plans/0215 D2)", () => {
     }
   })
 
-  test("a stamped project never reads the config: sync proceeds over a broken config.json (the floor)", async () => {
+  test("a stamped project still syncs over a broken config.json", async () => {
     const dir = project()
     try {
       await materializeIntentBundle(dir, parseIntentBundle(await faithfulFiles()))

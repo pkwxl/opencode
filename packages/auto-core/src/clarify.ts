@@ -68,7 +68,7 @@ import {
 } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
 import { phaseRefText } from "./plan"
-import { roadmapRounds } from "./roadmap"
+import { roadmapModeNotices, roadmapRounds } from "./roadmap"
 import { advanceChannel, surfaceOf } from "./shell"
 import { loadPlan } from "./tasks"
 
@@ -78,7 +78,7 @@ export type ClarifyResult = { type: "released" | "held" | "error"; lines: string
 // mode-independent, but the channel that consumes a released analysis is
 // the plan channel's in m mode (transfer refuses it), so the next-step
 // lines say so.
-export type ClarifyOptions = { phases: string }
+export type ClarifyOptions = { phases: string; intent?: string }
 
 // The refusal's analysis bullet (plans/0204 D1): the document's state beside
 // the survey branch. The third spelling matters — an unreleased analysis past
@@ -167,13 +167,16 @@ async function evaluateClarification(directory: string, opts: ClarifyOptions, ap
     // extraction the problems gate and the install path share. The absent
     // posture teaches what a round without a proposal keeps: its gate.
     const briefs = roundBriefProposals(raw)
+    const rounds = roadmapRounds(raw)
+    const modeNotices = opts.phases === "m" ? [] : roadmapModeNotices(rounds, opts.intent)
     return await apply(
       directory,
       ANALYSIS_DOC,
       raw,
       [
         `the release of ${ANALYSIS_DOC} puts in force, as written:`,
-        ...roadmapRounds(raw).map((entry) => `  - ${roundDirName(entry.round)} ${entry.phases}${entry.mode !== undefined ? ` mode ${entry.mode}` : ""} — ${entry.goal}`),
+        ...rounds.map((entry) => `  - ${roundDirName(entry.round)} ${entry.phases}${entry.mode !== undefined ? ` mode ${entry.mode}` : ""} — ${entry.goal}`),
+        ...modeNotices.map((line) => `  ${line}`),
         ...(briefs.size
           ? [...briefs.keys()].map((round) => {
               // D6's carry (plans/0244): the reconciliation block rides the

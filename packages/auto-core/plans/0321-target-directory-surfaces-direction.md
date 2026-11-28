@@ -3,7 +3,7 @@
 Status: **direction ruling, 2026-11-26 — drafted at the maintainer's order, for
 their review; Stage B opened 2026-11-27 — B0 ruled on the maintainer's word:
 retire; Stage A opened 2026-11-28 — A1 enacted by plans/0329, A2 by
-plans/0330, A3 by plans/0331.** The
+plans/0330, A3 by plans/0331, A4 by plans/0332, A5 by plans/0333.** The
 maintainer's direction, in its substance: only intent data
 is kept in a target project persistently; mode data is a round's; no other
 data or config lives in the project. The question beside it: may the tool
@@ -369,6 +369,10 @@ its own Category scope, code homes and test homes.
   mixed-composition detection gains its round-release arm: a line naming a
   mode that is not the bundle's own is named with its remedy (P8). It lands
   with E3 or after it (P21).
+  **Enacted by plans/0333.** The shared mode check reports a mismatch at
+  init, amend, and sync, and names the affected roadmap line at analysis
+  release and round opening. It teaches how to select the bundle's mode.
+  The person's selection carries through release and establishment.
 
 The floor (P10): a round whose line names no mode resolves the standing mode,
 and a round whose index carries no `Mode:` line — every round established
@@ -638,7 +642,7 @@ subtask family (0256) — and re-reads it there.
 - **The reader ratchet sees a key's first reader, not its effect.** A key read
   once and to no effect passes; review holds that line.
 - **A5 shares its check with 0319 Stage E3.** Neither program lands it twice
-  (P5).
+  (P5). Plans/0333 owns the shared mode selection check.
 - **Command-bearing declarations are stated for `build` alone.** The
   driver-run script lanes (0096, 0098) wait on 0319's docketed ruling — who
   runs a long lane inside an HTTP operation.

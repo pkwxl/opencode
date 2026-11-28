@@ -29,6 +29,7 @@
 // resolution that composes these. Pure parsing plus the one file read;
 // clarifiedMark comes from the phases domain like analysis's own use of it.
 import { join } from "node:path"
+import { bundleForIntent, bundleModeNotice } from "./bundle"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
 import { resolveRoundMode } from "./mode"
 import { clarifiedMark, type PhaseState } from "./phases"
@@ -84,6 +85,16 @@ export const normalizeNewlines = (text: string): string => text.replace(/\r\n/g,
 // mode the person declared for the round, judged against the registry by the
 // release and the establishment; absent on every mode-less line.
 export type RoadmapRound = { round: number; phases: string; goal: string; kind?: "open"; mode?: string }
+
+export function roadmapModeNotices(rounds: readonly RoadmapRound[], intent: string | undefined): string[] {
+  if (intent === undefined || !rounds.some((entry) => entry.mode !== undefined)) return []
+  const bundle = bundleForIntent(intent)
+  return rounds.flatMap((entry) => {
+    const notice = bundleModeNotice(bundle, entry.mode, `the ${roundDirName(entry.round)} roadmap line in ${ANALYSIS_DOC}`,
+      (expected) => `To use the bundle's mode, set \`mode ${expected}\` on the roadmap line of an unopened round.`)
+    return notice === undefined ? [] : [notice]
+  })
+}
 
 // Every roadmap round line in the document, in order (whole-document scan).
 // An open-kind line carries `phases: "implement"` (the kind's definition) and

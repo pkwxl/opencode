@@ -641,7 +641,7 @@ async function projectStart(directory: string, round: number, opts: RunAllOpts):
   if (analysisOn && round === 1 && !(await roundRoot(directory, 1))) {
     // The walkthrough itself is shared with plan's rows 0a–0d (analysisGate):
     // the command token and the manual flag are the only differences.
-    const gate = await analysisGate(directory, "transfer", { manual: false })
+    const gate = await analysisGate(directory, "transfer", { manual: false, intent: opts.intent })
     if (gate.type === "stop") {
       for (const line of gate.lines) log(line)
       return gate.code
@@ -680,7 +680,7 @@ async function establishStop(directory: string, round: number, opts: RunAllOpts,
     return roadmapStop.code
   }
   const surface = surfaceOf()
-  const setup = await establishRoundSetup(directory, round, { phases: opts.phases!, isolate: opts.isolate })
+  const setup = await establishRoundSetup(directory, round, { phases: opts.phases!, isolate: opts.isolate, intent: opts.intent })
   const ok = setup.type === "ok" ? setup : undefined
   const name = roundDirName(round)
   // An open round's establishment carries the seed's goal (the resolved

@@ -41,7 +41,7 @@
 // family's exit 1, never a green nothing.
 import { chmod, mkdir, readdir, rename, rmdir } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
-import { bundleFileMap, resolveIntentBundle, parseIntentBundle } from "./bundle"
+import { bundleFileMap, bundleForIntent, bundleModeNotice, resolveIntentBundle, parseIntentBundle, standingBundleModeRemedy } from "./bundle"
 import { loadProjectConfig } from "./config"
 import {
   PROVENANCE_FILE,
@@ -112,6 +112,7 @@ export type SyncPlan = {
   // The open-round warning (unticking lines in some docs/R-NN/phases.md):
   // proceeds, never refuses.
   openRound?: string
+  modeNotice?: string
 }
 
 type SyncOpts = { fromBundle?: boolean }
@@ -124,15 +125,22 @@ type SyncOpts = { fromBundle?: boolean }
 export async function planSync(dir: string, opts: SyncOpts = {}): Promise<SyncPlan> {
   const stampText = await Bun.file(join(dir, PROVENANCE_FILE)).text().catch(() => undefined)
   const stamp = stampText === undefined ? undefined : parseProvenanceStamp(stampText)
-  const bundleName = stamp?.bundle ?? (await bundleNameOfConfig(dir))
-  if (bundleName === undefined) {
-    return { nothing: stamp === undefined ? "no provenance stamp and the config's intent names no bundle — nothing materialized to sync" : undefined, entries: [], writes: [] }
+  // Provenance still supplies the sync target even when config cannot load.
+  // A valid config also lets sync report on the active selection.
+  const config = await (stamp === undefined ? loadProjectConfig(dir) : loadProjectConfig(dir).catch(() => undefined))
+  const bundleName = stamp?.bundle ?? config?.intent
+  const files = bundleName === undefined ? undefined : await resolveIntentBundle(bundleName)
+  if (bundleName === undefined || (files === undefined && stamp === undefined)) {
+    return { nothing: "no provenance stamp and the config's intent names no bundle — nothing materialized to sync", entries: [], writes: [] }
   }
-  const files = await resolveIntentBundle(bundleName)
-  if (files === undefined) {
-    return { nothing: `the materialized bundle "${bundleName}" does not resolve in this binary (no built-in, no registration, no directory) — nothing to sync against`, bundle: bundleName, entries: [], writes: [] }
+  const bundle = files === undefined ? undefined : parseIntentBundle(files)
+  const activeBundle = config?.intent === bundle?.name ? bundle : bundleForIntent(config?.intent)
+  const modeNotice = config && bundleModeNotice(activeBundle, config.mode, "the standing config", (expected) =>
+    standingBundleModeRemedy(config.phases, expected))
+  if (bundle === undefined) {
+    return { nothing: `the materialized bundle "${bundleName}" does not resolve in this binary (no built-in, no registration, no directory) — nothing to sync against`, bundle: bundleName, entries: [], writes: [], modeNotice }
   }
-  const binary = bundleFileMap(parseIntentBundle(files))
+  const binary = bundleFileMap(bundle)
   const disk: Record<string, string> = {}
   for (const path of new Set([...Object.keys(stamp?.files ?? {}), ...Object.keys(binary)])) {
     const text = await Bun.file(join(dir, path)).text().catch(() => undefined)
@@ -218,19 +226,7 @@ export async function planSync(dir: string, opts: SyncOpts = {}): Promise<SyncPl
   const nextStamp = writes.length > 0 || Object.keys(nextFiles).length > 0 ? renderProvenanceStamp(provenanceStampOfEntries(bundleName, nextFiles)) : undefined
   const stampText2 = nextStamp !== undefined && nextStamp !== stampText ? nextStamp : undefined
   const openRound = await openRoundWarning(dir)
-  return { bundle: bundleName, entries, writes, ...(stampText2 !== undefined ? { stampText: stampText2 } : {}), ...(openRound !== undefined ? { openRound } : {}) }
-}
-
-// The bundle name the config's intent key resolves to (the bootstrap's
-// source): undefined when the intent names a plain pack, not a bundle. A
-// config that fails loading propagates its error (plans/0215 D2): the
-// nothing-verdict requires a config that loads — swallowing the failure
-// here answered a broken config.json with "✓ nothing to sync" and exit 0
-// while run/status/amend exit 1 over the same file.
-async function bundleNameOfConfig(dir: string): Promise<string | undefined> {
-  const intent = (await loadProjectConfig(dir)).intent
-  if (intent === undefined) return undefined
-  return (await resolveIntentBundle(intent)) !== undefined ? intent : undefined
+  return { bundle: bundleName, entries, writes, modeNotice, ...(stampText2 !== undefined ? { stampText: stampText2 } : {}), ...(openRound !== undefined ? { openRound } : {}) }
 }
 
 async function extrasOf(dir: string, named: ReadonlySet<string>): Promise<string[]> {
@@ -357,6 +353,7 @@ export function formatSyncPlan(plan: SyncPlan): string {
     }
   }
   if (plan.openRound) lines.push(`  ${plan.openRound}`)
+  if (plan.modeNotice) lines.push(`  ${plan.modeNotice}`)
   return lines.join("\n")
 }
 

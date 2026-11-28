@@ -983,7 +983,7 @@ async function runClarify(request: OpRequest): Promise<OpOutcome> {
   if (unconfigured) return unconfigured
   const loaded = await strictConfig(project)
   if (!("config" in loaded)) return loaded
-  const result = await clarifyGate(dir, { phases: loaded.config.phases })
+  const result = await clarifyGate(dir, { phases: loaded.config.phases, intent: loaded.config.intent })
   const code = result.type === "released" ? 0 : result.type === "held" ? 2 : 1
   return code === 0 ? ok(result.lines) : refused(code, result.lines)
 }
