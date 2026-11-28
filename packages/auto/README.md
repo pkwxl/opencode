@@ -2,7 +2,7 @@
 
 The CLI shell of the auto tool family (bin `opencode-auto`). It initializes and maintains a
 driver-governed project — the config layer `.opencode/auto/config.json` (constitutional project options:
-the agent contract, context budget, scenario mode — versioned, shared with the repository, human-editable),
+including the standing mode and phase flow, versioned and shared with the repository),
 the agent contract, the AGENTS.md block, intent packs and bundles — and carries the
 person's local tooling: `close`, `land`, `fork`/`remove-fork`, `fix`, `sync`, `release`, `reset`, `status`,
 `install-prompts`, `driver-helper`.
@@ -226,7 +226,9 @@ itself — the planning input is the phase's `plan-input.md`, the planning sessi
 
 Constitutional options — those deciding "how sessions are instructed" —
 are fixed at `init` time into `.opencode/auto/config.json`: versioned, shared with the repository,
-human-editable. The driver reads the file at every run start (the daemon's runs) and prints a one-line
+with per-key revision channels. Init sets the standing `phases` and `mode`. In a phased project,
+select a round’s mode on its `- R-NN <phases> mode <name> — <goal>` line in `docs/analysis.md` before
+the round opens. The driver reads the file at every run start (the daemon's runs) and prints a one-line
 config summary; `status` prints the same. The test for which side an option belongs on: **changing it requires also changing the wording of
 AGENTS.md / task documents / the contract, or it describes a model/project attribute → init; it only
 describes how this run executes and how a person watches it → run.**
@@ -278,8 +280,8 @@ There are four write channels:
 3. **fix (repair by rule)**: `opencode-auto fix <dir>` — repairs only keys that "fail to load or silently
    lose their meaning" (retired keys deleted/migrated into brief.md), every other key kept verbatim,
    see [Config fix (fix)](#config-fix-fix);
-4. **Edit** `.opencode/auto/config.json` directly (init writes the full key set every time; manual editing is
-   equally legal).
+4. **Edit hand-managed keys** such as `build` directly in `.opencode/auto/config.json`. The key table above
+   gives the revision channel for each setting.
 
 Bad JSON / out-of-range values / an unregistered `mode` → every strict-loading command (`init`, `amend`,
 `close`, `land` — and the daemon's operations) fails with exit code 1, the error naming the key and its

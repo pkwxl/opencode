@@ -72,7 +72,7 @@
 //   |                                                          | be written ahead                                                     |                       |
 //   | 6  round-close gate held (roundCloseProblems)            | ## Close of docs/R-NN/round.md (filled and committed by the person)| then transfer         |
 //   |                                                          |                                                                      |                       |
-//   | 7  roadmap-exhausted stop (releasedRoadmapRounds)        | extend ## Roadmap of docs/analysis.md with the next round's line    | transfer              |
+//   | 7  roadmap stop (roadmapAdvanceStop)                     | extend or repair the next line in ## Roadmap of docs/analysis.md   | transfer              |
 //   | 8  task FAIL / blocked (blocked status or gaps.md)       | docs/T-NNN/gaps.md — read, then accept or rework                    | close; rework by hand |
 //   | 9  blockage dossier held (readBlockageDocs + choiceMark) | one Choice: line in docs/R-NN/blockage-<seq>.md                     | the next advance      |
 //   | 10 config / provenance findings (planFix,                | amend --<key> <value>; sync; fix                                    | themselves            |
@@ -99,7 +99,7 @@ import { join } from "node:path"
 import { GUIDANCE } from "./agents-block"
 import { analysisProblems } from "./analysis"
 import { coverSetObservation } from "./assurance"
-import { releasedRoadmapRounds } from "./roadmap"
+import { nextRoundModeText, roundModeText } from "./roadmap"
 import { choiceMark, readBlockageDocs, rejectedMark } from "./blockage"
 import { provenanceComparison } from "./bundle"
 import { CONFIG_FILE } from "./config"
@@ -108,7 +108,7 @@ import { ANALYSIS_DOC, roundBriefPath, roundDirName, taskDoc } from "./docpaths"
 import { awaitingFormulation } from "./formulate"
 import { changedFiles, nestedRepoPrefixes, repoRoots } from "./git"
 import { liveRunLock, lockStatusLine } from "./lock"
-import { loadModes } from "./mode"
+import { loadModes, resolveRoundMode } from "./mode"
 import {
   analysisAwaitingLines,
   analysisHeldLines,
@@ -120,13 +120,14 @@ import {
   openRoundEmptyLines,
   openRoundWrapLines,
   phaseBoundaryLines,
-  roadmapExhaustedLines,
+  roadmapAdvanceStop,
   roundCloseRefusalLines,
 } from "./plan"
 import { planInputPath } from "./plan-input"
 import {
   clarifiedMark,
   currentRound,
+  currentPhase,
   formatPhases,
   legacyLayoutProblem,
   phaseAcceptanceDoc,
@@ -159,8 +160,10 @@ import { resolvesOf } from "./resolve"
 // this module never reads keys itself). build is carried only to be named in
 // the round-close caveat; the brief never runs it.
 export type HelperBriefOpts = {
-  /** config phases — the mode key: "m" the manual single phase, else phased. */
+  /** config phases — "m" is the manual single phase. Other values use phased flow. */
   phases: string
+  /** config mode — the standing mode used when the round index carries no record. */
+  mode?: string
   /** config build — named in the round-close caveat, deliberately not run. */
   build?: string
   /** config scanExempt — the scan sites' exemption list. */
@@ -287,7 +290,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
   }
 
   facts.push(
-    `mode: ${manual ? "m — the manual single phase (no grant plans it — tasks are listed by hand or added through the task-add operation; execute grants execute; no boundary vocabulary applies)" : `phased — config phases "${opts.phases}" (the transfer operation advances, a coding agent plans each phase under a \`formulate\` grant, execute grants do the planned work)`}`,
+    `phase flow: ${manual ? "m — the manual single phase (no grant plans it — tasks are listed by hand or added through the task-add operation; execute grants execute; no boundary vocabulary applies)" : `phased — config phases "${opts.phases}" (the transfer operation advances, a coding agent plans each phase under a \`formulate\` grant, execute grants do the planned work)`}`,
   )
 
   // Row 14 — the live lock: reported, never refused on (D1). It rides first
@@ -345,6 +348,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
       channels.push(
         `${ANALYSIS_DOC} — its sections (\`## Analysis\`, \`## Goals\`, \`## Project brief\`, \`## Roadmap\`) and one \`Fork:\` line per open decision; release by adding the whole line \`Clarified: yes\` and committing — the person's commit`,
       )
+      if (!manual) channels.push(nextRoundModeText(round))
       recovery.push(advanceAt)
     } else {
       // The switch off, a later round, or an interrupted start: the previous
@@ -352,14 +356,35 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
       if (round > 1 && (await roundCloseRow(round - 1))) {
         // row 6 rendered
       } else {
-        uncommittedByDesign = true
-        recovery.push(`${advanceAt} — it establishes ${roundDirName(round)} and stops at the round-start gate (the setup stays uncommitted; the person's round-brief commit lands it)`)
-        channels.push(`after that act: ${roundBriefChannel(round)}`)
+        const roadmapStop = manual ? undefined : await roadmapAdvanceStop(dir, round, false)
+        if (roadmapStop) {
+          stopLines.push(...roadmapStop.lines)
+          channels.push(`${ANALYSIS_DOC} — ${roadmapStop.channel}`)
+          recovery.push(advanceAt)
+        } else {
+          uncommittedByDesign = true
+          recovery.push(`${advanceAt} — it establishes ${roundDirName(round)} and stops at the round-start gate (the setup stays uncommitted; the person's round-brief commit lands it)`)
+          if (!manual) channels.push(nextRoundModeText(round))
+          channels.push(`after that act: ${roundBriefChannel(round)}`)
+        }
       }
     }
   } else {
     const state = await readPhases(dir).catch(() => undefined)
-    if (state) facts.push(`round ${roundDirName(round)}: ${formatPhases(state)}`)
+    if (state) {
+      facts.push(`round ${roundDirName(round)}: ${formatPhases(state)}`)
+      const mode = opts.mode ?? state.mode
+      if (mode !== undefined) {
+        try {
+          const resolved = resolveRoundMode(dir, state.mode, mode, state.index)
+          if (resolved.ok) facts.push(roundModeText(round, state.mode, mode))
+          else if (currentPhase(state) !== undefined) facts.push(`⚠ ${resolved.problem}`)
+        } catch (error) {
+          facts.push(`⚠ ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+    }
+    if (!manual) facts.push(nextRoundModeText(round + 1))
     const route = state ? await routePhase(dir, { loadPlan, advance: advanceMention }) : undefined
     if (route?.type === "blocked") {
       stopLines.push(phaseFlowBlockedLine(route.reason))
@@ -414,11 +439,10 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
       if (await roundCloseRow(round)) {
         // row 6 rendered
       } else {
-        const roadmap = await releasedRoadmapRounds(dir)
-        if (roadmap !== undefined && !roadmap.some((entry) => entry.round === round + 1)) {
-          // Row 7 — roadmap-exhausted: transfer's own stop lines verbatim.
-          stopLines.push(...roadmapExhaustedLines(dir, round))
-          channels.push(`${ANALYSIS_DOC} — extend its \`## Roadmap\` with the next round's line (\`- ${roundDirName(round + 1)} <phases> — <goal>\`, its phases value the round establishes under)`)
+        const roadmapStop = await roadmapAdvanceStop(dir, round + 1, true)
+        if (roadmapStop) {
+          stopLines.push(...roadmapStop.lines)
+          channels.push(`${ANALYSIS_DOC} — ${roadmapStop.channel}`)
           recovery.push(`${surfaceOf().transfer(dir)}`)
         } else {
           // Plans/0209 D4: the checks this brief ran are the checks it
@@ -542,7 +566,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
     facts.push(
       `⚠ config findings: ${actionable.length} (${fixable} fixable by rule, ${actionable.length - fixable} manual) — ${bin} fix ${dir} --dryrun lists them`,
     )
-    channels.push(`.opencode/auto/config.json and the config layer — fixable findings repair by rule (${bin} fix), manual ones by hand; config keys change with ${bin} amend ${dir} --<key> <value>`)
+    channels.push(`.opencode/auto/config.json and the config layer — fixable findings repair by rule (${bin} fix), follow the remedy for each manual finding. For keys that amend accepts, use ${bin} amend ${dir} --<key> <value>. Init sets the standing phases and mode`)
   }
   const provenance = await provenanceComparison(dir)
   if (provenance !== undefined) {

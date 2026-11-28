@@ -140,7 +140,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     expect(lines).toContain(`- opencode-auto transfer ${dir}`)
     // The mode fact names the pull channels, never the retired commands
     // (plans/0318: "transfer advances, plan dispatches, run executes" before).
-    expect(lines).toContain('- mode: phased — config phases "mt" (the transfer operation advances, a coding agent plans each phase under a `formulate` grant, execute grants do the planned work)')
+    expect(lines).toContain('- phase flow: phased — config phases "mt" (the transfer operation advances, a coding agent plans each phase under a `formulate` grant, execute grants do the planned work)')
     // The held variant: grammar problems hold the release, the held lines verbatim.
     write(dir, ANALYSIS_DOC, ["# no sections at all", "", "Clarified: yes", ""].join("\n"))
     const held = await renderHelperBrief(dir, { phases: "mt" })
@@ -166,7 +166,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     write(manual, ANALYSIS_DOC, ANALYSIS(["- R-01 m — port the core"]))
     const mLines = await renderHelperBrief(manual, { phases: "m" })
     expect(mLines).toContain(`then re-run: opencode-auto plan ${manual} — the approved \`## Project brief\` proposal is installed and round R-01 opens`)
-    expect(mLines).toContain("- mode: m — the manual single phase (no grant plans it — tasks are listed by hand or added through the task-add operation; execute grants execute; no boundary vocabulary applies)")
+    expect(mLines).toContain("- phase flow: m — the manual single phase (no grant plans it — tasks are listed by hand or added through the task-add operation; execute grants execute; no boundary vocabulary applies)")
   })
 
   test("row 2 — the round-start gate: the round brief is the person's own writing (0107 D2), recovery transfer", async () => {
@@ -357,9 +357,24 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     await git(dir, "commit", "-qm", "round complete")
     const lines = await renderHelperBrief(dir, { phases: "mt" })
     expect(lines).toContain("✓ round R-01 is closed, and the roadmap of docs/analysis.md holds no line for round R-02 — the planned work of the roadmap is done")
-    expect(lines).toContain(`next: extend ## Roadmap of docs/analysis.md with the next round's line (\`- R-02 <phases> — <goal>\`, its phases value the round establishes under), commit, then re-run: opencode-auto transfer ${dir}`)
-    expect(lines.some((line) => line.startsWith("- docs/analysis.md — extend its `## Roadmap`"))).toBe(true)
+    expect(lines.some((line) => line.startsWith("next: extend ## Roadmap of docs/analysis.md") && line.includes("R-02 <phases> mode <name>") && line.endsWith(`opencode-auto transfer ${dir}`))).toBe(true)
+    expect(lines.some((line) => line.startsWith("- docs/analysis.md — extend ## Roadmap"))).toBe(true)
     expect(lines).toContain(`- opencode-auto transfer ${dir}`)
+  })
+
+  test("the brief names the recorded mode, the next selection line, and a malformed next round", async () => {
+    const dir = await repo()
+    write(dir, ANALYSIS_DOC, ANALYSIS(["- R-01 mt mode debug — port the core", "- R-02 mt mode:fix — repair it"], true))
+    await completeRound(dir, "mt")
+    const index = "docs/R-01/phases.md"
+    write(dir, index, (await Bun.file(join(dir, index)).text()).replace("# Phases (R-01)\n", "# Phases (R-01)\nMode: fix\n"))
+    await git(dir, "add", "-A")
+    await git(dir, "commit", "-qm", "round complete")
+    const lines = await renderHelperBrief(dir, { phases: "mt", mode: "migrate" })
+    expect(lines).toContain('- R-01 renders under "fix", recorded in its phase index at establishment')
+    expect(lines.some((line) => line.includes("- R-02 <phases> mode <name> — <goal>"))).toBe(true)
+    expect(lines).toContain("⏸ the roadmap of docs/analysis.md has a line for R-02 that does not parse: - R-02 mt mode:fix — repair it")
+    expect(lines.some((line) => line.includes("the planned work of the roadmap is done"))).toBe(false)
   })
 
   test("the complete round's pass line states exactly what the brief checked (0209 D4, 0165-105)", async () => {
@@ -664,7 +679,7 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
       // the mode fact names the pull channels.
       expect(lines).toContain("- the transfer operation of a daemon (POST /projects/<project>/transfer — opencode-auto-server serve)")
       expect(lines).toContain("- no docs/analysis.md yet — the first act, the transfer operation of a daemon (POST /projects/<project>/transfer — opencode-auto-server serve), opens the assisted project analysis")
-      expect(lines).toContain('- mode: phased — config phases "mt" (the transfer operation advances, a coding agent plans each phase under a `formulate` grant, execute grants do the planned work)')
+      expect(lines).toContain('- phase flow: phased — config phases "mt" (the transfer operation advances, a coding agent plans each phase under a `formulate` grant, execute grants do the planned work)')
     } finally {
       setShellProfile({ program: "opencode-auto run", bin: "opencode-auto", surface: undefined })
     }

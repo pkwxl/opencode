@@ -17,9 +17,9 @@ import { phasesLine } from "./banner"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
 import { provenanceComparison } from "./bundle"
 import { awaitingFormulation } from "./formulate"
-import { loadProjectConfig } from "./config"
+import { CONFIG_FILE, loadProjectConfig } from "./config"
 import { provenanceFindings } from "./provenance"
-import { modeNote, modeNoteText, supersedingPhases } from "./roadmap"
+import { modeNote, modeNoteText, nextRoundModeText, roundModeText, supersedingPhases } from "./roadmap"
 import { surfaceOf } from "./shell"
 import { checklistTitle, laneRecords, loadPlan, type Task } from "./tasks"
 
@@ -61,8 +61,14 @@ export async function renderStatus(dir: string): Promise<string[]> {
   // refuses m mode) — the pointer names whichever the config's phases value
   // runs. The warning rides the one shared phases line (plans/0193 D1): the
   // same renderer the run banner prints, through the served surface.
+  const initialized = await Bun.file(join(dir, CONFIG_FILE)).exists()
+  const config = await loadProjectConfig(dir).catch(() => undefined)
   if (!state) {
-    return [...provenance, await phasesLine(dir)]
+    return [
+      ...provenance,
+      await phasesLine(dir, config?.phases),
+      ...(initialized && config && config.phases !== "m" ? [nextRoundModeText(round)] : []),
+    ]
   }
   // The in-flight lanes section (plans/0068 D13, S4): first, like the shell's
   // live-lock line — the fact a watcher polls for. Registry order, each lane
@@ -86,7 +92,6 @@ export async function renderStatus(dir: string): Promise<string[]> {
   // amends the key "to clean up". m mode never consults the roadmap; a
   // config-governed round (no analysis, unreleased, or the roadmap plans no
   // line for it) names nothing — the key is its live establishment authority.
-  const config = await loadProjectConfig(dir).catch(() => undefined)
   const superseded = config !== undefined && config.phases !== "m" ? await supersedingPhases(dir, config.phases, round) : undefined
   if (superseded !== undefined) {
     lines.push(
@@ -112,7 +117,10 @@ export async function renderStatus(dir: string): Promise<string[]> {
       if (current !== undefined) lines.push(`⚠ ${note.problem}`)
     } else if (note !== undefined && config.phases !== "m") {
       lines.push(`ℹ mode (config "${config.mode}"): ${modeNoteText(note, round, config.mode)}; nothing to repair`)
+    } else if (initialized || state.mode !== undefined) {
+      lines.push(`ℹ ${roundModeText(round, state.mode, config.mode)}`)
     }
+    if (config.phases !== "m") lines.push(nextRoundModeText(round + 1))
   }
   // An open round names its kind (plans/0243 B): the phase count never moves
   // until the person closes the round, so the line teaches the rhythm instead

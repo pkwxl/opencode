@@ -21,6 +21,7 @@ import { ensurePointer } from "./agents-block"
 import { ACCEPTED_MARK } from "./document/roles"
 import { analysisProblems, renderAnalysisStub, releasedRoundBriefProposal, resolveRoundPhases, roundBriefNearMissNote, type RoundPhasesResolution } from "./analysis"
 import { briefProposal, BRIEF_FILE, BRIEF_PROPOSAL_HEADING, installBriefProposal, projectBriefText } from "./brief"
+import { nextRoundModeText, releasedRoadmapAdvance } from "./roadmap"
 import { ANALYSIS_DOC, roundBriefPath, roundDirName } from "./docpaths"
 import { dirtyStopLines, log } from "./log"
 import { loadModes, type ModeSpec } from "./mode"
@@ -1040,17 +1041,37 @@ export function nothingToAdvanceLine(directory: string, phase: PhaseUnit, pendin
   )
 }
 
-// Transfer's roadmap-exhausted stop (plans/0101 D2 shape 4; the
-// lines-returning twin of the inline log() pair in roundOpen, verbatim): the
-// released roadmap governs the sequence's end — the extend-the-document
-// channel, never a silent config round.
-export function roadmapExhaustedLines(directory: string, round: number): string[] {
-  const surface = surfaceOf()
-  return [
-    `✓ round ${roundDirName(round)} is closed, and the roadmap of ${ANALYSIS_DOC} holds no line for round ${roundDirName(round + 1)} — the planned work of the roadmap is done`,
-    `next: extend ## Roadmap of ${ANALYSIS_DOC} with the next round's line (\`- ${roundDirName(round + 1)} <phases> — <goal>\`, its phases value the round establishes under), ` +
-      `commit, then re-run: ${surface.transfer(directory)}`,
-  ]
+// The transfer stop and the person-proxy brief share the same roadmap
+// diagnosis and remedy. Only a completed round uses the exhaustion stop;
+// an interrupted start keeps the config fallback for a genuinely absent line.
+export async function roadmapAdvanceStop(directory: string, next: number, afterClose: boolean): Promise<
+  { code: 0 | 2; lines: string[]; channel: string } | undefined
+> {
+  const stop = await releasedRoadmapAdvance(directory, next)
+  if (stop === undefined || (stop.kind === "exhausted" && !afterClose)) return undefined
+  const name = roundDirName(next)
+  const retry = surfaceOf().transfer(directory)
+  const mode = nextRoundModeText(next)
+  if (stop.kind === "malformed") {
+    const channel = `repair the ${name} line under ## Roadmap in ${ANALYSIS_DOC}. ${mode}`
+    return {
+      code: 2,
+      channel,
+      lines: [
+        `⏸ the roadmap of ${ANALYSIS_DOC} has a line for ${name} that does not parse: ${stop.line}`,
+        `next: ${channel} Commit the repair, then re-run: ${retry}`,
+      ],
+    }
+  }
+  const channel = `extend ## Roadmap of ${ANALYSIS_DOC} with the next round's line (\`- ${name} <phases> — <goal>\`). ${mode}`
+  return {
+    code: 0,
+    channel,
+    lines: [
+      `✓ round ${roundDirName(next - 1)} is closed, and the roadmap of ${ANALYSIS_DOC} holds no line for round ${name} — the planned work of the roadmap is done`,
+      `next: ${channel} Commit the new line, then re-run: ${retry}`,
+    ],
+  }
 }
 
 // The G1 success block's opening pair (plans/0207 D3, completing 0102's

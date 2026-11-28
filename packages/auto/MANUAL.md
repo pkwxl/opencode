@@ -57,8 +57,8 @@ opencode-auto init <dir> --phases "adm"    # keys not given fall back to default
   with your agent and release it with the clarify operation (`POST /projects/<p>/clarify`) or by adding
   the `Clarified: yes` line and committing by hand; `init` starts no AI sessions.
 - **Config semantics**: `init` is a stateless full overwrite (keys not given revert to defaults).
-  Change a few keys with `opencode-auto amend <dir> --<key> <value>`; repair drift with `fix`;
-  remove the layer with `reset`; `init`/`amend`/`fix` never touch round directories.
+  Init sets the standing `phases` and `mode`. Change keys that amend accepts with
+  `opencode-auto amend <dir> --<key> <value>`. Repair drift with `fix` or remove the layer with `reset`.
 - **`phases`** picks the flow: a subsequence of `admtvk` containing `m`
   (`a` analysis → `d` design → `m` implement → `t` test → `v` acceptance → `k` knowledge), or a comma
   list of type ids containing `implement` (custom types from `.opencode/auto/phases/<type>.md` allowed).
@@ -100,8 +100,10 @@ POST /projects/<project>/transfer
   the roadmap's next line — failing items are listed, exit 2, and nothing opens until they are fixed.
   A released `### R-(N+1)` round-brief proposal drafted into the analysis installs verbatim at that
   open (the gate passes, the construction follows); without one the round-start gate waits for your
-  hand-written brief as above. A released roadmap governs the end: past its last line the operation
-  stops pointing at `## Roadmap` as the place to extend, never silently opening a config round.
+  hand-written brief as above. Both brief forms supply the round’s goals and criteria. Set its mode
+  on the roadmap line before opening. A released roadmap governs the end: past its last line the operation
+  stops and points to `## Roadmap` as the place to extend it. If the next line is present but malformed,
+  transfer shows the line and asks you to repair and commit it before retrying.
 - **Reshaping the round**: at a phase boundary (or with no phase in progress) the round's
   **unstarted** phase tail is reshaping state, and the next transfer re-derives it before
   constructing. The channel is the roadmap line alone: reshape a round by moving or adding its
@@ -115,8 +117,9 @@ POST /projects/<project>/transfer
   `Mode: <name>` line at the head of the round's phase index (`docs/R-NN/phases.md`): every prompt the
   round composes under the mode renders under it, and a later edit of the round's own line never reaches
   the open round (auto-core plans/0321 Stage A2, plans/0330). A round whose index carries no `Mode:`
-  line renders under the config's standing mode; `status` and `fix` record which mode the round renders
-  under wherever the standing mode, the record and the line are not one mode. A record naming a mode the
+  line renders under the config's standing mode. `status` and `driver-helper` show the effective mode
+  and point to the next round’s roadmap line. `fix` reports differences among the standing mode, the
+  record and the roadmap declaration. A record naming a mode the
   registry no longer holds warns in `status`, is a manual finding in `fix` (while the round has a
   current phase), and every prompt the round renders under the mode is refused until the mode's file is
   restored or the index's own `Mode:` line corrected — one spelling, `Mode: <name>` at the line's head; a

@@ -2483,6 +2483,7 @@ if (command === "driver-helper") {
     const config = await loadProjectConfig(directory)
     const brief = await renderHelperBrief(directory, {
       phases: config.phases,
+      mode: config.mode,
       build: config.build,
       scanExempt: config.scanExempt,
     })

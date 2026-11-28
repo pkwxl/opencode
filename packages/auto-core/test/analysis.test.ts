@@ -148,7 +148,7 @@ describe("the project analysis document (plans/0084)", () => {
     // bullet's round looks planned but carries no phases advice.
     const mixed = RELEASED.replace("- R-02 mtv — acceptance pass and knowledge", "- **R-02 mtv — acceptance pass and knowledge**")
     expect(analysisProblems(mixed, BUILTIN_PHASE_TYPES, MODES)).toEqual([
-      "rounds that look planned but do not parse (each planned round is one line `- R-NN <phases> — <goal>`, or `- R-NN <phases> mode <name> — <goal>`, naming the round's declared mode, with nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): - **R-02 mtv — acceptance pass and knowledge**",
+      "rounds that look planned but do not parse (each planned round is one line `- R-NN <phases> — <goal>`, or `- R-NN <phases> mode <name> — <goal>`, with a registered mode name; omit the slot to use the standing mode, and put nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): - **R-02 mtv — acceptance pass and knowledge**",
     ])
   })
 
@@ -166,7 +166,7 @@ describe("the project analysis document (plans/0084)", () => {
     // only after a line parses — here it is up front), and both examples.
     const none = RELEASED.split("\n").filter((line) => !/^- R-0|Key work:/.test(line)).join("\n")
     expect(analysisProblems(none, BUILTIN_PHASE_TYPES, MODES)).toEqual([
-      "`## Roadmap` plans no round: one line per planned round, `- R-NN <phases> — <goal>` — or `- R-NN <phases> mode <name> — <goal>`, naming the round's declared mode — with nothing else between the round id and the dash (bold markers or a parenthetical there breaks the parse; a round's detail goes under the line as prose); <phases> is the round's phases value — a letter preset over admtvk containing m, or comma-separated type ids from the known types (analysis, design, implement, test, acceptance, knowledge), at least one of them implement — for example `- R-01 adm — port the retry ladder with tests` or `- R-01 analysis,implement — port the core and tests`",
+      "`## Roadmap` plans no round: one line per planned round, `- R-NN <phases> — <goal>` — or `- R-NN <phases> mode <name> — <goal>`, with a registered mode name; omit the slot to use the standing mode — with nothing else between the round id and the dash (bold markers or a parenthetical there breaks the parse; a round's detail goes under the line as prose); <phases> is the round's phases value — a letter preset over admtvk containing m, or comma-separated type ids from the known types (analysis, design, implement, test, acceptance, knowledge), at least one of them implement — for example `- R-01 adm — port the retry ladder with tests` or `- R-01 analysis,implement — port the core and tests`",
     ])
   })
 
@@ -731,20 +731,20 @@ describe("the mode slot in roadmap lines (plans/0329)", () => {
     expect(analysisProblems(withLine("- R-02 open mode fix — absorb fixes"), BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     const unknown = withLine("- R-02 open mode fixx — absorb fixes")
     expect(analysisProblems(unknown, BUILTIN_PHASE_TYPES, MODES)).toEqual([
-      'the roadmap line for R-02 names mode "fixx", which is not a registered mode (known modes: migrate, debug, fix, fork, pr)',
+      'the roadmap line for R-02 names mode "fixx", which is not a registered mode (known modes: migrate, debug, fix, fork, pr); put a registered name after `mode` or omit the slot to use the standing mode',
     ])
     // The same line passes where the project registers that mode: the
     // yardstick is the caller's registry, never a built-in-only default.
     expect(analysisProblems(unknown, BUILTIN_PHASE_TYPES, [...MODES, "fixx"])).toEqual([])
     // A stray character in the name is quoted as written.
     expect(analysisProblems(withLine("- R-02 open mode fix) — absorb fixes"), BUILTIN_PHASE_TYPES, MODES)).toEqual([
-      'the roadmap line for R-02 names mode "fix)", which is not a registered mode (known modes: migrate, debug, fix, fork, pr)',
+      'the roadmap line for R-02 names mode "fix)", which is not a registered mode (known modes: migrate, debug, fix, fork, pr); put a registered name after `mode` or omit the slot to use the standing mode',
     ])
   })
 
   test("the bare keyword is named as written — never the phases value the capture glued and the person did not write", () => {
     const teaching =
-      "carries `mode` but no mode slot parses — the slot is the keyword and a registered mode's name, separated by spaces, after the phases value: `- R-NN <phases> mode <name> — <goal>`; a line with no `mode` declares none"
+      "carries `mode` but no mode slot parses — the slot is the keyword and a registered mode's name, separated by spaces, after the phases value: `- R-NN <phases> mode <name> — <goal>`; omit the slot to use the standing mode"
     for (const line of [
       "- R-02 open mode — fixes",
       "- R-02 adm mode — fixes",
@@ -764,7 +764,7 @@ describe("the mode slot in roadmap lines (plans/0329)", () => {
   test("a spelling outside the charset does not parse: the release names the line and teaches the slot's spelling", () => {
     for (const line of ["- R-02 open mode:fix — fixes", "- R-02 open Mode:fix — fixes", "- R-02 open mode Fix — fixes"]) {
       expect(analysisProblems(withLine(line), BUILTIN_PHASE_TYPES, MODES), line).toEqual([
-        `rounds that look planned but do not parse (each planned round is one line \`- R-NN <phases> — <goal>\`, or \`- R-NN <phases> mode <name> — <goal>\`, naming the round's declared mode, with nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): ${line}`,
+        `rounds that look planned but do not parse (each planned round is one line \`- R-NN <phases> — <goal>\`, or \`- R-NN <phases> mode <name> — <goal>\`, with a registered mode name; omit the slot to use the standing mode, and put nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): ${line}`,
       ])
     }
   })
@@ -781,10 +781,9 @@ describe("the mode slot in roadmap lines (plans/0329)", () => {
     const stub = renderAnalysisStub()
     expect(stub).toContain("`- R-NN <phases> mode <name> — <goal>` naming the")
     expect(stub).toContain("optionally with `mode <name>`")
-    // The renders follow the line's mode from the round's index (Stage A2):
-    // until then the stub promises no render.
-    expect(stub).not.toContain("to run the round under")
-    expect(stub).not.toContain("under another mode")
+    expect(stub).toContain("A line without a mode uses the standing mode")
+    expect(stub).toContain("driver records the declared mode in the round's phases.md")
+    expect(stub.slice(stub.indexOf("## Round briefs"))).toContain("set the next round's mode on its Roadmap line")
     // Still comment-only: the stub is never releasable.
     expect(analysisProblems(stub, BUILTIN_PHASE_TYPES, MODES).length).toBe(ANALYSIS_SECTIONS.length + 1)
   })

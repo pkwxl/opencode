@@ -315,7 +315,7 @@ describe("constitution drift ratchet", () => {
     // The state calls the slot a declaration and promises no render ahead of
     // the round's index (Stage A2): nothing on the surface says a line with a
     // mode takes anything but the standing mode.
-    expect(GUIDANCE.ANALYSIS_STATE).toContain("a line without it declares none")
+    expect(GUIDANCE.ANALYSIS_STATE).toContain("a line without it uses the standing mode")
     expect(GUIDANCE.ANALYSIS_STATE).not.toContain("takes the standing mode")
     expect(GUIDANCE.ANALYSIS_STATE_PHASED).toContain("with optionally `mode <name>` after the phases value")
     for (const guidance of [
@@ -384,6 +384,8 @@ describe("constitution drift ratchet", () => {
     expect(GUIDANCE.DRIVER_PRIMER).toContain("The person brackets the boundaries, and the driver does nothing by push")
     expect(GUIDANCE.DRIVER_PRIMER).toContain("re-derives it before constructing")
     expect(GUIDANCE.DRIVER_PRIMER).toContain("no boundary vocabulary")
+    expect(GUIDANCE.DRIVER_PRIMER).toContain("The current round uses the `Mode:` record")
+    expect(GUIDANCE.DRIVER_PRIMER).toContain("select the next round's mode before it opens by adding `mode <name>`")
     expect(GUIDANCE.DRIVER_PRIMER).toContain("installs verbatim when its round opens")
   })
 })

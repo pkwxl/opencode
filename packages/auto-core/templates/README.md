@@ -48,8 +48,10 @@ opencode-auto init <dir>
 
 The protocol's single source is [docs/protocol.md](../docs/protocol.md); the
 daemon's own HTTP surface is documented in the server package. Constitutional
-keys are fixed into `.opencode/auto/config.json` by init only and changed per
-key with `amend`. Committing cannot be turned off: the unified commit after
+keys are set in `.opencode/auto/config.json` at init. Use `amend` for keys it accepts.
+Init sets the standing `phases` and `mode`. For a phased project, select a round’s mode
+on its `- R-NN <phases> mode <name> — <goal>` line under `## Roadmap` in `docs/analysis.md`.
+Committing cannot be turned off: the unified commit after
 each share is the completion condition, and any `--commit` form is a usage
 error.
 

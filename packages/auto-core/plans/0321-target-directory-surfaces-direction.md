@@ -359,6 +359,12 @@ its own Category scope, code homes and test homes.
   problem texts, the round-brief rules, the AGENTS.md block's guidance states,
   `status` and the person-proxy brief — each naming the round's mode and the
   line that sets the next round's.
+  **Enacted by plans/0332** (2026-11-28): the preparation guidance, analysis
+  stub and round-brief proposal rules teach the slot and the standing mode.
+  Status and the person-proxy brief name the effective mode and teach the next
+  round's selection line in phased projects. Transfer and the helper name
+  malformed bullets for the next round with a repair, including interrupted
+  establishment.
 - **A5 — coherence where the selection happens.** 0319 Stage E3's
   mixed-composition detection gains its round-release arm: a line naming a
   mode that is not the bundle's own is named with its remedy (P8). It lands
@@ -617,7 +623,8 @@ subtask family (0256) — and re-reads it there.
   refused naming the line on every path. The slot is inside the charset, and
   the near-miss arms are tabled in plans/0329 — one uncovered row docketed to
   A4 (a non-parsing line drafted into a released document between rounds, a
-  gap older than the slot; the stop that answers it is the exhausted one).
+  gap older than the slot). **Resolved at A4 (plans/0332):** transfer names
+  the malformed line and holds the opening until the line is repaired.
 - **An open round cannot change its mode.** The price of pinning — the same
   write-once discipline as the open round's kind (0243 D2). The remedy is the
   next round.

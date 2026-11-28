@@ -257,6 +257,29 @@ describe("transfer: the round-open shape (plans/0101 D2 shape 4, D5)", () => {
     expect(fallback.lines.some((line) => line.includes("✓ round R-02 established: P01-implement, P02-test, P03-acceptance"))).toBe(true)
   })
 
+  test("a malformed next-round line holds transfer before setup, including an interrupted start", async () => {
+    for (const interrupted of [false, true]) {
+      const dir = await repo()
+      const analysis = join(dir, "docs/analysis.md")
+      const index = join(dir, "docs/R-02/phases.md")
+      const malformed = "- R-02 mt mode:fix — harden the port"
+      await Bun.write(analysis, ANALYSIS(["- R-01 mt — port the core", malformed]))
+      await completeRound(dir, "mt")
+      if (interrupted) mkdirSync(join(dir, "docs/R-02"))
+      const out = await capture(() => transferDeterministic(dir, { phases: "mt" }))
+      expect(out.code).toBe(2)
+      expect(out.lines).toContain(`⏸ the roadmap of docs/analysis.md has a line for R-02 that does not parse: ${malformed}`)
+      expect(out.lines.some((line) => line.includes("- R-02 <phases> mode <name> — <goal>"))).toBe(true)
+      expect(existsSync(index)).toBe(false)
+
+      await Bun.write(analysis, ANALYSIS(["- R-01 mt — port the core", "- R-02 mt mode fix — harden the port"]))
+      await git(dir, "add", "docs/analysis.md")
+      await git(dir, "commit", "-qm", "repair roadmap")
+      expect((await capture(() => transferDeterministic(dir, { phases: "mt" }))).code).toBe(0)
+      expect((await readPhases(dir, 2))?.mode).toBe("fix")
+    }
+  })
+
   test("the round-close checks gate the opening (exit 2 naming them, the ## Close fill the answer)", async () => {
     const dir = await repo()
     await completeRound(dir, "mt")

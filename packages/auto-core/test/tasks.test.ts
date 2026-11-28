@@ -429,7 +429,7 @@ describe("renderStatus roadmap supersession (plans/0114 D2; divergence-only sinc
   // declaration compared — one ℹ line, info and no act — naming the mode the
   // round renders under wherever the three are not one mode. Three homes
   // were two at A1; the person is still told which wins.
-  test("the mode note names the mode the round renders under — no record, the record displacing the standing mode, the line edited after the establishment; agreement, a mode-less line and m mode name nothing (plans/0329, plans/0330)", async () => {
+  test("the mode note names the mode the round renders under — no record, the record displacing the standing mode, the line edited after the establishment; agreement and a mode-less line name the effective mode (plans/0329, plans/0330)", async () => {
     await seedUnits(dir, "## T-001: a [pending]\nA.\n")
     await mkdir(join(dir, ".opencode/auto"), { recursive: true })
     await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "mt", mode: "migrate" }))
@@ -439,7 +439,7 @@ describe("renderStatus roadmap supersession (plans/0114 D2; divergence-only sinc
       const text = (await Bun.file(path).text()).replace(/^Kind: .*\n|^Mode: .*\n/gm, "")
       await Bun.write(path, mode === undefined ? text : text.replace(/^(# Phases \(R-01\)\n)/m, `$1Mode: ${mode}\n`))
     }
-    const notes = async () => (await renderStatus(dir)).filter((line) => /mode/.test(line) && !line.includes("phases (config"))
+    const notes = async () => (await renderStatus(dir)).filter((line) => line.startsWith("ℹ mode (config") || line.startsWith("⚠ the round's phase index"))
     await analysis("- R-01 mt mode fix — port the core")
     // The index carries no record (established from a line that named no
     // mode): the line is read at the establishment alone, so the round stays
@@ -471,8 +471,9 @@ describe("renderStatus roadmap supersession (plans/0114 D2; divergence-only sinc
     expect(await notes()).toEqual([])
     await record()
     expect(await notes()).toEqual([])
-    // A mode-less line is the floor: the standing mode.
-    expect(await notes()).toEqual([])
+    const standing = await renderStatus(dir)
+    expect(standing).toContain('ℹ R-01 renders under the standing mode "migrate"')
+    expect(standing.some((line) => line.includes("- R-02 <phases> mode <name> — <goal>"))).toBe(true)
     // A record naming a mode the project cannot load is no recorded state: a
     // warning row naming the remedy — no prompt of the round renders until it
     // loads again — and no note beside it.
@@ -500,7 +501,9 @@ describe("renderStatus roadmap supersession (plans/0114 D2; divergence-only sinc
     // m mode never consults the roadmap.
     await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "m", mode: "migrate" }))
     await analysis("- R-01 mt mode fix — port the core")
-    expect((await renderStatus(dir)).some((line) => line.includes("mode (config"))).toBe(false)
+    const manual = await renderStatus(dir)
+    expect(manual).toContain('ℹ R-01 renders under the standing mode "migrate"')
+    expect(manual.some((line) => line.includes("mode <name>"))).toBe(false)
   })
 
   test("no analysis, an unreleased one, a round it does not cover, or m mode: no line — the key is the live authority", async () => {

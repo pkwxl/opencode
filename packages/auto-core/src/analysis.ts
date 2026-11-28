@@ -39,7 +39,7 @@ import { ANALYSIS_DOC, roundDirName } from "./docpaths"
 import { CLARIFIED_MARK, clarifiedMark } from "./phases"
 import { resolvePhases, type PhaseTypeEntry } from "./phases/registry"
 import { stripComments, stubbedText } from "./round-brief"
-import { normalizeNewlines, releasedRoadmapRound, roadmapRounds, ROADMAP_LINE, type RoadmapRound } from "./roadmap"
+import { normalizeNewlines, releasedRoadmapRound, roadmapNearMisses, roadmapRounds, ROADMAP_LINE, type RoadmapRound } from "./roadmap"
 import { OPEN_KIND } from "./phases/registry"
 
 // The section headings the release requires (whole `## ` lines; the bodies are
@@ -297,7 +297,9 @@ export function renderAnalysisStub(): string {
     "",
     "<!-- The long-term plan for the next few rounds (usually 2-5), one machine-parsed line per -->",
     "<!-- round: `- R-NN <phases> — <goal>`, or `- R-NN <phases> mode <name> — <goal>` naming the -->",
-    "<!-- mode the round is declared under — nothing else between the round id and the dash (bold -->",
+    "<!-- registered mode to use. A line without a mode uses the standing mode. At establishment the -->",
+    "<!-- driver records the declared mode in the round's phases.md. In phased flow, set a different -->",
+    "<!-- mode on the next round's line. Put nothing else between the round id and the dash (bold -->",
     "<!-- markers or a parenthetical there breaks the parse); <phases> is the round's phases value: a -->",
     "<!-- letter preset or comma-separated type ids. -->",
     "<!-- Under each line: that round's key work at task granularity, its acceptance posture, its -->",
@@ -319,7 +321,8 @@ export function renderAnalysisStub(): string {
     "<!-- driver installs the round's proposal verbatim when the round opens; a round without a -->",
     "<!-- proposal keeps the round-start gate, where you write its round.md by hand. A subsection -->",
     "<!-- may be drafted into this living document between rounds — added, committed, and -->",
-    "<!-- installed at that round's open. -->",
+    "<!-- installed at that round's open. In phased flow, set the next round's mode on its Roadmap line with -->",
+    "<!-- `mode <name>` after the phases value. The brief supplies the round's goals and criteria. -->",
     "<!-- A proposal that re-words its roadmap line's goal carries an -->",
     "<!-- `#### Ask vs charter` block: the line's goal (the ask) restated beside the drafted -->",
     "<!-- charter, the difference named — what this round will not do that the goal implied, -->",
@@ -377,27 +380,6 @@ export async function resolveRoundPhases(dir: string, round: number, fallback: s
   return roadmap ? { phases: roadmap.phases, roadmap, ...(roadmap.kind !== undefined ? { kind: roadmap.kind } : {}) } : { phases: fallback }
 }
 
-// Round-like bullets that fail the parse — the incident shape: a document
-// whose rounds are all written as decorated bullets (`- **R-01 (…) — goal**`)
-// reads to its author as planned, and a rule stated generically never points
-// at those lines. In a real environment the tool's messages are the only
-// standard a stranded session can reach (the tool's source is not at hand),
-// so the problems name the document's own non-parsing bullets, capped at
-// three heads with the rest counted. The scan reads the same CRLF-normalized
-// view the roadmap reader parses (plans/0158 D1), so a line here is a line
-// the reader genuinely cannot parse — never a line-ending artifact.
-const ROUNDLIKE_BULLET = /^\s*[-*]\s*\*{0,2}\s*R-\d+/
-
-function nearMissHeads(text: string): string[] {
-  return normalizeNewlines(text)
-    .split("\n")
-    .filter((line) => ROUNDLIKE_BULLET.test(line) && !ROADMAP_LINE.test(line))
-    .map((line) => {
-      const head = line.trim()
-      return head.length > 64 ? `${head.slice(0, 64)}…` : head
-    })
-}
-
 // The grammar problems that hold the release. Empty = the document is
 // releasable in shape (whether it is good is the person's call — the release
 // line `Clarified: yes` is theirs, checked by phases.ts clarifiedMark).
@@ -415,20 +397,20 @@ export function analysisProblems(text: string, types: readonly PhaseTypeEntry[],
     else if (!body) problems.push(`\`${heading}\` holds no content yet (the stub's hints are comments, not content)`)
   }
   const rounds = roadmapRounds(text)
-  const near = nearMissHeads(text)
+  const near = roadmapNearMisses(text)
   const tail = near.length > 3 ? ` (+${near.length - 3} more)` : ""
   const known = types.map((entry) => entry.type)
   if (!rounds.length) {
     const named = near.length ? `; this document's round-like bullets do not parse: ${near.slice(0, 3).join("; ")}${tail}` : ""
     problems.push(
-      `\`## Roadmap\` plans no round: one line per planned round, \`- R-NN <phases> — <goal>\` — or \`- R-NN <phases> mode <name> — <goal>\`, naming the round's declared mode — with nothing else between the round id and the dash (bold markers or a parenthetical there breaks the parse; a round's detail goes under the line as prose); <phases> is the round's phases value — a letter preset over admtvk containing m, or comma-separated type ids from the known types (${known.join(", ")}), at least one of them implement — for example \`- R-01 adm — port the retry ladder with tests\` or \`- R-01 analysis,implement — port the core and tests\`${named}`,
+      `\`## Roadmap\` plans no round: one line per planned round, \`- R-NN <phases> — <goal>\` — or \`- R-NN <phases> mode <name> — <goal>\`, with a registered mode name; omit the slot to use the standing mode — with nothing else between the round id and the dash (bold markers or a parenthetical there breaks the parse; a round's detail goes under the line as prose); <phases> is the round's phases value — a letter preset over admtvk containing m, or comma-separated type ids from the known types (${known.join(", ")}), at least one of them implement — for example \`- R-01 adm — port the retry ladder with tests\` or \`- R-01 analysis,implement — port the core and tests\`${named}`,
     )
   } else if (near.length) {
     // A passing roadmap with a decorated leftover is silently lossy: the
     // bullet's round looks planned but carries no phases advice, so it is a
     // problem of its own, not a footnote to the empty case.
     problems.push(
-      `rounds that look planned but do not parse (each planned round is one line \`- R-NN <phases> — <goal>\`, or \`- R-NN <phases> mode <name> — <goal>\`, naming the round's declared mode, with nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): ${near.slice(0, 3).join("; ")}${tail}`,
+      `rounds that look planned but do not parse (each planned round is one line \`- R-NN <phases> — <goal>\`, or \`- R-NN <phases> mode <name> — <goal>\`, with a registered mode name; omit the slot to use the standing mode, and put nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): ${near.slice(0, 3).join("; ")}${tail}`,
     )
   }
   for (const entry of rounds) {
@@ -441,7 +423,7 @@ export function analysisProblems(text: string, types: readonly PhaseTypeEntry[],
   // since the release meets the released document there).
   for (const entry of rounds) {
     if (entry.mode !== undefined && !modes.includes(entry.mode)) {
-      problems.push(`the roadmap line for R-${String(entry.round).padStart(2, "0")} names mode "${entry.mode}", which is not a registered mode (known modes: ${modes.join(", ")})`)
+      problems.push(`the roadmap line for R-${String(entry.round).padStart(2, "0")} names mode "${entry.mode}", which is not a registered mode (known modes: ${modes.join(", ")}); put a registered name after \`mode\` or omit the slot to use the standing mode`)
     }
   }
   // The open-kind reservation (plans/0243 B): `open` alone in a line's
@@ -473,7 +455,7 @@ export function analysisProblems(text: string, types: readonly PhaseTypeEntry[],
     const tokens = slot.split(/[\s,()]+/).filter(Boolean)
     if (match[3] === undefined && tokens.includes("mode") && !slot.split(",").some((id) => id.trim() === "mode")) {
       problems.push(
-        `the roadmap line \`${match[0]!.trim()}\` carries \`mode\` but no mode slot parses — the slot is the keyword and a registered mode's name, separated by spaces, after the phases value: \`- R-NN <phases> mode <name> — <goal>\`; a line with no \`mode\` declares none`,
+        `the roadmap line \`${match[0]!.trim()}\` carries \`mode\` but no mode slot parses — the slot is the keyword and a registered mode's name, separated by spaces, after the phases value: \`- R-NN <phases> mode <name> — <goal>\`; omit the slot to use the standing mode`,
       )
     }
   }

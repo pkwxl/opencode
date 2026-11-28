@@ -14,7 +14,9 @@
 // flow. A spelling outside the charset does not parse there: on the ordinary
 // path it meets the roadmap-exhausted stop, whose sentence misstates the
 // document, and on an interrupted start it opens the round from config
-// unmarked (the slice's measurement, plans/0329). A line naming no mode is
+// unmarked (the slice's measurement, plans/0329). Since plans/0332 transfer
+// names a malformed bullet for the next round and holds establishment.
+// A line naming no mode is
 // the floor. The renders follow the line's mode from the round's index, Stage
 // A2's record (plans/0330): the establishment writes the line's mode once
 // into the round's `Mode:` line, every render in the round reads it, and an
@@ -102,6 +104,48 @@ export function roadmapRounds(text: string): RoadmapRound[] {
   return rounds
 }
 
+// The release check and the next-round stop recognize the same malformed
+// bullets. Keep the numeric address even when formatting obscures the slot.
+const ROUNDLIKE_BULLET = /^\s*[-*]\s*\*{0,2}\s*R-(\d+)/
+
+export function roadmapNearMisses(text: string, round?: number): string[] {
+  return normalizeNewlines(text).split("\n").flatMap((line) => {
+    const match = ROUNDLIKE_BULLET.exec(line)
+    if (!match || (round !== undefined && Number(match[1]) !== round) || ROADMAP_LINE.test(line)) return []
+    const head = line.trim()
+    return [head.length > 64 ? `${head.slice(0, 64)}…` : head]
+  })
+}
+
+export async function releasedRoadmapAdvance(dir: string, round: number): Promise<
+  { kind: "malformed"; line: string } | { kind: "exhausted" } | undefined
+> {
+  const raw = await releasedRoadmapText(dir)
+  if (raw === undefined) return undefined
+  const rounds = roadmapRounds(raw)
+  if (rounds.some((entry) => entry.round === round)) return undefined
+  const [line] = roadmapNearMisses(raw, round)
+  if (line !== undefined) return { kind: "malformed", line }
+  if (rounds.length) return { kind: "exhausted" }
+  return undefined
+}
+
+async function releasedRoadmapText(dir: string): Promise<string | undefined> {
+  const raw = await Bun.file(join(dir, ANALYSIS_DOC)).text().catch(() => undefined)
+  return raw !== undefined && clarifiedMark(raw) ? raw : undefined
+}
+
+export function nextRoundModeText(round: number): string {
+  return `To select a mode for ${roundDirName(round)}, use \`- ${roundDirName(round)} <phases> mode <name> — <goal>\` under ## Roadmap in ${ANALYSIS_DOC} before the round opens. Omit \`mode <name>\` to use the standing mode.`
+}
+
+export function roundModeText(round: number, recorded: string | undefined, standing: string): string {
+  const name = roundDirName(round)
+  return recorded === undefined
+    ? `${name} renders under the standing mode "${standing}"`
+    : `${name} renders under "${recorded}", recorded in its phase index at establishment`
+}
+
 // The roadmap's phases value for one round, undefined when the roadmap plans
 // no line for it (the person diverged, or the roadmap ends before it).
 export function roadmapPhases(text: string, round: number): string | undefined {
@@ -113,8 +157,8 @@ export function roadmapPhases(text: string, round: number): string | undefined {
 // unreleased roadmap is not the person's decision and never rules), or when
 // the roadmap plans no line for the round.
 export async function releasedRoadmapRound(dir: string, round: number): Promise<RoadmapRound | undefined> {
-  const raw = await Bun.file(join(dir, ANALYSIS_DOC)).text().catch(() => undefined)
-  if (raw === undefined || !clarifiedMark(raw)) return undefined
+  const raw = await releasedRoadmapText(dir)
+  if (raw === undefined) return undefined
   return roadmapRounds(raw).find((entry) => entry.round === round)
 }
 
@@ -243,8 +287,8 @@ export function modeNoteText(note: ModeNote, round: number, standingMode: string
 // sequence's end: the round past its last line meets transfer's
 // roadmap-exhausted stop, not a silent config round.
 export async function releasedRoadmapRounds(dir: string): Promise<RoadmapRound[] | undefined> {
-  const raw = await Bun.file(join(dir, ANALYSIS_DOC)).text().catch(() => undefined)
-  if (raw === undefined || !clarifiedMark(raw)) return undefined
+  const raw = await releasedRoadmapText(dir)
+  if (raw === undefined) return undefined
   const rounds = roadmapRounds(raw)
   return rounds.length ? rounds : undefined
 }

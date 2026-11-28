@@ -55,7 +55,7 @@ import { log } from "./log"
 import { acquireRunLock, lockLines } from "./lock"
 import { loadIntents, planningInputScaffold } from "./intent/load"
 import { planInputPath } from "./plan-input"
-import { releasedRoadmapRound, releasedRoadmapRounds } from "./roadmap"
+import { releasedRoadmapRound } from "./roadmap"
 import { closeSection, installRoundBrief, openRoundBriefUntouched, renderOpenRoundBrief, roundBriefText } from "./round-brief"
 import {
   completePhase,
@@ -88,7 +88,7 @@ import {
   nothingToAdvanceLine,
   openRoundHeldLines,
   phaseRefText,
-  roadmapExhaustedLines,
+  roadmapAdvanceStop,
   roundCloseRefusalLines,
   truncateGoal,
 } from "./plan"
@@ -673,7 +673,12 @@ async function projectStart(directory: string, round: number, opts: RunAllOpts):
 // (the m-mode precedent — no construction exists for the advance's seam to
 // carry the install), and the next step is the open channels, never a
 // construction.
-async function establishStop(directory: string, round: number, opts: RunAllOpts, before: string[]): Promise<number> {
+async function establishStop(directory: string, round: number, opts: RunAllOpts, before: string[], afterClose = false): Promise<number> {
+  const roadmapStop = await roadmapAdvanceStop(directory, round, afterClose)
+  if (roadmapStop) {
+    for (const line of roadmapStop.lines) log(line)
+    return roadmapStop.code
+  }
   const surface = surfaceOf()
   const setup = await establishRoundSetup(directory, round, { phases: opts.phases!, isolate: opts.isolate })
   const ok = setup.type === "ok" ? setup : undefined
@@ -798,10 +803,5 @@ async function roundOpen(directory: string, round: number, opts: RunAllOpts): Pr
   // arms' own update, fired here too so a kill between a close and its
   // citation re-derives (idempotent: cited cells write nothing).
   for (const line of await updateAssuranceBaselines(directory, round)) log(line)
-  const roadmap = await releasedRoadmapRounds(directory)
-  if (roadmap !== undefined && !roadmap.some((entry) => entry.round === round + 1)) {
-    for (const line of roadmapExhaustedLines(directory, round)) log(line)
-    return 0
-  }
-  return establishStop(directory, round + 1, opts, roundCloseLines(close))
+  return establishStop(directory, round + 1, opts, roundCloseLines(close), true)
 }
