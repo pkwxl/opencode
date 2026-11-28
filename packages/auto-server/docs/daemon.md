@@ -143,7 +143,7 @@ is the CLI's `plan -p <text>` (read in-process, no carriage) — the refusal
 teaches it.
 Anything else, notably any
 constitutional config key (`intent`, `treeLanes`, `isolate` and the
-hand-edited `lanes` table included), is refused with the frozen-flag
+hand-edited `build` included), is refused with the frozen-flag
 message ("frozen by init … revise with amend") as a **400**. Width is
 served since plans/0162 (the plans/0069 §6 item 5 reserved call made):
 `maxSessions ≥ 2` activates the core's lane scheduler exactly as the CLI's
@@ -779,8 +779,8 @@ layer only — no constitutional config key has a field to ride in, so runtime
 config mutation cannot be spelled in the UI (the daemon's `parseOptions`
 refusal is the second gate). The config form carries the constitutional
 keys init freezes — `intent`, `treeLanes` and `isolate` included since the
-plans/0160 absorb; the hand-edited `build` and `lanes`
-have no field, exactly as the daemon refuses them. Mid-run control (pause, failback) is control,
+plans/0160 absorb; the hand-edited `build`
+has no field, exactly as the daemon refuses it. Mid-run control (pause, failback) is control,
 never config mutation, and stays within the `control` scope.
 
 **Scope-awareness**: the client asks `GET /session` once per token and gates

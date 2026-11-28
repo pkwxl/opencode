@@ -249,6 +249,11 @@ are demolition-docketed. B2 listed `agent` among the keys with no reader;
 it finds a key with one, and rules at its landing whether the reader is
 live — keep both — or went with the push run — retire both, in 0225's two
 tracks, since `agent: "claude"` changes a person surface's output.
+**Answered at B2 (plans/0328, enacted 2026-11-28): the reader is not live
+under pull.** The row's claim is false — the close it says refuses cannot
+fire, its gate's one input having left with the push loop (0317) — and the
+row left with the key: `agent` a value-sensitive tombstone, the gate and the
+switch with it. The docket stands at one row (`parallel`, B4's).
 
 ## The review
 
@@ -338,7 +343,8 @@ All at `0e7476ac6`, by reading the source; the counts by running the suite.
 ## Residuals (docketed, not this change)
 
 - **`agent`'s reader and B2** (D5): whether the wall's agent dependence is
-  live under pull. B2's, at its landing.
+  live under pull. B2's, at its landing — taken at B2 (plans/0328): not live,
+  the row retired with the key.
 - **The feed from the config into an operation's option is review-held.**
   `phases`, `build`, `scanExempt` and `isolate` reach their readers through
   options the shells fill; a shell that stops feeding one leaves its

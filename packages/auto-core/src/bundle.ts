@@ -71,7 +71,7 @@ export type IntentBundle = {
   // name when present, else none (the default mode stays).
   mode?: string
   // Further config stamps the manifest may carry.
-  stamps: { parallel?: ParallelLevel; wrapup?: boolean }
+  stamps: { parallel?: ParallelLevel }
   // The bundle's parsed custom phase types: the entries a caller validating
   // the stamped phases value before materialization needs beside the types
   // already on disk (init's prefix guard).
@@ -113,7 +113,12 @@ export function parseIntentBundle(files: IntentBundleFiles): IntentBundle {
   if ("subtask" in manifest) {
     throw new Error(`${BUNDLE_MANIFEST} subtask is retired (plans/0325): whole-task sessions are the only mode — remove the stamp`)
   }
-  const known = ["name", "phases", "mode", "parallel", "wrapup"]
+  // plans/0328 (plans/0321 B2): the `wrapup` stamp likewise — the config key
+  // it stamped is retired (the wrap-up grant always renders).
+  if ("wrapup" in manifest) {
+    throw new Error(`${BUNDLE_MANIFEST} wrapup is retired (plans/0321 B2): the wrap-up grant always renders — remove the stamp`)
+  }
+  const known = ["name", "phases", "mode", "parallel"]
   const unknownFields = Object.keys(manifest).filter((key) => !known.includes(key))
   if (unknownFields.length) throw new Error(`${BUNDLE_MANIFEST} has unknown field(s) ${unknownFields.join(", ")} (available: ${known.join(", ")})`)
   const name = manifest.name
@@ -216,10 +221,6 @@ export function parseIntentBundle(files: IntentBundleFiles): IntentBundle {
       throw new Error(`${BUNDLE_MANIFEST} parallel must be low|medium|high (none is the absence of the stamp); got ${JSON.stringify(manifest.parallel)}`)
     }
     stamps.parallel = manifest.parallel as ParallelLevel
-  }
-  if (manifest.wrapup !== undefined) {
-    if (typeof manifest.wrapup !== "boolean") throw new Error(`${BUNDLE_MANIFEST} wrapup must be true|false; got ${JSON.stringify(manifest.wrapup)}`)
-    stamps.wrapup = manifest.wrapup
   }
   return {
     name,

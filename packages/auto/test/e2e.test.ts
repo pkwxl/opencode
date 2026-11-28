@@ -234,14 +234,6 @@ describe("CLI parsing: run-side options and the config", () => {
       const fixed = [
         ["-m", "migrate"],
         ["--mode", "migrate"],
-        ["--agent", "claude"],
-        ["--context-limit", "64"],
-        ["--idle-time", "10"],
-        ["--idle-max", "0"],
-        ["--auto-number"],
-        ["--no-auto-number"],
-        ["--wrapup"],
-        ["--no-wrapup"],
         ["--parallel", "low"],
         // The execution tier (auto-core plans/0096 D10): frozen like every
         // constitutional key, revised through amend.
@@ -269,6 +261,20 @@ describe("CLI parsing: run-side options and the config", () => {
       expect(optIn.code).toBe(1)
       expect(optIn.err).toContain("--handover-test is retired (plans/0321 B3): no test handover document is written under the executor protocol")
       expect(optIn.err).not.toContain("was frozen by init")
+      // The eight flags of the keys with no reader likewise (plans/0328): no
+      // config flags any more — the interception's retirement notice answers,
+      // a valued one with its argument swallowed, never the frozen-key text.
+      for (const [extra, notice] of [
+        [["--agent", "claude"], "the tool starts no session under the executor protocol"],
+        [["--context-limit", "64"], "a coding agent holding a grant carries its own context window"],
+        [["--no-auto-number"], "auto numbering is always on"],
+        [["--no-wrapup"], "the wrap-up grant always renders"],
+      ] as const) {
+        const unread = await runCli(["close", "T-001", dir, "--reason", "r", ...extra])
+        expect(unread.code, extra.join(" ")).toBe(1)
+        expect(unread.err, extra.join(" ")).toContain(`${extra[0]} is retired (plans/0321 B2): ${notice}`)
+        expect(unread.err).not.toContain("was frozen by init")
+      }
       // run answers its retirement notice ahead of the whole flag policy
       // (the notice carries no flag vocabulary at all)
       const run = await runCli(["run", dir, "--mode", "migrate"])
@@ -296,19 +302,10 @@ describe("CLI parsing: run-side options and the config", () => {
     }
   })
 
-  test("the on/off pairs' revision hints take the paired form", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "auto-cli-frozen-pairs-"))
-    try {
-      // The auto-numbering pair's revision hint takes the paired form
-      const numbering = await runCli(["close", "T-001", dir, "--reason", "r", "--auto-number"])
-      expect(numbering.err).toContain("--auto-number (use --no-auto-number to turn off)")
-      // The wrapup pair's revision hint takes the paired form
-      const wrapup = await runCli(["close", "T-001", dir, "--reason", "r", "--wrapup"])
-      expect(wrapup.err).toContain("--wrapup (use --no-wrapup to turn off)")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
+  // (The on/off pairs' paired revision hints — "--auto-number (use
+  // --no-auto-number to turn off)" and wrapup's — left with their flags:
+  // plans/0328 retired the keys with no reader, and the hint table carries
+  // no paired form any more, test/banner.test.ts pinning the spellings.)
 
   test("-m/--mode's message has the same shape (the short form carries the revision hint)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-frozen-shortform-"))
@@ -338,13 +335,29 @@ describe("CLI parsing: run-side options and the config", () => {
     }
   })
 
-  test("the watchdog's old names get the rename hint", async () => {
+  // plans/0328: the watchdog's old names keep their one answer for the pair
+  // (plans/0195 D1's notices), teaching the retirement now — the rename
+  // target left with the watchdog keys, and neither spelling has a reader.
+  test("the watchdog's old names teach the retirement — no rename hint (plans/0328)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-frozen-renamed-"))
     try {
-      const renamed = await runCli(["init", dir, "--verify-idle", "10"])
-      expect(renamed.code).toBe(1)
-      expect(renamed.err).toContain("was renamed to --idle-time")
-      expect((await runCli(["init", dir, "--verify-max", "30"])).err).toContain("was renamed to --idle-max")
+      const idle = await runCli(["init", dir, "--verify-idle", "10"])
+      expect(idle.code).toBe(1)
+      expect(idle.err).toContain("--verify-idle is retired (plans/0321 B2): the script watchdog left with the push run — the tool's only clock is the lease (the `executorLease` config key)")
+      expect(idle.err).toContain("Its rename target --idle-time left with it: neither spelling has a reader, and a stored idleTime or idleMax is dropped by opencode-auto fix <dir>")
+      const max = await runCli(["init", dir, "--verify-max", "30"])
+      expect(max.code).toBe(1)
+      expect(max.err).toContain("--verify-max is retired (plans/0321 B2)")
+      expect(max.err).toContain("Its rename target --idle-max left with it")
+      expect(`${idle.err}${max.err}`).not.toContain("was renamed")
+      expect(await readdir(dir)).toEqual([])
+      // The same one answer on amend, beside a live key (the swallowed value
+      // is never read as the directory)
+      expect((await runCli(["init", dir])).code).toBe(0)
+      const amended = await runCli(["amend", dir, "--verify-idle", "10", "--tree-lanes", "on"])
+      expect(amended.code).toBe(1)
+      expect(amended.err).toContain("--verify-idle is retired (plans/0321 B2): the script watchdog left with the push run")
+      expect(JSON.parse(await Bun.file(join(dir, ".opencode/auto/config.json")).text())).toEqual({ mode: "migrate", phases: "m" })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -437,11 +450,11 @@ describe("CLI parsing: run-side options and the config", () => {
   test("bad config values → amend exits 1, the message carrying the key name and the expected range", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ idleTime: 999 }))
-      const amend = await runCli(["amend", dir, "--wrapup"])
+      await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ executorLease: 0 }))
+      const amend = await runCli(["amend", dir, "--tree-lanes", "off"])
       expect(amend.code).toBe(1)
-      expect(amend.err).toContain("idleTime")
-      expect(amend.err).toContain("1..120")
+      expect(amend.err).toContain("executorLease")
+      expect(amend.err).toContain("1..1440")
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -465,13 +478,18 @@ describe("CLI: init freezes the project config", () => {
     return JSON.parse(await Bun.file(join(dir, ".opencode/auto/config.json")).text())
   }
 
-  test("init writes the full config (all keys at their defaults) and prints the summary; writes the config layer only, the closing line points at the daemon's plan operation", async () => {
+  // The config summary line of a command's output (the one line the retired
+  // segments rode — plans/0328).
+  const summaryOf = (out: string) => out.split("\n").find((line) => line.startsWith("⚙ project config")) ?? ""
+
+  test("init writes the full config (the two live keys at their defaults, plans/0328) and prints the summary; writes the config layer only, the closing line points at the daemon's plan operation", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       const init = await runCli(["init", dir])
       expect(init.code).toBe(0)
-      expect(init.out).toContain("⚙ project config (.opencode/auto/config.json)")
-      expect(init.out).toContain("auto-number on")
+      // The five segments the keys with no reader drew are gone with the keys
+      // (plans/0328): no agent, watchdog, auto-number, wrapup or context-limit.
+      expect(summaryOf(init.out)).toBe("⚙ project config (.opencode/auto/config.json): mode migrate")
       // config-only init (auto-core plans/0053 D31, the opener re-keyed by
       // plans/0283): the rounds' opening act is the daemon's plan operation —
       // the fresh-project pointer naming the assisted analysis (plans/0084).
@@ -483,15 +501,8 @@ describe("CLI: init freezes the project config", () => {
       // init writes no brief (plans/0133 D9 — the seed channel retired, the
       // analysis's approved proposal the first brief a project gets)
       expect(await Bun.file(join(dir, ".opencode/auto/brief.md")).exists()).toBe(false)
-      expect(await readConfig(dir)).toEqual({
-        mode: "migrate",
-        contextLimit: 64,
-        idleTime: 10,
-        idleMax: 0,
-        autoNumber: true,
-        wrapup: true,
-        phases: "m",
-      })
+      // A fresh config is two keys: no floor of a retired key is written.
+      expect(await readConfig(dir)).toEqual({ mode: "migrate", phases: "m" })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -499,11 +510,6 @@ describe("CLI: init freezes the project config", () => {
 
   const DEFAULT_CONFIG = {
     mode: "migrate",
-    contextLimit: 64,
-    idleTime: 10,
-    idleMax: 0,
-    autoNumber: true,
-    wrapup: true,
     phases: "m",
   }
 
@@ -511,12 +517,12 @@ describe("CLI: init freezes the project config", () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       expect((await runCli(["init", dir])).code).toBe(0)
-      expect((await runCli(["amend", dir, "--no-wrapup", "--context-limit", "128"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, wrapup: false })
+      expect((await runCli(["amend", dir, "--tree-lanes", "on", "--scan-exempt", "fixtures"])).code).toBe(0)
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, treeLanes: "on", scanExempt: ["fixtures"] })
       // Amend one more unrelated key: the two keys changed last time survive
       // as-is
-      expect((await runCli(["amend", dir, "--agent", "claude"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, wrapup: false, agent: "claude" })
+      expect((await runCli(["amend", dir, "--parallel", "medium"])).code).toBe(0)
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, treeLanes: "on", scanExempt: ["fixtures"], parallel: "medium" })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -535,7 +541,7 @@ describe("CLI: init freezes the project config", () => {
       expect(await readConfig(dir)).not.toHaveProperty("subtask")
       const before = await readConfig(dir)
       for (const command of ["init", "amend"]) {
-        for (const args of [["--subtask"], ["--subtask", "true"], ["--subtask=off"], ["--subtask", "auto", "--context-limit", "128"]]) {
+        for (const args of [["--subtask"], ["--subtask", "true"], ["--subtask=off"], ["--subtask", "auto", "--tree-lanes", "on"]]) {
           const refused = await runCli([command, dir, ...args])
           expect(refused.code).toBe(1)
           expect(refused.err).toContain("--subtask is retired (plans/0325): whole-task sessions are the only mode")
@@ -562,16 +568,15 @@ describe("CLI: init freezes the project config", () => {
         await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, subtask: value }, null, 2) + "\n")
         const status = await runCli(["status", dir])
         expect(status.code).toBe(0)
-        expect(status.out).toContain("⚙ project config (.opencode/auto/config.json): mode migrate · agent opencode · watchdog idle 10m/max unset")
-        expect(status.out).not.toContain("subtask")
+        expect(summaryOf(status.out)).toBe("⚙ project config (.opencode/auto/config.json): mode migrate")
         // A strict load over the stored copy succeeds too
-        const amended = await runCli(["amend", dir, "--context-limit", "128"])
+        const amended = await runCli(["amend", dir, "--tree-lanes", "on"])
         expect(amended.code).toBe(0)
-        expect(await readConfig(dir)).toMatchObject({ contextLimit: 128 })
+        expect(await readConfig(dir)).toMatchObject({ treeLanes: "on" })
       }
       for (const value of ["auto", "true", true]) {
         await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, subtask: value }, null, 2) + "\n")
-        const refused = await runCli(["amend", dir, "--context-limit", "64"])
+        const refused = await runCli(["amend", dir, "--tree-lanes", "off"])
         expect(refused.code).toBe(1)
         expect(refused.err).toContain(`subtask: ${JSON.stringify(value)} is retired (whole-task sessions are the only mode, plans/0325): remove the key`)
         expect(refused.err).toContain(`fix: opencode-auto fix ${dir}`)
@@ -610,7 +615,7 @@ describe("CLI: init freezes the project config", () => {
           ["--test-by-driver", "no grant hands its tests to a driver under the executor protocol — a coding agent holding a grant runs its own checks"],
           ["--handover-test", "no test handover document is written under the executor protocol"],
         ] as const) {
-          for (const args of [[flag], [flag, "true"], [`${flag}=false`], [flag, "false", "--context-limit", "128"]]) {
+          for (const args of [[flag], [flag, "true"], [`${flag}=false`], [flag, "false", "--tree-lanes", "on"]]) {
             const refused = await runCli([command, dir, ...args])
             expect(refused.code, `${command} ${args.join(" ")}`).toBe(1)
             expect(refused.err, `${command} ${args.join(" ")}`).toContain(`${flag} is retired (plans/0321 B3): ${notice}`)
@@ -638,19 +643,17 @@ describe("CLI: init freezes the project config", () => {
       await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, testByDriver: false, handoverTest: false, acceptanceGate: [] }, null, 2) + "\n")
       const status = await runCli(["status", dir])
       expect(status.code).toBe(0)
-      expect(status.out).toContain("⚙ project config (.opencode/auto/config.json): mode migrate · agent opencode · watchdog idle 10m/max unset")
-      expect(status.out).not.toContain("test-by-driver")
-      expect(status.out).not.toContain("acceptance gate")
-      const amended = await runCli(["amend", dir, "--context-limit", "128"])
+      expect(summaryOf(status.out)).toBe("⚙ project config (.opencode/auto/config.json): mode migrate")
+      const amended = await runCli(["amend", dir, "--tree-lanes", "on"])
       expect(amended.code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128 })
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, treeLanes: "on" })
       for (const [key, value, why] of [
         ["testByDriver", true, "no grant hands its tests to a driver under the executor protocol"],
         ["handoverTest", true, "no test handover document is written under the executor protocol"],
         ["acceptanceGate", ["implement"], "a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md"],
       ] as const) {
         await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, [key]: value }, null, 2) + "\n")
-        const refused = await runCli(["amend", dir, "--context-limit", "64"])
+        const refused = await runCli(["amend", dir, "--tree-lanes", "off"])
         expect(refused.code, key).toBe(1)
         expect(refused.err).toContain(`${key}: ${JSON.stringify(value)} is retired (${why}, plans/0321 B3): remove the key`)
         expect(refused.err).toContain(`fix: opencode-auto fix ${dir}`)
@@ -672,11 +675,154 @@ describe("CLI: init freezes the project config", () => {
     }
   })
 
+  // plans/0328 D2: the four value flags of the keys with no reader are
+  // permanent usage tombstones on every command — init and amend included —
+  // the commit flag's shape: the argument is swallowed (never a stray
+  // positional read as the directory), and the notice names the retirement,
+  // what stands and the stored key's rule beside it. The family is split by
+  // shape (the suite-timing rule above): the booleans have their own test.
+  test("--agent, --context-limit, --idle-time and --idle-max are retired (plans/0328): any form on init or amend is a usage error with exit 1 naming the retirement; nothing is written", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-retired-unread-values-"))
+    try {
+      // A fresh init writes none of the keys (every init once wrote three of
+      // their floors)
+      expect((await runCli(["init", dir])).code).toBe(0)
+      expect(await readConfig(dir)).toEqual(DEFAULT_CONFIG)
+      const before = await readConfig(dir)
+      for (const command of ["init", "amend"]) {
+        for (const [flag, value, notice, stored] of [
+          ["--agent", "claude", "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host and model", '`agent: "opencode"`'],
+          ["--context-limit", "64", "a coding agent holding a grant carries its own context window — the tool renders none", "`contextLimit: 64`"],
+          ["--idle-time", "10", "the script watchdog left with the push run — the tool's only clock is the lease (the `executorLease` config key)", "`idleTime: 10`"],
+          ["--idle-max", "0", "the script watchdog left with the push run — the tool's only clock is the lease (the `executorLease` config key)", "`idleMax: 0`"],
+        ] as const) {
+          for (const args of [[flag, value], [`${flag}=${value}`]]) {
+            const refused = await runCli([command, dir, ...args])
+            expect(refused.code, `${command} ${args.join(" ")}`).toBe(1)
+            expect(refused.err, `${command} ${args.join(" ")}`).toContain(`${flag} is retired (plans/0321 B2): ${notice}`)
+            expect(refused.err, `${command} ${args.join(" ")}`).toContain(`A stored ${stored} still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)`)
+          }
+        }
+      }
+      expect(await readConfig(dir)).toEqual(before)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  // plans/0328 D2: the four booleans, --probe's shape (plans/0296, plans/0327's
+  // call 7): they left BOOLEAN_FLAGS, so the once-swallowed true/false form
+  // is no token's value — the interception exits before any read, and a bare
+  // flag, the =value form and that form answer alike.
+  test("--auto-number, --no-auto-number, --wrapup and --no-wrapup are retired (plans/0328): any form on init or amend is a usage error with exit 1 naming the retirement; nothing is written", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-retired-unread-booleans-"))
+    try {
+      expect((await runCli(["init", dir])).code).toBe(0)
+      for (const key of ["autoNumber", "wrapup"]) expect(await readConfig(dir)).not.toHaveProperty(key)
+      const before = await readConfig(dir)
+      for (const command of ["init", "amend"]) {
+        for (const [flag, notice, stored] of [
+          ["--auto-number", "auto numbering is always on — task numbers never repeat (the floor derivation)", "`autoNumber: true`"],
+          ["--no-auto-number", "auto numbering is always on — task numbers never repeat (the floor derivation)", "`autoNumber: true`"],
+          ["--wrapup", "the wrap-up grant always renders", "`wrapup: true`"],
+          ["--no-wrapup", "the wrap-up grant always renders", "`wrapup: true`"],
+        ] as const) {
+          for (const args of [[flag], [`${flag}=false`]]) {
+            const refused = await runCli([command, dir, ...args])
+            expect(refused.code, `${command} ${args.join(" ")}`).toBe(1)
+            expect(refused.err, `${command} ${args.join(" ")}`).toContain(`${flag} is retired (plans/0321 B2): ${notice}`)
+            expect(refused.err, `${command} ${args.join(" ")}`).toContain(`A stored ${stored} still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)`)
+          }
+        }
+      }
+      // The once-swallowed form beside a live key: the retirement answers,
+      // never the live key's path — the leaked "false" is never a directory.
+      for (const command of ["init", "amend"]) {
+        const refused = await runCli([command, dir, "--no-wrapup", "false", "--tree-lanes", "on"])
+        expect(refused.code, command).toBe(1)
+        expect(refused.err, command).toContain("--no-wrapup is retired (plans/0321 B2): the wrap-up grant always renders")
+      }
+      // Both of a pair at once: the first row answers (the pair's old
+      // "mutually exclusive" usage error left with the switches)
+      const both = await runCli(["init", dir, "--auto-number", "--no-auto-number"])
+      expect(both.code).toBe(1)
+      expect(both.err).toContain("--auto-number is retired (plans/0321 B2)")
+      expect(both.err).not.toContain("mutually exclusive")
+      expect(await readConfig(dir)).toEqual(before)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  // plans/0328 D1: the stored keys at the CLI, through the real binary. The
+  // five floors every init wrote — and `agent: "opencode"`, `lanes: {}`, the
+  // spellings the loader accepted — load ignored, the summary without their
+  // segments, and the next typed save sinks them unnamed; any other value
+  // fails a strict load naming the retirement and the fix; and `fix` drops
+  // every stored copy, named with its value — the floors included, and the
+  // watchdog's first spelling as a named discard beside them.
+  test("a stored key with no reader (plans/0328): the floors load and are ignored; other values fail a strict load naming fix; fix drops every copy named with its value, agent \"opencode\" and the watchdog's first spelling included", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
+    try {
+      expect((await runCli(["init", dir])).code).toBe(0)
+      const file = join(dir, ".opencode/auto/config.json")
+      const floors = { contextLimit: 64, idleTime: 10, idleMax: 0, autoNumber: true, wrapup: true, agent: "opencode", lanes: {} }
+      await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, ...floors }, null, 2) + "\n")
+      const status = await runCli(["status", dir])
+      expect(status.code).toBe(0)
+      expect(summaryOf(status.out)).toBe("⚙ project config (.opencode/auto/config.json): mode migrate")
+      const amended = await runCli(["amend", dir, "--tree-lanes", "on"])
+      expect(amended.code).toBe(0)
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, treeLanes: "on" })
+      for (const [key, value, why] of [
+        ["contextLimit", 128, "a coding agent holding a grant carries its own context window — the tool renders none"],
+        ["idleTime", 15, "the script watchdog left with the push run — the tool's only clock is the lease, the `executorLease` key"],
+        ["idleMax", 30, "the script watchdog left with the push run — the tool's only clock is the lease, the `executorLease` key"],
+        ["autoNumber", false, "auto numbering is always on — task numbers never repeat, the floor derivation"],
+        ["wrapup", false, "the wrap-up grant always renders"],
+        ["lanes", { treeBudgetMB: 2048 }, 'the tier-1 knobs have no reader; `treeLanes: "on"` adds a plain worktree'],
+        ["agent", "claude", "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host"],
+      ] as const) {
+        await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, [key]: value }, null, 2) + "\n")
+        const refused = await runCli(["amend", dir, "--tree-lanes", "off"])
+        expect(refused.code, key).toBe(1)
+        expect(refused.err, key).toContain(`${key}: ${JSON.stringify(value)} is retired (${why}, plans/0321 B2): remove the key`)
+        expect(refused.err, key).toContain(`fix: opencode-auto fix ${dir}`)
+        expect(await readConfig(dir)).toMatchObject({ [key]: value })
+      }
+      // fix names each key once per old project — the tool's own floors and
+      // the watchdog's first spelling included — and exits 1 until applied
+      await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, ...floors, verifyIdle: 15, verifyMax: 30 }, null, 2) + "\n")
+      const dry = await runCli(["fix", dir, "--dryrun"])
+      expect(dry.code).toBe(1)
+      for (const line of [
+        "contextLimit: 64 is retired (a coding agent holding a grant carries its own context window — the tool renders none) → drop the key",
+        "idleTime: 10 is retired (the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`)) → drop the key",
+        "idleMax: 0 is retired (the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`)) → drop the key",
+        "autoNumber: true is retired (auto numbering is always on — task numbers never repeat (the floor derivation)) → drop the key",
+        "wrapup: true is retired (the wrap-up grant always renders) → drop the key",
+        'lanes: {} is retired (the tier-1 knobs have no reader; `treeLanes: "on"` adds a plain worktree) → drop the key',
+        'agent: "opencode" is retired (the tool starts no session under the executor protocol — each agent claiming a grant brings its own host) → drop the key',
+        "verifyIdle: 15 is retired (the script watchdog left with the push run — neither spelling has a reader) → drop the key",
+        "verifyMax: 30 is retired (the script watchdog left with the push run — neither spelling has a reader) → drop the key",
+      ]) {
+        expect(dry.out, line).toContain(line)
+      }
+      expect(dry.out).not.toContain("renamed")
+      const applied = await runCli(["fix", dir, "-f"])
+      expect(applied.code).toBe(0)
+      expect(await readConfig(dir)).toEqual(DEFAULT_CONFIG)
+      expect((await runCli(["fix", dir, "--dryrun"])).code).toBe(0)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test("init defaults to the full overwrite: keys not given fall back to their defaults, identical to a bare init in a clean environment", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--no-wrapup", "--context-limit", "128", "--agent", "claude"])).code).toBe(0)
-      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, contextLimit: 128, wrapup: false, agent: "claude" })
+      expect((await runCli(["init", dir, "--tree-lanes", "on", "--scan-exempt", "fixtures", "--parallel", "medium"])).code).toBe(0)
+      expect(await readConfig(dir)).toEqual({ ...DEFAULT_CONFIG, treeLanes: "on", scanExempt: ["fixtures"], parallel: "medium" })
       // The bootstrap's repository holds the artifacts uncommitted; the
       // overwrite init's clean-tree gate needs the production commit between
       await commitFixture(dir)
@@ -725,12 +871,12 @@ describe("CLI: init freezes the project config", () => {
   test("init is idempotent: repeated runs with the same arguments produce constant artifacts", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--no-wrapup"])).code).toBe(0)
+      expect((await runCli(["init", dir, "--tree-lanes", "on"])).code).toBe(0)
       const first = await readConfig(dir)
       const agentsFirst = await Bun.file(join(dir, "AGENTS.md")).text()
       await commitFixture(dir)
       for (let i = 0; i < 2; i++) {
-        expect((await runCli(["init", dir, "--no-wrapup"])).code).toBe(0)
+        expect((await runCli(["init", dir, "--tree-lanes", "on"])).code).toBe(0)
       }
       expect(await readConfig(dir)).toEqual(first)
       expect(await Bun.file(join(dir, "AGENTS.md")).text()).toBe(agentsFirst)
@@ -749,7 +895,7 @@ describe("CLI: init freezes the project config", () => {
   test("stored retired keys (plans/0052 D3/D4): a strict load (land, --amend) fails; a full-overwrite init drops them and names each with its value", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--context-limit", "128"])).code).toBe(0)
+      expect((await runCli(["init", dir, "--tree-lanes", "on"])).code).toBe(0)
       await commitFixture(dir)
       const file = join(dir, ".opencode/auto/config.json")
       const stored = { ...(await readConfig(dir)), source: { dir: "legacy", path: "pkg" }, destDir: "app", commit: false }
@@ -767,14 +913,16 @@ describe("CLI: init freezes the project config", () => {
       expect(status.out).toContain('source is retired (the migration source and target are intent, not configuration): copy its value {"dir":"legacy","path":"pkg"} into .opencode/auto/brief.md, then remove the key')
       expect(status.out).toContain(`  fix: opencode-auto fix ${dir}`)
       // an amend would carry the keys over, so it stays strict
-      const amend = await runCli(["amend", dir, "--no-wrapup"])
+      const amend = await runCli(["amend", dir, "--tree-lanes", "off"])
       expect(amend.code).toBe(1)
       expect(amend.err).toContain("source is retired")
       expect(amend.err).toContain(`fix: opencode-auto fix ${dir}`)
       expect(await readConfig(dir)).toEqual(stored)
       // the full overwrite discards them anyway: it succeeds (no longer blocked by a
       // stored retired key, DF2) and names each discarded key with its value
-      await Bun.write(file, JSON.stringify({ ...stored, commit: false }, null, 2) + "\n")
+      // — a failing value of a key with no reader too (plans/0328), while
+      // the tool's own floor sinks unnamed
+      await Bun.write(file, JSON.stringify({ ...stored, commit: false, autoNumber: false, agent: "claude", contextLimit: 64 }, null, 2) + "\n")
       // The person commits their hand edit (the overwrite gate is git-bound
       // since init bootstraps the repository)
       await commitFixture(dir)
@@ -783,117 +931,12 @@ describe("CLI: init freezes the project config", () => {
       expect(init.out).toContain("full overwrite drops the retired key commit = false")
       expect(init.out).toContain('full overwrite drops the retired key source = {"dir":"legacy","path":"pkg"}: the migration source and target are intent — state them in the project analysis\'s `## Project brief` proposal (or `amend --brief`), or in the planning input')
       expect(init.out).toContain('full overwrite drops the retired key destDir = "app"')
+      expect(init.out).toContain("full overwrite drops the retired key autoNumber = false: auto numbering is always on")
+      expect(init.out).toContain('full overwrite drops the retired key agent = "claude": the tool starts no session under the executor protocol')
+      expect(init.out).not.toContain("contextLimit")
       expect(await readConfig(dir)).toEqual(DEFAULT_CONFIG)
       await commitFixture(dir)
       expect((await runCli(["init", dir])).out).not.toContain("retired key")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("init --auto-number/--no-auto-number freeze and amend; both switches at once are a usage error", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
-    try {
-      // On: freezes true, the summary carries the auto-numbering section.
-      // m-mode planning consumes the numbering
-      // record too (auto-core plans/0053 D12), so phases = m gets no "no effect" note.
-      const init = await runCli(["init", dir, "--auto-number"])
-      expect(init.code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ autoNumber: true })
-      expect(init.out).toContain("auto-number on")
-      expect(init.out).not.toContain("numbering record")
-      await commitFixture(dir)
-      expect((await runCli(["init", dir, "--phases", "am"])).code).toBe(0)
-      // --no-auto-number overrides back to false; an amend not naming the key
-      // keeps it, a bare init falls back to the default true
-      await commitFixture(dir)
-      expect((await runCli(["init", dir, "--no-auto-number"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ autoNumber: false })
-      expect((await runCli(["amend", dir, "--wrapup"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ autoNumber: false })
-      await commitFixture(dir)
-      expect((await runCli(["init", dir])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ autoNumber: true })
-      // The =false form counts as not given (under the full overwrite, the
-      // default true)
-      await commitFixture(dir)
-      expect((await runCli(["init", dir, "--auto-number=false"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ autoNumber: true })
-      // Both switches at once without =false → usage error
-      const both = await runCli(["init", dir, "--auto-number", "--no-auto-number"])
-      expect(both.code).toBe(1)
-      expect(both.err).toContain("mutually exclusive pair")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("init --wrapup/--no-wrapup freeze and amend; both switches at once are a usage error", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
-    try {
-      // Default (neither key given) freezes true
-      expect((await runCli(["init", dir])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ wrapup: true })
-      await commitFixture(dir)
-      // --no-wrapup freezes false; the summary now reads "wrapup off"
-      const off = await runCli(["init", dir, "--no-wrapup"])
-      expect(off.code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ wrapup: false })
-      expect(off.out).toContain("wrapup off")
-      // An amend naming neither key keeps the existing false; a bare init
-      // without amend falls back to the default true
-      expect((await runCli(["amend", dir, "--context-limit", "64"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ wrapup: false })
-      await commitFixture(dir)
-      expect((await runCli(["init", dir])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ wrapup: true })
-      await commitFixture(dir)
-      expect((await runCli(["init", dir, "--no-wrapup"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ wrapup: false })
-      // --wrapup overrides back to true
-      await commitFixture(dir)
-      expect((await runCli(["init", dir, "--wrapup"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ wrapup: true })
-      // The =false form counts as not given (under the full overwrite, the
-      // default true)
-      await commitFixture(dir)
-      expect((await runCli(["init", dir, "--no-wrapup=false"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ wrapup: true })
-      // Both switches at once without =false → usage error
-      const both = await runCli(["init", dir, "--wrapup", "--no-wrapup"])
-      expect(both.code).toBe(1)
-      expect(both.err).toContain("mutually exclusive pair")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("init --agent freezes the coding agent; opencode drops the key; a contract name is refused (M6.1)", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
-    try {
-      const plain = await runCli(["init", dir])
-      expect(plain.code).toBe(0)
-      expect(await readConfig(dir)).not.toHaveProperty("agent")
-      expect(plain.out).toContain("· agent opencode ·")
-      await commitFixture(dir)
-      const claude = await runCli(["init", dir, "--agent", "claude"])
-      expect(claude.code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ agent: "claude" })
-      expect(claude.out).toContain("· agent claude ·")
-      // amend keeps it; amend --agent opencode removes it
-      expect((await runCli(["amend", dir, "--wrapup"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ agent: "claude" })
-      expect((await runCli(["amend", dir, "--agent", "opencode"])).code).toBe(0)
-      expect(await readConfig(dir)).not.toHaveProperty("agent")
-      // the retired contract-name use of --agent is a usage error
-      const named = await runCli(["init", dir, "--agent", "auto"])
-      expect(named.code).toBe(1)
-      expect(named.err).toContain("--agent takes opencode|claude")
-      // a pre-M6.1 config holding a contract name fails loading with a hint
-      await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ agent: "auto" }))
-      const land = await runCli(["land", dir])
-      expect(land.code).toBe(1)
-      expect(`${land.out}${land.err}`).toContain("looks like an agent contract name")
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -914,11 +957,13 @@ describe("CLI: init freezes the project config", () => {
       expect(await readConfig(dir)).toMatchObject({ parallel: "high" })
       expect(high.out).toContain("· parallel high")
       // amend keeps it; amend --parallel none removes it; a plain init falls back to none
-      expect((await runCli(["amend", dir, "--wrapup"])).code).toBe(0)
+      expect((await runCli(["amend", dir, "--tree-lanes", "off"])).code).toBe(0)
       expect(await readConfig(dir)).toMatchObject({ parallel: "high" })
       expect((await runCli(["amend", dir, "--parallel", "none"])).code).toBe(0)
       expect(await readConfig(dir)).not.toHaveProperty("parallel")
-      await commitFixture(dir)
+      // (No fixture commit here: the amend sequence wrote the committed bytes
+      // back — the loaded config's key order is init's since plans/0328 took
+      // the floors — so the tree is clean and the overwrite gate is open.)
       expect((await runCli(["init", dir, "--parallel", "low"])).code).toBe(0)
       await commitFixture(dir)
       expect((await runCli(["init", dir])).code).toBe(0)
@@ -949,13 +994,14 @@ describe("CLI: init freezes the project config", () => {
       expect(await readConfig(dir)).toMatchObject({ scanExempt: ["test/fixtures/**", "templates/{prompts,intents}"] })
       expect(set.out).toContain("· scan-exempt test/fixtures/**,templates/{prompts,intents}")
       // amend keeps it, amend --scan-exempt replaces it, none removes it
-      expect((await runCli(["amend", dir, "--wrapup"])).code).toBe(0)
+      expect((await runCli(["amend", dir, "--tree-lanes", "off"])).code).toBe(0)
       expect(await readConfig(dir)).toMatchObject({ scanExempt: ["test/fixtures/**", "templates/{prompts,intents}"] })
       expect((await runCli(["amend", dir, "--scan-exempt", "fixtures"])).code).toBe(0)
       expect(await readConfig(dir)).toMatchObject({ scanExempt: ["fixtures"] })
       expect((await runCli(["amend", dir, "--scan-exempt", "none"])).code).toBe(0)
       expect(await readConfig(dir)).not.toHaveProperty("scanExempt")
-      await commitFixture(dir)
+      // (No fixture commit here: the amend sequence wrote the committed bytes
+      // back — the tree is clean and the overwrite gate is open.)
       // a plain init is the stateless overwrite: the key falls back to none
       expect((await runCli(["init", dir, "--scan-exempt", "fixtures"])).code).toBe(0)
       await commitFixture(dir)
@@ -972,7 +1018,7 @@ describe("CLI: init freezes the project config", () => {
       expect(await readConfig(dir)).not.toHaveProperty("scanExempt")
       // a hand-edited bad value is refused at load, naming the key
       await Bun.write(join(dir, ".opencode", "auto", "config.json"), JSON.stringify({ scanExempt: "test/**" }))
-      const load = await runCli(["amend", dir, "--wrapup"])
+      const load = await runCli(["amend", dir, "--tree-lanes", "off"])
       expect(load.code).toBe(1)
       expect(load.err).toContain("scanExempt must be an array of path globs")
     } finally {
@@ -1022,13 +1068,14 @@ describe("CLI: init freezes the project config", () => {
       expect(await readConfig(dir)).toMatchObject({ isolate: ["pkg", "tools/cli"] })
       expect(set.out).toContain("· isolate pkg,tools/cli")
       // amend keeps it, amend --isolate replaces the list, none removes the key
-      expect((await runCli(["amend", dir, "--wrapup"])).code).toBe(0)
+      expect((await runCli(["amend", dir, "--tree-lanes", "off"])).code).toBe(0)
       expect(await readConfig(dir)).toMatchObject({ isolate: ["pkg", "tools/cli"] })
       expect((await runCli(["amend", dir, "--isolate", "pkg"])).code).toBe(0)
       expect(await readConfig(dir)).toMatchObject({ isolate: ["pkg"] })
       expect((await runCli(["amend", dir, "--isolate", "none"])).code).toBe(0)
       expect(await readConfig(dir)).not.toHaveProperty("isolate")
-      await commitFixture(dir)
+      // (No fixture commit here: the amend sequence wrote the committed bytes
+      // back — the tree is clean and the overwrite gate is open.)
       // a plain init is the stateless overwrite: the key falls back to none
       expect((await runCli(["init", dir])).code).toBe(0)
       expect(await readConfig(dir)).not.toHaveProperty("isolate")
@@ -1051,7 +1098,7 @@ describe("CLI: init freezes the project config", () => {
       expect(frozen.err).toContain("opencode-auto amend <dir> --isolate <value>")
       // a hand-edited bad value is refused at load, naming the key
       await Bun.write(join(dir, ".opencode", "auto", "config.json"), JSON.stringify({ isolate: "pkg" }))
-      const load = await runCli(["amend", dir, "--wrapup"])
+      const load = await runCli(["amend", dir, "--tree-lanes", "off"])
       expect(load.code).toBe(1)
       expect(load.err).toContain("isolate must be an array of nested-repository paths")
     } finally {
@@ -1305,9 +1352,9 @@ describe("CLI: init freezes the project config", () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       const bad = [
-        ["--context-limit", "0"],
-        ["--idle-time", "999"],
-        ["--idle-max", "0.5"],
+        ["--tree-lanes", "maybe"],
+        ["--parallel", "max"],
+        ["--scan-exempt", "/abs"],
       ]
       for (const extra of bad) {
         const init = await runCli(["init", dir, ...extra])
@@ -1345,7 +1392,7 @@ describe("CLI: init freezes the project config", () => {
       // untouched, the retirement and the fix named.
       const file = join(dir, ".opencode/auto/config.json")
       await Bun.write(file, JSON.stringify({ ...DEFAULT_CONFIG, testByDriver: true }, null, 2) + "\n")
-      const refused = await runCli(["amend", dir, "--context-limit", "128"])
+      const refused = await runCli(["amend", dir, "--tree-lanes", "on"])
       expect(refused.code).toBe(1)
       expect(refused.err).toContain("testByDriver: true is retired (no grant hands its tests to a driver under the executor protocol, plans/0321 B3): remove the key")
       expect(await Bun.file(join(dir, "AGENTS.md")).text()).toBe(agents)
@@ -1365,7 +1412,7 @@ describe("CLI: init freezes the project config", () => {
       await Bun.write(join(dir, "docs/T-001/todo.md"), "# T-001: sample task\nPhase: R-01.P01\n\n## Goal\n\nSample.\n")
       const status = await runCli(["status", dir])
       expect(status.code).toBe(0)
-      expect(status.out).toContain("⚙ project config (.opencode/auto/config.json): mode migrate · agent opencode")
+      expect(status.out).toContain("⚙ project config (.opencode/auto/config.json): mode migrate")
       // the phases key rides nowhere in the summary (plans/0137: init-stamped
       // machinery) — the phase tree below carries the operative list
       expect(status.out).not.toContain("· phases")
@@ -1423,7 +1470,7 @@ describe("CLI: phases / source / brief (phased flow P1)", () => {
       expect(await stat(join(dir, "docs")).catch(() => undefined)).toBeUndefined()
       // An amend without --phases keeps the existing value; an explicit init
       // value changes it
-      expect((await runCli(["amend", dir, "--wrapup"])).code).toBe(0)
+      expect((await runCli(["amend", dir, "--tree-lanes", "off"])).code).toBe(0)
       expect(await readConfig(dir)).toMatchObject({ phases: "admtvk" })
       await commitFixture(dir)
       expect((await runCli(["init", dir, "--phases", "amt"])).code).toBe(0)
@@ -1495,7 +1542,7 @@ describe("CLI: phases / source / brief (phased flow P1)", () => {
       // pointing a person at the fix (the guard judges the run's effective
       // phases value whatever key changed)
       await Bun.write(join(dir, "docs/R-01/phases.md"), "- [ ] X1 analysis\n")
-      const broken = await runCli(["amend", dir, "--context-limit", "96"])
+      const broken = await runCli(["amend", dir, "--tree-lanes", "on"])
       expect(broken.code).toBe(1)
       expect(broken.err).toContain("docs/R-01/phases.md")
     } finally {
@@ -1532,7 +1579,7 @@ describe("CLI: phases / source / brief (phased flow P1)", () => {
       expect(bad.err).toContain('phases "security-review,implement" would drop the completed phase docs/R-01/P01-analysis/')
       // An invalid type file is a usage error naming the file
       await Bun.write(join(dir, ".opencode/auto/phases/broken.md"), "# Broken\n\nTasks: no\n\n## plan duties\n\nx\n")
-      const broken = await runCli(["amend", dir, "--wrapup"])
+      const broken = await runCli(["amend", dir, "--tree-lanes", "off"])
       expect(broken.code).toBe(1)
       expect(broken.err).toContain("broken.md")
     } finally {
@@ -1559,7 +1606,7 @@ describe("CLI: phases / source / brief (phased flow P1)", () => {
       const config = await Bun.file(join(dir, ".opencode/auto/config.json")).text()
       await mkdir(join(dir, ".opencode/auto/prompts"), { recursive: true })
       await Bun.write(join(dir, ".opencode/auto/prompts/decompose.md"), "Decompose the task.\n")
-      const overwrite = await runCli(["init", dir, "-f", "--context-limit", "32"])
+      const overwrite = await runCli(["init", dir, "-f", "--tree-lanes", "on"])
       expect(overwrite.code).toBe(1)
       expect(await Bun.file(join(dir, ".opencode/auto/config.json")).text()).toBe(config)
       expect(await Bun.file(join(dir, ".opencode/auto/brief.md")).exists()).toBe(false)
@@ -1622,8 +1669,8 @@ describe("CLI: phases / source / brief (phased flow P1)", () => {
       expect(on.err).toContain("verify is retired")
       await Bun.write(file, JSON.stringify({ ...config, verify: false }, null, 2) + "\n")
       // The amend rewrites the existing keys (verify:false, a stored artifact
-      // of an old init, is silently dropped); --wrapup is a no-change key
-      expect((await runCli(["amend", dir, "--wrapup"])).code).toBe(0)
+      // of an old init, is silently dropped); --tree-lanes off is a no-change key
+      expect((await runCli(["amend", dir, "--tree-lanes", "off"])).code).toBe(0)
       expect(await readConfig(dir)).toEqual(config)
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -2546,8 +2593,10 @@ describe("CLI: the option policy's enumeration guard (0159)", () => {
   // vocabulary must be refused). init: its config flags, the brief pair, the
   // identity pair and -f; amend: the config flags, the retired rename pair,
   // --commit-subtask and the brief pair (their own notices fire inside the
-  // block, each naming the flag).
-  const CONFIG_FLAG_KEYS = ["mode", "agent", "context-limit", "idle-time", "idle-max", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"] as const
+  // block, each naming the flag). The eight flags of the keys with no reader
+  // left CONFIG_FLAGS for RETIRED_FLAGS (plans/0328): the interception refuses
+  // them on both commands, naming the flag.
+  const CONFIG_FLAG_KEYS = ["mode", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"] as const
   const CONSUMED: Record<"init" | "amend", ReadonlySet<string>> = {
     init: new Set([...CONFIG_FLAG_KEYS, "brief", "brief-file", "name", "email", "force"]),
     amend: new Set([...CONFIG_FLAG_KEYS, "verify-idle", "verify-max", "commit-subtask", "brief", "brief-file"]),
@@ -2596,7 +2645,9 @@ describe("CLI: the option policy's enumeration guard (0159)", () => {
     const optionHelpKeys = new Set(
       [...optionHelpBlock.matchAll(/^ {2}\[\n {4}"([a-z0-9-]+)",|^ {2}\["([a-z0-9-]+)",/gm)].map(([, wrapped, single]) => wrapped ?? single),
     )
-    expect(optionHelpKeys.size).toBeGreaterThan(30)
+    // (The floor moved with the rows: 32 at 0159, 29 since plans/0328 took
+    // the auto-number, wrapup and agent paragraphs.)
+    expect(optionHelpKeys.size).toBeGreaterThan(27)
     const commandsBlock = blockOf("COMMANDS", "const OPTION_TEXT")
     const optionLists = [...commandsBlock.matchAll(/options: \[([^\]]*)\]/g)].map(([, inner]) => [...inner.matchAll(/"([^"]+)"/g)].map(([, key]) => key))
     expect(optionLists.length).toBeGreaterThanOrEqual(13)
@@ -2814,7 +2865,7 @@ describe("CLI: amend (plans/0052 D25)", () => {
   test("refusals: no config.json, no key, and every non-config option", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      const fresh = await runCli(["amend", dir, "--context-limit", "128"])
+      const fresh = await runCli(["amend", dir, "--tree-lanes", "on"])
       expect(fresh.code).toBe(1)
       expect(fresh.err).toContain(`nothing to amend: ${dir} has no .opencode/auto/config.json; run opencode-auto init ${dir}`)
       expect(await readdir(dir)).toEqual([])
@@ -2827,12 +2878,12 @@ describe("CLI: amend (plans/0052 D25)", () => {
       const refused: [string[], string][] = [
         [["-p", "intent"], "-p/--prompt is not an amend option: the planning input is plan's (-p/--file of opencode-auto plan); the brief is revised with --brief <text> | --brief-file <path>"],
         [["--implement-prompt", "plan the work"], "--implement-prompt is retired (and with it the plan command itself, plans/0283)"],
-        [["-f", "--context-limit", "128"], "-f/--force is not an amend option"],
+        [["-f", "--tree-lanes", "on"], "-f/--force is not an amend option"],
         // The --amend flag is retired everywhere (init no longer takes it, so
         // no command does)
-        [["--amend", "--context-limit", "128"], "--amend is retired: init is the stateless full overwrite; to change individual keys use opencode-auto amend <dir> --<key> <value>"],
-        [["--server", "http://x", "--context-limit", "128"], "--server is not an amend option: amend takes only config flags (-m/--mode, --agent,"],
-        [["--max-sessions", "1", "--context-limit", "128"], "--max-sessions is not an amend option"],
+        [["--amend", "--tree-lanes", "on"], "--amend is retired: init is the stateless full overwrite; to change individual keys use opencode-auto amend <dir> --<key> <value>"],
+        [["--server", "http://x", "--tree-lanes", "on"], "--server is not an amend option: amend takes only config flags (-m/--mode, --phases,"],
+        [["--max-sessions", "1", "--tree-lanes", "on"], "--max-sessions is not an amend option"],
         [["--source-dir", "legacy"], "--source-dir is retired"],
       ]
       for (const [args, message] of refused) {
@@ -2849,7 +2900,7 @@ describe("CLI: amend (plans/0052 D25)", () => {
   test("changes the named keys only, re-renders the AGENTS.md block, leaves the rounds alone (D32; the contract retired by plans/0296)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--context-limit", "32", "--phases", "am", "--parallel", "low", "--agent", "claude"])).code).toBe(0)
+      expect((await runCli(["init", dir, "--tree-lanes", "on", "--phases", "am", "--parallel", "low", "--scan-exempt", "fixtures"])).code).toBe(0)
       // the opening operation establishes the current round; amend writes
       // only the config layer and no longer re-syncs the phase tail
       await establish(dir, "am")
@@ -2858,16 +2909,19 @@ describe("CLI: amend (plans/0052 D25)", () => {
       // with no config key since plans/0321 B3 — the test section the amend
       // once brought back left with the refused opt-ins)
       await Bun.write(join(dir, "AGENTS.md"), "# AGENTS.md\n\n<!-- opencode-auto:start -->\nstale\n<!-- opencode-auto:end -->\n")
-      const amended = await runCli(["amend", dir, "--no-wrapup", "--parallel", "none", "--agent", "opencode"])
+      const amended = await runCli(["amend", dir, "--scan-exempt", "none", "--parallel", "none", "--tree-lanes", "off"])
       expect(amended.code).toBe(0)
-      expect(amended.out).toContain("✓ amended (--agent --no-wrapup --parallel); the other keys are unchanged")
+      expect(amended.out).toContain("✓ amended (--parallel --scan-exempt --tree-lanes); the other keys are unchanged")
       expect(amended.out).toContain("refreshed: AGENTS.md opencode-auto block")
       const config = await readConfig(dir)
       // the phases key is init-stamped machinery (plans/0137): amend never
       // touches it — the value stays what init froze
-      expect(config).toMatchObject({ contextLimit: 32, phases: "am", wrapup: false })
+      expect(config).toMatchObject({ phases: "am" })
       expect(config).not.toHaveProperty("parallel")
-      expect(config).not.toHaveProperty("agent")
+      expect(config).not.toHaveProperty("scanExempt")
+      expect(config).not.toHaveProperty("treeLanes")
+      // no key with no reader rides a fresh or an amended config (plans/0328)
+      for (const key of ["agent", "contextLimit", "idleTime", "idleMax", "autoNumber", "wrapup", "lanes"]) expect(config).not.toHaveProperty(key)
       // the agent contract is the host's own since plans/0296: neither init
       // nor amend writes it
       expect(await Bun.file(join(dir, ".opencode/agent/auto.md")).exists()).toBe(false)
@@ -2895,6 +2949,7 @@ describe("CLI: amend (plans/0052 D25)", () => {
       for (const [args, message] of [
         [["--subtask", "auto"], "--subtask is retired (plans/0325): whole-task sessions are the only mode"],
         [["--test-by-driver"], "--test-by-driver is retired (plans/0321 B3): no grant hands its tests to a driver under the executor protocol"],
+        [["--agent", "claude"], "--agent is retired (plans/0321 B2): the tool starts no session under the executor protocol"],
         [["-m", "nope"], "--mode must be a registered mode"],
         [["--phases", "dm"], "--phases is retired on amend"],
       ] as [string[], string][]) {
@@ -2904,7 +2959,7 @@ describe("CLI: amend (plans/0052 D25)", () => {
         expect(await readConfig(dir)).toEqual(config)
       }
       await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ ...config, destDir: "app" }, null, 2) + "\n")
-      const retired = await runCli(["amend", dir, "--context-limit", "32"])
+      const retired = await runCli(["amend", dir, "--tree-lanes", "on"])
       expect(retired.code).toBe(1)
       expect(retired.err).toContain("destDir is retired")
       expect(retired.err).toContain(`fix: opencode-auto fix ${dir}`)
@@ -2985,12 +3040,14 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
       expect((await runCli(["init", dir])).code).toBe(0)
       // a purely manual finding: the config parses and no key rule repairs it,
       // but it still fails to load (a key outside its range)
-      const stored = JSON.stringify({ ...CONFIG_DEFAULTS, contextLimit: 0 }, null, 2) + "\n"
+      const stored = JSON.stringify({ ...CONFIG_DEFAULTS, executorLease: 0 }, null, 2) + "\n"
       await Bun.write(join(dir, ".opencode/auto/config.json"), stored)
       const dry = await runCli(["fix", dir, "--dryrun"])
       expect(dry.code).toBe(1)
       expect(dry.out).toContain("config-layer findings in")
-      expect(dry.out).toContain("  manual: .opencode/auto/config.json: contextLimit must be a positive integer (thousands of tokens)")
+      expect(dry.out).toContain(
+        "  manual: .opencode/auto/config.json: executorLease must be an integer in 1..1440 (minutes; the executor lease budget — window and cap derive from it)",
+      )
       expect(dry.out).toContain("  skipped: the AGENTS.md block and .gitignore checks (.opencode/auto/config.json does not load)")
       expect(dry.out).toContain("dryrun: nothing was changed; the finding(s) above need a person")
       expect(dry.err).toContain("1 finding(s) need a person")
@@ -3043,7 +3100,7 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
   test("repairs retired keys and missing artifacts, keeps the other keys, is idempotent; run works again", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      expect((await runCli(["init", dir, "--context-limit", "128"])).code).toBe(0)
+      expect((await runCli(["init", dir, "--tree-lanes", "on"])).code).toBe(0)
       const kept = await readConfig(dir)
       const stored = { ...kept, commit: false, verifyIdle: 20, source: { dir: "legacy", path: "pkg" }, destDir: "app" }
       await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify(stored, null, 2) + "\n")
@@ -3057,7 +3114,9 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
       expect(fix.code).toBe(0)
       expect(fix.out).toContain("  fix: .opencode/auto/config.json: commit: false is retired")
       expect(fix.out).toContain("fixed: .opencode/auto/config.json: move its value into .opencode/auto/brief.md under ## Target, then drop the key")
-      expect(fix.out).toContain("verifyIdle was renamed to idleTime, which is also set → drop the key")
+      // plans/0328: the watchdog's first spelling is a named discard, never a rename
+      expect(fix.out).toContain("verifyIdle: 20 is retired (the script watchdog left with the push run — neither spelling has a reader) → drop the key")
+      expect(fix.out).not.toContain("renamed")
       expect(fix.out).toContain("  fix: AGENTS.md: the opencode-auto block is missing → write the current block and remove the stray ones")
       expect(fix.out).toContain("fixed: AGENTS.md: write the current block and remove the stray ones")
       expect(fix.out).toContain("✓ config layer repaired")
@@ -3071,7 +3130,7 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
       // The repaired config loads strictly (plans/0283 re-keyed run's
       // witness to the strict-loading amend: a command that would refuse
       // over the retired keys no longer does)
-      const loads = await runCli(["amend", dir, "--wrapup"])
+      const loads = await runCli(["amend", dir, "--tree-lanes", "off"])
       expect(loads.code).toBe(0)
       expect(loads.err).not.toContain("retired")
     } finally {
@@ -3083,11 +3142,13 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       expect((await runCli(["init", dir])).code).toBe(0)
-      await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ ...CONFIG_DEFAULTS, verify: true, contextLimit: 0 }, null, 2) + "\n")
+      await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ ...CONFIG_DEFAULTS, verify: true, executorLease: 0 }, null, 2) + "\n")
       await commitFixture(dir)
       const fix = await runCli(["fix", dir])
       expect(fix.code).toBe(1)
-      expect(fix.out).toContain("  manual: .opencode/auto/config.json: contextLimit must be a positive integer (thousands of tokens)")
+      expect(fix.out).toContain(
+        "  manual: .opencode/auto/config.json: executorLease must be an integer in 1..1440 (minutes; the executor lease budget — window and cap derive from it)",
+      )
       expect(fix.out).toContain("  skipped: the AGENTS.md block and .gitignore checks (.opencode/auto/config.json does not load)")
       expect(fix.err).toContain("1 finding(s) need a person")
       expect(await readConfig(dir)).not.toHaveProperty("verify")
@@ -3137,7 +3198,7 @@ describe("CLI: the run lock (auto-core plans/0053 D3)", () => {
       const config = await Bun.file(join(dir, ".opencode/auto/config.json")).text()
       await plantLock(dir)
       const refusal = `⏸ another opencode-auto process holds the run lock of ${dir}: plan, pid ${process.pid} on ${hostname()}, since 2026-09-23T10:00:00.000Z.`
-      for (const args of [["init", dir], ["init", dir, "-f"], ["amend", dir, "--context-limit", "64"], ["fix", dir, "-f"], ["sync", dir, "-f"], ["reset", dir, "-f"]]) {
+      for (const args of [["init", dir], ["init", dir, "-f"], ["amend", dir, "--tree-lanes", "on"], ["fix", dir, "-f"], ["sync", dir, "-f"], ["reset", dir, "-f"]]) {
         const refused = await runCli(args)
         expect(refused.code).toBe(1)
         expect(refused.err).toContain(refusal)
@@ -3755,16 +3816,21 @@ describe("CLI: reset de-initialization", () => {
   test("reset only accepts a directory argument and -f/--force", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
-      const bad = await runCli(["reset", dir, "--context-limit", "64"])
+      const bad = await runCli(["reset", dir, "--tree-lanes", "on"])
       expect(bad.code).toBe(1)
       expect(bad.err).toContain("reset only accepts a directory argument and -f/--force")
       // A retired flag is no reset option either: the policy's own answer,
       // exit 1 (the globally retired notices answer on the commands whose
       // policies wave them through — init, amend, close; plans/0321 B3 took
-      // the config flag this was).
+      // the config flag this was, and plans/0328 the eight keys with no
+      // reader, a valued one's argument swallowed all the same).
       const retired = await runCli(["reset", dir, "--test-by-driver"])
       expect(retired.code).toBe(1)
       expect(retired.err).toContain("unknown option --test-by-driver: reset only accepts a directory argument and -f/--force")
+      const unread = await runCli(["reset", dir, "--agent", "claude"])
+      expect(unread.code).toBe(1)
+      expect(unread.err).toContain("unknown option --agent: reset only accepts a directory argument and -f/--force")
+      expect(unread.err).not.toContain("is retired")
       expect((await runCli(["reset", dir, "--force"])).code).toBe(0)
       expect((await runCli(["reset", dir, "-f"])).code).toBe(0)
     } finally {
@@ -3830,14 +3896,14 @@ describe("CLI: the worktree cleanliness gate", () => {
       expect(dirty.err).not.toContain("AGENTS.md")
       expect(dirty.err).toContain("-f/--force")
       // The refusal happens before any write
-      expect(await readConfigAt(dir)).not.toHaveProperty("agent")
+      expect(await readConfigAt(dir)).not.toHaveProperty("treeLanes")
       // -f skips it
-      expect((await runCli(["init", dir, "-f", "--agent", "claude"])).code).toBe(0)
-      expect(await readConfigAt(dir)).toMatchObject({ agent: "claude" })
+      expect((await runCli(["init", dir, "-f", "--tree-lanes", "on"])).code).toBe(0)
+      expect(await readConfigAt(dir)).toMatchObject({ treeLanes: "on" })
       // After a commit it no longer refuses
       await commitAll(dir)
       expect((await runCli(["init", dir])).code).toBe(0)
-      expect(await readConfigAt(dir)).not.toHaveProperty("agent")
+      expect(await readConfigAt(dir)).not.toHaveProperty("treeLanes")
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -3848,8 +3914,8 @@ describe("CLI: the worktree cleanliness gate", () => {
     try {
       await git(dir, "init")
       expect((await runCli(["init", dir])).code).toBe(0)
-      expect((await runCli(["amend", dir, "--no-wrapup"])).code).toBe(0)
-      expect(await readConfigAt(dir)).toMatchObject({ wrapup: false })
+      expect((await runCli(["amend", dir, "--tree-lanes", "on"])).code).toBe(0)
+      expect(await readConfigAt(dir)).toMatchObject({ treeLanes: "on" })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

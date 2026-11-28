@@ -150,46 +150,16 @@ describe("the close (D2): predicate, recorded target, idempotency, reopening, th
     expect(out.lines.some((line) => line.includes("sealed reference wall closed"))).toBe(true)
   })
 
-  test("the close refuses under a fleet that carries no external_directory posture (plans/0190 D1, 0165-040): nothing mutated, the door stands, the re-run seals", async () => {
-    const { dir, corpus, phase, ctx } = await wallProject()
-    const blocked = await wallBoundary({ ...ctx, externalDirectory: false }, phase)
-    expect(blocked.length).toBeGreaterThan(0)
-    expect(blocked.join("\n")).toContain("cannot close under this run's agent fleet")
-    expect(blocked.join("\n")).toContain("the seal would be a record with no session-side enforcement")
-    // plans/0283: the sealing-advance command teaching retired with the
-    // transfer command — the refusal names the fleet remedy alone.
-    expect(blocked.join("\n")).toContain("amend the config's agent key")
-    // The refusal sits ahead of every mutating step (P12/P20): the door
-    // still stands, the stamped allow still in place, no wall commit.
-    expect(existsSync(join(dir, "linux"))).toBe(true)
-    const config = await opencode(dir)
-    expect(config.permission.external_directory).toEqual({ [`${corpus}/**`]: "allow" })
-    expect(await findWallCommit(dir)).toBeUndefined()
-    // The same project seals lawfully under a carrying fleet (the field
-    // absent — the byte-identical floor every carrying run reads).
-    expect(await wallBoundary(ctx, phase)).toEqual([])
-  })
-
-  test("status renders the wall's agent dependence over the static agent choice (plans/0190 D1)", async () => {
+  // plans/0328 (plans/0321 B2): the close's agent gate and the status row
+  // that taught it left with the config's agent key — under pull the tool
+  // knows no agent to warn about, and the gate's one input was the push run's
+  // fleet intersection, which left with the loop (0317). A wall-declared
+  // project's status renders no agent-dependence row, and WallCtx carries no
+  // field a gate could read; the close's own refusal arms (no door, a
+  // person-authored covering entry, the /tmp interplay) stand below.
+  test("status renders no wall agent-dependence row on a declared project (plans/0328 — the row and the config's agent key retired together)", async () => {
     const { dir } = await wallProject()
-    // The default agent (opencode) carries the posture: no row.
     expect((await renderStatus(dir)).join("\n")).not.toContain("translates none of it")
-    // The config's agent key names claude — the adapter that declares it
-    // carries none of the external_directory posture: one ⚠ row naming the
-    // limit and the close's refusal (chooseAgent's precedence reads the
-    // env override first; the switch snapshot is memoized per process, so
-    // the pin goes through the config side of the same choice). The shell
-    // profile's own injected agent is out of the read's reach by ruling —
-    // the shell's declaration, its row to render.
-    await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ agent: "claude" }, null, 2) + "\n")
-    const rows = (await renderStatus(dir)).join("\n")
-    expect(rows).toContain("translates none of it")
-    expect(rows).toContain("the wall's close refuses under it")
-    // A wall-undeclared project never renders the row (the P10 floor).
-    const bare = await freshRepo()
-    made.push(bare)
-    await Bun.write(join(bare, ".opencode/auto/config.json"), JSON.stringify({ agent: "claude" }, null, 2) + "\n")
-    expect((await renderStatus(bare)).join("\n")).not.toContain("translates none of it")
   })
 
   test("idempotency: a closed wall re-derives closed — the boundary passes with the scan re-run, no second wall commit", async () => {

@@ -141,7 +141,6 @@ export async function planPrelude(dir: string, opts: {
   input?: PlanInput
   append?: boolean
   newTask?: string
-  autoNumber?: boolean
   // Rows 12–13 (plans/0076, T-137): the standalone work-order routes. The
   // render input is the config's own (the mode); the export and the adopt
   // are mutually exclusive (the shell checks; one route runs).

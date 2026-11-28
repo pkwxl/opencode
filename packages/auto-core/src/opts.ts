@@ -62,9 +62,10 @@ export type SessionCommit = { type: "ok" } | { type: "failed"; question: string 
 export type PermissionMode = "auto-allow" | "ask-allow" | "ask-deny" | "ask-fail"
 
 // The agent contract every session runs under: `.opencode/agent/auto.md`,
-// written by init. Its name is fixed since M6.1 (`--agent` now picks the coding
-// agent, see ProjectConfig.agent); opencode takes it as the session's agent,
-// the claude adapter appends its body to the system prompt.
+// written by init. Its name is fixed since M6.1 (the config's `agent` key —
+// the coding-agent choice — retired with plans/0328: the tool starts no
+// session under the executor protocol); opencode takes it as the session's
+// agent, the claude adapter appends its body to the system prompt.
 export const CONTRACT_AGENT = "auto"
 
 // Session-level options: the pass-through parameters shared by a session's
@@ -81,19 +82,12 @@ export type Opts = {
   // interrupting (so the AI can record the blocked items); questions are
   // always auto-answered.
   dryrun?: boolean
-  // The context budget baseline (tokens); default 64k (--context-limit n
-  // counts in thousands of tokens): the used-usage threshold for session reuse
-  // is half of it, the ondemand session-handover wall 2x of it, raised to a
-  // quarter of a large model window and clamped to 80% of the window (plans/
-  // 0056, plans/0059 D6; the steer construction that read it retired with
-  // the push session layer, plans/0317).
-  contextLimit?: number
   // --permission's four levels: the handling policy for permission requests,
   // default ask-deny (see PermissionMode).
   permission?: PermissionMode
   // Watchdog of the driver-managed scripts: the sustained-no-output judgment
-  // window (default 10 minutes) and the absolute duration cap (default unset;
-  // config's idleTime / idleMax are set in minutes).
+  // window (default 10 minutes) and the absolute duration cap (default unset)
+  // — the script runner's own options, never a config key's (plans/0328).
   idleMs?: number
   maxMs?: number
   // -m/--mode scenario mode (default migrate): passed through to the execution
@@ -113,10 +107,6 @@ export type Opts = {
   // loop): the qualified id keys resolve records, the type entry drives model
   // routing and the decompose template and duties (M3.6).
   phase?: PhaseKey
-  // --no-wrapup (persisted as config.wrapup, default true): once off, each
-  // task skips the wrap-up session after its subtask/whole-task execution
-  // completes (renderWrapup).
-  wrapup?: boolean
   // plan's attended-human mode (the push loop injected it at plan's
   // stop-before-execute gate — that loop retired with plans/0317):
   // non-permission questions are the human's to decide — plan
@@ -187,8 +177,9 @@ export type Opts = {
 }
 
 
-// The default context budget baseline (tokens); overridden by --context-limit n
-// in thousands of tokens. The session-reuse threshold is half of it, the
-// ondemand session-handover wall 2x of it (raised to a quarter of a large
-// model window and clamped to 80% of the window, plans/0056, plans/0059 D6).
+// The tool's own context budget baseline (tokens): a cap on what the tool
+// inlines into a formulation prompt — the executor's floors pass it and the
+// prior-round digests take a quarter of it (src/formulate-parts.ts) — never a
+// claim about any agent's window (a coding agent holding a grant carries its
+// own; the config's contextLimit key retired with plans/0328).
 export const DEFAULT_CONTEXT_LIMIT = 64_000

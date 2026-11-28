@@ -95,8 +95,10 @@ const DOMAIN_ENTRIES: Record<Exclude<Domain, "driver">, string[]> = {
   // host factory (MA.3: `manage` → AgentHost), the one adapter-specific module
   // the driver may name — only to construct the host; everything after that
   // goes through the AgentClient/AgentHost types. claude/host = the claude
-  // headless host factory (MA.5, plans/0041), same role: src/agent-choice.ts names it only
-  // to construct the host when the project (or OPENCODE_AUTO_AGENT) picks claude.
+  // headless host factory (MA.5, plans/0041), same role: a shell's
+  // registration names it to construct the host (the selection helper that
+  // once picked it through the project's agent key left with the push layer,
+  // and the config key and its switch with plans/0328).
   // agent/urls joined the entries at plans/0180 D1: the one server-URL
   // display rule is a pure leaf both domains read (switches and
   // models-describe may not reach the agent host — the one-way invariant

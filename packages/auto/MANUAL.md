@@ -47,9 +47,9 @@ opencode-auto init <dir> --phases "adm"    # keys not given fall back to default
 - **Prerequisites**: a git repository (`init` bootstraps one itself in a non-git directory — branch
   `init.defaultBranch` or `main`, printed loudly) and a resolvable commit identity (global/`GIT_*`, or
   pass `--name <name> --email <email>` to write repository-local config; neither → refused).
-- **What it writes**: `.opencode/auto/config.json` (the constitution: `phases`, `mode`, `subtask`,
-  `contextLimit`, `parallel`, `treeLanes`, `idleTime`/`idleMax`, `scanExempt`, `isolate`, …),
-  `.opencode/agent/auto.md` (the session contract), `opencode.json`, `.gitignore` entries,
+- **What it writes**: `.opencode/auto/config.json` (the constitution: `phases` and `mode` under every
+  project, the optional keys as given — `parallel`, `intent`, `treeLanes`, `scanExempt`, `isolate`; none of
+  the retired keys, plans/0328), `.opencode/agent/auto.md` (the session contract), `opencode.json`, `.gitignore` entries,
   `.auto/` + `tmp/` workdirs, and the `AGENTS.md` marker block — no project brief and nothing under
   `docs/`: the first transfer operation (or the plan operation in m mode) opens the assisted project
   analysis `docs/analysis.md`, whose approved `## Project brief` proposal installs

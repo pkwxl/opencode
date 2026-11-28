@@ -185,8 +185,11 @@ describe("the switch census (0229)", () => {
   })
 
   test("the registry and the census agree on the counts", () => {
-    expect(parsedSwitches.length).toBe(6)
-    expect(retiredSwitches.length).toBe(23)
+    // plans/0328: the agent override moved from the parsed column to the
+    // retired one (its one production reader, the status row, went with the
+    // config's agent key).
+    expect(parsedSwitches.length).toBe(5)
+    expect(retiredSwitches.length).toBe(24)
   })
 })
 

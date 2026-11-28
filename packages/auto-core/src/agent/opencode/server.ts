@@ -20,16 +20,13 @@ import { driverVariable } from "../env"
 import type { AgentEnv, AgentHost, AgentHostFactory } from "../../shell"
 import { opencodeAgent } from "./client"
 
-// The adapter's static capabilities, re-exported through this entry module so
-// the agent pool can degrade over the capability intersection before any host
-// starts (plans/0055 §8.5: lazy start means capabilities are known without
-// spawning; the record is the same constant the started client reports).
-// The X1 env scrub rides the same entry (plans/0157 D4): the pool's
+// The X1 env scrub rides this entry (plans/0157 D4): the pool's
 // `<bin> --version` child is the agent's own executable and scrubs the
 // driver's variables through the same predicate the adapters' env builders
 // use (../env.ts) — re-exported here because the pool (driver domain) crosses
-// into this domain only via its entry modules (D8).
-export { OPENCODE_CAPABILITIES } from "./client"
+// into this domain only via its entry modules (D8). (The capabilities
+// re-export that stood beside it left with its one importer, the status
+// tree's wall warning — plans/0328; the record stays the client's own.)
 export { scrubDriverEnv } from "../env"
 
 // The external-server override's env name, restated from the driver's switch

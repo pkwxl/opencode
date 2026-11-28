@@ -1,7 +1,8 @@
 import { join } from "node:path"
 import { parseIndex } from "./document/unit"
 
-// The --auto-number (config.autoNumber) task-numbering derivation: task
+// The task-numbering derivation, always on (plans/0150, amending 0001; the
+// config's autoNumber key retired with plans/0328 — no switch gates it): task
 // numbers (T-NNN) never repeat among the target directory's surviving task
 // artifacts, and the next available number is derived on demand from exactly
 // those artifacts — the highest number any task index lists or any docs/T-*
@@ -17,8 +18,8 @@ import { parseIndex } from "./document/unit"
 // are write-once and permanent by design (0010), so deleting one is off
 // protocol, and a full restart already re-issues from T-001 (the floor-1
 // shortcut predates 0150; 0140 ruled downstream machinery corpus-bounded for
-// re-issued ids). Under --no-auto-number (the opt-out switch) planning
-// sessions get no enforced numbering start — the historical shape, unchanged.
+// re-issued ids). Every formulation floor carries the numbering start
+// sentence (src/prompt-plan.ts).
 //
 // Concurrency: the derivation needs no queue — during a task loop only a
 // formulation unit's collect validates new numbers, a phase holds

@@ -344,7 +344,9 @@ goldens regenerated only where the ruling changed the bytes.
   ratchet landed — nineteen keys, seven with a reader, two init-stamped,
   ten docketed with their owners, every key its own test. Two of the
   census's rows are corrected by measurement: `agent` has a reader (the
-  status tree branches on it under a declared wall — B2's list is six),
+  status tree branches on it under a declared wall — B2's list is six; re-measured
+  at B2, plans/0328: a status row whose claim is false under pull, and the row
+  left with the key),
   and two of the three refused opt-ins are read past the admission, so the
   `refused` class is keyed on the executor's answer. Its red against the
   untouched tree is measured — the docket emptied, 12 red / 20 green (the
@@ -359,6 +361,14 @@ goldens regenerated only where the ruling changed the bytes.
   D4); the README rows and the pins in the same change. A project may still
   carry a key at the upgrade, so each takes 0225's two tracks — a release of
   visible warning, then the tombstone in a named later release.
+  **Enacted by plans/0328** (2026-11-28, on the maintainer's word): seven
+  keys in one lockstep, `agent` among them — its reader (the status tree's
+  row) measured false under pull, the row and the wall's agent gate gone with
+  the key. The two-track sentence is declined by measurement: no key's drop
+  changes a behavior, each reader having left with the push session layer
+  before this bullet was written, so 0225 D3's first track is taken for all
+  seven — the tombstone is the retirement, the floors load ignored, every
+  other value fails strictly. The docket stands at one row, `parallel` — B4's.
 - **B3 — the refused opt-ins, per B0.** On retire: the keys, the AGENTS.md
   block's test principle, the primer's subtask and acceptance sentences, the
   reference conventions' `S<nn>/` storage and `subtasks.md`, the
@@ -496,7 +506,7 @@ at its D1 (the first track, key by key), item 7's held share at its D5.
 | a composition changeable under a live lease by `amend -m` (0319, the pull-mode letters) | gone for the mode layer by construction — the index line is write-once | A |
 | a bundle's coherence split across two scopes: pack and types persistent, the mode named per round (0079 §3; 0319 E3) | the mixed composition named at round release | A5 |
 | the legacy `.auto/config.json` mode fallback (`src/config.ts:186-192`) | re-read with A3 — retired, or named a standing window | A |
-| `agent`, `contextLimit`, `idleTime`, `idleMax`, `wrapup`, `autoNumber`, `lanes` — no reader on the pull path | retire, two tracks | B2 |
+| `agent`, `contextLimit`, `idleTime`, `idleMax`, `wrapup`, `autoNumber`, `lanes` — no reader on the pull path | retire — **enacted at B2 (plans/0328, 2026-11-28)**, one track: 0225 D3's first, the second declined by measurement; `agent` with them, its status-tree reader measured false under pull | B2 (enacted) |
 | `testByDriver`, `handoverTest`, `acceptanceGate` — refused (0320 (a)) | retire with the test channel's teachings — **ruled at B0, 2026-11-27**; no channel ruled back | B0 (ruled), B3 (enacted — plans/0327, 2026-11-28) |
 | `subtask` — refused unless `off`; the bundles stamp `off` (`templates/bundles/*/bundle.json`) | the demolition track's subtask slice; pinned, not re-owned | B4 |
 | `parallel` and `## parallelism` — no reader on the pull path | 0319's docket; pinned | B4 |

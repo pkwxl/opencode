@@ -272,41 +272,39 @@ async function requireConfig(project: RegisteredProject, what: string): Promise<
 }
 
 // The constitutional keys an init/amend request may carry (the config-file
-// spellings of the CLI's CONFIG_FLAGS). build and the lanes table have no
-// flag (plans/0049 G9; plans/0096 D9) and stay hand-edited;
+// spellings of the CLI's CONFIG_FLAGS). build has no flag (plans/0049 G9) and
+// stays hand-edited;
 // the retired flag spellings are not accepted either — the API speaks the
 // file's language, and its refusal texts point the caller at the accepted
 // set. A retired key has its own arm below, teaching the retirement.
-const CONFIG_REQUEST_KEYS = [
-  "mode",
-  "agent",
-  "contextLimit",
-  "idleTime",
-  "idleMax",
-  "autoNumber",
-  "wrapup",
-  "phases",
-  "parallel",
-  "intent",
-  "treeLanes",
-  "isolate",
-  "scanExempt",
-] as const
+const CONFIG_REQUEST_KEYS = ["mode", "phases", "parallel", "intent", "treeLanes", "isolate", "scanExempt"] as const
+
+// plans/0328 (plans/0321 B2): the seven keys with no reader at the request
+// grammar — the CLI's flag tombstones in the file's language. Each answers
+// 400 from its own arm below, naming what stands; `lanes`, the one of them
+// that never had a flag, leaves the no-flag arm for the same tombstone.
+const UNREAD_KEY_REQUEST_NOTICES: Readonly<Record<string, string>> = {
+  agent: "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host",
+  contextLimit: "a coding agent holding a grant carries its own context window — the tool renders none",
+  idleTime: "the script watchdog left with the push run — the tool's only clock is the lease (the executorLease key)",
+  idleMax: "the script watchdog left with the push run — the tool's only clock is the lease (the executorLease key)",
+  autoNumber: "auto numbering is always on — task numbers never repeat (the floor derivation)",
+  wrapup: "the wrap-up grant always renders",
+  lanes: 'the tier-1 knobs have no reader — `treeLanes: "on"` adds a plain worktree',
+}
 
 // The parsed `config` object of an init/amend request: the CLI's
 // parseConfigFlags in JSON form — the explicitly given keys (`explicit`,
-// merged over the baseline), the mode/agent carriers, and the list keys
+// merged over the baseline), the mode carrier, and the list keys
 // kept separate with their dropper semantics intact (undefined = the
 // request did not carry the key, [] = remove it, a non-empty list = set it;
-// --agent opencode, --parallel none and --tree-lanes off drop their key the
-// same way).
+// --parallel none and --tree-lanes off drop their key the same way).
 // Throws RequestError for request-shape problems (mapped to 400); a throw of
 // any other Error is a target-state problem (a broken custom phase type file
 // under .opencode/auto/phases/), which the caller maps to 409.
 export type ConfigKeys = {
   explicit: Partial<ProjectConfig>
   mode?: string
-  agent?: "opencode" | "claude"
   parallel?: "none" | ParallelLevel
   treeLanes?: "off" | "auto" | "on"
   scanExempt?: string[]
@@ -324,7 +322,7 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
   const given = raw as Record<string, unknown>
   for (const key of Object.keys(given)) {
     if ((CONFIG_REQUEST_KEYS as readonly string[]).includes(key)) continue
-    if (key === "build" || key === "lanes") {
+    if (key === "build") {
       fail(`config.${key} is a config key with no flag (hand-edited in ${CONFIG_FILE}); the init and amend operations carry no such key`)
     }
     // plans/0321 B3: the refused opt-ins' request tombstones, the same shape.
@@ -339,6 +337,11 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
     if (key === "subtask") {
       fail("config.subtask is retired (plans/0325): whole-task sessions are the only mode; the fix operation drops a stored copy (POST /projects/<project>/fix)")
     }
+    // plans/0328 (plans/0321 B2): the keys with no reader, the same shape —
+    // the CLI's flag tombstones in the file's language, each naming what
+    // stands; `lanes` leaves the no-flag arm for the same tombstone.
+    const unread = UNREAD_KEY_REQUEST_NOTICES[key]
+    if (unread !== undefined) fail(`config.${key} is retired (plans/0321 B2): ${unread}; the fix operation drops a stored copy (POST /projects/<project>/fix)`)
     if (key.includes("-")) {
       fail(`config.${key}: use the config-file spelling (camelCase — ${CONFIG_REQUEST_KEYS.join(", ")})`)
     }
@@ -350,32 +353,6 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
     const value = given.mode
     if (typeof value === "string" && value.trim()) mode = value
     else if (value !== undefined) fail("config.mode takes a registered mode name (a non-empty string); defaults to migrate")
-  }
-  let agent: "opencode" | "claude" | undefined
-  {
-    const value = given.agent
-    if (value === "opencode" || value === "claude") agent = value
-    else if (value !== undefined) fail("config.agent takes opencode|claude (the coding agent that runs the sessions); defaults to opencode")
-  }
-  {
-    const value = given.contextLimit
-    if (typeof value === "number" && Number.isInteger(value) && value >= 1) explicit.contextLimit = value
-    else if (value !== undefined) fail("config.contextLimit takes a positive integer (thousands of tokens); defaults to 64")
-  }
-  {
-    const value = given.idleTime
-    if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 120) explicit.idleTime = value
-    else if (value !== undefined) fail("config.idleTime takes an integer 1..120 (minutes); defaults to 10")
-  }
-  {
-    const value = given.idleMax
-    if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1440) explicit.idleMax = value
-    else if (value !== undefined) fail("config.idleMax takes an integer 0..1440 (minutes; 0 = no cap); defaults to 0")
-  }
-  for (const key of ["autoNumber", "wrapup"] as const) {
-    const value = given[key]
-    if (typeof value === "boolean") explicit[key] = value
-    else if (value !== undefined) fail(`config.${key} takes true|false`)
   }
   {
     const value = given.phases
@@ -414,15 +391,15 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
   {
     // --tree-lanes (plans/0096 D10): the execution tier, frozen like every
     // project attribute; off = the key is absent from config.json (Tier 0,
-    // the default). The lanes.* knobs beside it (caches, treeBudgetMB,
-    // sparseFloor) are hand-edited like build — no request grammar for a
-    // table.
+    // the default). (The lanes.* knobs that once sat beside it are
+    // hand-edited no more — the `lanes` key retired with the keys with no
+    // reader, plans/0328; `auto`'s standing is plans/0319's docket.)
     const value = given.treeLanes
     if (value === "off") treeLanes = "off"
     else if (value === "auto" || value === "on") {
       treeLanes = value
       explicit.treeLanes = value
-    } else if (value !== undefined) fail("config.treeLanes takes off|auto|on (the execution tier: off = process parallelism in one tree, the default; auto = the preflight probe picks sparse CoW worktree lanes when the filesystem and budget allow; on = the full worktree per lane); the lanes.* knobs beside it are hand-edited like build")
+    } else if (value !== undefined) fail("config.treeLanes takes off|auto|on (the execution tier: off = process parallelism in one tree, the default; auto is accepted and read by nothing under the executor protocol, plans/0319's docket; on = the full worktree per lane)")
   }
   let scanExempt: string[] | undefined
   {
@@ -455,7 +432,6 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
   return {
     explicit,
     ...(mode !== undefined ? { mode } : {}),
-    ...(agent !== undefined ? { agent } : {}),
     ...(parallel !== undefined ? { parallel } : {}),
     ...(treeLanes !== undefined ? { treeLanes } : {}),
     ...(scanExempt !== undefined ? { scanExempt } : {}),
@@ -522,14 +498,13 @@ async function runConfigOp(kind: "init" | "amend", request: OpRequest): Promise<
     amend &&
     !Object.keys(keys.explicit).length &&
     keys.mode === undefined &&
-    keys.agent === undefined &&
     keys.parallel === undefined &&
     keys.treeLanes === undefined &&
     keys.scanExempt === undefined &&
     keys.isolate === undefined
   ) {
     return bad(
-      `name at least one key to change in "config" (for example: {"config":{"contextLimit":128}}; the phases key is init-stamped machinery no amend revises — a round reshapes by its roadmap line); to refresh the AGENTS.md block without changing a key, run the fix operation (${route(project, "fix")})`,
+      `name at least one key to change in "config" (for example: {"config":{"treeLanes":"on"}}; the phases key is init-stamped machinery no amend revises — a round reshapes by its roadmap line); to refresh the AGENTS.md block without changing a key, run the fix operation (${route(project, "fix")})`,
     )
   }
   // An old-layout project is a usage error before anything is read or
@@ -573,7 +548,6 @@ async function runConfigOp(kind: "init" | "amend", request: OpRequest): Promise<
       keys: {
         explicit: keys.explicit,
         ...(keys.mode !== undefined ? { mode: keys.mode } : {}),
-        ...(keys.agent !== undefined ? { agent: keys.agent } : {}),
         ...(keys.parallel !== undefined ? { parallel: keys.parallel } : {}),
         ...(keys.treeLanes !== undefined ? { treeLanes: keys.treeLanes } : {}),
         ...(keys.scanExempt !== undefined ? { scanExempt: keys.scanExempt } : {}),
@@ -613,7 +587,6 @@ async function runConfigOp(kind: "init" | "amend", request: OpRequest): Promise<
         amendGiven: [
           ...Object.keys(keys.explicit),
           ...(keys.mode !== undefined ? ["mode"] : []),
-          ...(keys.agent !== undefined ? ["agent"] : []),
           ...(keys.parallel === "none" ? ["parallel"] : []),
           ...(keys.treeLanes === "off" ? ["treeLanes"] : []),
           ...(keys.scanExempt !== undefined ? ["scanExempt"] : []),
@@ -845,7 +818,6 @@ async function runTaskAdd(request: OpRequest): Promise<OpOutcome> {
       scanExempt: loaded.config.scanExempt,
       isolate: loaded.config.isolate,
       newTask: title,
-      autoNumber: loaded.config.autoNumber,
       // The latent sibling of plans/0288's audit: no reachable arm of the
       // prelude reads the pack over the task-add route today, but the key
       // rides so the shape cannot bite when one grows.
@@ -918,7 +890,6 @@ async function runPlan(request: OpRequest): Promise<OpOutcome> {
       build: loaded.config.build,
       scanExempt: loaded.config.scanExempt,
       isolate: loaded.config.isolate,
-      autoNumber: loaded.config.autoNumber,
       // The latent sibling of plans/0288's audit (the prelude's scaffold arm
       // needs a phase flag this operation never passes): the key rides for
       // the day an arm grows.
@@ -985,7 +956,6 @@ async function runTransferOp(request: OpRequest): Promise<OpOutcome> {
       build: config.build,
       scanExempt: config.scanExempt,
       isolate: config.isolate,
-      autoNumber: config.autoNumber,
       // The active intent pack (plans/0288, 0286 F1's fix): the advance's
       // pack-dependent halves (the wall's admission instrument above all)
       // read the project's own materialized pack — the dropped key read the

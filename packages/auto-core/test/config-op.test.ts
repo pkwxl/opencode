@@ -162,7 +162,7 @@ describe("runConfigSequence: init's git halves (0073, 0122/0147, 0138)", () => {
         expect(await Bun.file(join(dir, "opencode.json")).exists()).toBe(false)
         // amend never stamped either (the stamps were init's halves alone).
         const amendIo = makeIo()
-        await runConfigSequence({ kind: "amend", dir, keys: { explicit: { contextLimit: 96 } }, io: amendIo, wording: makeWording("api") })
+        await runConfigSequence({ kind: "amend", dir, keys: { explicit: { build: "make" } }, io: amendIo, wording: makeWording("api") })
         expect(amendIo.lines.some((line) => line.startsWith("stamped:"))).toBe(false)
       } finally {
         await rm(corpus, { recursive: true, force: true })
@@ -215,12 +215,11 @@ describe("runConfigSequence: amend's shape (0137, droppers, gates, wordings)", (
       await runConfigSequence({
         kind: "init",
         dir,
-        keys: { explicit: { agent: "claude", parallel: "low", treeLanes: "on", scanExempt: ["vendor/"], isolate: ["nested"] } },
+        keys: { explicit: { parallel: "low", treeLanes: "on", scanExempt: ["vendor/"], isolate: ["nested"] } },
         io: makeIo(),
         wording: makeWording("cli"),
       })
       let configured = await loadProjectConfig(dir)
-      expect(configured.agent).toBe("claude")
       expect(configured.parallel).toBe("low")
       expect(configured.treeLanes).toBe("on")
       expect(configured.scanExempt).toEqual(["vendor/"])
@@ -232,12 +231,11 @@ describe("runConfigSequence: amend's shape (0137, droppers, gates, wordings)", (
       await runConfigSequence({
         kind: "amend",
         dir,
-        keys: { explicit: {}, agent: "opencode", parallel: "none", treeLanes: "off", scanExempt: [], isolate: [] },
+        keys: { explicit: {}, parallel: "none", treeLanes: "off", scanExempt: [], isolate: [] },
         io,
         wording: makeWording("api"),
       })
       configured = await loadProjectConfig(dir)
-      expect(configured.agent).toBeUndefined()
       expect(configured.parallel).toBeUndefined()
       expect(configured.treeLanes).toBeUndefined()
       expect(configured.scanExempt).toBeUndefined()
@@ -295,7 +293,7 @@ describe("runConfigSequence: amend's shape (0137, droppers, gates, wordings)", (
         gateRuns++
         return ["never"]
       } })
-      await runConfigSequence({ kind: "amend", dir, keys: { explicit: { contextLimit: 32 } }, io: amendIo, wording: makeWording("cli") })
+      await runConfigSequence({ kind: "amend", dir, keys: { explicit: { build: "make" } }, io: amendIo, wording: makeWording("cli") })
       expect(gateRuns).toBe(1)
     }),
   )
@@ -307,7 +305,7 @@ describe("runConfigSequence: amend's shape (0137, droppers, gates, wordings)", (
       await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, handoverTest: true }, null, 2)}\n`)
       let refused: Refused | undefined
       try {
-        await runConfigSequence({ kind: "amend", dir, keys: { explicit: { contextLimit: 32 } }, io: makeIo(), wording: makeWording("cli") })
+        await runConfigSequence({ kind: "amend", dir, keys: { explicit: { build: "make" } }, io: makeIo(), wording: makeWording("cli") })
       } catch (error) {
         refused = error as Refused
       }
@@ -318,9 +316,43 @@ describe("runConfigSequence: amend's shape (0137, droppers, gates, wordings)", (
       // testByDriver) is the strict load's now; the floors every init wrote
       // are ignored keys, and a typed save drops them unnamed.
       await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, testByDriver: false, handoverTest: false, acceptanceGate: [] }, null, 2)}\n`)
-      await runConfigSequence({ kind: "amend", dir, keys: { explicit: { contextLimit: 32 } }, io: makeIo(), wording: makeWording("cli") })
+      await runConfigSequence({ kind: "amend", dir, keys: { explicit: { build: "make" } }, io: makeIo(), wording: makeWording("cli") })
       const stored = JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())
-      expect(stored).toEqual({ ...CONFIG_DEFAULTS, contextLimit: 32 })
+      expect(stored).toEqual({ ...CONFIG_DEFAULTS, build: "make" })
+    }),
+  )
+
+  // plans/0328 (plans/0321 B2): the keys with no reader through the one
+  // sequence — a stored `agent: "claude"` (the coding-agent choice that
+  // lived until this retirement) is the strict load's refusal on the amend
+  // path, the loader's message and the fix hint; the tool's own floors load
+  // ignored and sink with the next typed save, unnamed. The sequence no
+  // longer carries an agent at all: the dropper spelling and the claude stamp
+  // are gone with the key.
+  test(
+    "a stored agent: claude refuses the sequence with the loader's message and the fix hint; the five floors load ignored and sink with the next save (plans/0328)",
+    withDir(async (dir) => {
+      await mkdir(join(dir, ".opencode", "auto"), { recursive: true })
+      await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, agent: "claude" }, null, 2)}\n`)
+      let refused: Refused | undefined
+      try {
+        await runConfigSequence({ kind: "amend", dir, keys: { explicit: { build: "make" } }, io: makeIo(), wording: makeWording("cli") })
+      } catch (error) {
+        refused = error as Refused
+      }
+      expect(refused).toBeInstanceOf(Refused)
+      expect(refused!.lines[0]).toContain(
+        'agent: "claude" is retired (the tool starts no session under the executor protocol — each agent claiming a grant brings its own host, plans/0321 B2): remove the key',
+      )
+      expect(refused!.lines[1]).toBe(`fix: opencode-auto fix ${dir}`)
+      const floors = { contextLimit: 64, idleTime: 10, idleMax: 0, autoNumber: true, wrapup: true, agent: "opencode", lanes: {} }
+      await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, ...floors }, null, 2)}\n`)
+      const io = makeIo()
+      await runConfigSequence({ kind: "amend", dir, keys: { explicit: { build: "make" } }, io, wording: makeWording("cli") })
+      const stored = JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())
+      expect(stored).toEqual({ ...CONFIG_DEFAULTS, build: "make" })
+      // The summary the sequence prints carries none of the retired segments.
+      expect(io.lines.filter((line) => line.startsWith("⚙ project config"))).toEqual(["⚙ project config (.opencode/auto/config.json): mode migrate · build set"])
     }),
   )
 
@@ -330,7 +362,7 @@ describe("runConfigSequence: amend's shape (0137, droppers, gates, wordings)", (
       await mkdir(join(dir, ".opencode", "auto"), { recursive: true })
       await Bun.write(
         join(dir, CONFIG_FILE),
-        `${JSON.stringify({ ...CONFIG_DEFAULTS, commit: false, testByDriver: true, handoverTest: false, acceptanceGate: ["implement"] }, null, 2)}\n`,
+        `${JSON.stringify({ ...CONFIG_DEFAULTS, commit: false, testByDriver: true, handoverTest: false, acceptanceGate: ["implement"], contextLimit: 64, autoNumber: false, agent: "claude" }, null, 2)}\n`,
       )
       const io = makeIo()
       const wording = makeWording("cli")
@@ -341,6 +373,11 @@ describe("runConfigSequence: amend's shape (0137, droppers, gates, wordings)", (
       expect(io.lines.some((line) => line.startsWith("⚠ full overwrite drops the retired key testByDriver = true"))).toBe(true)
       expect(io.lines.some((line) => line.startsWith('⚠ full overwrite drops the retired key acceptanceGate = ["implement"]'))).toBe(true)
       expect(io.lines.some((line) => line.includes("handoverTest"))).toBe(false)
+      // plans/0328: the same rule for the keys with no reader — a failing
+      // value is discarded and named, the tool's own floor sinks unnamed.
+      expect(io.lines.some((line) => line.startsWith("⚠ full overwrite drops the retired key autoNumber = false"))).toBe(true)
+      expect(io.lines.some((line) => line.startsWith('⚠ full overwrite drops the retired key agent = "claude"'))).toBe(true)
+      expect(io.lines.some((line) => line.includes("contextLimit"))).toBe(false)
       // The fresh project: m mode by default, no round established, R-01.
       expect(io.lines).toContain("closing(phased=false, established=false, round=1)")
       expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text()).commit).toBeUndefined()

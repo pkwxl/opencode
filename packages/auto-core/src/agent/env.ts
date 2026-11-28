@@ -2,7 +2,8 @@
 // X1). The OPENCODE_AUTO_* variables configure the driver: it reads them once
 // at run start, and a session and the tools it launches have no use for them.
 // Inherited, they leak into whatever the session runs. A session that ran a
-// project's end-to-end test inherited OPENCODE_AUTO_AGENT=claude, and the
+// project's end-to-end test once inherited the driver's agent override (a
+// switch since retired with the config's agent key, plans/0328), and the
 // test's CLI started real claude sessions. So both spawns leave them out: the
 // claude processes (claude/client.ts claudeEnv) and the managed opencode
 // server (opencode/server.ts serverEnv), whose tools and shells inherit its

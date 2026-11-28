@@ -22,9 +22,10 @@ export function scrubbedEnv(): Record<string, string | undefined> {
 }
 
 // The fake agent's environment (the B6/C5 convention): a PATH with the fake
-// `claude` first; adapter selection rides the request's per-run switches
-// (OPENCODE_AUTO_AGENT=claude). `extra` goes into the same environment (the
-// fake's own FAKE_CLAUDE_* knobs).
+// `claude` first. (Adapter selection once rode the request's per-run switch,
+// OPENCODE_AUTO_AGENT — retired with the config's agent key, plans/0328; the
+// suites that spawn the fake's processes set it up themselves.) `extra` goes
+// into the same environment (the fake's own FAKE_CLAUDE_* knobs).
 export async function fakeAgent(extra: Record<string, string> = {}) {
   const binDir = await mkdtemp(join(tmpdir(), "auto-server-agent-"))
   await Bun.write(join(binDir, "claude"), `#!/bin/sh\nexec bun ${JSON.stringify(join(import.meta.dir, "..", "..", "..", "auto-core", "test", "fixtures", "fake-claude.ts"))} "$@"\n`)

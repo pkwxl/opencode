@@ -211,10 +211,13 @@ remaining keys to defaults.
 **Breaking change (plans/0283)**: `run`, `plan`, `transfer`, `clarify` and the hidden `_lane` entry are
 retired — every invocation answers the retirement notice with exit code 1 (see
 [The push commands are retired](#the-push-commands-are-retired-plans0283)). The constitutional options
-(`-m/--mode`, `--agent`, `--context-limit`, `--idle-time`, `--idle-max`, `--auto-number`/`--no-auto-number`,
-`--phases`, `--parallel`, `--tree-lanes`, `--scan-exempt`, `--isolate`, `--intent`) stay fixed by `init` as
+(`-m/--mode`, `--intent`, `--phases`, `--parallel`, `--tree-lanes`, `--scan-exempt`, `--isolate`) stay fixed by `init` as
 project attributes (the strict commands
-— `close`, `land` — still refuse any of them with the amend revision hint). `--commit` is retired entirely
+— `close`, `land` — still refuse any of them with the amend revision hint). The keys with no reader are
+retired with their flags (auto-core plans/0328): `--agent`, `--context-limit`, `--idle-time`, `--idle-max`,
+`--auto-number`/`--no-auto-number` and `--wrapup`/`--no-wrapup` are permanent usage tombstones, any form
+answering exit code 1 with the retirement and the stored key's rule (see the Retired row of the key table).
+`--commit` is retired entirely
 (see the compatibility table below). `--implement-file`/`--implement-prompt` are retired with `plan`
 itself — the planning input is the phase's `plan-input.md`, the planning session the formulate grant's.
 
@@ -230,19 +233,15 @@ describes how this run executes and how a person watches it → run.**
 | Key | Value range | Default | Description |
 | --- | --- | --- | --- |
 | `mode` | A registered mode name | `migrate` | Prompt-level scenario mode, see [Mode layer](#mode-layer--m--mode) |
-| `agent` | `opencode` / `claude` | `opencode` (key not written) | The coding agent that drives every session (M6.1); `OPENCODE_AUTO_AGENT` overrides it per run. In older versions this key held a contract name (e.g. `auto`); reading one is an error telling you to delete the key (`fix` deletes it) — the contract is always `.opencode/agent/auto.md`. See [agent selection](#opencode-server-and-agent-selection) |
-| `contextLimit` | Positive integer (thousand tokens) | `64` | The context budget baseline; the context-handover wall is 2x, raised to a quarter of a large model window and capped at 80% of the window (every whole-task session and fix round since the protocol became standing; see [Execution pipeline](#execution-pipeline)) |
 | `subtask` | **Retired** | — | Whole-task sessions are the only mode (auto-core plans/0325): the pipeline the option selected left with the push session layer. A stored `off` or `ondemand` (what an older init wrote) loads and is ignored like an unknown key; any other stored value fails loading with exit 1 (`fix` deletes the key); any `--subtask` form is a usage error |
-| `idleTime` | 1..120 (minutes) | `10` | The no-progress window for driver-managed scripts (test scripts); the old key name `verifyIdle` is read as a fallback when the new key is missing (`fix` renames it in place) |
-| `idleMax` | 0..1440 (minutes, 0 = no limit) | `0` | The absolute duration cap for driver-managed scripts; the old key name `verifyMax` is read as a fallback when the new key is missing (`fix` renames it in place) |
 | `verify` | **Retired** | — | Task-level acceptance was retired (2026-09-21): an existing config with `verify: true` fails loading with exit 1 (delete the key — `fix` does it — and plan acceptance as tasks or use the v phase); `false` or absent is ignored |
 | `commit` | **Retired** | — | Committing cannot be turned off. `false` was retired on 2026-09-15, and the key went entirely on 2026-09-29 with the flag: a stored `true` (what an older init wrote) loads and is ignored like an unknown key; any other stored value fails loading with exit 1 (`fix` deletes the key) |
 | `testByDriver`, `handoverTest`, `acceptanceGate` | **Retired** | — | The driver-run test channel and its config acceptance gate are retired (auto-core plans/0321 Stage B3, `plans/0327`): under the executor protocol no grant hands its tests to a driver and no test handover document is written; a phase type declares its own gates (`Gate: acceptance` in `.opencode/auto/phases/<type>.md`). A stored `testByDriver: false`, `handoverTest: false` (what an older init wrote) or `acceptanceGate: []` loads and is ignored like an unknown key; any other stored value fails loading with exit 1 (`fix` deletes the keys); any `--test-by-driver` / `--handover-test` form is a usage error |
-| `autoNumber` | `true` / `false` | `true` | Auto numbering (on by default, disabled by `--no-auto-number`): task numbers (T-NNN) never repeat among the target directory's task artifacts; the next available number is derived from them (the highest number any task index lists or any `docs/T-*` path holds, + 1) — no record is kept — see the end of [Phased flow](#phased-flow---phases) |
+| `contextLimit`, `idleTime`, `idleMax`, `autoNumber`, `wrapup`, `lanes`, `agent` | **Retired** | — | The keys with no reader (auto-core plans/0328, Stage B2 of plans/0321): under the executor protocol a coding agent holding a grant brings its own context window and its own host, the script watchdog left with the push run (the tool's only clock is the lease, the `executorLease` key), auto numbering and the wrap-up grant are always on, and tier 1's knobs have no reader (`treeLanes: "on"` adds a plain worktree). A stored `contextLimit: 64`, `idleTime: 10`, `idleMax: 0`, `autoNumber: true`, `wrapup: true` (what an older init wrote) or the accepted `lanes: {}` / `agent: "opencode"` loads and is ignored like an unknown key; any other stored value fails loading with exit 1 (`fix` deletes the keys); any `--agent`, `--context-limit`, `--idle-time`, `--idle-max`, `--auto-number`/`--no-auto-number`, `--wrapup`/`--no-wrapup` form is a usage error. The old watchdog spellings `verifyIdle` / `verifyMax` are unknown to the loader — `fix` deletes them named. Auto numbering itself stays, always on (see the end of [Phased flow](#phased-flow---phases)) |
 | `phases` | A subsequence of `admtvk` containing `m`, or a list of phase type ids containing `implement` (comma-separated string or JSON array) | `"m"` | Init-stamped machinery (plans/0137): the birth shape alone — `init --phases` / an `--intent` bundle's manifest stamps it, `amend --phases` is retired (a round's phases reshape through its `- R-NN <phases> — <goal>` roadmap line in `docs/analysis.md`, never the key), and `status` prints no phases segment (the round's operative list is the phase tree). The released roadmap line covering a round is that round's authority (only a diverging line is recorded — an informational note, nothing to repair); the key governs a round no released line covers. Phased flow (a analysis → d design → m implementation → t test → v acceptance → k knowledge distillation; the list form may reference custom types under `.opencode/auto/phases/`); `"m"` = the single-phase mode — the compatibility floor (plans/0137: machinery kept, not a supported way of working for new projects; a phased project starts at `init --phases` or `--intent`), no phases declared, the implicit `docs/R-01/P01-implement`, no handover sessions, tasks listed by a person or planned from a planning input (see [Planning tasks with AI](#planning-tasks-with-ai)). The letters are human shorthand for the CLI only — the durable names are the full type ids (`P02-implement`, never `P02-m`), and the comma form (`--phases analysis,design,implement,test`) is the first-class expressive spelling, any order, repeats allowed. See [Phased flow](#phased-flow---phases) |
 | `intent` | A loaded intent pack's name (the built-in `default`, or one of `.opencode/auto/intents/*.md`) | `default` (key not written) | The active intent pack (auto-core plans/0079 §2): quality bars, phase duties, governance and artifact conventions injected into the prompts. `init --intent <name>` selects it (on init the value may also name an **intent bundle** — a directory with a `bundle.json` manifest, custom phase types, the pack and a mode — which init materializes into the ordinary `.opencode/auto/` surfaces and stamps `phases`/`mode`/further config keys from its manifest; explicit flags win over the manifest); `amend --intent` revises the key. A missing pack fails loading strictly; the run's preflight logs the active pack and its provenance |
 | `parallel` | `none` / `low` / `medium` / `high` | `none` (key not written) | The parallel planning level (auto-core plans/0046; concurrent execution live since plans/0068, its activation decoupled by plans/0125 — width alone runs it): selects the `## parallelism` guidance injected into the code-phase planning prompts — and, on concurrent runs, into the decomposition prompts — so tasks are arranged for parallel execution, their `Depends:`/`Touches:` declarations keeping concurrent units disjoint. Execution width stays per run: the daemon's run width (`maxSessions` 2 or higher) executes concurrently by width alone (see [Parallel execution](#parallel-execution-parallel---max-sessions)) — documentation-scoped tasks run side by side as their declarations allow with no level at all, a ℹ note teaching the declarations-as-admission model; a level adds the code-phase planning depth (code tasks running concurrently only under `--tree-lanes`) and sets the landing-conflict posture: `low` blocks on the first conflict, `medium`/`high` allow one repair re-dispatch before blocking — no level is the low one |
-| `treeLanes` | `off` / `auto` / `on` | `off` (key not written) | The execution tier of concurrent runs (auto-core plans/0096, the 0068 amendment): `off` = tier 0, process parallelism in one tree — doc lanes side by side plus serial code task sessions, the tests as parallel driver processes, no worktrees; `auto` = the preflight probe (reflink capability + the `lanes.treeBudgetMB` budget against the working tree) picks between tier 0 and tier 1's sparse CoW worktree lanes, logging the tier and its reason; `on` = tier 2, the full worktree per lane. Set with `init`/`amend --tree-lanes`; the `parallel` level stays the planning-guidance key. The `lanes` object beside it (`caches`, `treeBudgetMB`, `sparseFloor`) is hand-edited like `build` |
+| `treeLanes` | `off` / `auto` / `on` | `off` (key not written) | The execution tier of concurrent runs (auto-core plans/0096, the 0068 amendment): `off` = tier 0, process parallelism in one tree — doc lanes side by side plus serial code task sessions, the tests as parallel driver processes, no worktrees; Set with `init`/`amend --tree-lanes`; the `parallel` level stays the planning-guidance key. (`auto` is accepted and read by nothing under the executor protocol — auto-core plans/0319's docket; the `lanes` object of tier-1 knobs that once sat beside the key is retired, auto-core plans/0328.) |
 | `scanExempt` | An array of path globs relative to the target directory (`*`, `**`, `{a,b}`; no absolute path, no `..`) | none (key not written) | Deliverable files the driver's two content scans skip (auto-core plans/0059 X2): the process-document reference scan (the lines a unit added, at subtask close-out, and the whole tree at round close — inside the nested destination repositories alone since auto-core plans/0108, every finding recorded as one count during rounds and enforced itemized at `release` alone; the working directory's own files, test tooling and `prompts/` included, are process workspace and never reference-scanned) and the document terminator scan at subtask close-out. For a deliverable where such strings are content — a destination's own test fixtures or sample documents. A glob naming a directory covers the files under it (`test/fixtures` = `test/fixtures/**`). Only deliverable paths are exempted: the task and round records stay held to their rules whatever the list says. Set with `init`/`amend --scan-exempt a,b` (the list replaces the stored one; `none` removes the key); shared with the repository like every key |
 | `isolate` | An array of repository-relative paths to nested git repositories (each holding a `.git`; no duplicates, nothing absolute or climbing out, never the target root) | none (key not written) | Branch-isolated nested repositories (auto-core plans/0074): at round establishment (the daemon's transfer operation in a phased project, its plan operation in `m` mode) each designated clean repository is checked onto the round branch `auto/R-NN` (a dirty one blocks exit 2 naming the repository and its paths) — every per-session driver commit, rollback and baseline then lands there while the original branch never moves; `opencode-auto land` returns the round onto the original branch as one commit. Set with `init`/`amend --isolate <rel-path>` (repeatable; the list replaces the stored one; `none` removes the key); see [Branch isolation and landing](#branch-isolation-and-landing-isolate-land) |
 | `source` / `destDir` | **Retired** | — | The migration source and target are intent, not config (2026-09-23, auto-core plans/0052 D2/D3): they go into `.opencode/auto/brief.md`, read by the planning sessions. An existing config carrying either key (any value) fails loading with exit 1; the message names the original value and the fix (copy it into brief.md, then delete the key — `fix` migrates it into the `## Source` / `## Target` sections and deletes the key); a no-argument `init` full overwrite drops them and prints each original value. Both key names are tombstoned for good, never reused |
@@ -266,18 +265,17 @@ There are four write channels:
 1. **init (default, full overwrite)**: `opencode-auto init <dir> [--<flag> <value> ...]` — the output is
    decided solely by this invocation's arguments; keys not given are forced back to defaults (the hand-edited
    key without an option, `build`, is preserved). Retired keys in the existing file
-   (`commit: false`, `verify: true`, a contract-name `agent`, `source`, `destDir`, and the refused opt-ins' failing values) are overwritten anyway, so
+   (`commit: false`, `verify: true`, `source`, `destDir`, and the failing values of the refused opt-ins and of the keys with no reader) are overwritten anyway, so
    the baseline read tolerates them: init prints `⚠ full overwrite drops the retired key <key> = <value>`
    for each and writes as usual (auto-core plans/0052 D4) — an existing `commit: false` no longer blocks the
-   init that clears it;
+   init that clears it; the floors an older init wrote (auto-core plans/0328) sink with the overwrite unnamed;
 2. **amend (incremental revision)**: `opencode-auto amend <dir> --<flag> <value>` — only the keys explicitly
-   given on the command line are rewritten, the rest keep their existing values; a bare flag takes the key's
-   default (e.g. `amend --auto-number` means `autoNumber: true`), see [Amending (amend)](#amending-amend).
+   given on the command line are rewritten, the rest keep their existing values, see [Amending (amend)](#amending-amend).
    The old spellings `init <dir> --amend --<flag> <value>` and the `continue` subcommand are retired (either
    appearing gets a message pointing at `amend` / `plan`). amend carries retired keys through as-is, so it
    loads strictly, fails on them and points at `fix`;
 3. **fix (repair by rule)**: `opencode-auto fix <dir>` — repairs only keys that "fail to load or silently
-   lose their meaning" (retired keys deleted/renamed/migrated into brief.md), every other key kept verbatim,
+   lose their meaning" (retired keys deleted/migrated into brief.md), every other key kept verbatim,
    see [Config fix (fix)](#config-fix-fix);
 4. **Edit** `.opencode/auto/config.json` directly (init writes the full key set every time; manual editing is
    equally legal).
@@ -285,7 +283,7 @@ There are four write channels:
 Bad JSON / out-of-range values / an unregistered `mode` → every strict-loading command (`init`, `amend`,
 `close`, `land` — and the daemon's operations) fails with exit code 1, the error naming the key and its
 expected range (strict failure over silent fallback); unknown keys are ignored (forward compatible). When
-the strict failure is of a class `fix` can repair (retired keys, old key names, only the legacy
+the strict failure is of a class `fix` can repair (retired keys, only the legacy
 `.auto/config.json`), the message appends the line `fix: opencode-auto fix <dir>`, and `status` prints the
 same line under its ⚠ line.
 
@@ -337,8 +335,8 @@ Compatibility and migration:
 | Unknown `--` options (including misspellings like `--next`) | Exit code 1 + near-name suggestions (breaking; previously silently ignored). `status` accepts only a directory argument and rejects any option; `reset` accepts only a directory argument and `-f`; `fix` accepts only a directory argument, `-f` and `--dryrun` |
 | Close-family flags (`--reason`, `--cascade`, `--commit-changes`, `--stash-changes`) or the lane value flags (`--unit`, `--merge`) on `init`, `close`, `land` or any other live command | Exit code 1 + a pointer at the owning command — `close` for the close family, the demolished hidden `_lane` entry for the lane flags (breaking; previously silently ignored — `init --dryrun` wrote everything and `run --merge <dir>` swallowed the directory; `plan` silently dropped the lane flags until the 0159 guard; the lane entry itself retired with `run`, plans/0283) |
 | Repeated `init` (no arguments) | **Every key falls back to its default** (breaking: previously "config unchanged"); templates and the marker block stay idempotent |
-| Parameterized init like `init --context-limit 128` | Given keys are written with their values, **keys not given fall back to defaults** |
-| `amend --context-limit 128` | Only the explicitly given keys are rewritten, the rest are kept |
+| Parameterized init like `init --tree-lanes on` | Given keys are written with their values, **keys not given fall back to defaults** |
+| `amend --tree-lanes on` | Only the explicitly given keys are rewritten, the rest are kept |
 | Overwriting an existing config with a dirty worktree | Exit code 1 + a list of uncommitted files (including nested repositories/submodules); `-f`/`--force` skips it |
 | Overwriting an existing config on an interactive terminal | Asks for confirmation `[y/N]`; anything but `y` cancels with no changes; non-TTY (CI/scripts) overwrites directly |
 | An existing PLAN.md (with `verify:` / `verified:` / `final:` field lines, `T-F<k>` tasks) | Not read since M3.4; migrate the tasks into task units (see [Task unit format](#task-unit-format)) to continue |
@@ -351,16 +349,11 @@ Compatibility and migration:
 | Option | Description |
 | --- | --- |
 | `-m` / `--mode <name>` | Scenario mode, written to the config's `mode` key (precedence: explicit value > existing config value > default `migrate`; an unregistered name is a usage error with exit code 1, the message listing the currently supported modes); see [Mode layer](#mode-layer--m--mode) |
-| `--agent opencode\|claude` | The coding agent driving the sessions, written to the config's `agent` key (default `opencode`, key not written; `--amend --agent opencode` deletes the key); any other value is a usage error; see [agent selection](#opencode-server-and-agent-selection) |
 | `--phases <admtvk subsequence containing m \| phase type list>` | Phased flow, written to the config's `phases` key (default `"m"` = single run); the comma form of full type ids (`--phases spec-read,design,implement,test,audit`, custom types included) is the expressive spelling — any order, repeats allowed, `implement` required. Init's alone (plans/0137): `amend --phases` is retired outright — a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in `docs/analysis.md` (an uncovered round becomes covered the moment its line exists; the next `transfer` re-derives the round's unstarted tail from it before constructing). When completed phases exist, a re-init must additionally satisfy the prefix guardrail (the completed phases form a prefix of the new value), otherwise it errors and points at rolling back the phase index by hand. See [Phased flow](#phased-flow---phases) |
 | `--intent <name>` | The active intent pack, written to the config's `intent` key (auto-core plans/0079; default = the built-in `default` pack, key not written): the name must be a pack the loader resolves in this directory (built-in plus `.opencode/auto/intents/`). On `init` the value may instead name an **intent bundle** — a built-in one (`cleanroom` ships with the tool: the Clean-Room Redesign workflow — spec read, design, implement, test, spec-compliance audit, with the clean-room boundary carried by its pack and mode), a registered bundle, or a directory holding a `bundle.json` manifest with `phases/`, `intents/` and `modes/` files. A bundle is validated as a whole (nothing written on a parse failure), materialized into the ordinary `.opencode/auto/` surfaces, and stamps `intent`, `phases`, `mode` and any manifest config keys (explicit flags win over the manifest; the bundle's phase sequence uses the comma form of full type ids only). `amend` takes plain pack names |
 | `--parallel <none\|low\|medium\|high>` | The parallel planning level, written to the config's `parallel` key (default/`none` writes no key): the planning prompts arrange tasks for parallel execution at that level; a run's width (the daemon's run request `maxSessions`) activates concurrent execution — see [Parallel execution](#parallel-execution-parallel---max-sessions) |
-| `--tree-lanes <off\|auto\|on>` | The execution tier of concurrent runs, written to the config's `treeLanes` key (auto-core plans/0096; default/`off` writes no key): `off` = tier 0, process parallelism in one tree (serial task sessions, the tests as parallel driver processes — no worktrees); `auto` = the preflight probe picks tier 1's sparse CoW worktree lanes when the filesystem reflinks and the `lanes.treeBudgetMB` budget allows, logging the tier and its reason; `on` = tier 2, the full worktree per lane. The `lanes` object (`caches`, `treeBudgetMB`, `sparseFloor`) is hand-edited — see [Parallel execution](#parallel-execution-parallel---max-sessions) |
-| `--idle-time [1-120]` | The no-progress window for driver-managed scripts (minutes, default/bare flag 10; the old name `--verify-idle` was renamed — appearing errors with guidance): the driver polls the size of the output file (stdout/stderr merged into one file) and terminates the script only after no growth is sustained for the window (exit code recorded as 124); as long as output keeps growing, the runtime is unlimited |
-| `--idle-max [1-1440]` | The absolute runtime cap for driver-managed scripts (minutes, default/bare flag unset; the old name `--verify-max` was renamed): a backstop against scripts looping forever while printing; when set to a positive integer, exceeding the total duration terminates the script regardless of output |
-| `--context-limit [n]` | The context budget baseline (unit: thousand tokens, default/bare flag 64), written to the config; a new session starts once the previous session's used tokens reach half of it (32k by default), effective alongside the 50% share threshold |
+| `--tree-lanes <off\|auto\|on>` | The execution tier of concurrent runs, written to the config's `treeLanes` key (auto-core plans/0096; default/`off` writes no key): `off` = tier 0, process parallelism in one tree (serial task sessions, the tests as parallel driver processes — no worktrees); `auto` is accepted and read by nothing under the executor protocol (auto-core plans/0319's docket); `on` = tier 2, the full worktree per lane — see [Parallel execution](#parallel-execution-parallel---max-sessions) |
 | `--scan-exempt none\|<globs>` | The scan exemptions, written to the config's `scanExempt` key as a comma-separated glob list (commas inside `{a,b}` stay in the glob; default none, key not written; `none` deletes the key): deliverable paths the process-document reference scan (destination repositories' files alone, plans/0108) and the document terminator scan skip. An empty list, an absolute glob or one containing `..` is a usage error |
-| `--auto-number` / `--no-auto-number` | Auto numbering switch, written to the config's `autoNumber` key (default `--auto-number` = on, `--no-auto-number` is the disabling toggle; both switches present without `=false` is a usage error): with it on, task numbers (T-NNN) never repeat among the target directory's task artifacts; the phase planning session continues numbering from the derived next free number (the highest number any task index lists or any `docs/T-*` path holds, + 1 — no record is kept). The `phases = "m"` planning session (see [Planning tasks with AI](#planning-tasks-with-ai)) continues the same way. See [Phased flow](#phased-flow---phases) |
 | `--name <name> --email <email>` | The commit identity pair (auto-core plans/0073): when no global/`GIT_*` identity resolves in the repository at the target root — including one `init` just bootstrapped in a non-git directory — init writes them as **repository-local** `user.name`/`user.email` (never `--global`; the tool never edits the person's global config). A resolving global identity always wins and nothing is written. Not config keys (they never enter config.json); the pair must be given together (a commit identity needs both) with one-line non-empty values; every other command refuses them. Without them and without a resolving identity, init refuses (exit code 1) with the manual `git config` guidance |
 | `-f` / `--force` | Skip the overwrite confirmation and the clean-worktree check, for CI and automation scripts (shared with `reset` / `fix`); on `amend` it is a usage error (amend discards no keys, so there is no overwrite confirmation to skip) |
 
@@ -380,9 +373,8 @@ the daemon's transfer operation — its plan operation in `m` mode) and starts n
 
 `opencode-auto amend [dir] --<key-option> <value> ...` rewrites the given config keys and keeps the rest at
 their existing values (auto-core plans/0052 D25; the old spelling `init --amend` is retired, folded into this
-command). It accepts the same key options and values as init (`-m/--mode`, `--agent`, `--idle-time`,
-`--idle-max`, `--context-limit`, `--auto-number`/`--no-auto-number`, `--wrapup`/`--no-wrapup`, `--parallel`,
-`--tree-lanes`, `--scan-exempt`, `--intent` a plain pack name, and `--isolate <rel-path>` repeatable with
+command). It accepts the same key options and values as init (`-m/--mode`, `--intent` a plain pack name, `--parallel`,
+`--tree-lanes`, `--scan-exempt`, and `--isolate <rel-path>` repeatable with
 `none` clearing the key); value-range validation shares its code with init, and the
 brief rides its own channel — `--brief <text> | --brief-file <path>` revises `.opencode/auto/brief.md`
 verbatim (satisfying "at least one key" on its own). `--phases` is the one init key amend refuses outright
@@ -480,8 +472,8 @@ exit code stays green.
 | Object | Finding | Action |
 | --- | --- | --- |
 | `config.json` missing, legacy `.auto/config.json` has a mode | Fixable | Write the new file from the old mode + defaults |
-| `commit` (any stored value but `true`) / `verify` (any value) / a contract-name `agent` (e.g. `auto`) | Fixable | Delete the key |
-| `verifyIdle` / `verifyMax` | Fixable | Rename to `idleTime` / `idleMax` (key order unchanged); if the new key already exists, delete the old one |
+| `commit` (any stored value but `true`) / `verify` (any value) / any stored `contextLimit`, `idleTime`, `idleMax`, `autoNumber`, `wrapup`, `lanes`, `agent` | Fixable | Delete the key (the keys with no reader are retired whole, auto-core plans/0328 — the floors an older init wrote included) |
+| `verifyIdle` / `verifyMax` | Fixable | Delete the key (the watchdog left with the push run and neither spelling has a reader — auto-core plans/0328; the rename the rule once did went with the watchdog keys) |
 | `source` / `destDir` | Fixable | Migrate the original value to the end of brief.md's `## Source` / `## Target` section (append the section at the end of the file if missing; start from the stub if brief.md is missing), then delete the key |
 | `config.json` is not valid JSON / not an object | Manual | — |
 | After applying the rules above the config still fails to load (out-of-range values, unregistered mode…) | Manual | Reported verbatim; the artifact rules below are skipped as a whole (`skipped:` line) |
@@ -617,11 +609,12 @@ code-phase planning depth and the landing-conflict posture, never permission. co
   wall-clock actually goes, this is most of the win at zero disk cost.
 - **Tier 2 (`treeLanes: on`)**: the full-worktree lanes of plans/0068, chosen knowingly.
 - **Tier 1 (`treeLanes: auto`, probe-gated)**: the run's preflight probes the filesystem — reflink
-  capability (btrfs/XFS) and the declared `lanes.treeBudgetMB` budget against the working tree — and runs
-  the worktree lanes with cheap materialization when both allow: a `--no-checkout` worktree whose cone-mode
-  sparse set over the unit's `Touches:` (plus `docs` and the declared `lanes.sparseFloor`) is copied in by
-  reflink, byte-shared until divergence, with the declared `lanes.caches` cache homes injected per worker.
-  No capability or budget exceeded — tier 0, reason logged.
+  capability (btrfs/XFS) against the working tree — and runs
+  the worktree lanes with cheap materialization when it allows: a `--no-checkout` worktree whose cone-mode
+  sparse set over the unit's `Touches:` (plus `docs`) is copied in by
+  reflink, byte-shared until divergence.
+  No capability — tier 0, reason logged. (The `lanes` knobs this description once read are retired with the
+  keys with no reader, auto-core plans/0328.)
 
 Under tiers 1 and 2 each schedulable unit runs in its own git worktree — parked under the target's
 `.auto/worktrees/` (gitignored, removed again at landing) on its own branch
@@ -973,30 +966,15 @@ repairing the external instance is the user's responsibility.
 
 ### Agent semantics and selection
 
-The `agent` key selects the **coding agent that drives the sessions** (`init --agent opencode|claude`, M6.1):
-
-| Choice | Description |
-| --- | --- |
-| `opencode` (default) | Managed or reused `opencode serve` (see above), the full capability set |
-| `claude` | Claude Code headless (`claude -p --output-format stream-json`, requires the `claude` CLI on PATH); one child process per working session, `--server` ignored. Missing capabilities (fork, questions, …) are degraded automatically at run start and printed one by one. The `opencode.json` `permission.external_directory` posture — the working-directory knowledge boundary, the root-symlink read-only stamps, a sealed wall's standing deny — reaches no claude session (auto-core plans/0190): `status` renders the limit, and a project that declares a wall refuses to seal under claude (advance the sealing boundary under an agent that carries it, e.g. `OPENCODE_AUTO_AGENT=opencode`) |
-
-Precedence: the shell profile's agent > the environment variable `OPENCODE_AUTO_AGENT` (per-run override;
-empty string = no override) > the config's `agent` key > `opencode`. Every session (including the `m`-mode
-planning session) is started by the driver and uses that agent.
-
-The **agent contract** is always `.opencode/agent/auto.md`, generated and maintained by `init` (no longer
-optional since M6.1; the old `--agent <name>` contract-name semantics are retired): a non-interactive work
-contract — strictly do only the current role, treat state files as read-only, verification execution rights
-belong to the driver, permission questions go through the question tool while everything else is decided
-autonomously with the decision process recorded. opencode uses it as the session agent; claude appends its
-body to the system prompt and translates `opencode.json`'s permission rules into claude settings —
-except `permission.external_directory`, which has no claude translation today (auto-core plans/0190:
-the knowledge boundary and the wall's standing deny are opencode-session facts; a declared wall's
-close refuses under claude). When the
-contract differs from the built-in template, `init` / `amend` / `fix` always replace it with the latest
-template, and a run prints a refresh hint at startup when it spots a mismatch; a missing file is caught by
-the pre-run integrity check — both point at `opencode-auto fix <dir>` (rewrites the contract from the
-current config, touching no key).
+**Retired (auto-core plans/0328, the keys with no reader)**: the `agent` config key, its
+`--agent opencode|claude` flag and the `OPENCODE_AUTO_AGENT` per-run override are permanent tombstones. Under
+the executor protocol the tool starts no session — each coding agent claiming a grant brings its own host
+and model — so nothing selects an agent: any `--agent` form is a usage error naming the retirement; a stored
+`agent: "claude"` or contract name fails loading with exit 1 (`fix` deletes the key) while the stored
+`"opencode"` loads ignored; a set `OPENCODE_AUTO_AGENT` prints one retired notice. The status row that
+taught a declared wall's agent dependence, and the close's agent gate it pointed at, went with the key: the
+deny a sealed wall records reaches those sessions whose agent reads `opencode.json` — a fact about the
+person's agents, not a key the tool carries.
 
 ## Model registry and tiered routing (model registry)
 
@@ -1245,14 +1223,15 @@ shows the full set. Switches whose `off` is an emergency exit say so.
 
 | Variable | Default | Governs |
 | --- | --- | --- |
-| `OPENCODE_AUTO_AGENT` | unset | Per-run coding-agent override (`opencode` / `claude`) over the config's `agent` key |
 | `OPENCODE_AUTO_ANALYSIS` | on | The first-run assisted project analysis; `off` establishes `docs/R-01/` directly (the scripted-flow escape hatch) |
 | `OPENCODE_AUTO_ASK` | off | Question policy: `off` decides autonomously and marks divergences AUTO-RESOLVE; `on` asks the person at decision points |
 | `OPENCODE_AUTO_REGRESSION` | on | The regression lane and its phase-close hold where the pack declares a regression-cost row; `off` launches nothing (the emergency stop) |
 | `OPENCODE_AUTO_STEER` | on | The work order's context-budget fact (the budget protocol a whole-task render carries under the unset default); `off` renders no protocol |
 | `OPENCODE_AUTO_SYNTHESIS` | on | Offers a synthesize grant for a formulation with a plan charter. Set `off` to formulate from the deterministic floor. |
 
-Retired variables (permanent tombstones): `OPENCODE_AUTO_REF_CHECK`, `OPENCODE_AUTO_REUSE_SESSION`,
+Retired variables (permanent tombstones): `OPENCODE_AUTO_AGENT` (the coding-agent override, retired with
+the config's `agent` key — auto-core plans/0328: the tool starts no session under the executor protocol),
+`OPENCODE_AUTO_REF_CHECK`, `OPENCODE_AUTO_REUSE_SESSION`,
 `OPENCODE_AUTO_HANDOVER_CONCURRENT`, `OPENCODE_AUTO_TASK_CONTEXT`, `OPENCODE_AUTO_PLAN_VERIFY`,
 `OPENCODE_AUTO_SYNTHESIS_TIMEOUT`, `OPENCODE_AUTO_REMEDIATE`, `OPENCODE_AUTO_PARK`,
 `OPENCODE_AUTO_DECOMPOSE_FINE`, `OPENCODE_AUTO_STEP`, `OPENCODE_AUTO_RECOVERY_WAIT`,
@@ -1837,10 +1816,8 @@ an unknown type key is a usage error at run start.
   phases (round 2): P01-analysis▶ P02-implement
   ```
 
-- **Auto numbering (on by default, disabled by `init --no-auto-number`)**: disabled, the phase planning
-  session is no longer given a starting number, but task directories `docs/T-NNN/` stay globally unique
-  and the driver still rejects numbers colliding with other phases or completed tasks. Enabled,
-  task numbers **never repeat** among the target directory's task artifacts: the next available number is
+- **Auto numbering (always on — the `autoNumber` key and its `--no-auto-number` opt-out are retired,
+  auto-core plans/0328)**: task numbers **never repeat** among the target directory's task artifacts: the next available number is
   **derived from them** (the highest number any task index `tasks.md` lists or any `docs/T-*` path holds,
   + 1 — plans/0150; no record is kept and no recovery session runs), the phase planning session
   continues numbering from that derived start, and the driver validates that output reuses no occupied
@@ -2005,7 +1982,8 @@ with them the `plan` command itself (plans/0283): either option on any command i
 code 1), the message pointing at the phase's `plan-input.md` — written with your agent directly, read by
 the formulation grant (see
 [The round lifecycle over the daemon](#the-round-lifecycle-over-the-daemon-transfer-clarify-plan-tasks)).
-`init` starts no AI sessions and no longer defaults `wrapup` to off because of these options.
+`init` starts no AI sessions; the `wrapup` key these options once defaulted is retired (the wrap-up grant
+always renders, auto-core plans/0328).
 
 Planning under `phases = "m"` shares the same phase planning session with the phased flow (auto-core
 plans/0053 D12):
@@ -2018,9 +1996,8 @@ plans/0053 D12):
   session's share as its exec commit, completion as its wrapup/done commits (planning is the phase's
   first task unit since 0095; the older `Auto-Stage: phase-plan` no longer exists).
 - Model routing keeps the `implement-scan` role; existing routing config needs no change.
-- Numbering: with `autoNumber` on, continue from the derived next free number (the highest number any
-  index lists or any `docs/T-*` path holds, + 1 — plans/0150); off, start
-  after the largest occupied number.
+- Numbering: always on (the `autoNumber` key is retired, auto-core plans/0328) — continue from the derived
+  next free number (the highest number any index lists or any `docs/T-*` path holds, + 1 — plans/0150).
 - When the planning session is interrupted, the next run finishes this step first, then
   executes tasks; like the phased
   flow's planning step, it reuses the unclosed session.

@@ -98,8 +98,8 @@ async function gitBlank(prefix: string): Promise<string> {
 // A configured, committed, fully-initialized project in a phased mode (the
 // round established, nothing done): the plan-boundary and config-op fixture —
 // every artifact init itself writes, so a clean fixture has no fix findings.
-// The config partial merges over the defaults (e.g. agent: "claude" for the
-// suites that spawn a planning run over the fake agent). Since plans/0296
+// The config partial merges over the defaults (the core's two-key default —
+// plans/0328). Since plans/0296
 // init writes neither opencode.json nor the agent contract (the host's own
 // configuration files), neither is seeded here.
 async function phasedProject(prefix: string, phases: string, config: Partial<import("@opencode-ai/auto-core/config").ProjectConfig> = {}): Promise<string> {
@@ -159,6 +159,27 @@ async function plantLiveLock(dir: string): Promise<() => Promise<void>> {
 const linesOf = (body: Body): string[] => (body.lines as string[]) ?? []
 const has = (body: Body, text: string): boolean => linesOf(body).some((line) => line.includes(text))
 
+// plans/0328 D2: the keys with no reader at the request grammar — each
+// request key and value pair answers 400 from its own arm (the tombstone is
+// value-blind: the accepted values, the tool's own floors and a typo alike).
+const UNREAD_KEY_REQUESTS = [
+  ["agent", "claude", "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host"],
+  ["agent", "opencode", "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host"],
+  ["agent", "cursor", "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host"],
+  ["contextLimit", 128, "a coding agent holding a grant carries its own context window — the tool renders none"],
+  ["contextLimit", 64, "a coding agent holding a grant carries its own context window — the tool renders none"],
+  ["contextLimit", 0, "a coding agent holding a grant carries its own context window — the tool renders none"],
+  ["idleTime", 15, "the script watchdog left with the push run — the tool's only clock is the lease (the executorLease key)"],
+  ["idleTime", 999, "the script watchdog left with the push run — the tool's only clock is the lease (the executorLease key)"],
+  ["idleMax", 30, "the script watchdog left with the push run — the tool's only clock is the lease (the executorLease key)"],
+  ["autoNumber", false, "auto numbering is always on — task numbers never repeat (the floor derivation)"],
+  ["autoNumber", true, "auto numbering is always on — task numbers never repeat (the floor derivation)"],
+  ["wrapup", false, "the wrap-up grant always renders"],
+  ["wrapup", true, "the wrap-up grant always renders"],
+  ["lanes", { treeBudgetMB: 2048 }, 'the tier-1 knobs have no reader — `treeLanes: "on"` adds a plain worktree'],
+  ["lanes", {}, 'the tier-1 knobs have no reader — `treeLanes: "on"` adds a plain worktree'],
+] as const
+
 // Polls a spawned operation run to its terminal state (the plan unlock
 // test's inline loop, named for the transfer suite's reuse).
 async function untilRunSettles(h: Harness, id: string, timeoutMs = 120_000): Promise<{ state: string; code: number | null; tail: string }> {
@@ -208,7 +229,7 @@ describe("the lifecycle operations (P1d)", () => {
     await withOps(async (h) => {
       const dir = await gitBlank("auto-ops-init-")
       const name = h.register(dir)
-      const answer = await h.call("POST", `/projects/${name}/init`, h.config, { config: { phases: "am", contextLimit: 32 } })
+      const answer = await h.call("POST", `/projects/${name}/init`, h.config, { config: { phases: "am", scanExempt: ["fixtures/"] } })
       expect(answer.status).toBe(200)
       expect(answer.body.code).toBe(0)
       // plans/0296's severance: the host's own configuration files are never
@@ -225,8 +246,12 @@ describe("the lifecycle operations (P1d)", () => {
       expect(has(answer.body, "never a project brief")).toBe(true)
       const stored = JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())
       expect(stored.phases).toBe("am")
-      expect(stored.contextLimit).toBe(32)
+      expect(stored.scanExempt).toEqual(["fixtures/"])
       expect(stored.mode).toBe("migrate")
+      // plans/0328: the keys with no reader are no request keys — a created
+      // config carries none of them (no floor written beneath the request).
+      expect(stored).not.toHaveProperty("contextLimit")
+      expect(stored).not.toHaveProperty("agent")
       expect(await Bun.file(join(dir, ".opencode", "auto", "brief.md")).exists()).toBe(false)
       expect((await Bun.file(join(dir, "AGENTS.md")).text()).includes("<!-- opencode-auto:start -->")).toBe(true)
       expect(await Bun.file(join(dir, ".gitignore")).text()).toContain(".auto/")
@@ -311,9 +336,8 @@ describe("the lifecycle operations (P1d)", () => {
       // defaults (phases am → m) — one init yields a determined state
       const forced = await h.call("POST", `/projects/${name}/init`, h.config, { confirm: true, cleanTree: true })
       expect(forced.status).toBe(200)
-      const stored = JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())
-      expect(stored.contextLimit).toBe(CONFIG_DEFAULTS.contextLimit)
-      expect(stored.phases).toBe("m")
+      // The stateless overwrite's whole record is the two-key default.
+      expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())).toEqual(CONFIG_DEFAULTS)
       await rm(dir, { recursive: true, force: true })
     })
   })
@@ -365,10 +389,9 @@ describe("the lifecycle operations (P1d)", () => {
         [{ testByDriver: true }, "config.testByDriver is retired (plans/0321 B3)"],
         [{ handoverTest: false }, "config.handoverTest is retired (plans/0321 B3)"],
         [{ "context-limit": 32 }, "camelCase"],
-        [{ contextLimit: 0 }, "positive integer"],
-        [{ agent: "cursor" }, "opencode|claude"],
+        [{ treeLanes: "maybe" }, "off|auto|on"],
+        [{ parallel: "max" }, "none|low|medium|high"],
         [{ subtask: "sometimes" }, "config.subtask is retired (plans/0325)"],
-        [{ idleTime: 999 }, "1..120"],
         [{ phases: "xyz" }, "invalid"],
         [{ scanExempt: ["/abs"] }, "absolute"],
       ] as const) {
@@ -402,6 +425,18 @@ describe("the lifecycle operations (P1d)", () => {
         expect(retired.status, `${key}: ${JSON.stringify(value)}`).toBe(400)
         expect(String(retired.body.error), key).toBe(notice)
       }
+      // plans/0328 D2: the keys with no reader — request tombstones, the same
+      // shape. Any value answers 400 from its own arm: the values the API once
+      // accepted, the floors the tool once wrote and a typo alike, each
+      // naming what stands and the fix operation; `lanes`, the one that never
+      // had a request key, leaves the no-flag arm for the same tombstone.
+      for (const [key, value, notice] of UNREAD_KEY_REQUESTS) {
+        const retired = await h.call("POST", `/projects/${name}/init`, h.config, { config: { [key]: value } })
+        expect(retired.status, `${key}: ${JSON.stringify(value)}`).toBe(400)
+        expect(String(retired.body.error), `${key}: ${JSON.stringify(value)}`).toBe(
+          `config.${key} is retired (plans/0321 B2): ${notice}; the fix operation drops a stored copy (POST /projects/<project>/fix)`,
+        )
+      }
       await rm(dir, { recursive: true, force: true })
     })
   })
@@ -410,55 +445,83 @@ describe("the lifecycle operations (P1d)", () => {
     await withOps(async (h) => {
       const dir = await phasedProject("auto-ops-amend-", "am")
       const name = h.register(dir)
-      const amended = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { contextLimit: 128, wrapup: false } })
+      const amended = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { treeLanes: "on", scanExempt: ["fixtures/"] } })
       expect(amended.status).toBe(200)
-      expect(has(amended.body, "✓ amended (contextLimit, wrapup)")).toBe(true)
+      expect(has(amended.body, "✓ amended (treeLanes, scanExempt)")).toBe(true)
       const stored = JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())
-      expect(stored.contextLimit).toBe(128)
+      expect(stored.treeLanes).toBe("on")
       expect(stored.mode).toBe("migrate")
-      expect(stored.wrapup).toBe(false)
-      // a fresh project stores neither refused opt-in (plans/0321 B3)
+      expect(stored.scanExempt).toEqual(["fixtures/"])
+      // a fresh project stores neither refused opt-in (plans/0321 B3) nor any
+      // key with no reader (plans/0328)
       expect(stored).not.toHaveProperty("testByDriver")
       expect(stored).not.toHaveProperty("handoverTest")
       expect(stored).not.toHaveProperty("acceptanceGate")
+      expect(stored).not.toHaveProperty("contextLimit")
+      expect(stored).not.toHaveProperty("agent")
       // no key → 400
       expect((await h.call("POST", `/projects/${name}/amend`, h.config, { config: {} })).status).toBe(400)
       // the retired subtask key is a request tombstone on amend too, beside a live key (plans/0325)
-      const retired = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { subtask: "off", contextLimit: 64 } })
+      const retired = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { subtask: "off", treeLanes: "off" } })
       expect(retired.status).toBe(400)
       expect(String(retired.body.error)).toContain("config.subtask is retired (plans/0325)")
-      expect(stored.contextLimit).toBe(128)
       // amend takes no gates: it discards no key
-      const gated = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { wrapup: false }, confirm: true })
+      const gated = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { treeLanes: "off" }, confirm: true })
       expect(gated.status).toBe(400)
       expect(String(gated.body.error)).toContain("no overwrite confirmation to answer")
       // the refused opt-ins are request tombstones on amend too, beside a
       // live key (plans/0321 B3 — the handover-requires-test refusal that
       // once answered here retired with both keys)
       for (const key of ["testByDriver", "handoverTest", "acceptanceGate"] as const) {
-        const optIn = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { [key]: key === "acceptanceGate" ? [] : true, contextLimit: 64 } })
+        const optIn = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { [key]: key === "acceptanceGate" ? [] : true, treeLanes: "off" } })
         expect(optIn.status, key).toBe(400)
         expect(String(optIn.body.error), key).toContain(`config.${key} is retired`)
+      }
+      // the keys with no reader likewise, beside a live key (plans/0328)
+      for (const [key, value, notice] of UNREAD_KEY_REQUESTS) {
+        const unread = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { [key]: value, treeLanes: "off" } })
+        expect(unread.status, `${key}: ${JSON.stringify(value)}`).toBe(400)
+        expect(String(unread.body.error), `${key}: ${JSON.stringify(value)}`).toBe(
+          `config.${key} is retired (plans/0321 B2): ${notice}; the fix operation drops a stored copy (POST /projects/<project>/fix)`,
+        )
       }
       // the refusals wrote nothing: the file is re-read, not the earlier parse
       expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())).toEqual(stored)
       // a broken config loads strictly nowhere: the refusal names fix
       await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, phases: "am", commit: false }, null, 2)}\n`)
-      const strict = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { contextLimit: 64 } })
+      const strict = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { treeLanes: "off" } })
       expect(strict.status).toBe(409)
       expect(String(strict.body.error)).toContain("commit: false is retired")
       expect(linesOf(strict.body).some((line) => line.startsWith("fix: "))).toBe(true)
       // a stored refused opt-in likewise (plans/0321 B3): the strict load's
       // refusal carries the retirement, and the fix operation is named
       await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, phases: "am", testByDriver: true }, null, 2)}\n`)
-      const optIn = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { contextLimit: 64 } })
+      const optIn = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { treeLanes: "off" } })
       expect(optIn.status).toBe(409)
       expect(String(optIn.body.error)).toContain("testByDriver: true is retired (no grant hands its tests to a driver under the executor protocol, plans/0321 B3): remove the key")
       expect(linesOf(optIn.body).some((line) => line.startsWith("fix: "))).toBe(true)
+      // a stored key with no reader likewise (plans/0328): a stored
+      // `"claude"` — the coding-agent choice until this retirement — refuses
+      // with the fix operation named; the five floors every init wrote load
+      // ignored, and the typed save sinks them unnamed.
+      await Bun.write(join(dir, CONFIG_FILE), `${JSON.stringify({ ...CONFIG_DEFAULTS, phases: "am", agent: "claude" }, null, 2)}\n`)
+      const unread = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { treeLanes: "off" } })
+      expect(unread.status).toBe(409)
+      expect(String(unread.body.error)).toContain(
+        'agent: "claude" is retired (the tool starts no session under the executor protocol — each agent claiming a grant brings its own host, plans/0321 B2): remove the key',
+      )
+      expect(linesOf(unread.body).some((line) => line.startsWith("fix: "))).toBe(true)
+      await Bun.write(
+        join(dir, CONFIG_FILE),
+        `${JSON.stringify({ ...CONFIG_DEFAULTS, phases: "am", contextLimit: 64, idleTime: 10, idleMax: 0, autoNumber: true, wrapup: true }, null, 2)}\n`,
+      )
+      const floored = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { treeLanes: "off" } })
+      expect(floored.status).toBe(200)
+      expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())).toEqual({ ...CONFIG_DEFAULTS, phases: "am" })
       // nothing to amend on an uninitialized directory
       const blank = await gitBlank("auto-ops-noconfig-")
       const blankName = h.register(blank)
-      const nothing = await h.call("POST", `/projects/${blankName}/amend`, h.config, { config: { contextLimit: 64 } })
+      const nothing = await h.call("POST", `/projects/${blankName}/amend`, h.config, { config: { treeLanes: "off" } })
       expect(nothing.status).toBe(409)
       expect(String(nothing.body.error)).toContain("nothing to amend")
       await rm(dir, { recursive: true, force: true })
@@ -1050,7 +1113,7 @@ describe("the lifecycle operations (P1d)", () => {
       try {
         for (const [op, token, body] of [
           ["init", h.config, {}],
-          ["amend", h.config, { config: { contextLimit: 48 } }],
+          ["amend", h.config, { config: { treeLanes: "off" } }],
           ["reset", h.config, { confirm: true }],
           ["fix", h.config, { confirm: true }],
         ] as const) {

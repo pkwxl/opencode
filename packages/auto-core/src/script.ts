@@ -23,8 +23,9 @@ export function scriptTmpDir(dir: string): string {
 }
 
 // Default no-progress window: the script is killed only after its output file
-// has not grown for this long (config idleTime overrides it). As long as the
-// script keeps printing, its run time is unbounded.
+// has not grown for this long (the caller's idleMs option overrides it —
+// never a config key, plans/0328). As long as the script keeps printing, its
+// run time is unbounded.
 export const DEFAULT_SCRIPT_IDLE_MS = 10 * 60 * 1000
 
 // Default watchdog poll interval. All watchdog timings (idleMs, maxMs, pollMs,

@@ -12,11 +12,11 @@ import { existsSync, statSync } from "node:fs"
 import { chmod, mkdir, rename, rmdir } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { loadIntents } from "./intent/load"
-import { DEFAULT_INTENT, PARALLEL_LEVELS, TREE_LANES_SETTINGS, type LanesConfig, type LaneCacheRule, type ParallelLevel, type TreeLanesSetting } from "./intent/types"
+import { DEFAULT_INTENT, PARALLEL_LEVELS, TREE_LANES_SETTINGS, type ParallelLevel, type TreeLanesSetting } from "./intent/types"
 import { loadModes } from "./mode"
 import { loadPhaseTypes } from "./phases/custom"
 import { phasesProblem, resolvePhases } from "./phases/registry"
-import { phaseTypeRoleProblems, type AgentChoice } from "./switches"
+import { phaseTypeRoleProblems } from "./switches"
 
 export { PARALLEL_LEVELS, type ParallelLevel }
 
@@ -31,31 +31,6 @@ export type ProjectConfig = {
   // --intent <bundle> materializes the bundle and stamps its own name).
   // Composition stays degenerate (0031 F8): the key selects, never merges.
   intent?: string
-  // The coding agent the project runs on (M6.1): opencode (absent, the
-  // default — no key is written) or claude. Until M6.1 this key named the agent
-  // contract; that name is fixed to `auto` now (opts.ts CONTRACT_AGENT), and a
-  // stored contract name fails loading with a hint.
-  agent?: AgentChoice
-  // Thousands of tokens (same unit as the CLI; the run side injects it into
-  // Opts ×1000).
-  contextLimit: number
-  // Minutes, 1..120. The general watchdog of the driver-executed scripts.
-  idleTime: number
-  // Minutes, 0 = unset, 1..1440.
-  idleMax: number
-  // --auto-number: auto numbering — task numbers (T-NNN) never repeat among
-  // the target directory's task artifacts; the next available number is
-  // derived on demand from those artifacts (the highest number any task
-  // index lists or any docs/T-* path holds, + 1 — plans/0150, the record and
-  // its AI recovery session retired), so a fresh clone or fork worktree
-  // continues exactly where its own files say. Default true (stable-refs D5
-  // flip); --no-auto-number stays as the opt-out (planning sessions get no
-  // enforced numbering start, the historical shape).
-  autoNumber: boolean
-  // --no-wrapup: turns off the task wrap-up sessions (renderWrapup: the
-  // wrap-up sessions after subtask/whole-task execution completes and after a
-  // rework round). Default true (zero change to today's behavior).
-  wrapup: boolean
   // A letter preset (a subsequence of admtvk containing m, design doc
   // plans/0006-phases-design.md §A) or a comma-separated list of phase type
   // ids (custom types from .opencode/auto/phases/ included, must contain
@@ -76,18 +51,12 @@ export type ProjectConfig = {
   // The execution tier of the lanes machinery (plans/0096 D10, the 0068
   // amendment): off (absent, the default) = Tier 0 — process parallelism in
   // one tree, no worktrees; auto = the preflight probe (reflink capability
-  // and the lanes.treeBudgetMB budget against the working tree) deciding
-  // between Tier 0 and Tier 1's sparse CoW materialization; on = Tier 2,
+  // against the working tree) deciding between Tier 0 and Tier 1's sparse
+  // CoW materialization; on = Tier 2,
   // today's full worktree per lane, unconditionally. Set with init/amend
   // --tree-lanes; the `parallel` level above stays the planning-guidance key,
   // its prompt rendering unchanged.
   treeLanes?: TreeLanesSetting
-  // The tier-1 lane knobs the project declares (plans/0096 D9): the cache
-  // homes injected into lane workers with their concurrency class, the
-  // working-tree budget the `auto` probe weighs, and the sparse floor.
-  // Hand-edited like build (no init flag); strictly validated
-  // at load (lanesOf below) so a hand edit hears the same refusal init would.
-  lanes?: LanesConfig
   // Path globs, relative to the target directory, of deliverable files the
   // driver's two content scans skip (plans/0059 X2): the P1 prohibition scan
   // (process-document paths in added lines, at unit close-out and at round
@@ -119,11 +88,6 @@ export type ProjectConfig = {
 
 export const CONFIG_DEFAULTS: ProjectConfig = {
   mode: "migrate",
-  contextLimit: 64,
-  idleTime: 10,
-  idleMax: 0,
-  autoNumber: true,
-  wrapup: true,
   phases: "m",
 }
 
@@ -200,12 +164,17 @@ export const RETIRED_KEYS: Record<string, { retired: (value: unknown) => boolean
     why: "task-level acceptance was removed",
     message: () => "verify is retired (task-level acceptance was removed; plan acceptance work as tasks or use the v phase): remove the key",
   },
-  // M6.1: before it named the coding agent, the key named the agent contract.
+  // M6.1: before it named the coding agent, the key named the agent
+  // contract; plans/0328 (plans/0321 B2) retired the key whole — under the
+  // executor protocol the tool starts no session, so nothing selects an
+  // agent. "opencode", the default spelling the loader alone accepted (init
+  // wrote no key), loads and is ignored; "claude", a pre-M6.1 contract name
+  // and every other value fail strictly.
   agent: {
-    retired: (value) => typeof value === "string" && value !== "opencode" && value !== "claude",
-    why: "the key once named the agent contract, which is always .opencode/agent/auto.md",
+    retired: (value) => value !== undefined && value !== "opencode",
+    why: "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host",
     message: (value) =>
-      `agent must be opencode|claude ("${value}" looks like an agent contract name: that setting is retired — the contract is always .opencode/agent/auto.md; delete the key, or set "claude")`,
+      `agent: ${JSON.stringify(value)} is retired (the tool starts no session under the executor protocol — each agent claiming a grant brings its own host, plans/0321 B2): remove the key`,
   },
   // plans/0052 D3: the migration parameters were only ever forwarded into the
   // phase-planning prompt, so they are project facts (brief content, plans/
@@ -259,6 +228,54 @@ export const RETIRED_KEYS: Record<string, { retired: (value: unknown) => boolean
     why: "a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md",
     message: (value) =>
       `acceptanceGate: ${JSON.stringify(value)} is retired (a phase type declares its own gates — \`Gate: acceptance\` in its .opencode/auto/phases/<type>.md, plans/0321 B3): remove the key`,
+  },
+  // 2026-11-28, plans/0328 (plans/0321 B2): the keys with no reader. Measured
+  // at c2a727009, each reader left with the push session layer (0317) before
+  // the direction's docket was written, and the default's behavior already
+  // held whatever the stored value — so by 0225 D3's first track the
+  // tombstone is the retirement: no warning release. Value-sensitive by
+  // `subtask`'s precedent (plans/0325 D1): the floors the tool itself wrote
+  // (CONFIG_DEFAULTS, under every project init wrote) load and are ignored
+  // like an unknown key; every other value fails strictly, naming what
+  // stands. `fix` drops every stored copy, the floors included, named with
+  // its value (config-fix.ts).
+  contextLimit: {
+    retired: (value) => value !== undefined && value !== 64,
+    why: "a coding agent holding a grant carries its own context window — the tool renders none",
+    message: (value) =>
+      `contextLimit: ${JSON.stringify(value)} is retired (a coding agent holding a grant carries its own context window — the tool renders none, plans/0321 B2): remove the key`,
+  },
+  idleTime: {
+    retired: (value) => value !== undefined && value !== 10,
+    why: "the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`)",
+    message: (value) =>
+      `idleTime: ${JSON.stringify(value)} is retired (the script watchdog left with the push run — the tool's only clock is the lease, the \`executorLease\` key, plans/0321 B2): remove the key`,
+  },
+  idleMax: {
+    retired: (value) => value !== undefined && value !== 0,
+    why: "the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`)",
+    message: (value) =>
+      `idleMax: ${JSON.stringify(value)} is retired (the script watchdog left with the push run — the tool's only clock is the lease, the \`executorLease\` key, plans/0321 B2): remove the key`,
+  },
+  autoNumber: {
+    retired: (value) => value !== undefined && value !== true,
+    why: "auto numbering is always on — task numbers never repeat (the floor derivation)",
+    message: (value) =>
+      `autoNumber: ${JSON.stringify(value)} is retired (auto numbering is always on — task numbers never repeat, the floor derivation, plans/0321 B2): remove the key`,
+  },
+  wrapup: {
+    retired: (value) => value !== undefined && value !== true,
+    why: "the wrap-up grant always renders",
+    message: (value) => `wrapup: ${JSON.stringify(value)} is retired (the wrap-up grant always renders, plans/0321 B2): remove the key`,
+  },
+  // Hand-edited only (no init flag). An empty object is the spelling of
+  // "no knob declared" — the loader's own accepted form of nothing declared —
+  // and loads ignored; anything else named tier-1 knobs no path reads.
+  lanes: {
+    retired: (value) => value !== undefined && !(typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === 0),
+    why: "the tier-1 knobs have no reader; `treeLanes: \"on\"` adds a plain worktree",
+    message: (value) =>
+      `lanes: ${JSON.stringify(value)} is retired (the tier-1 knobs have no reader; \`treeLanes: "on"\` adds a plain worktree, plans/0321 B2): remove the key`,
   },
 }
 
@@ -344,14 +361,8 @@ async function readLegacyMode(dir: string): Promise<string | undefined> {
 // not a person surface — the operative phase list shows in the phase
 // progress line and the status tree beside this summary.
 export function formatProjectConfig(config: ProjectConfig): string {
-  const watchdog = `idle ${config.idleTime}m/max ${config.idleMax > 0 ? `${config.idleMax}m` : "unset"}`
   return (
     `mode ${config.mode}${config.intent !== undefined && config.intent !== DEFAULT_INTENT ? ` · intent ${config.intent}` : ""}` +
-    ` · agent ${config.agent ?? "opencode"}` +
-    ` · watchdog ${watchdog}` +
-    (config.autoNumber ? " · auto-number on" : "") +
-    (config.wrapup ? "" : " · wrapup off") +
-    ` · context-limit ${config.contextLimit}k` +
     (config.build ? " · build set" : "") +
     (config.parallel ? ` · parallel ${config.parallel}` : "") +
     (config.treeLanes ? ` · tree-lanes ${config.treeLanes}` : "") +
@@ -385,18 +396,6 @@ const AMEND_COMMAND = "opencode-auto amend <dir>"
 
 const CONFIG_KEY_HINTS: Record<string, string> = {
   mode: "-m <value>",
-  agent: "--agent <value>",
-  contextLimit: "--context-limit <value>",
-  "context-limit": "--context-limit <value>",
-  idleTime: "--idle-time <value>",
-  "idle-time": "--idle-time <value>",
-  idleMax: "--idle-max <value>",
-  "idle-max": "--idle-max <value>",
-  autoNumber: "--auto-number (use --no-auto-number to turn off)",
-  "auto-number": "--auto-number (use --no-auto-number to turn off)",
-  "no-auto-number": "--auto-number (use --no-auto-number to turn off)",
-  wrapup: "--wrapup (use --no-wrapup to turn off)",
-  "no-wrapup": "--wrapup (use --no-wrapup to turn off)",
   parallel: "--parallel <value>",
   intent: "--intent <value>",
   treeLanes: "--tree-lanes <value>",
@@ -449,10 +448,6 @@ export function validateProjectConfig(raw: unknown, dir: string): ProjectConfig 
       throw new Error(`${CONFIG_FILE} intent value "${intent}" is not a loaded intent pack (available: ${Object.keys(packs).sort().join(", ")})`)
     }
   }
-  const contextLimit = pick("contextLimit")
-  if (typeof contextLimit !== "number" || !Number.isInteger(contextLimit) || contextLimit < 1) {
-    throw new Error(`${CONFIG_FILE} contextLimit must be a positive integer (thousands of tokens)`)
-  }
   const rawPhases = pick("phases")
   const phases = Array.isArray(rawPhases) && rawPhases.every((item) => typeof item === "string") ? rawPhases.join(",") : rawPhases
   if (typeof phases !== "string") {
@@ -465,37 +460,14 @@ export function validateProjectConfig(raw: unknown, dir: string): ProjectConfig 
   return {
     mode,
     intent,
-    agent: agentOf(record.agent),
-    contextLimit,
-    autoNumber: booleanOf("autoNumber", pick("autoNumber")),
-    wrapup: booleanOf("wrapup", pick("wrapup")),
-    // The watchdog keys were renamed from verifyIdle/verifyMax (the old names
-    // carried over from the already-retired verify scripts; their reader —
-    // the driver-run test scripts' watchdog — left with the push session
-    // layer, plans/0317, and is docketed at plans/0321 B2); the old keys are
-    // read as a fallback only while
-    // the new ones are missing, never migrated back in writing — the next
-    // init naturally fixes the new keys.
-    idleTime: intInRange("idleTime", record.idleTime ?? record.verifyIdle ?? CONFIG_DEFAULTS.idleTime, 1, 120, "minutes"),
-    idleMax: intInRange("idleMax", record.idleMax ?? record.verifyMax ?? CONFIG_DEFAULTS.idleMax, 0, 1440, "minutes, 0 = unset"),
     phases,
     build: record.build === undefined ? undefined : stringOf("build", record.build),
     parallel: parallelOf(record.parallel),
     treeLanes: treeLanesOf(record.treeLanes),
-    lanes: lanesOf(record.lanes),
     scanExempt: scanExemptOf(record.scanExempt),
     isolate: isolateOf(record.isolate, dir),
     executorLease: executorLeaseOf(record.executorLease),
   }
-}
-
-// agent: opencode|claude; absent and "opencode" both mean opencode (undefined),
-// so the default is never written. Any other string is a pre-M6.1 contract name.
-function agentOf(value: unknown): AgentChoice | undefined {
-  if (value === undefined || value === "opencode") return undefined
-  if (value === "claude") return value
-  const rule = RETIRED_KEYS.agent!
-  throw new Error(`${CONFIG_FILE} ${rule.retired(value) ? rule.message(value) : "agent must be opencode|claude"}`)
 }
 
 // parallel: none|low|medium|high; absent and "none" both mean none (undefined),
@@ -524,70 +496,13 @@ function treeLanesOf(value: unknown): TreeLanesSetting | undefined {
 // grants carry; the lease window and hard age cap derive from it there
 // (budget + 5 minutes of grace, twice the window), so the one value tunes the
 // whole clock. Absent = undefined (the coordinator's default 60), the
-// ceiling the idle keys' day (idleMax).
+// ceiling one day (1440).
 function executorLeaseOf(value: unknown): number | undefined {
   if (value === undefined) return undefined
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 1440) {
     throw new Error(`${CONFIG_FILE} executorLease must be an integer in 1..1440 (minutes; the executor lease budget — window and cap derive from it)`)
   }
   return value
-}
-
-// The shape of one lanes.caches rule (the record form the JSON file carries).
-type LaneCacheRecord = { env?: unknown; shared?: unknown }
-
-// lanes (plans/0096 D9): an object of the tier-1 knobs — caches (a non-empty
-// array of { env, shared } rules, each env a valid variable name listed once),
-// treeBudgetMB (a positive integer) and sparseFloor (repository-relative
-// directory paths, the scanExempt shape rules). Strict like every config key:
-// a mistyped rule fails the load rather than silently not injecting. An empty
-// object loads as undefined (nothing declared), the scanExempt-[] precedent.
-function lanesOf(value: unknown): LanesConfig | undefined {
-  if (value === undefined) return undefined
-  if (typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(`${CONFIG_FILE} lanes must be an object (the tier-1 knobs: caches, treeBudgetMB, sparseFloor)`)
-  }
-  const raw = value as Record<string, unknown>
-  const out: LanesConfig = {}
-  if (raw.caches !== undefined) {
-    if (!Array.isArray(raw.caches) || !raw.caches.length) {
-      throw new Error(`${CONFIG_FILE} lanes.caches must be a non-empty array of { env, shared } rules`)
-    }
-    const caches: LaneCacheRule[] = []
-    const seen = new Set<string>()
-    for (const entry of raw.caches) {
-      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
-        throw new Error(`${CONFIG_FILE} lanes.caches entries must be objects: { "env": "CCACHE_DIR", "shared": true }`)
-      }
-      const rule = entry as LaneCacheRecord
-      if (typeof rule.env !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(rule.env)) {
-        throw new Error(`${CONFIG_FILE} lanes.caches env must be an environment variable name (e.g. CCACHE_DIR), not ${JSON.stringify(rule.env)}`)
-      }
-      if (typeof rule.shared !== "boolean") {
-        throw new Error(`${CONFIG_FILE} lanes.caches shared must be true|false (true = one shared path, false = per-lane paths)`)
-      }
-      if (seen.has(rule.env)) throw new Error(`${CONFIG_FILE} lanes.caches lists ${rule.env} twice`)
-      seen.add(rule.env)
-      caches.push({ env: rule.env, shared: rule.shared })
-    }
-    out.caches = caches
-  }
-  if (raw.treeBudgetMB !== undefined) {
-    if (typeof raw.treeBudgetMB !== "number" || !Number.isInteger(raw.treeBudgetMB) || raw.treeBudgetMB < 1) {
-      throw new Error(`${CONFIG_FILE} lanes.treeBudgetMB must be a positive integer (megabytes; the auto probe refuses tier 1 beyond it)`)
-    }
-    out.treeBudgetMB = raw.treeBudgetMB
-  }
-  if (raw.sparseFloor !== undefined) {
-    if (!Array.isArray(raw.sparseFloor) || !raw.sparseFloor.every((item) => typeof item === "string")) {
-      throw new Error(`${CONFIG_FILE} lanes.sparseFloor must be an array of repository-relative directory paths`)
-    }
-    const problems = (raw.sparseFloor as string[]).flatMap((path) => scanExemptProblem(path) ?? [])
-    if (problems.length) throw new Error(`${CONFIG_FILE} lanes.sparseFloor: ${problems.join("; ")}`)
-    if (new Set(raw.sparseFloor).size !== raw.sparseFloor.length) throw new Error(`${CONFIG_FILE} lanes.sparseFloor lists a path twice`)
-    out.sparseFloor = raw.sparseFloor
-  }
-  return Object.keys(out).length ? out : undefined
 }
 
 // scanExempt (plans/0059 X2): an array of usable globs; absent or [] = none.
@@ -684,17 +599,5 @@ export function isolateProblem(dir: string, path: string): string | undefined {
 
 function stringOf(key: string, value: unknown): string {
   if (typeof value !== "string" || !value) throw new Error(`${CONFIG_FILE} ${key} must be a non-empty string`)
-  return value
-}
-
-function booleanOf(key: string, value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error(`${CONFIG_FILE} ${key} must be true|false`)
-  return value
-}
-
-function intInRange(key: string, value: unknown, min: number, max: number, unit: string): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
-    throw new Error(`${CONFIG_FILE} ${key} must be an integer in ${min}..${max} (${unit})`)
-  }
   return value
 }

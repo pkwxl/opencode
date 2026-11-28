@@ -145,12 +145,12 @@ Lanes (parallel execution, `plans/0068`):
 | 带反馈重提示 | re-prompt with feedback | Via `forkEndedSession` |
 | 冷启动 | cold start | A new session with the full prompt |
 | 执行范围 | execution scope | The task or subtask a session works in |
-| 上下文上限 | context limit | `contextLimit`; "cap" in `usage.ts` |
+| 上下文上限 | context limit | Retired with plans/0328 (the keys with no reader): the config's `contextLimit` named a session budget the driver fed its sessions — under the executor protocol a coding agent holding a grant brings its own context window; the tool's own formulation cap stays (`DEFAULT_CONTEXT_LIMIT`, the prior-round digests' quarter) |
 | 用量 | usage | Token usage |
 | 截断 | truncation (truncated output) | `step-finish reason=length` |
 | 失联探针 | liveness probe | `probeSession` |
 | 半开连接 | half-open connection | |
-| 看门狗 | watchdog | `idleTime` / `idleMax` |
+| 看门狗 | watchdog | Retired with plans/0328 (the keys with no reader): `idleTime` / `idleMax` governed the driver-run scripts' no-progress window — the watchdog left with the push run and the tool's only clock is the lease (`executorLease`); the script runner's own options (`idleMs` / `maxMs`, `src/script.ts`) stay the build watchdog's |
 | 死循环检测 | stuck-loop detection | `src/stuck.ts`, `OPENCODE_AUTO_STUCK` |
 | 摘要 | digest | |
 | 权威状态接地 | ground state | The `ground-state` partial |
@@ -304,7 +304,7 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 | 适配器 | adapter | `src/agent/opencode/`, `src/agent/claude/`; a shell adds more via `registerAgentAdapter` |
 | agent 画像 | agent profile | The registry's `agents.<name>`: adapter, bin, env, server (0055 §4.2) |
 | agent 池 | agent pool | `src/agent-pool.ts`: one lazily started host per agent profile |
-| agent 过滤 | agent filter | The shell profile's agent or `OPENCODE_AUTO_AGENT`, matched by adapter (0055 §6.2 rule 1) |
+| agent 过滤 | agent filter | Retired with plans/0328: the shell profile's agent or `OPENCODE_AUTO_AGENT`, once matched by adapter (0055 §6.2 rule 1) — the config's `agent` key and its switch are tombstones, and the agent domain is demolition-docketed with the adapters |
 | 能力 | capability | `AgentCapabilities` |
 | 能力降级 | capability degradation | `src/capability.ts`; under a registry, the intersection over the fleet |
 | 用量来源 | usage source | `src/usage.ts` |
@@ -332,7 +332,7 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 | 提问策略 | question policy | `OPENCODE_AUTO_ASK` |
 | 代答 | proxy answer | `AUTO-RESOLVE`; report section "Proxy-answered questions" |
 | 工程裁量 | engineering decision | `AUTO-DECISION` |
-| 自动编号 | auto numbering | `--auto-number` |
+| 自动编号 | auto numbering | Always on — the floor derivation over the surviving task artifacts (`src/numbering.ts`, plans/0150); the `--auto-number` flag and the `autoNumber` key retired with plans/0328 |
 | 统计 | stats | `.auto/stats.json` |
 | 驱动状态事件 | driver-status event | `RunStatusEvent`, `src/run-status-schema.ts`: the run's narrative vocabulary (run brackets, unit transitions, task/subtask brackets, question lifecycle, usage roll-ups, failures, exit requests), frozen additive-only; disjoint from `RunEvent`/`AgentEvent`, joined by run/session/unit ids — SSE payloads are these typed events only, never log prose |
 | 驱动状态发射器 | driver-status emitter | `src/run-status.ts`: the seam that emits the driver-status events at the driver's narrative points — the `log.ts` setter-injection family (module-level sinks, never a services member), appending them to the run-status journal in the driver's state directory and feeding registered in-process subscribers |
@@ -343,8 +343,8 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 | 生命周期命令 | lifecycle command | `transfer` (the advance command), `plan` (dispatch) and `close` (with `plan --append` / `--force-close`): the commands that move a round's lifecycle (`plans/0052`, `plans/0053`; re-keyed by 0101) |
 | 配置层 | config layer | What `init` writes and `reset` removes |
 | 全量覆盖 | full overwrite | `init` (its only semantics); the baseline read drops retired keys and names them (`loadOverwriteBaseline`, `plans/0052` D4) |
-| 已退役键 | retired key | A config key that fails loading strictly: `commit: false`, `verify: true`, a contract-name `agent`, `source`, `destDir`, and `subtask` at any value but the tool's own `off` / `ondemand` (which load and are ignored, plans/0325), and `testByDriver` / `handoverTest` at any value but `false` and `acceptanceGate` at any value but `[]` (which load and are ignored, plans/0327 B3) (`RETIRED_KEYS` in `src/config.ts`) |
-| 墓碑键名 | tombstone key name | A retired key's name, reserved for good and never reused with a new meaning: `source`, `destDir` (`plans/0052` D3), `subtask` (`plans/0325`), `testByDriver`, `handoverTest`, `acceptanceGate` (`plans/0327` B3) |
+| 已退役键 | retired key | A config key that fails loading strictly: `commit: false`, `verify: true`, `source`, `destDir`, `subtask` at any value but the tool's own `off` / `ondemand` (which load and are ignored, plans/0325), `testByDriver` / `handoverTest` at any value but `false` and `acceptanceGate` at any value but `[]` (which load and are ignored, plans/0327 B3), and `contextLimit` / `idleTime` / `idleMax` / `autoNumber` / `wrapup` at any value but `64` / `10` / `0` / `true` / `true`, `lanes` at any value but `{}` and `agent` at any value but `"opencode"` (which load and are ignored, plans/0328) (`RETIRED_KEYS` in `src/config.ts`) |
+| 墓碑键名 | tombstone key name | A retired key's name, reserved for good and never reused with a new meaning: `source`, `destDir` (`plans/0052` D3), `subtask` (`plans/0325`), `testByDriver`, `handoverTest`, `acceptanceGate` (`plans/0327` B3), `contextLimit`, `idleTime`, `idleMax`, `autoNumber`, `wrapup`, `lanes`, `agent` (`plans/0328`) |
 | 先校验后写盘 | validate, then write | `init` finishes every check before its first write (`plans/0052` D7) |
 | 增量修订 | amend | Change the named config keys, keep the rest: the `amend` command (`plans/0052` D25); `init --amend` and the `continue` command retired with P3c (`plans/0053`) |
 | 配置修复 | config fix | The `fix` command: repair the config layer by rule, never resetting a key (`src/config-fix.ts`, `plans/0052` D10–D11) |

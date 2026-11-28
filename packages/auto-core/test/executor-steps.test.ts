@@ -158,6 +158,66 @@ test("a stored refused opt-in answers blocked config carrying the loader's messa
   }
 })
 
+// plans/0328 (plans/0321 B2): the keys with no reader — a stored non-floor
+// value is the strict load's refusal, the same `blocked` `config` carrying
+// the loader's message; the tool's own floors load ignored. No arm of the
+// executor names the keys (each reader left with the push session layer).
+const UNREAD_KEYS = [
+  ["contextLimit", 64, 128, "a coding agent holding a grant carries its own context window — the tool renders none"],
+  ["idleTime", 10, 15, "the script watchdog left with the push run — the tool's only clock is the lease, the `executorLease` key"],
+  ["idleMax", 0, 30, "the script watchdog left with the push run — the tool's only clock is the lease, the `executorLease` key"],
+  ["autoNumber", true, false, "auto numbering is always on — task numbers never repeat, the floor derivation"],
+  ["wrapup", true, false, "the wrap-up grant always renders"],
+  ["lanes", {}, { treeBudgetMB: 2048 }, 'the tier-1 knobs have no reader; `treeLanes: "on"` adds a plain worktree'],
+  ["agent", "opencode", "claude", "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host"],
+] as const
+
+test("a stored key with no reader answers blocked config carrying the loader's message — at the preview, the menu and a claim; the tool's own floors load ignored (plans/0328)", async () => {
+  const dir = project()
+  expect(await readExecutorPreview(dir)).toMatchObject({ kind: "human", gate: "project-start" })
+  for (const [key, floor] of UNREAD_KEYS) {
+    write(dir, CONFIG_FILE, JSON.stringify({ [key]: floor }))
+    expect(await readExecutorPreview(dir), key).toMatchObject({ kind: "human", gate: "project-start" })
+  }
+  for (const [key, , failing, why] of UNREAD_KEYS) {
+    write(dir, CONFIG_FILE, JSON.stringify({ [key]: failing }))
+    expect(await readExecutorPreview(dir), key).toMatchObject({
+      kind: "blocked",
+      reason: "config",
+      actor: "person",
+      detail: expect.stringContaining(`${key}: ${JSON.stringify(failing)} is retired (${why}, plans/0321 B2): remove the key`),
+    })
+  }
+  // No arm of the executor names the keys: they ride no option, no step and
+  // no reason — the `config` reason stays for what answers it. (`lanes` is
+  // the one name the scan cannot judge as a bare word: test-lanes, the doc
+  // lanes and the lane table carry it in standing grammars.)
+  const steps = readFileSync(join(import.meta.dir, "..", "src", "executor-steps.ts"), "utf8")
+  for (const key of ["contextLimit", "idleTime", "idleMax", "autoNumber", "wrapup", "agent"]) expect(steps, key).not.toMatch(new RegExp(`\\b${key}\\b`))
+  expect(BLOCK_REASONS).toContain("config")
+  // At the claims: the menu and a claim carry the same refusal, and the
+  // claim proceeds once the key is gone.
+  const executable = executableProject()
+  const coordinator = await openExecutorCoordinator(executable)
+  try {
+    write(executable, CONFIG_FILE, JSON.stringify({ agent: "claude" }))
+    expect(await coordinator.claim(holder)).toMatchObject({
+      kind: "blocked",
+      reason: "config",
+      actor: "person",
+      detail: expect.stringContaining('agent: "claude" is retired (the tool starts no session under the executor protocol — each agent claiming a grant brings its own host, plans/0321 B2): remove the key'),
+    })
+    expect((await coordinator.ready(holder)).pending).toEqual([
+      { kind: "blocked", reason: "config", actor: "person", detail: expect.stringContaining('agent: "claude" is retired') },
+    ])
+    write(executable, CONFIG_FILE, JSON.stringify({}))
+    expect((await coordinator.ready(holder)).pending).toEqual([])
+    expect(await coordinator.claim(holder)).toMatchObject({ kind: "execute" })
+  } finally {
+    await coordinator.close()
+  }
+})
+
 // 0290 F4c's fix 0294: the not-ready detail names its cause class, never
 // the bare unit name — the held row and the targeted answer diagnosable
 // apart (the ledger's pin against the plan's edge, the field's measured

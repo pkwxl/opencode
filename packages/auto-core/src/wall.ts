@@ -24,10 +24,11 @@
 //       retires only the allows it stamped itself (0122's exact bytes); a
 //       person-authored covering entry is a blocking finding that names
 //       the entry, and the close stamps a standing deny on the recorded
-//       target. Plans/0190 D1 adds the close's one agent gate: the deny
-//       reaches sessions only through an agent that carries the
-//       external_directory posture into them, so a fleet that carries it
-//       nowhere refuses the close ahead of every mutating step.
+//       target. Plans/0190 D1 added the close's one agent gate (a fleet
+//       carrying the external_directory posture nowhere refused the close
+//       ahead of every mutating step); plans/0328 took it with the config's
+//       agent key — its one input was the push run's fleet intersection, and
+//       under pull the tool knows no agent to judge.
 //       Plans/0189 amends the enactment shape on four points: the close
 //       still rides the person's advance path alone, and every OTHER
 //       handover path whose phase meets the seal threshold HOLDS there,
@@ -117,11 +118,6 @@ export type WallCtx = {
   directory: string
   git: Pick<GitOps, "commitTree">
   opts: { stopBefore?: string; dryrun?: boolean; intent?: string; idleMs?: number; maxMs?: number; pollMs?: number }
-  // false = no agent of the run's fleet carries opencode.json's
-  // external_directory posture into its sessions (plans/0190 D1): the
-  // standing deny the close records would reach no session, so the close
-  // refuses. Absent = the fleet carries it (the push loop's own floor, retired).
-  externalDirectory?: false
 }
 
 // The newest wall commit, read as a stream and stopped at the first hit
@@ -570,20 +566,10 @@ async function recoveredDoors(
 // (stopBefore "formulate") with the threshold met and the wall open.
 async function closeWall(ctx: WallCtx, phase: PhaseUnit, sealing: PhaseUnit): Promise<string[]> {
   const dir = ctx.directory
-  // (0) The agent gate (plans/0190 D1), first and read-only: the standing
-  // deny this close records reaches sessions only through an agent that
-  // carries the external_directory posture into them, so a fleet that
-  // carries it nowhere cannot seal — the record would claim an enforcement
-  // no session sees. Ahead of the admission scan, so a refused close
-  // mutates nothing and the door stands for a re-run under a carrying
-  // agent.
-  if (ctx.externalDirectory === false) {
-    return [
-      `⏸ the wall cannot close under this run's agent fleet: the standing deny the close records in ${OPENCODE_CONFIG_FILE} reaches sessions only through an agent that carries permission.external_directory into them, ` +
-        `and this run's fleet carries it nowhere (plans/0190 — the claude adapter translates no external_directory rule today) — the seal would be a record with no session-side enforcement. ` +
-        `Run the sealing advance under an agent fleet that carries the declared posture (the built-in opencode adapter does), or amend the config's agent key; nothing was mutated`,
-    ]
-  }
+  // (The agent gate that stood here as step (0) — plans/0190 D1's refusal
+  // under a fleet carrying no external_directory posture — left with the
+  // config's agent key, plans/0328: its one input was the push run's fleet
+  // intersection, and no caller has set it since the push loop left.)
   // (1) The admission scan — read-only, so a block mutates nothing and the
   // remediation session is still pre-close and lawfully dirty.
   const admission = await wallAdmission(ctx, phase)

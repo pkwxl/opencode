@@ -339,8 +339,8 @@ describe("spawnOpencodeServer: the driver's own opencode serve", () => {
     OPENCODE_CONFIG_CONTENT: process.env.OPENCODE_CONFIG_CONTENT,
     AUTO_TEST_DROP: process.env.AUTO_TEST_DROP,
     AUTO_TEST_KEEP: process.env.AUTO_TEST_KEEP,
-    OPENCODE_AUTO_AGENT: process.env.OPENCODE_AUTO_AGENT,
     OPENCODE_AUTO_STEER: process.env.OPENCODE_AUTO_STEER,
+    OPENCODE_AUTO_ANALYSIS: process.env.OPENCODE_AUTO_ANALYSIS,
     OPENCODE_AUTO_SHARE: process.env.OPENCODE_AUTO_SHARE,
     OPENCODE_AUTO_TEST_KEY: process.env.OPENCODE_AUTO_TEST_KEY,
   }
@@ -368,7 +368,7 @@ describe("spawnOpencodeServer: the driver's own opencode serve", () => {
 
   test("without a profile it starts exactly what the SDK spawn starts: same executable, arguments and environment, less the driver's own variables", async () => {
     process.env.OPENCODE_CONFIG_CONTENT = '{"from":"the operator environment"}'
-    process.env.OPENCODE_AUTO_AGENT = "claude"
+    process.env.OPENCODE_AUTO_STEER = "off"
     const sdk = await createOpencodeServer({ port: 0 })
     running.push(sdk)
     const own = await started({ port: 0 })
@@ -383,13 +383,13 @@ describe("spawnOpencodeServer: the driver's own opencode serve", () => {
     // and the driver's own spawn leaves out (plans/0059 X1).
     const shell = new Set(["PWD", "OLDPWD", "SHLVL", "_"])
     const strip = (env: Map<string, string>) => [...env].filter(([key]) => !shell.has(key)).sort(([a], [b]) => a.localeCompare(b))
-    expect(theirs.env.get("OPENCODE_AUTO_AGENT")).toBe("claude")
-    expect(ours.env.has("OPENCODE_AUTO_AGENT")).toBe(false)
+    expect(theirs.env.get("OPENCODE_AUTO_STEER")).toBe("off")
+    expect(ours.env.has("OPENCODE_AUTO_STEER")).toBe(false)
     expect(strip(ours.env)).toEqual(strip(theirs.env).filter(([key]) => !key.startsWith("OPENCODE_AUTO_")))
   })
 
   test("the driver's own OPENCODE_AUTO_* variables never reach the server (plans/0059 X1): opencode's own flags, a referenced key and the overlay stay", async () => {
-    process.env.OPENCODE_AUTO_AGENT = "claude"
+    process.env.OPENCODE_AUTO_ANALYSIS = "off"
     process.env.OPENCODE_AUTO_STEER = "on"
     process.env.OPENCODE_AUTO_SHARE = "true"
     process.env.OPENCODE_AUTO_TEST_KEY = "a key the ring names"
@@ -423,13 +423,13 @@ describe("spawnOpencodeServer: the driver's own opencode serve", () => {
   test("serverEnv: the driver's environment less its own variables, the overlay, then OPENCODE_CONFIG_CONTENT", () => {
     expect(serverEnv(undefined, {}, { A: "1", OPENCODE_CONFIG_CONTENT: "x" })).toEqual({ A: "1", OPENCODE_CONFIG_CONTENT: "{}" })
     expect(serverEnv({ A: null, B: "2" }, { k: 1 }, { A: "1", C: "3" })).toEqual({ B: "2", C: "3", OPENCODE_CONFIG_CONTENT: '{"k":1}' })
-    const base = { A: "1", OPENCODE_AUTO_AGENT: "claude", OPENCODE_AUTO_SERVER: "http://127.0.0.1:4096", OPENCODE_AUTO_HEAP_SNAPSHOT: "1", OPENCODE_AUTO_KEY_B: "k" }
+    const base = { A: "1", OPENCODE_AUTO_ASK: "on", OPENCODE_AUTO_SERVER: "http://127.0.0.1:4096", OPENCODE_AUTO_HEAP_SNAPSHOT: "1", OPENCODE_AUTO_KEY_B: "k" }
     expect(serverEnv(undefined, {}, base)).toEqual({ A: "1", OPENCODE_AUTO_HEAP_SNAPSHOT: "1", OPENCODE_CONFIG_CONTENT: "{}" })
     // A variable the config names by reference stays; the overlay may set any.
     const config = { provider: { p: { options: { apiKey: "{env:OPENCODE_AUTO_KEY_B}" } } } }
-    expect(serverEnv({ OPENCODE_AUTO_AGENT: "opencode" }, config, base)).toEqual({
+    expect(serverEnv({ OPENCODE_AUTO_ASK: "on" }, config, base)).toEqual({
       A: "1",
-      OPENCODE_AUTO_AGENT: "opencode",
+      OPENCODE_AUTO_ASK: "on",
       OPENCODE_AUTO_HEAP_SNAPSHOT: "1",
       OPENCODE_AUTO_KEY_B: "k",
       OPENCODE_CONFIG_CONTENT: JSON.stringify(config),

@@ -9,10 +9,11 @@
 // config.json — three selections, five declarations, and twelve keys no
 // grant reads, push-era carriage whose readers left with the driver-run
 // sessions and the test channel. Nothing noticed them go. The docket is
-// the measured floor (seven at this landing: the census's twelve, less
-// `subtask` — plans/0325 S1 — less `agent`, measured with a reader, less the
-// three refused opt-ins — plans/0327, Stage B3, whose class left with them)
-// and only goes down: a row leaves when its slice retires the key and the
+// the measured floor (one at this landing: the census's twelve, less
+// `subtask` — plans/0325 S1 — less the three refused opt-ins — plans/0327,
+// Stage B3 — less the seven keys with no reader, `agent` among them —
+// plans/0328, Stage B2, measured with a reader here and found false under
+// pull: the row left with the key) and only goes down: a row leaves when its slice retires the key and the
 // pinned size leaves with it, a row whose key is gone fails (a stale row
 // is drift too), and a row joining is growth against this ratchet's own
 // letter — it fails until the pinned size is raised, in the open.
@@ -44,17 +45,16 @@ type Site = { file: string; needle: string }
 type Standing = { what: string; reads: Site[] }
 
 // The keys that hold their place by a reader — plans/0321's census: the
-// selections and the declarations, and `agent`, which the census missed.
+// selections and the declarations. (`agent` stood here on plans/0326 D5's
+// open question; plans/0328 measured the reader's claim false under pull — a
+// status row naming a refusal that cannot fire — and the row left with the
+// key. A citation proves a read, never its effect: this is that review.)
 // `what` names the behavior, for the reader of this table; the sites are
 // what the ratchet holds.
 const READERS: Record<string, Standing> = {
   intent: {
     what: "the pack every grant's prompt renders under — the snapshot's facts (0079 §2)",
     reads: [{ file: "src/executor-steps.ts", needle: "promptFacts({ dir, intent: config.intent })" }],
-  },
-  agent: {
-    what: "the status tree's wall warning — whether the project's agent carries the external-directory posture into its sessions (0190 D1); detection, not a gate",
-    reads: [{ file: "src/status.ts", needle: '(await loadProjectConfig(dir).catch(() => undefined))?.agent ?? "opencode"' }],
   },
   build: {
     what: "the round close's build check, run in the target directory under a watchdog (0049 G8/G9; 0237 D3)",
@@ -98,39 +98,9 @@ const MACHINERY: Record<string, Standing> = {
 // `unread`: nothing branches on the value; `found` is the tracing.
 type DocketRow = { key: string; owner: string; found: string }
 const DOCKET: DocketRow[] = [
-  // plans/0321 B2 — the six keys with no reader, each retired in 0225's
-  // two tracks (`agent`, the direction's seventh, measured with a reader
-  // and stands in READERS).
-  {
-    key: "contextLimit",
-    owner: "plans/0321 B2",
-    found: "the floors pass DEFAULT_CONTEXT_LIMIT (src/executor-steps.ts); src/prompt.ts reads an option no executor path feeds from the config",
-  },
-  {
-    key: "idleTime",
-    owner: "plans/0321 B2",
-    found: "no read outside the config module (the loader and fix's rename table) and the shells' init and amend parsers — the driver-run test scripts' watchdog, a channel gone with the push session layer",
-  },
-  {
-    key: "idleMax",
-    owner: "plans/0321 B2",
-    found: "no read outside the config module (the loader and fix's rename table) and the shells' init and amend parsers — the driver-run test scripts' watchdog, a channel gone with the push session layer",
-  },
-  {
-    key: "wrapup",
-    owner: "plans/0321 B2",
-    found: "the bundle's stamp at init (src/config-op.ts); the wrap-up grant renders without reading it",
-  },
-  {
-    key: "autoNumber",
-    owner: "plans/0321 B2",
-    found: "threaded by the daemon's operations into the prelude's and the advance's options (src/plan.ts, src/transfer.ts) — nothing branches on it; the numbering floor applies whatever its value",
-  },
-  {
-    key: "lanes",
-    owner: "plans/0321 B2",
-    found: "no read outside the config module's validation — the tier-1 knobs (0096 D9)",
-  },
+  // plans/0321 B2 — the six keys with no reader — left the docket with their
+  // keys (plans/0328, Stage B2): each reader had gone with the push session
+  // layer before the bullet was written, so the tombstone was the retirement.
   // plans/0321 B4 — pinned to plans/0319's docket: a prune, or a re-key to
   // the worktree tier; not re-owned here.
   {
@@ -145,7 +115,7 @@ const DOCKET: DocketRow[] = [
 // key with no reader entering config.json, the growth this ratchet exists
 // to refuse: it fails here, and passes only by raising this number in the
 // open — a ruling's act, never a quiet one.
-const DOCKET_SIZE = 7
+const DOCKET_SIZE = 1
 
 // The property names of `ProjectConfig`, read from its own declaration: a
 // type has no runtime export, and a second list of the keys would be the

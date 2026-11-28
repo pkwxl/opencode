@@ -147,16 +147,16 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     expect((await planFix(dir)).findings).toEqual([])
   })
 
-  test("retired keys are dropped, renamed or moved; other keys, unknown keys included, survive", async () => {
+  test("retired keys are dropped or moved; other keys, unknown keys included, survive", async () => {
     await seedInit(dir, {
       mode: "migrate",
-      contextLimit: 32,
+      build: "make",
       commit: false,
       verify: false,
       agent: "build",
+      idleMax: 60,
       verifyIdle: 15,
       verifyMax: 30,
-      idleMax: 60,
       source: { dir: "legacy", path: "pkg" },
       destDir: "app",
       subtask: "off",
@@ -169,21 +169,92 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     const text = formatFixPlan(plan)
     expect(text).toContain("  fix: .opencode/auto/config.json: commit: false is retired (unified commit is a completion condition) → drop the key")
     expect(text).toContain("verify: false is retired")
-    expect(text).toContain('agent "build" is a retired agent name')
+    expect(text).toContain(
+      'agent: "build" is retired (the tool starts no session under the executor protocol — each agent claiming a grant brings its own host) → drop the key',
+    )
     expect(text).toContain('subtask: "off" is retired (whole-task sessions are the only mode) → drop the key')
-    expect(text).toContain("verifyIdle was renamed to idleTime → rename it to idleTime")
-    expect(text).toContain("verifyMax was renamed to idleMax, which is also set → drop the key")
+    expect(text).toContain("idleMax: 60 is retired (the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`)) → drop the key")
+    // plans/0328: the watchdog's first spelling is a named discard, never a
+    // rename — the rename target left with the watchdog keys.
+    expect(text).toContain("verifyIdle: 15 is retired (the script watchdog left with the push run — neither spelling has a reader) → drop the key")
+    expect(text).toContain("verifyMax: 30 is retired (the script watchdog left with the push run — neither spelling has a reader) → drop the key")
+    expect(text).not.toContain("renamed")
     expect(text).toContain("source is retired (the migration source and target are intent, not configuration) → move its value into .opencode/auto/brief.md under ## Source, then drop the key")
     expect(text).toContain("destDir is retired")
     await applyFix(plan)
-    expect(await readConfig(dir)).toEqual({ mode: "migrate", contextLimit: 32, idleTime: 15, idleMax: 60, futureKey: "kept" })
+    expect(await readConfig(dir)).toEqual({ mode: "migrate", build: "make", futureKey: "kept" })
     const brief = await Bun.file(join(dir, BRIEF)).text()
     // The moved keys append their sections to the plain brief (the empty
     // baseline adds each heading at the end, plans/0081 D11: no stub).
     expect(brief).toContain("Migrate the parser first.\n\n## Source\n\n- Source-system directory (relative to the working directory): `legacy`\n- Source-module path (relative to the source-system directory): `pkg`\n\n## Target")
     expect(brief).toContain("- Migration-target directory (relative to the working directory): `app` — migrated code is written here")
-    expect(await loadProjectConfig(dir)).toMatchObject({ contextLimit: 32, idleTime: 15, idleMax: 60 })
+    expect(await loadProjectConfig(dir)).toMatchObject({ build: "make" })
     // Idempotent: a second pass finds nothing.
+    expect((await planFix(dir)).findings).toEqual([])
+  })
+
+  // plans/0328 (plans/0321 B2): the keys with no reader, the same rule —
+  // every stored copy is dropped, the tool's own floors included, named with
+  // its value (the five floors every init wrote; `agent: "opencode"` and
+  // `lanes: {}`, spellings the loader accepted and no init wrote). The key
+  // names once per old project; a failing value's strict refusal carries the
+  // fix hint.
+  test("fix drops every stored copy of the keys with no reader, named with its value — the tool's own floors and agent \"opencode\" included (plans/0328)", async () => {
+    for (const [key, values, why] of [
+      ["contextLimit", [64, 128], "a coding agent holding a grant carries its own context window — the tool renders none"],
+      ["idleTime", [10, 15], "the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`)"],
+      ["idleMax", [0, 30], "the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`)"],
+      ["autoNumber", [true, false], "auto numbering is always on — task numbers never repeat (the floor derivation)"],
+      ["wrapup", [true, false], "the wrap-up grant always renders"],
+      ["lanes", [{}, { treeBudgetMB: 2048 }], 'the tier-1 knobs have no reader; `treeLanes: "on"` adds a plain worktree'],
+      ["agent", ["opencode", "claude"], "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host"],
+    ] as const) {
+      for (const value of values) {
+        await seedInit(dir, { ...CONFIG_DEFAULTS, [key]: value })
+        const plan = await planFix(dir)
+        expect(plan.skipped, `${key}: ${JSON.stringify(value)}`).toBeUndefined()
+        expect(fixable(plan).map((finding) => finding.problem), `${key}: ${JSON.stringify(value)}`).toEqual([`${key}: ${JSON.stringify(value)} is retired (${why})`])
+        await applyFix(plan)
+        expect(await readConfig(dir)).toEqual(CONFIG_DEFAULTS)
+        expect((await planFix(dir)).findings).toEqual([])
+      }
+    }
+    // Every floor one old init wrote, named once each in a single pass.
+    await seedInit(dir, { ...CONFIG_DEFAULTS, contextLimit: 64, idleTime: 10, idleMax: 0, autoNumber: true, wrapup: true, agent: "opencode" })
+    const floors = await planFix(dir)
+    expect(fixable(floors).map((finding) => finding.problem)).toEqual([
+      "contextLimit: 64 is retired (a coding agent holding a grant carries its own context window — the tool renders none)",
+      "idleTime: 10 is retired (the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`))",
+      "idleMax: 0 is retired (the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`))",
+      "autoNumber: true is retired (auto numbering is always on — task numbers never repeat (the floor derivation))",
+      "wrapup: true is retired (the wrap-up grant always renders)",
+      'agent: "opencode" is retired (the tool starts no session under the executor protocol — each agent claiming a grant brings its own host)',
+    ])
+    await applyFix(floors)
+    expect(await readConfig(dir)).toEqual(CONFIG_DEFAULTS)
+    await seedInit(dir, { ...CONFIG_DEFAULTS, agent: "claude" })
+    await expect(loadProjectConfig(dir)).rejects.toThrow('agent: "claude" is retired')
+    expect(await fixHint(dir)).toBe(`fix: opencode-auto fix ${dir}`)
+  })
+
+  // plans/0328: the watchdog's first spelling takes no RETIRED_KEYS row — the
+  // loader ignores it at any value (a working project is never blocked over a
+  // key no reader had), and `fix` drops it named where it once renamed it.
+  test("the watchdog's first spelling is dropped named, never renamed: the load ignores it, fix names each once and writes no new spelling (plans/0328)", async () => {
+    await seedInit(dir, { ...CONFIG_DEFAULTS, verifyIdle: 15, verifyMax: 30, futureKey: "kept" })
+    // Not a strict failure: the load is clean while the keys still stand.
+    expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
+    const plan = await planFix(dir)
+    expect(plan.skipped).toBeUndefined()
+    expect(fixable(plan).map((finding) => finding.problem)).toEqual([
+      "verifyIdle: 15 is retired (the script watchdog left with the push run — neither spelling has a reader)",
+      "verifyMax: 30 is retired (the script watchdog left with the push run — neither spelling has a reader)",
+    ])
+    expect(await fixHint(dir)).toBe(`fix: opencode-auto fix ${dir}`)
+    await applyFix(plan)
+    const stored = await readConfig(dir)
+    expect(stored).toEqual({ ...CONFIG_DEFAULTS, futureKey: "kept" })
+    for (const key of ["verifyIdle", "verifyMax", "idleTime", "idleMax"]) expect(stored, key).not.toHaveProperty(key)
     expect((await planFix(dir)).findings).toEqual([])
   })
 
@@ -339,10 +410,12 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     // (The example was `handoverTest` without `testByDriver` before plans/0321
     // B3 retired both — a fixable drop now; a key outside its range is the
     // manual case: which value was meant is a person's decision.)
-    await seedInit(dir, { commit: false, contextLimit: 0 })
+    await seedInit(dir, { commit: false, executorLease: 0 })
     const plan = await planFix(dir)
     expect(fixable(plan).map((finding) => finding.problem)).toEqual(["commit: false is retired (unified commit is a completion condition)"])
-    expect(manual(plan)).toEqual([{ class: "manual", path: CONFIG, problem: "contextLimit must be a positive integer (thousands of tokens)" }])
+    expect(manual(plan)).toEqual([
+      { class: "manual", path: CONFIG, problem: "executorLease must be an integer in 1..1440 (minutes; the executor lease budget — window and cap derive from it)" },
+    ])
     expect(plan.skipped).toBe(".opencode/auto/config.json does not load")
     expect(formatFixPlan(plan)).toContain("  skipped: the AGENTS.md block and .gitignore checks (.opencode/auto/config.json does not load)")
     await applyFix(plan)
@@ -396,7 +469,7 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
   // line is the person's own now (the tool takes no posture on the host's
   // file), kept verbatim like any other person line, never a finding.
   test("an older init's .gitignore: fix strips the retired self-entry; the /opencode.json line is the person's own, no finding", async () => {
-    await seedInit(dir, { ...CONFIG_DEFAULTS, contextLimit: 128, custom: "kept" })
+    await seedInit(dir, { ...CONFIG_DEFAULTS, executorLease: 90, custom: "kept" })
     expect((await Bun.spawn(["git", "-C", dir, "init", "-q"]).exited)).toBe(0)
     const older = "node_modules/\ntmp/\n.auto/\n/.gitignore\n/.env\n/AGENTS.md\n/opencode.json\n"
     await writeFile(join(dir, ".gitignore"), older)
@@ -441,7 +514,12 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     expect(await fixHint(dir)).toBeUndefined()
     await saveConfigRecord(dir, { ...CONFIG_DEFAULTS, destDir: "app" })
     expect(await fixHint(dir)).toBe(`fix: opencode-auto fix ${dir}`)
-    await saveConfigRecord(dir, { ...CONFIG_DEFAULTS, contextLimit: 0 })
+    // A live key outside its range is a person's decision — no key rule applies.
+    await saveConfigRecord(dir, { ...CONFIG_DEFAULTS, executorLease: 0 })
     expect(await fixHint(dir)).toBeUndefined()
+    // A failing value of a key with no reader is a key rule's (plans/0328):
+    // the drop applies, so the hint names fix.
+    await saveConfigRecord(dir, { ...CONFIG_DEFAULTS, contextLimit: 128 })
+    expect(await fixHint(dir)).toBe(`fix: opencode-auto fix ${dir}`)
   })
 })

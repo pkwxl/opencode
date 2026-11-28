@@ -102,11 +102,12 @@ import { wallBoundary, wallPrecheckFindings, type WallCtx } from "./wall"
 
 // The advance's input: the config-derived options the deterministic transfer
 // reads — relocated here from loop-preflight.ts and shrunk to exactly the
-// seven fields this module and its callees consume (plans/0317; the
+// six fields this module and its callees consume (plans/0317; the
 // push-era type's other 24 fields died with the module, the test channel's
-// two with the refused opt-ins — plans/0321 B3). Every field is
-// config-typed and primitive; the daemon's transfer operation builds the
-// literal from the project's config.
+// two with the refused opt-ins — plans/0321 B3 — and autoNumber with the
+// keys with no reader — plans/0328; the numbering floor applies whatever a
+// config held). Every field is config-typed and primitive; the daemon's
+// transfer operation builds the literal from the project's config.
 export type RunAllOpts = {
   // --phases (plans/0006, config): "m" (default) = the manual single phase
   // R-01/P01-implement; any other value runs the phase loop.
@@ -123,9 +124,6 @@ export type RunAllOpts = {
   // config.isolate (plans/0074, U-L2): the nested repositories under branch
   // isolation (the round establishment reads it).
   isolate?: string[]
-  // auto numbering (config.autoNumber): task numbers never repeat among the
-  // target directory's task artifacts (src/numbering.ts, plans/0150).
-  autoNumber?: boolean
   // Reconstruct a standing plan task's formulation todo bypassing the
   // digest-keep, so the reconstruct lands the new todo for review — the
   // daemon transfer request's one input (plans/0288).

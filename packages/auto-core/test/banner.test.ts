@@ -142,14 +142,11 @@ describe("configKeyRevision: the one frozen-key hint table (S29-07, plans/0193 D
 
   test("the flag-shaped keys teach the amend command with their flag spellings", () => {
     expect(configKeyRevision("mode").clause).toBe("opencode-auto amend <dir> -m <value>")
-    expect(configKeyRevision("contextLimit").clause).toBe("opencode-auto amend <dir> --context-limit <value>")
-    expect(configKeyRevision("context-limit").clause).toBe("opencode-auto amend <dir> --context-limit <value>")
-    expect(configKeyRevision("autoNumber").clause).toBe("opencode-auto amend <dir> --auto-number (use --no-auto-number to turn off)")
-    expect(configKeyRevision("no-auto-number").clause).toBe("opencode-auto amend <dir> --auto-number (use --no-auto-number to turn off)")
-    expect(configKeyRevision("wrapup").clause).toBe("opencode-auto amend <dir> --wrapup (use --no-wrapup to turn off)")
+    expect(configKeyRevision("parallel").clause).toBe("opencode-auto amend <dir> --parallel <value>")
+    expect(configKeyRevision("tree-lanes").clause).toBe("opencode-auto amend <dir> --tree-lanes <value>")
     expect(configKeyRevision("isolate").clause).toBe("opencode-auto amend <dir> --isolate <value>")
     expect(configKeyRevision("treeLanes").clause).toBe("opencode-auto amend <dir> --tree-lanes <value>")
-    for (const key of ["mode", "agent", "contextLimit", "autoNumber", "phases", "parallel", "intent", "treeLanes", "isolate", "scanExempt"]) {
+    for (const key of ["mode", "phases", "parallel", "intent", "treeLanes", "isolate", "scanExempt"]) {
       expect(configKeyRevision(key).file).toBe(key === "phases" ? false : true)
     }
     // plans/0325 D2: the retired subtask key is no config key any more — the
@@ -159,5 +156,25 @@ describe("configKeyRevision: the one frozen-key hint table (S29-07, plans/0193 D
     // plans/0321 B3: the refused opt-ins likewise — neither the file nor the
     // flag spelling of either key is a frozen key any more.
     for (const spelling of ["testByDriver", "test-by-driver", "handoverTest", "handover-test"]) expect(CONFIG_KEY_SPELLINGS).not.toContain(spelling)
+    // plans/0328: the keys with no reader likewise — the twelve spellings
+    // the hint table carried for them are gone with the flags, and the
+    // table is the live keys' spellings alone.
+    for (const spelling of [
+      "agent",
+      "contextLimit",
+      "context-limit",
+      "idleTime",
+      "idle-time",
+      "idleMax",
+      "idle-max",
+      "autoNumber",
+      "auto-number",
+      "no-auto-number",
+      "wrapup",
+      "no-wrapup",
+    ]) {
+      expect(CONFIG_KEY_SPELLINGS, spelling).not.toContain(spelling)
+    }
+    expect(CONFIG_KEY_SPELLINGS).toEqual(["mode", "parallel", "intent", "treeLanes", "tree-lanes", "isolate", "scanExempt", "scan-exempt", "phases"])
   })
 })

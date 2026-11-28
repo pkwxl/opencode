@@ -248,9 +248,9 @@ export function shellAdapter(name: string): AgentAdapter | undefined {
 // AgentCapabilities.externalDirectory — whether the adapter carries
 // opencode.json's permission.external_directory posture (0147's knowledge
 // boundary, 0122's allows, the wall's standing deny) into its sessions;
-// absent = it does not, and on a wall-declared project the wall's close
-// refuses, status renders the limit, and a run over a target declaring the
-// section starts with one teaching note (plans/0218 D1).
+// absent = it does not. Reader-less since plans/0328: the wall's close gate
+// and the status row that read it left with the config's agent key; the
+// capability stays the adapter domain's, demolition-docketed (0297+).
 
 // Every call resolves; none rejects. A failure the agent reports and a
 // transport failure (network error, timeout, abort via signal) both arrive as
@@ -496,9 +496,9 @@ export type AgentCapabilities = {
   // root-symlink allows, and the sealed wall's standing deny reach the
   // session process through this. Absent = the adapter translates none of
   // it (the claude adapter today — the translation declined on P19 grounds,
-  // plans/0218 D1, until its settings-grammar facts are measured), so a
-  // declared wall's close refuses, status renders the limit and a target
-  // declaring the section gets one run-start note.
+  // plans/0218 D1, until its settings-grammar facts are measured). No reader
+  // since plans/0328: the close's agent gate and the status row that read it
+  // left with the config's agent key.
   externalDirectory?: boolean
 }
 

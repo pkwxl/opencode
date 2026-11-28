@@ -35,13 +35,12 @@ import { usePromptLibrary } from "./template"
 // The parsed keys a shell hands the sequence — its own grammar's output
 // (flags or request fields) mapped to this shell-neutral shape. `explicit`
 // holds only the keys the caller gave; the carriers keep the dropper
-// spellings separate so an amend cannot keep a stale value (agent "opencode",
-// parallel "none", treeLanes "off" drop their key; an empty scanExempt or
-// isolate list removes the stored one).
+// spellings separate so an amend cannot keep a stale value (parallel "none",
+// treeLanes "off" drop their key; an empty scanExempt or isolate list removes
+// the stored one).
 export type ConfigOpKeys = {
   explicit: Partial<ProjectConfig>
   mode?: string
-  agent?: "opencode" | "claude"
   parallel?: "none" | ParallelLevel
   treeLanes?: "off" | "auto" | "on"
   scanExempt?: string[]
@@ -175,11 +174,10 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
   }
 
   // The merge: explicit keys over the baseline; the list keys ride whole when
-  // non-empty; the agent's positive value rides like any explicit key.
+  // non-empty.
   const config = mergeProjectConfig(base, {
     ...keys.explicit,
     mode: modeName,
-    ...(keys.agent === "claude" ? { agent: keys.agent } : {}),
     ...(keys.scanExempt?.length ? { scanExempt: keys.scanExempt } : {}),
     ...(keys.isolate?.length ? { isolate: keys.isolate } : {}),
   })
@@ -189,7 +187,6 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
     if (keys.explicit.phases === undefined) config.phases = input.bundle.phases
     if (keys.mode === undefined && input.bundle.mode !== undefined) config.mode = input.bundle.mode
     if (keys.explicit.parallel === undefined && input.bundle.stamps.parallel !== undefined) config.parallel = input.bundle.stamps.parallel
-    if (keys.explicit.wrapup === undefined && input.bundle.stamps.wrapup !== undefined) config.wrapup = input.bundle.stamps.wrapup
     config.intent = input.bundle.name
     if (input.bundle.mode !== undefined && !modes[input.bundle.mode] && !input.bundle.files.mode) {
       refuse([`--intent ${input.bundleIntent}: the bundle's manifest mode "${input.bundle.mode}" is not a registered mode (currently supported: ${Object.keys(modes).join(", ")})`])
@@ -203,7 +200,6 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
     refuse([`${wording.intentKey} must be a loaded intent pack (currently available: ${Object.keys(packs).sort().join(", ")}); defaults to the built-in default pack${wording.intentTail}`])
   }
   // The key droppers: an amend would otherwise keep the old value.
-  if (keys.agent === "opencode") delete config.agent
   if (keys.parallel === "none") delete config.parallel
   if (keys.treeLanes === "off") delete config.treeLanes
   if (keys.scanExempt !== undefined && !keys.scanExempt.length) delete config.scanExempt

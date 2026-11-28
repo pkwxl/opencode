@@ -126,18 +126,32 @@ describe("parseIntentBundle", () => {
   // plans/0325 D2: the `subtask` stamp retires with the config key it
   // stamped — the bundle grammar's own tombstone. A manifest carrying it
   // fails its parse naming the retirement whatever the value (the arm sits
-  // ahead of the unknown-field line, so it is no spelling lesson), and the
-  // stamp vocabulary that remains is parallel and wrapup.
-  test("a manifest carrying subtask fails its parse naming the retirement; the stamps are parallel and wrapup alone (plans/0325)", () => {
+  // ahead of the unknown-field line, so it is no spelling lesson). plans/0328:
+  // the `wrapup` stamp likewise, with the config key it stamped — the stamp
+  // vocabulary that remains is parallel alone.
+  test("a manifest carrying subtask or wrapup fails its parse naming the retirement; the stamps are parallel alone (plans/0325, plans/0328)", async () => {
     const manifest = (fields: Record<string, unknown>): IntentBundleFiles => ({
       ...CLEANROOM,
       "bundle.json": JSON.stringify({ name: "cleanroom", phases: "spec-read,implement", ...fields }),
     })
-    expect(Object.keys(parseIntentBundle(manifest({ parallel: "high", wrapup: false })).stamps).sort()).toEqual(["parallel", "wrapup"])
+    expect(Object.keys(parseIntentBundle(manifest({ parallel: "high" })).stamps)).toEqual(["parallel"])
+    expect(parseIntentBundle(manifest({})).stamps).toEqual({})
     for (const value of ["off", "ondemand", "auto", "true", true]) {
       expect(() => parseIntentBundle(manifest({ subtask: value }))).toThrow(
         "bundle.json subtask is retired (plans/0325): whole-task sessions are the only mode — remove the stamp",
       )
+    }
+    for (const value of [true, false, "true", "yes", 1, null]) {
+      expect(() => parseIntentBundle(manifest({ wrapup: value })), JSON.stringify(value)).toThrow(
+        "bundle.json wrapup is retired (plans/0321 B2): the wrap-up grant always renders — remove the stamp",
+      )
+    }
+    // The shipped manifests carry no wrapup stamp (the three built-ins, read
+    // through the resolver the CLI's init --intent and the daemon's creation
+    // use).
+    for (const name of ["cleanroom", "faithful", "faithful-lean"]) {
+      const files = await resolveIntentBundle(name)
+      expect(JSON.parse(files!["bundle.json"]!), name).not.toHaveProperty("wrapup")
     }
   })
 
@@ -151,7 +165,7 @@ describe("parseIntentBundle", () => {
       [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "review,implement" }) }, /phases is invalid/],
       [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "design,implement", extra: 1 }) }, /unknown field\(s\) extra/],
       [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "spec-read,implement", subtask: "sometimes" }) }, /subtask is retired \(plans\/0325\): whole-task sessions are the only mode — remove the stamp/],
-      [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "spec-read,implement", wrapup: "yes" }) }, /wrapup must be true\|false/],
+      [{ ...CLEANROOM, "bundle.json": JSON.stringify({ name: "cleanroom", phases: "spec-read,implement", wrapup: "yes" }) }, /wrapup is retired \(plans\/0321 B2\): the wrap-up grant always renders — remove the stamp/],
       [{ ...without(CLEANROOM, "intents/cleanroom.md"), "intents/other.md": CLEANROOM["intents/cleanroom.md"]!.replace("# cleanroom", "# other") }, /must be named like the bundle/],
       [{ ...without(CLEANROOM, "modes/cleanroom.md"), "modes/other.md": CLEANROOM["modes/cleanroom.md"]!.replace("# cleanroom", "# other") }, /must be named like the bundle/],
       [{ ...CLEANROOM, "intents/second.md": CLEANROOM["intents/cleanroom.md"]!.replace(/cleanroom/g, "second") }, /exactly one intent pack/],

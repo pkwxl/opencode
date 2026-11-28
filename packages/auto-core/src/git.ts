@@ -1890,8 +1890,8 @@ export async function git(root: string, args: string[]): Promise<{ code: number;
   // environment (plans/0173 D4, 0165-142): the target's git hooks run inside
   // these children, and the switches layer's OPENCODE_AUTO_* (0059 X1's
   // measured carrier — a project's pre-commit hook starting real agent
-  // sessions through OPENCODE_AUTO_AGENT) are the driver's alone, read by
-  // nothing but src/switches.ts in this process.
+  // sessions through a since-retired agent override switch, plans/0328) are
+  // the driver's alone, read by nothing but src/switches.ts in this process.
   const env: NodeJS.ProcessEnv = { GIT_OPTIONAL_LOCKS: "0" }
   for (const [key, value] of Object.entries(process.env)) if (!key.startsWith("OPENCODE_AUTO_") && value !== undefined) env[key] = value
   const proc = Bun.spawn(["git", "-C", root, ...args], { stdout: "pipe", stderr: "pipe", env })

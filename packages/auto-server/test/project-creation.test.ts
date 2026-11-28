@@ -74,17 +74,19 @@ for (const [label, config] of REQUESTS) {
       const creation = openProjectCreation(store)
       try {
         expect(await creation.request("intruder", { directory })).toMatchObject({ status: 409 })
-        expect(await creation.request("owner", { directory, config: { contextLimit: 32 } })).toMatchObject({ status: 409 })
+        expect(await creation.request("owner", { directory, config: { treeLanes: "on" } })).toMatchObject({ status: 409 })
         const result = await creation.request("owner", { directory, config })
         expect(result).toMatchObject({ status: 200, body: { project: { name: "widget", directory } } })
         expect(await creation.request("owner", { directory, config })).toEqual(result)
         expect(store.listProjects()).toHaveLength(1)
         expect(readdirSync(root)).toEqual(["widget"])
-        // plans/0325 D2: the creation adds no floor of its own — a created
-        // project's config carries no subtask key.
+        // plans/0325 D2 and plans/0328: the creation adds no floor of its own
+        // — a created project's config carries none of the retired keys.
         const created = await Bun.file(join(directory, CONFIG_FILE)).json()
         expect(created).toMatchObject({ ...config })
-        expect(created).not.toHaveProperty("subtask")
+        for (const key of ["subtask", "testByDriver", "handoverTest", "acceptanceGate", "contextLimit", "idleTime", "idleMax", "autoNumber", "wrapup", "lanes", "agent"]) {
+          expect(created, key).not.toHaveProperty(key)
+        }
         expect(existsSync(join(directory, ".opencode/auto/intents/cleanroom.md"))).toBe("intent" in config)
         expect(existsSync(join(directory, ".git"))).toBe(true)
         expect(await Bun.file(join(directory, "AGENTS.md")).text()).not.toContain("Interrupted init")
@@ -143,7 +145,7 @@ linuxTest("a ledger record the pre-0325 daemon booked — config carrying the re
   // A record differing from the retry by more than the floor stays another
   // request's: the same 409 as before, the record left as it was found.
   const otherStage = `.auto-create-${randomUUID()}`
-  writeFileSync(recordPath("other"), JSON.stringify(recordOf("other", '{"contextLimit":32,"subtask":"off"}', otherStage)), { mode: 0o600 })
+  writeFileSync(recordPath("other"), JSON.stringify(recordOf("other", '{"treeLanes":"on","subtask":"off"}', otherStage)), { mode: 0o600 })
   applyServerProfile()
   const creation = openProjectCreation(store)
   try {
@@ -164,7 +166,7 @@ linuxTest("a ledger record the pre-0325 daemon booked — config carrying the re
     const refused = await creation.request("owner", { directory: join(root, "other") })
     expect(refused).toMatchObject({ status: 409 })
     expect(String(refused.body.error)).toContain("A different creation request owns this project name")
-    expect(readRecord("other").config).toBe('{"contextLimit":32,"subtask":"off"}')
+    expect(readRecord("other").config).toBe('{"treeLanes":"on","subtask":"off"}')
     expect(existsSync(join(root, otherStage))).toBe(false)
     expect(readdirSync(root).sort()).toEqual(["booked", "staged"])
     expect(store.listProjects().map((project) => project.name).sort()).toEqual(["booked", "staged"])
@@ -188,10 +190,26 @@ linuxTest("creation is always mounted (plans/0284) and the projects grant author
     expect((await request(daemon.url, reader, { directory: join(root, "widget") })).status).toBe(403)
     expect((await request(daemon.url, owner, { directory: "relative/widget" })).status).toBe(400)
     expect((await request(daemon.url, owner, { directory: join(path, "absent", "widget") })).status).toBe(400)
-    expect((await request(daemon.url, owner, { directory: join(root, "widget"), config: { contextLimit: 0 } })).status).toBe(400)
-    for (const config of [{ mode: "typo" }, { intent: "typo" }, { handoverTest: true }, { testByDriver: true }, { acceptanceGate: [] }, { subtask: "off" }]) {
+    expect((await request(daemon.url, owner, { directory: join(root, "widget"), config: { treeLanes: "maybe" } })).status).toBe(400)
+    for (const config of [
+      { mode: "typo" },
+      { intent: "typo" },
+      { handoverTest: true },
+      { testByDriver: true },
+      { acceptanceGate: [] },
+      { subtask: "off" },
+      // plans/0328: the keys with no reader — the creation refuses each
+      // through the same parse, a stored floor's value alike.
+      { agent: "claude" },
+      { contextLimit: 64 },
+      { idleTime: 10 },
+      { idleMax: 0 },
+      { autoNumber: true },
+      { wrapup: true },
+      { lanes: {} },
+    ]) {
       const refused = await request(daemon.url, owner, { directory: join(root, "widget"), config })
-      expect(refused.status).toBe(400)
+      expect(refused.status, JSON.stringify(config)).toBe(400)
       expect(await refused.json()).toMatchObject({ error: expect.stringContaining(`config.${Object.keys(config)[0]}`) })
     }
     expect(readdirSync(root)).toEqual([])
@@ -257,12 +275,13 @@ linuxTest("a new project inside a Git worktree has its own repository", async ()
 })
 
 // A registered bundle the creation selects by name (plans/0324 D3): its
-// manifest stamps a config key the shipped bundles do not (wrapup), so the
+// manifest stamps a config key the shipped bundles do not (parallel), so the
 // stamp and the request's key that outranks it are both measured. (The
-// manifest once stamped subtask; a manifest carrying it is the bundle
-// grammar's tombstone since plans/0325 — measured in the refusals below.)
+// manifest once stamped subtask, and wrapup until plans/0328; a manifest
+// carrying either is the bundle grammar's tombstone — plans/0325, plans/0328 —
+// measured in the refusals below.)
 const CREATION_FIXTURE: IntentBundleFiles = {
-  "bundle.json": JSON.stringify({ name: "creation-fixture", phases: "implement", wrapup: false }),
+  "bundle.json": JSON.stringify({ name: "creation-fixture", phases: "implement", parallel: "high" }),
   "intents/creation-fixture.md": "# creation-fixture\n\n## acceptance\n\n### result-line\n\nWrite `Result: PASS`.\n",
   "modes/creation-fixture.md": "# creation-fixture\n\n## init\n\nFixture init.\n\n## exec\n\nFixture mode.\n",
 }
@@ -271,6 +290,10 @@ registerIntentBundle("broken-fixture", { ...CREATION_FIXTURE, "bundle.json": "{ 
 registerIntentBundle("retired-fixture", {
   ...CREATION_FIXTURE,
   "bundle.json": JSON.stringify({ name: "creation-fixture", phases: "implement", subtask: "off" }),
+})
+registerIntentBundle("retired-wrapup-fixture", {
+  ...CREATION_FIXTURE,
+  "bundle.json": JSON.stringify({ name: "creation-fixture", phases: "implement", wrapup: false }),
 })
 
 const text = (directory: string, rel: string) => Bun.file(join(directory, rel)).text()
@@ -324,16 +347,16 @@ linuxTest("a registered bundle is selected by name like a built-in; a key the re
   applyServerProfile()
   const creation = openProjectCreation(store)
   try {
-    // The manifest stamps wrapup false: the request's own key wins.
+    // The manifest stamps parallel high: the request's own key wins.
     const named = join(root, "named")
-    expect(await creation.request("owner", { directory: named, config: { intent: "creation-fixture", wrapup: true } })).toMatchObject({ status: 200 })
-    expect(await Bun.file(join(named, CONFIG_FILE)).json()).toMatchObject({ intent: "creation-fixture", mode: "creation-fixture", phases: "implement", wrapup: true })
+    expect(await creation.request("owner", { directory: named, config: { intent: "creation-fixture", parallel: "low" } })).toMatchObject({ status: 200 })
+    expect(await Bun.file(join(named, CONFIG_FILE)).json()).toMatchObject({ intent: "creation-fixture", mode: "creation-fixture", phases: "implement", parallel: "low" })
     // With no key named, the manifest's stamp stands — and the creation
     // floors nothing beneath it (plans/0325: the `subtask: "off"` the
     // creation once added is gone with the key).
     const stamped = join(root, "stamped")
     expect(await creation.request("owner", { directory: stamped, config: { intent: "creation-fixture" } })).toMatchObject({ status: 200 })
-    expect(await Bun.file(join(stamped, CONFIG_FILE)).json()).toMatchObject({ wrapup: false })
+    expect(await Bun.file(join(stamped, CONFIG_FILE)).json()).toMatchObject({ parallel: "high" })
     expect(await Bun.file(join(stamped, CONFIG_FILE)).json()).not.toHaveProperty("subtask")
     for (const directory of [named, stamped]) {
       expect(await text(directory, ".opencode/auto/intents/creation-fixture.md")).toBe(CREATION_FIXTURE["intents/creation-fixture.md"])
@@ -373,6 +396,15 @@ linuxTest("an unknown name, a bundle directory and a failing bundle answer 400, 
         error: expect.stringContaining(
           'config.intent "retired-fixture": bundle.json subtask is retired (plans/0325): whole-task sessions are the only mode — remove the stamp',
         ),
+      },
+    })
+    // plans/0328: the wrapup stamp likewise — the creation answers 400 with
+    // the retirement, and the nothing-booked check below covers it.
+    const retiredWrapup = await ask({ intent: "retired-wrapup-fixture" })
+    expect(retiredWrapup).toMatchObject({
+      status: 400,
+      body: {
+        error: expect.stringContaining('config.intent "retired-wrapup-fixture": bundle.json wrapup is retired (plans/0321 B2): the wrap-up grant always renders — remove the stamp'),
       },
     })
     for (const [config, omission] of [

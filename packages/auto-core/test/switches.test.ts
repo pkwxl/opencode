@@ -6,22 +6,20 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { SWITCH_ENV, RETIRED_MODEL_ROLES, RETIRED_SWITCHES, autoSwitches, formatSwitches, nonDefaultSwitches, parseSwitches, phaseTypeRoleProblems, retiredSwitchNotes, resetSwitches } from "../src/switches"
 
 describe("parseSwitches (the experiment-switch environment layer)", () => {
-  test("default combination: everything unset takes the defaults (steer on / ask off / agent unset / analysis on / synthesis on / regression on)", () => {
+  test("default combination: everything unset takes the defaults (steer on / ask off / analysis on / synthesis on / regression on)", () => {
     expect(parseSwitches({})).toEqual({
       steer: true,
       ask: false,
-      agent: undefined,
       analysis: true,
       synthesis: true,
       regression: true,
     })
   })
 
-  test("an empty string counts as unset (all six variables tested together)", () => {
+  test("an empty string counts as unset (all five variables tested together)", () => {
     const env = {
       [SWITCH_ENV.steer]: "",
       [SWITCH_ENV.ask]: "",
-      [SWITCH_ENV.agent]: "",
       [SWITCH_ENV.analysis]: "",
       [SWITCH_ENV.synthesis]: "",
       [SWITCH_ENV.regression]: "",
@@ -33,7 +31,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     const env = {
       [SWITCH_ENV.steer]: "off",
       [SWITCH_ENV.ask]: "on",
-      [SWITCH_ENV.agent]: "claude",
       [SWITCH_ENV.analysis]: "off",
       [SWITCH_ENV.synthesis]: "off",
       [SWITCH_ENV.regression]: "off",
@@ -41,7 +38,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     expect(parseSwitches(env)).toEqual({
       steer: false,
       ask: true,
-      agent: "claude",
       analysis: false,
       synthesis: false,
       regression: false,
@@ -57,7 +53,6 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
       [SWITCH_ENV.regression]: "on",
     }
     expect(parseSwitches(env)).toEqual(parseSwitches({}))
-    expect(parseSwitches({ [SWITCH_ENV.agent]: "opencode" })).toEqual({ ...parseSwitches({}), agent: "opencode" })
   })
 
   test("ask value domain: on/off, default off (the question-policy switch, plans/0020-auto-resolve-design.md §E)", () => {
@@ -66,19 +61,11 @@ describe("parseSwitches (the experiment-switch environment layer)", () => {
     expect(parseSwitches({ [SWITCH_ENV.ask]: "off" }).ask).toBe(false)
   })
 
-  test("agent: opencode (default) | claude, a shell profile overrides it (MA.5, plans/0041)", () => {
-    expect(parseSwitches({}).agent).toBeUndefined()
-    expect(parseSwitches({ [SWITCH_ENV.agent]: "opencode" }).agent).toBe("opencode")
-    // plans/0180 D1 (0165-130): the run-start line shows a server URL
-    // without its user information — a password in the userinfo never lands
-    // in the run's first log line.
+  test("the startup line shows a server URL without its user information (plans/0180 D1, 0165-130)", () => {
+    // A password in the userinfo never lands in the run's first log line.
     expect(nonDefaultSwitches(parseSwitches({}), { [SWITCH_ENV.server]: "http://ops:s3cr3t-pass@127.0.0.1:4096" })).toBe(
       `OPENCODE_AUTO_SERVER=${"http://127.0.0.1:4096/"}`,
     )
-    expect(nonDefaultSwitches(parseSwitches({ [SWITCH_ENV.agent]: "opencode" }))).toBe("OPENCODE_AUTO_AGENT=opencode")
-    expect(parseSwitches({ [SWITCH_ENV.agent]: "claude" }).agent).toBe("claude")
-    expect(nonDefaultSwitches(parseSwitches({ [SWITCH_ENV.agent]: "claude" }))).toBe("OPENCODE_AUTO_AGENT=claude")
-    expect(() => parseSwitches({ [SWITCH_ENV.agent]: "codex" })).toThrow(/OPENCODE_AUTO_AGENT.*expected opencode\|claude/)
   })
 
   test("invalid values: the error carries the variable name and the expected domain", () => {
@@ -127,11 +114,11 @@ describe("the phase-type guard over the retired role words (plans/0231's tombsto
 })
 
 describe("nonDefaultSwitches / formatSwitches (the startup log)", () => {
-  test("the default combination is silent: non-default items undefined; the full listing names all six", () => {
+  test("the default combination is silent: non-default items undefined; the full listing names all five", () => {
     const defaults = parseSwitches({})
     expect(nonDefaultSwitches(defaults)).toBeUndefined()
     expect(formatSwitches(defaults)).toBe(
-      "OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on",
+      "OPENCODE_AUTO_STEER=on, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on",
     )
   })
 
@@ -139,7 +126,7 @@ describe("nonDefaultSwitches / formatSwitches (the startup log)", () => {
     const changed = parseSwitches({ [SWITCH_ENV.steer]: "off" })
     expect(nonDefaultSwitches(changed)).toBe("OPENCODE_AUTO_STEER=off")
     expect(formatSwitches(changed)).toBe(
-      "OPENCODE_AUTO_STEER=off, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_AGENT=, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on",
+      "OPENCODE_AUTO_STEER=off, OPENCODE_AUTO_ASK=off, OPENCODE_AUTO_ANALYSIS=on, OPENCODE_AUTO_SYNTHESIS=on, OPENCODE_AUTO_REGRESSION=on",
     )
     const asking = parseSwitches({ [SWITCH_ENV.ask]: "on" })
     expect(nonDefaultSwitches(asking)).toBe("OPENCODE_AUTO_ASK=on")
@@ -351,12 +338,35 @@ describe("the retired-switch registry (a removed mechanism's variable)", () => {
     }
   })
 
-  test("SWITCH_ENV lands at seven keys: the six live parsed switches plus the non-parsed server registration", () => {
+  // plans/0328 (plans/0321 B2; plans/0041 D9's switch): the agent override
+  // existed to override the config's `agent` key for a run, and its one
+  // production reader was the status row that went with the key — a set
+  // variable is noticed and ignored, the table's contract (its README row
+  // moves with SWITCH_ENV by the shell's docs-truth census).
+  test("the agent override switch is retired with the config's agent key (plans/0328): the variable never parses, one notice", () => {
+    const name = "OPENCODE_AUTO_AGENT"
+    const note =
+      "the agent override was removed with the config's agent key; the tool starts no session under the executor protocol — no step reads the switch"
+    expect(RETIRED_SWITCHES[name]).toBe(note)
+    // even the values the live grammar once accepted, and the typo it refused
+    for (const value of ["opencode", "claude", "codex"]) {
+      const withRetired = parseSwitches({ [name]: value })
+      expect(withRetired).toEqual(parseSwitches({}))
+      expect("agent" in withRetired).toBe(false)
+      expect(nonDefaultSwitches(withRetired)).toBeUndefined()
+      expect(formatSwitches(withRetired)).toBe(formatSwitches(parseSwitches({})))
+      expect(formatSwitches(withRetired)).not.toContain(name)
+      expect(retiredSwitchNotes({ [name]: value })).toEqual([`⚠ ${name} is retired (${note}); the variable is ignored`])
+    }
+    expect(retiredSwitchNotes({ [name]: "" })).toEqual([])
+    expect(Object.values(SWITCH_ENV)).not.toContain(name)
+  })
+
+  test("SWITCH_ENV lands at six keys: the five live parsed switches plus the non-parsed server registration", () => {
     expect(Object.values(SWITCH_ENV).sort() as string[]).toEqual(
       [
         "OPENCODE_AUTO_STEER",
         "OPENCODE_AUTO_ASK",
-        "OPENCODE_AUTO_AGENT",
         "OPENCODE_AUTO_ANALYSIS",
         "OPENCODE_AUTO_SYNTHESIS",
         "OPENCODE_AUTO_REGRESSION",

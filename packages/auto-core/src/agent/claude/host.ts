@@ -1,19 +1,14 @@
-// claude headless host (MA.5, plans/0041): the AgentHostFactory a shell hands
-// to setShellProfile, or that the project config `agent: "claude"` (or
-// OPENCODE_AUTO_AGENT=claude) selects via src/agent-choice.ts. Where the
-// opencode host keeps one server alive, there is nothing long-lived here: the
-// client starts one `claude -p` process per working session and lets it exit
-// at idle. The host checks the CLI is there, and kills whatever still runs at
+// claude headless host (MA.5, plans/0041): an AgentHostFactory a shell hands
+// to setShellProfile — the agent domain's own selection surfaces, the config's
+// `agent` key and the switch that overrode it, went with the key (plans/0328:
+// the tool starts no session under the executor protocol). Where the opencode
+// host keeps one server alive, there is nothing long-lived here: the client
+// starts one `claude -p` process per working session and lets it exit at
+// idle. The host checks the CLI is there, and kills whatever still runs at
 // close.
 import type { AgentEnv, AgentHost, AgentHostFactory } from "../../shell"
 import { displayUrl } from "../urls"
 import { claudeAgent, claudeEnv, type ClaudeSpawn } from "./client"
-
-// The adapter's static capabilities, re-exported through this entry module so
-// the agent pool can degrade over the capability intersection before any host
-// starts (plans/0055 §8.5; the record is the same constant the started
-// client reports).
-export { CLAUDE_CAPABILITIES } from "./client"
 
 type ClaudeHostOptions = {
   // The CLI to run; absent = "claude" on PATH. An agent profile's bin

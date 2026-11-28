@@ -59,21 +59,26 @@ const command = args[0]
 
 const flags = new Map<string, string>()
 const positional: string[] = []
-// --agent/--server/--wait-answer/--wait-between/--context-limit/
-// --prompt/--file/--permission/--idle-time/--idle-max/--mode/--phases/--parallel/
-// --scan-exempt/--max-sessions/--reason (shared by close and plan --force-close)/--force-close
-// and --new-task (plan's alone) are value flags (they swallow the next token; the retired
-// --implement-file/--implement-prompt/--commit/--subtask swallow one too, so their argument is
-// never mistaken for the directory, auto-core plans/0053 D13; init's retired
-// -p/--prompt keeps swallowing one for the same reason, plans/0053 D31; the
-// retired watchdog extras --verify-idle/--verify-max keep the courtesy for the
-// same reason — their rename notices own the whole line, and without the
-// swallow their value would leak as a stray positional, plans/0195 D1);
-// --verbose/--interactive/--dryrun/--new-session/--auto-number/
-// --no-auto-number/--wrapup/--no-wrapup plus --cascade/--commit-changes/--stash-changes (shared by close and plan
+// --server/--wait-answer/--wait-between/--prompt/--file/--permission/--mode/
+// --phases/--parallel/--scan-exempt/--max-sessions/--reason (shared by close
+// and plan --force-close)/--force-close and --new-task (plan's alone) are
+// value flags (they swallow the next token; the retired
+// --implement-file/--implement-prompt/--commit/--subtask and — plans/0328,
+// the keys with no reader — --agent/--context-limit/--idle-time/--idle-max
+// swallow one too, so their argument is never mistaken for the directory,
+// auto-core plans/0053 D13; init's retired -p/--prompt keeps swallowing one
+// for the same reason, plans/0053 D31; the retired watchdog extras
+// --verify-idle/--verify-max keep the courtesy for the same reason — their
+// notices own the whole line, and without the swallow their value would leak
+// as a stray positional, plans/0195 D1);
+// --verbose/--interactive/--dryrun/--new-session plus
+// --cascade/--commit-changes/--stash-changes (shared by close and plan
 // --force-close), --append (plan's alone) and --keep/--abandon (land's alone,
 // plans/0074 U-L2) are boolean flags: presence means
-// true, and only a literally following true/false is swallowed. Every flag
+// true, and only a literally following true/false is swallowed. (The retired
+// booleans — --auto-number, --no-auto-number, --wrapup, --no-wrapup,
+// plans/0328 — left this set for RETIRED_FLAGS in --probe's shape: the
+// interception exits before any swallowed token could be read.) Every flag
 // accepts --flag=value; --prompt also has the short form -p, --interactive the
 // short form -i (boolean, swallows nothing), --mode the short form -m
 // (mirroring -p's swallow rule), --help the short form -h (likewise boolean,
@@ -84,10 +89,15 @@ const positional: string[] = []
 // flag (auto-core plans/0053 D20/F8; the close side intercepts it with its own
 // retirement message anyway).
 const VALUE_FLAGS = new Set([
-  "agent",
   "server",
   "wait-answer",
   "wait-between",
+  // The retired value flags — --commit and --subtask since their retirements,
+  // and --agent/--context-limit/--idle-time/--idle-max with the keys with no
+  // reader (plans/0328): each keeps the swallow in COMMIT_FLAG_RETIRED's
+  // shape, so the argument is never read as the directory and RETIRED_FLAGS'
+  // interception answers before any command block.
+  "agent",
   "context-limit",
   "commit",
   "subtask",
@@ -170,8 +180,10 @@ const repeatFlags = new Map<string, string[]>()
 // The boolean flags: presence means true, --flag=false the explicit opt-out,
 // and a following true/false swallowed. (--probe was one of these before its
 // command retired — plans/0296; the shape it taught stays the rule for the
-// rest: a token-spending opt-out is never silently ignored.)
-const BOOLEAN_FLAGS = new Set(["verbose", "interactive", "dryrun", "new-session", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "amend", "force", "cascade", "commit-changes", "stash-changes", "append", "keep", "abandon", "scaffold", "round", "phase", "from-bundle", "resynthesize", "check"])
+// rest: a token-spending opt-out is never silently ignored.) The four
+// booleans of the keys with no reader left the set for RETIRED_FLAGS in this
+// same shape (plans/0328).
+const BOOLEAN_FLAGS = new Set(["verbose", "interactive", "dryrun", "new-session", "amend", "force", "cascade", "commit-changes", "stash-changes", "append", "keep", "abandon", "scaffold", "round", "phase", "from-bundle", "resynthesize", "check"])
 for (let i = 1; i < args.length; i++) {
   const arg = args[i]!
   if (arg === "-i") {
@@ -331,7 +343,7 @@ interface CommandHelp {
   options: readonly string[] // OPTION_HELP keys, in the view's display order
 }
 const FROZEN_OPTIONS =
-  "project-constitution options (-m/--mode, --agent, --context-limit, --idle-time, --idle-max, --intent, --auto-number/--no-auto-number, --wrapup/--no-wrapup, --phases, --parallel, --tree-lanes, --scan-exempt, --isolate) are frozen by init into .opencode/auto/config.json (versioned, shared with the repo, human-editable); the run command that once took them is retired (plans/0283)"
+  "project-constitution options (-m/--mode, --intent, --phases, --parallel, --tree-lanes, --scan-exempt, --isolate) are frozen by init into .opencode/auto/config.json (versioned, shared with the repo, human-editable); the run command that once took them is retired (plans/0283)"
 const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
   [
     "init",
@@ -425,18 +437,6 @@ const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
       "init's alone: amend refuses --phases outright (plans/0137 — a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in docs/analysis.md, the next transfer re-deriving the unstarted tail; the config key is init-stamped machinery), and a mid-round re-init must keep the completed phases and the directories holding work (the prefix guard)",
   ],
   [
-    "auto-number",
-    "--auto-number / --no-auto-number auto-numbering switch (default --auto-number = on; --no-auto-number is the opt-out): task numbers (T-NNN) never repeat among the target directory's task artifacts — " +
-      "the next free number is derived from them (the highest number any task index lists or any docs/T-* path holds, + 1) and phase planning sessions continue from it (no longer restarting from T-001 each phase); " +
-      "a fresh clone or fork worktree continues exactly where its own files say (no record is kept, nothing is recovered)",
-  ],
-  ["wrapup", "--wrapup / --no-wrapup task wrap-up session switch (default --wrapup = on; --no-wrapup is the opt-out): when off, the wrap-up session is skipped after each task's subtasks/whole-task execution completes (including wrap-up after fix rounds)"],
-  [
-    "agent",
-    "--agent opencode|claude the coding agent that runs every session (default opencode; claude = Claude Code headless, needs the claude CLI on PATH). The agent contract is always .opencode/agent/auto.md; " +
-      "the env var OPENCODE_AUTO_AGENT overrides the configured agent for a run",
-  ],
-  [
     "parallel",
     "--parallel none|low|medium|high code-phase planning depth (default none): how hard planning sessions work to make implement/test tasks independent (declared Depends:/Touches: fields, tasks split along file and module boundaries) for worktree-lane execution; " +
       "the level's text comes from the ## parallelism section of the intent pack, rendered for code-work phases and m mode — doc phases read ## doc-parallelism, keyed on the run's width, not the level. It never gates concurrency and sets the landing-conflict posture (low blocks on the first conflict; " +
@@ -446,9 +446,7 @@ const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
     "tree-lanes",
     "--tree-lanes off|auto|on the execution tier of concurrent runs (default off): off = tier 0, process parallelism in one tree — documentation-scoped task sessions run side by side as doc lanes (their declared Depends/Touches the admission) while code task sessions run serially in the main tree and the project's test suites run as parallel driver processes " +
       "(and parallel session lanes) against it, no extra checkouts; on = tier 2, the full git worktree per concurrent task (each lane holds the whole checkout, merged back serially); " +
-      "auto = the run's preflight probes the filesystem and the declared lanes.treeBudgetMB budget — reflink-capable (btrfs/XFS) and within budget it runs tier 1, sparse CoW worktree lanes (a --no-checkout worktree materialized over the unit's Touches: by reflink, " +
-      "with the project's declared lanes.caches cache homes injected per lane), else it falls through to tier 0 with the reason logged. " +
-      "The lanes.caches / lanes.treeBudgetMB / lanes.sparseFloor knobs beside it are hand-edited in .opencode/auto/config.json like build",
+      "auto is accepted and read by nothing under the executor protocol (plans/0319's docket)",
   ],
   [
     "scan-exempt",
@@ -536,8 +534,8 @@ const COMMANDS: readonly CommandHelp[] = [
     name: "init",
     summary: "write a project's config layer as a stateless full overwrite (config.json, opencode.json, the agent contract, the AGENTS.md block, .gitignore)",
     synopsis:
-      "opencode-auto init [dir] [-m|--mode <name>] [--agent opencode|claude] [--idle-time [1-120]] [--idle-max [1-1440]] [--context-limit [n]] [--phases <admtvk subsequence with m | type-id list>] [--intent <name>] [--auto-number|--no-auto-number] [--wrapup|--no-wrapup] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]... [--name <name> --email <email>] [-f|--force]",
-    options: ["frozen", "init", "mode", "prompt", "phases", "auto-number", "wrapup", "agent", "parallel", "tree-lanes", "scan-exempt", "isolate", "force", "run-lock"],
+      "opencode-auto init [dir] [-m|--mode <name>] [--phases <admtvk subsequence with m | type-id list>] [--intent <name>] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]... [--name <name> --email <email>] [-f|--force]",
+    options: ["frozen", "init", "mode", "prompt", "phases", "parallel", "tree-lanes", "scan-exempt", "isolate", "force", "run-lock"],
   },
 
 
@@ -573,8 +571,8 @@ const COMMANDS: readonly CommandHelp[] = [
     name: "amend",
     summary: "change the config keys given and keep the rest, rewriting what renders from the config",
     synopsis:
-      "opencode-auto amend [dir] [-m|--mode <name>] [--agent opencode|claude] [--idle-time [1-120]] [--idle-max [1-1440]] [--context-limit [n]] [--intent <name>] [--auto-number|--no-auto-number] [--wrapup|--no-wrapup] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]...|none [--brief <text> | --brief-file <path>]  # revise the config per key (the phases key excepted — init-stamped machinery, plans/0137: a round reshapes by its roadmap line)",
-    options: ["frozen", "amend", "mode", "prompt", "phases", "auto-number", "wrapup", "agent", "parallel", "tree-lanes", "scan-exempt", "isolate"],
+      "opencode-auto amend [dir] [-m|--mode <name>] [--intent <name>] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]...|none [--brief <text> | --brief-file <path>]  # revise the config per key (the phases key excepted — init-stamped machinery, plans/0137: a round reshapes by its roadmap line)",
+    options: ["frozen", "amend", "mode", "prompt", "phases", "parallel", "tree-lanes", "scan-exempt", "isolate"],
   },
   {
     name: "fix",
@@ -862,11 +860,41 @@ const HANDOVER_TEST_FLAG_RETIRED =
   "A stored `handoverTest: false` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)"
 const PROBE_FLAG_RETIRED =
   "is retired with models (plans/0296, the opencode severance): the model registry was push-mode carriage — this tool spawns no agent session, ever, so there is no fleet to probe; the agents that work a project are external coding agents claiming grants over the executor protocol, each bringing its own model"
+// plans/0328 (plans/0321 B2): the eight flags of the keys with no reader —
+// each notice the commit flag's shape, naming the retirement, what stands and
+// the stored key's rule beside it. The four value flags keep their swallow;
+// the four booleans stand in --probe's shape.
+const AGENT_FLAG_RETIRED =
+  "is retired (plans/0321 B2): the tool starts no session under the executor protocol — each agent claiming a grant brings its own host and model. " +
+  'A stored `agent: "opencode"` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)'
+const CONTEXT_LIMIT_FLAG_RETIRED =
+  "is retired (plans/0321 B2): a coding agent holding a grant carries its own context window — the tool renders none. " +
+  "A stored `contextLimit: 64` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)"
+const IDLE_TIME_FLAG_RETIRED =
+  "is retired (plans/0321 B2): the script watchdog left with the push run — the tool's only clock is the lease (the `executorLease` config key). " +
+  "A stored `idleTime: 10` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)"
+const IDLE_MAX_FLAG_RETIRED =
+  "is retired (plans/0321 B2): the script watchdog left with the push run — the tool's only clock is the lease (the `executorLease` config key). " +
+  "A stored `idleMax: 0` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)"
+const AUTO_NUMBER_FLAG_RETIRED =
+  "is retired (plans/0321 B2): auto numbering is always on — task numbers never repeat (the floor derivation). " +
+  "A stored `autoNumber: true` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)"
+const WRAPUP_FLAG_RETIRED =
+  "is retired (plans/0321 B2): the wrap-up grant always renders. " +
+  "A stored `wrapup: true` still loads and is ignored; any other stored value fails loading (opencode-auto fix <dir> drops the key)"
 const RETIRED_FLAGS: Record<string, string | { command: string; notice: string }> = {
   commit: COMMIT_FLAG_RETIRED,
   subtask: SUBTASK_FLAG_RETIRED,
   "test-by-driver": TEST_BY_DRIVER_FLAG_RETIRED,
   "handover-test": HANDOVER_TEST_FLAG_RETIRED,
+  agent: AGENT_FLAG_RETIRED,
+  "context-limit": CONTEXT_LIMIT_FLAG_RETIRED,
+  "idle-time": IDLE_TIME_FLAG_RETIRED,
+  "idle-max": IDLE_MAX_FLAG_RETIRED,
+  "auto-number": AUTO_NUMBER_FLAG_RETIRED,
+  "no-auto-number": AUTO_NUMBER_FLAG_RETIRED,
+  wrapup: WRAPUP_FLAG_RETIRED,
+  "no-wrapup": WRAPUP_FLAG_RETIRED,
   verify: COMPLETION_RETIRED,
   review: COMPLETION_RETIRED,
   early: COMPLETION_RETIRED,
@@ -886,7 +914,9 @@ const RETIRED_FLAGS: Record<string, string | { command: string; notice: string }
 const KNOWN_FLAGS = new Set([...VALUE_FLAGS, ...BOOLEAN_FLAGS, ...Object.keys(RETIRED_FLAGS), "continue", "commit-subtask", "verify-idle", "verify-max"])
 // The config flags: the project attributes init freezes into config.json and
 // amend changes one by one (plans/0052 D25); run refuses every one of them.
-const CONFIG_FLAGS = ["mode", "agent", "context-limit", "idle-time", "idle-max", "auto-number", "no-auto-number", "wrapup", "no-wrapup", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"]
+// (The eight flags of the keys with no reader left for RETIRED_FLAGS above —
+// plans/0328.)
+const CONFIG_FLAGS = ["mode", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"]
 // install-prompts takes exactly one option: --check
 // (plans/0164's read-only drift gate); status, release, driver-helper
 // and clarify stay flagless (release certifies the destination as it stands —
@@ -1515,19 +1545,26 @@ function exitWithResult(result: { lines: string[]; type: string }, ok: string, r
   process.exit(result.type === ok ? 0 : result.type === refused ? 1 : 2)
 }
 
+// The watchdog's first spelling (plans/0195 D1's two rename notices): plans/0328
+// took the rename target with the watchdog keys, so each notice teaches the
+// retirement instead — neither spelling has a reader, and fix drops a stored
+// watchdog key. One text for the dead function's line and amend's, the one
+// answer for the pair.
+const WATCHDOG_FLAG_RETIRED = (key: "verify-idle" | "verify-max"): string =>
+  `--${key} is retired (plans/0321 B2): the script watchdog left with the push run — the tool's only clock is the lease (the \`executorLease\` config key). ` +
+  `Its rename target --${key === "verify-idle" ? "idle-time" : "idle-max"} left with it: neither spelling has a reader, and a stored idleTime or idleMax is dropped by opencode-auto fix <dir>`
 // The options run and plan refuse alike (auto-core plans/0053 D14). Frozen
 // options (design document §C): the constitutional project attributes are
 // frozen by init into .opencode/auto/config.json — their presence at run time
 // is a usage error (mirroring the existing --commit-subtask removal
 // precedent); revision goes through amend (plans/0052 D25) or direct edits of
-// the config file. The watchdog keys were renamed from --verify-idle/
-// --verify-max to --idle-time/--idle-max (now governing the test-script
-// watchdog); the old names get their own rename notice.
+// the config file. The watchdog's old names --verify-idle/--verify-max once
+// renamed onto --idle-time/--idle-max; both spellings are retired now
+// (plans/0328), and the old names keep their own notice.
 function refuseFrozenFlags(command: "run" | "plan" | "transfer" | "_lane") {
-  for (const key of ["verify-idle", "verify-max"]) {
+  for (const key of ["verify-idle", "verify-max"] as const) {
     if (flags.has(key)) {
-      const renamed = key === "verify-idle" ? "idle-time" : "idle-max"
-      console.error(`--${key} was renamed to --${renamed} (the driver-run script watchdog). To change: opencode-auto amend <dir> --${renamed} <value>, or edit .opencode/auto/config.json directly`)
+      console.error(WATCHDOG_FLAG_RETIRED(key))
       process.exit(1)
     }
   }
@@ -1702,31 +1739,11 @@ async function loadRunConfig(directory: string): Promise<{ config: ProjectConfig
 // --wait-answer/--wait-between absent (no flag) = 0 (no wait); bare = the
 // default 1 minute; null marks an invalid value.
 
-// --context-limit absent/bare = 64 (k tokens); null marks an invalid value.
-function parseContextLimit(raw: string | undefined): number | null {
-  if (raw === undefined || raw === "") return 64
-  const limit = Number(raw)
-  if (!Number.isInteger(limit) || limit < 1) return null
-  return limit
-}
-
-// --idle-time absent/bare = 10 (minutes); an explicit value must be an integer
-// in 1..120; null marks an invalid one.
-function parseIdleTime(raw: string | undefined): number | null {
-  if (raw === undefined || raw === "") return 10
-  const minutes = Number(raw)
-  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 120) return null
-  return minutes
-}
-
-// --idle-max absent/bare = 0 (no absolute cap); an explicit value must be an
-// integer in 1..1440 (minutes); null marks an invalid value.
-function parseIdleMax(raw: string | undefined): number | null {
-  if (raw === undefined || raw === "") return 0
-  const minutes = Number(raw)
-  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return null
-  return minutes
-}
+// (--context-limit, --idle-time and --idle-max had their parsers here — bare
+// or invalid values answered with the key's range. plans/0328 retired the
+// three with the keys with no reader: the flags are RETIRED_FLAGS tombstones
+// above, answered before any command block, and their values are never
+// judged.)
 
 // Load the mode registry (builtin plus the target directory's
 // .opencode/auto/modes/ overrides); an invalid mode file prints its error and
@@ -1742,17 +1759,13 @@ function loadModeTable(directory: string): Record<string, ModeSpec> {
 
 // The config flags of init/amend, parsed once (plans/0052 D25): the
 // value checks, and the keys explicitly given (`explicit`, merged over the
-// baseline). --agent opencode, --parallel none, --scan-exempt none and
-// --isolate none are returned separately, since they drop their key instead
-// of setting it. A bad value exits 1.
-function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>; phases?: string; agent?: string; parallel?: string; scanExempt?: string; isolate?: string; treeLanes?: string } {
-  // --agent (M6.1): the coding agent, frozen like every project attribute;
-  // opencode = the key is absent from config.json.
-  const agent = flags.get("agent")
-  if (agent !== undefined && agent !== "opencode" && agent !== "claude") {
-    console.error(`--agent takes opencode|claude (the coding agent that runs the sessions); defaults to opencode. The agent contract is always .opencode/agent/auto.md`)
-    process.exit(1)
-  }
+// baseline). --parallel none, --scan-exempt none and --isolate none are
+// returned separately, since they drop their key instead of setting it. A bad
+// value exits 1. (The eight flags of the keys with no reader — --agent,
+// --context-limit, --idle-time, --idle-max, --auto-number/--no-auto-number
+// and --wrapup/--no-wrapup — never reach this function: RETIRED_FLAGS answers
+// them above, plans/0328.)
+function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>; phases?: string; parallel?: string; scanExempt?: string; isolate?: string; treeLanes?: string } {
   // --parallel (auto-core plans/0046 D8): planning-guidance level, frozen like
   // every project attribute; none = the key is absent from config.json.
   const parallel = flags.get("parallel")
@@ -1760,14 +1773,14 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
     console.error(`--parallel takes none|${PARALLEL_LEVELS.join("|")}; defaults to none`)
     process.exit(1)
   }
-  // --tree-lanes (auto-core plans/0096 D10): the execution tier of the lanes
-  // machinery, frozen like every project attribute; off = the key is absent
-  // from config.json (Tier 0, the default). The lanes.* knobs beside it
-  // (caches, treeBudgetMB, sparseFloor) are hand-edited like build — no
-  // flag grammar for a table.
+  // --tree-lanes (auto-core plans/0096 D10): the execution tier, frozen like
+  // every project attribute; off = the key is absent from config.json (Tier
+  // 0, the default). (The lanes.* knobs that once sat beside it are
+  // hand-edited no more — the `lanes` key retired with the keys with no
+  // reader, plans/0328; `auto`'s standing is plans/0319's docket.)
   const treeLanes = flags.get("tree-lanes")
   if (treeLanes !== undefined && !["off", "auto", "on"].includes(treeLanes)) {
-    console.error("--tree-lanes takes off|auto|on (the execution tier: off = process parallelism in one tree, the default; auto = the preflight probe picks sparse CoW worktree lanes when the filesystem and budget allow; on = the full worktree per lane)")
+    console.error("--tree-lanes takes off|auto|on (the execution tier: off = process parallelism in one tree, the default; auto is accepted and read by nothing under the executor protocol, plans/0319's docket; on = the full worktree per lane)")
     process.exit(1)
   }
   // --scan-exempt (auto-core plans/0059 X2): comma-separated path globs the
@@ -1784,25 +1797,6 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
       )
       process.exit(1)
     }
-  }
-  const contextLimit = parseContextLimit(flags.get("context-limit"))
-  if (contextLimit === null) {
-    console.error("--context-limit takes a positive integer (unit: k tokens); defaults to 64")
-    process.exit(1)
-  }
-  // --idle-time: the no-progress window of a driver-run script (the test
-  // script) — terminate once its output file stops growing; --idle-max: the
-  // absolute duration cap (0 = none: as long as output keeps coming, it never
-  // times out).
-  const idleTime = parseIdleTime(flags.get("idle-time"))
-  if (idleTime === null) {
-    console.error("--idle-time takes 1..120 (minutes); defaults to 10")
-    process.exit(1)
-  }
-  const idleMax = parseIdleMax(flags.get("idle-max"))
-  if (idleMax === null) {
-    console.error("--idle-max takes 1..1440 (minutes); no cap by default")
-    process.exit(1)
   }
   // --phases: the phased flow (design document plans/0006-phases-design.md);
   // "m" (the default) = no phase declaration, a single run, behavior unchanged.
@@ -1867,7 +1861,6 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
   // alone.
   const explicit: Partial<ProjectConfig> = {}
   if (!isolateNone && isolateRaw.length) explicit.isolate = isolateRaw
-  if (agent === "claude") explicit.agent = agent
   // --intent (plans/0079 §2): the active intent pack's name, frozen like
   // every project attribute. The pack-existence check sits in the command
   // block — on init the name may belong to a bundle whose pack materializes
@@ -1878,33 +1871,11 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
     process.exit(1)
   }
   if (intentName !== undefined) explicit.intent = intentName
-  if (flags.has("context-limit")) explicit.contextLimit = contextLimit
-  if (flags.has("idle-time")) explicit.idleTime = idleTime
-  if (flags.has("idle-max")) explicit.idleMax = idleMax
   if (phases !== undefined) explicit.phases = phases
   if (parallel !== undefined && parallel !== "none") explicit.parallel = parallel as ProjectConfig["parallel"]
   if (treeLanes === "auto" || treeLanes === "on") explicit.treeLanes = treeLanes
   if (exemptGlobs.length) explicit.scanExempt = exemptGlobs
-  // --auto-number/--no-auto-number: a boolean on/off pair (auto numbering on
-  // or off), likewise constitutional boolean options merged through explicit
-  // (amend semantics); both at once contradict themselves and are a usage
-  // error.
-  if (flags.has("auto-number") && flags.has("no-auto-number") && flags.get("auto-number") !== "false" && flags.get("no-auto-number") !== "false") {
-    console.error("--auto-number and --no-auto-number are a mutually exclusive pair; do not use both")
-    process.exit(1)
-  }
-  if (flags.has("auto-number") && flags.get("auto-number") !== "false") explicit.autoNumber = true
-  if (flags.has("no-auto-number") && flags.get("no-auto-number") !== "false") explicit.autoNumber = false
-  // --wrapup/--no-wrapup: a boolean pair (the task wrap-up session on or off),
-  // handled the same way as --auto-number/--no-auto-number; both at once
-  // contradict themselves and are a usage error.
-  if (flags.has("wrapup") && flags.has("no-wrapup") && flags.get("wrapup") !== "false" && flags.get("no-wrapup") !== "false") {
-    console.error("--wrapup and --no-wrapup are a mutually exclusive pair; do not use both")
-    process.exit(1)
-  }
-  if (flags.has("wrapup") && flags.get("wrapup") !== "false") explicit.wrapup = true
-  if (flags.has("no-wrapup") && flags.get("no-wrapup") !== "false") explicit.wrapup = false
-  return { explicit, phases, agent, parallel, scanExempt, treeLanes, ...(isolateNone ? { isolate: "none" as const } : {}) }
+  return { explicit, phases, parallel, scanExempt, treeLanes, ...(isolateNone ? { isolate: "none" as const } : {}) }
 }
 
 if (command === "init" || command === "amend") {
@@ -1958,7 +1929,7 @@ if (command === "init" || command === "amend") {
     await requireConfigFile("amend", false)
     if (!CONFIG_FLAGS.some((key) => flags.has(key)) && flags.get("brief") === undefined && flags.get("brief-file") === undefined) {
       console.error(
-        `name at least one key to change (for example: opencode-auto amend ${directory} --context-limit 128), or revise the brief with --brief <text> | --brief-file <path>; ` +
+        `name at least one key to change (for example: opencode-auto amend ${directory} --tree-lanes on), or revise the brief with --brief <text> | --brief-file <path>; ` +
           `to refresh the agent contract and the AGENTS.md block without changing a key, run opencode-auto fix ${directory}`,
       )
       process.exit(1)
@@ -1975,10 +1946,9 @@ if (command === "init" || command === "amend") {
     console.error("--commit-subtask removed: commits are now made by the driver after every session ends (AI commit rights revoked), and can no longer be turned off (--commit false is retired)")
     process.exit(1)
   }
-  for (const key of ["verify-idle", "verify-max"]) {
+  for (const key of ["verify-idle", "verify-max"] as const) {
     if (flags.has(key)) {
-      const renamed = key === "verify-idle" ? "idle-time" : "idle-max"
-      console.error(`--${key} was renamed to --${renamed} (the driver-run script watchdog)`)
+      console.error(WATCHDOG_FLAG_RETIRED(key))
       process.exit(1)
     }
   }
@@ -2095,7 +2065,7 @@ if (command === "init" || command === "amend") {
   // the amend command refuses it, `continue` is retired), so only the key
   // droppers and the explicit keys are read back here.
   const briefSeed = await parseBriefSeed()
-  const { explicit, agent, parallel, scanExempt, isolate, treeLanes } = parseConfigFlags(directory)
+  const { explicit, parallel, scanExempt, isolate, treeLanes } = parseConfigFlags(directory)
   // The sequence itself is the core's one home (runConfigSequence,
   // auto-core src/config-op.ts, plans/0193 D4): this shell parses its flags
   // (parseConfigFlags above) and renders the outcome — the checks, their
@@ -2116,7 +2086,6 @@ if (command === "init" || command === "amend") {
       // The dropper spellings ride as carriers (the positive list values are
       // already inside `explicit`); the raw flag strings are parse-validated
       // unions, narrowed here for the sequence's ConfigOpKeys.
-      agent: agent as "opencode" | "claude" | undefined,
       ...(parallel !== undefined ? { parallel: parallel as "none" | ParallelLevel } : {}),
       ...(treeLanes !== undefined ? { treeLanes: treeLanes as "off" | "auto" | "on" } : {}),
       ...(scanExempt === "none" ? { scanExempt: [] } : {}),

@@ -20,11 +20,6 @@ import { displayUrl } from "./agent/urls"
 export const SWITCH_ENV = {
   steer: "OPENCODE_AUTO_STEER",
   ask: "OPENCODE_AUTO_ASK",
-  // Override of the project's coding agent (MA.5 plans/0041; M6.1): opencode
-  // or claude (the headless adapter, src/agent/claude/). undefined = unset —
-  // the project config's `agent` key decides (absent = opencode). A shell
-  // whose profile names an agent (setShellProfile `agent`) overrides both.
-  agent: "OPENCODE_AUTO_AGENT",
   // The first-run project analysis (plans/0084): on a target with no rounds
   // yet, plan's prelude routes into the assisted analysis flow (the
   // docs/analysis.md stub, the AGENTS.md analysis guidance, the Fork /
@@ -145,6 +140,12 @@ export const RETIRED_SWITCHES: Readonly<Record<string, string>> = {
   //   scoped/doc lease tiers.
   OPENCODE_AUTO_LANE_ISOLATION: "the lane scheduler was removed with the push session layer; no step reads the switch",
   OPENCODE_AUTO_DOC_LANES: "the doc-lane scheduler was removed with the push session layer; no step reads the switch",
+  // The config's coding-agent override (plans/0041 D9): it existed to
+  // override the `agent` key for one run, and its one production reader was
+  // the status row that went with the key (plans/0328, plans/0321 B2) —
+  // under the executor protocol the tool starts no session.
+  OPENCODE_AUTO_AGENT:
+    "the agent override was removed with the config's agent key; the tool starts no session under the executor protocol — no step reads the switch",
 }
 
 // The notice lines the retired switches produce for an environment (pure;
@@ -216,11 +217,6 @@ export type Switches = {
   // complete). Question policy and marking duty advance and retreat together, toggled
   // by this one switch, not split into two independent booleans.
   ask: boolean
-  // Override of the project's coding agent (MA.5 plans/0041; M6.1): opencode
-  // or claude (the headless adapter, src/agent/claude/). undefined = unset —
-  // the project config's `agent` key decides (absent = opencode). A shell
-  // whose profile names an agent (setShellProfile `agent`) overrides both.
-  agent: AgentChoice | undefined
   // The first-run project analysis (default on, plans/0084): plan's prelude
   // routes a target with no rounds into the assisted analysis flow before
   // establishing R-01. off is the direct-establishment escape hatch; it only
@@ -235,12 +231,9 @@ export type Switches = {
   regression: boolean
 }
 
-export type AgentChoice = "opencode" | "claude"
-
 const SWITCH_DEFAULTS: Switches = {
   steer: true,
   ask: false,
-  agent: undefined,
   analysis: true,
   synthesis: true,
   regression: true,
@@ -257,18 +250,12 @@ export function parseSwitches(env: Record<string, string | undefined>): Switches
     }
     return value === "on"
   }
-  const agentRaw = env[SWITCH_ENV.agent]
-  const agent = agentRaw === undefined || agentRaw === "" ? SWITCH_DEFAULTS.agent : agentRaw
-  if (agent !== undefined && agent !== "opencode" && agent !== "claude") {
-    throw new Error(`env ${SWITCH_ENV.agent} invalid value: "${agentRaw}" (expected opencode|claude; empty string = unset, the project config decides)`)
-  }
   return {
     steer: onOff(SWITCH_ENV.steer, env[SWITCH_ENV.steer], SWITCH_DEFAULTS.steer),
     ask: onOff(SWITCH_ENV.ask, env[SWITCH_ENV.ask], SWITCH_DEFAULTS.ask),
     analysis: onOff(SWITCH_ENV.analysis, env[SWITCH_ENV.analysis], SWITCH_DEFAULTS.analysis),
     synthesis: onOff(SWITCH_ENV.synthesis, env[SWITCH_ENV.synthesis], SWITCH_DEFAULTS.synthesis),
     regression: onOff(SWITCH_ENV.regression, env[SWITCH_ENV.regression], SWITCH_DEFAULTS.regression),
-    agent,
   }
 }
 
@@ -281,7 +268,6 @@ export function nonDefaultSwitches(switches: Switches, env: Record<string, strin
   const items = [
     switches.steer === SWITCH_DEFAULTS.steer ? undefined : `${SWITCH_ENV.steer}=${switches.steer ? "on" : "off"}`,
     switches.ask === SWITCH_DEFAULTS.ask ? undefined : `${SWITCH_ENV.ask}=${switches.ask ? "on" : "off"}`,
-    switches.agent === undefined ? undefined : `${SWITCH_ENV.agent}=${switches.agent}`,
     switches.analysis === SWITCH_DEFAULTS.analysis ? undefined : `${SWITCH_ENV.analysis}=${switches.analysis ? "on" : "off"}`,
     switches.synthesis === SWITCH_DEFAULTS.synthesis ? undefined : `${SWITCH_ENV.synthesis}=${switches.synthesis ? "on" : "off"}`,
     switches.regression === SWITCH_DEFAULTS.regression ? undefined : `${SWITCH_ENV.regression}=${switches.regression ? "on" : "off"}`,
@@ -296,7 +282,6 @@ export function formatSwitches(switches: Switches): string {
   return [
     `${SWITCH_ENV.steer}=${switches.steer ? "on" : "off"}`,
     `${SWITCH_ENV.ask}=${switches.ask ? "on" : "off"}`,
-    `${SWITCH_ENV.agent}=${switches.agent ?? ""}`,
     `${SWITCH_ENV.analysis}=${switches.analysis ? "on" : "off"}`,
     `${SWITCH_ENV.synthesis}=${switches.synthesis ? "on" : "off"}`,
     `${SWITCH_ENV.regression}=${switches.regression ? "on" : "off"}`,

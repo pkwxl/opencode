@@ -75,13 +75,6 @@ describe("loadProjectConfig", () => {
     const dir = tempDir()
     try {
       const bad: [string, unknown][] = [
-        ["idleTime", 0],
-        ["idleTime", 121],
-        ["idleTime", "10"],
-        ["idleMax", -1],
-        ["idleMax", 1441],
-        ["contextLimit", 0],
-        ["contextLimit", 64.5],
         // subtask is retired (plans/0325): every value but the tool's own
         // off/ondemand fails strictly, the message naming the key
         ["subtask", "fast"],
@@ -89,8 +82,9 @@ describe("loadProjectConfig", () => {
         ["subtask", "TRUE"],
         // verify is retired (plans/0044 D2): true fails strictly, the message names the key
         ["verify", true],
-        ["agent", ""],
-        ["agent", 1],
+        ["executorLease", 0],
+        ["executorLease", 1441],
+        ["executorLease", "60"],
         ["mode", 123],
         ["phases", ""],
         ["phases", "tma"],
@@ -98,15 +92,93 @@ describe("loadProjectConfig", () => {
         ["phases", "mm"],
         ["phases", "mx"],
         ["phases", 42],
-        ["autoNumber", "yes"],
-        ["autoNumber", 1],
-        ["wrapup", "yes"],
-        ["wrapup", 1],
       ]
       for (const [key, value] of bad) {
         writeConfig(dir, JSON.stringify({ [key]: value }))
         await expect(loadProjectConfig(dir)).rejects.toThrow(key)
       }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // plans/0328 (plans/0321 B2 — the maintainer's word: push mode is gone, so
+  // the keys go too): the seven keys with no reader, value-sensitive by
+  // `subtask`'s precedent (plans/0325 D1) and 0225 D3's first track — the
+  // tombstone is the retirement, no warning release, because no key's drop
+  // changes a behavior (each reader left with the push session layer, and the
+  // default's behavior already held whatever the stored value). The floors
+  // the tool itself wrote under every project load and are ignored like an
+  // unknown key; every other value fails strictly, naming what stands.
+  const UNREAD_KEYS = [
+    [
+      "contextLimit",
+      64,
+      [128, 0, 64.5, "64", true, null],
+      "a coding agent holding a grant carries its own context window — the tool renders none",
+    ],
+    [
+      "idleTime",
+      10,
+      [15, 0, 121, "10", null],
+      "the script watchdog left with the push run — the tool's only clock is the lease, the `executorLease` key",
+    ],
+    [
+      "idleMax",
+      0,
+      [30, -1, 1441, "0", null],
+      "the script watchdog left with the push run — the tool's only clock is the lease, the `executorLease` key",
+    ],
+    [
+      "autoNumber",
+      true,
+      [false, "true", 1, 0, null],
+      "auto numbering is always on — task numbers never repeat, the floor derivation",
+    ],
+    ["wrapup", true, [false, "true", 1, 0, null], "the wrap-up grant always renders"],
+    [
+      "lanes",
+      {},
+      [[], { caches: [{ env: "CCACHE_DIR", shared: true }] }, { treeBudgetMB: 2048 }, { sparseFloor: ["vendor"] }, "none", null],
+      'the tier-1 knobs have no reader; `treeLanes: "on"` adds a plain worktree',
+    ],
+    [
+      "agent",
+      "opencode",
+      ["claude", "auto", "opencode ", 2, "", null],
+      "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host",
+    ],
+  ] as const
+
+  test("the keys with no reader are retired (plans/0328): absent from the defaults; a stored floor loads and is ignored; every other value fails strictly, naming the retirement", async () => {
+    const dir = tempDir()
+    try {
+      for (const [key] of UNREAD_KEYS) expect(key in CONFIG_DEFAULTS, key).toBe(false)
+      expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
+      for (const [key, floor] of UNREAD_KEYS) {
+        writeConfig(dir, JSON.stringify({ [key]: floor }))
+        expect(await loadProjectConfig(dir), key).toEqual(CONFIG_DEFAULTS)
+      }
+      for (const [key, , values, why] of UNREAD_KEYS) {
+        for (const value of values) {
+          writeConfig(dir, JSON.stringify({ [key]: value }))
+          await expect(loadProjectConfig(dir), `${key}: ${JSON.stringify(value)}`).rejects.toThrow(
+            `${key}: ${JSON.stringify(value)} is retired (${why}, plans/0321 B2): remove the key`,
+          )
+        }
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // Every floor the tool wrote, stored together, is one ignored record: no
+  // pair of them interacts, and none reaches the loaded config.
+  test("all seven floors stored together load as the bare defaults (plans/0328)", async () => {
+    const dir = tempDir()
+    try {
+      writeConfig(dir, JSON.stringify(Object.fromEntries(UNREAD_KEYS.map(([key, floor]) => [key, floor]))))
+      expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -152,30 +224,6 @@ describe("loadProjectConfig", () => {
         writeConfig(dir, JSON.stringify({ commit: value }))
         await expect(loadProjectConfig(dir)).rejects.toThrow("commit: false is retired")
       }
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("autoNumber defaults to true (stable-refs D5); a valid boolean reads back as is", async () => {
-    const dir = tempDir()
-    try {
-      expect(CONFIG_DEFAULTS.autoNumber).toBe(true)
-      expect((await loadProjectConfig(dir)).autoNumber).toBe(true)
-      writeConfig(dir, JSON.stringify({ autoNumber: false }))
-      expect((await loadProjectConfig(dir)).autoNumber).toBe(false)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("wrapup defaults to true; a valid boolean reads back as is", async () => {
-    const dir = tempDir()
-    try {
-      expect(CONFIG_DEFAULTS.wrapup).toBe(true)
-      expect((await loadProjectConfig(dir)).wrapup).toBe(true)
-      writeConfig(dir, JSON.stringify({ wrapup: false }))
-      expect((await loadProjectConfig(dir)).wrapup).toBe(false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -233,6 +281,12 @@ describe("loadProjectConfig", () => {
       "testByDriver",
       "handoverTest",
       "acceptanceGate",
+      "contextLimit",
+      "idleTime",
+      "idleMax",
+      "autoNumber",
+      "wrapup",
+      "lanes",
     ])
   })
 
@@ -299,7 +353,7 @@ describe("loadProjectConfig", () => {
     try {
       const config: ProjectConfig = {
         ...CONFIG_DEFAULTS,
-        contextLimit: 128,
+        executorLease: 90,
         phases: "admtvk",
       }
       await saveProjectConfig(dir, config)
@@ -320,12 +374,12 @@ describe("loadProjectConfig", () => {
   test("saveConfigRecord replaces the file (write-tmp-then-rename), never writes it in place (plans/0215 D3)", async () => {
     const dir = tempDir()
     try {
-      await saveProjectConfig(dir, { ...CONFIG_DEFAULTS, contextLimit: 64 })
+      await saveProjectConfig(dir, { ...CONFIG_DEFAULTS, build: "one" })
       const file = join(dir, ".opencode", "auto", "config.json")
       const before = statSync(file)
-      await saveProjectConfig(dir, { ...CONFIG_DEFAULTS, contextLimit: 128 })
+      await saveProjectConfig(dir, { ...CONFIG_DEFAULTS, build: "two" })
       const after = statSync(file)
-      expect(readFileSync(file, "utf8")).toBe(`${JSON.stringify({ ...CONFIG_DEFAULTS, contextLimit: 128 }, null, 2)}\n`)
+      expect(readFileSync(file, "utf8")).toBe(`${JSON.stringify({ ...CONFIG_DEFAULTS, build: "two" }, null, 2)}\n`)
       expect(after.ino).not.toBe(before.ino)
       expect(after.mode & 0o777).toBe(0o644)
       // The tmp was consumed by the rename and the workdir's directory is
@@ -335,7 +389,7 @@ describe("loadProjectConfig", () => {
       const stale = join(dir, ".auto", ".config.json.999999.999.tmp")
       mkdirSync(join(dir, ".auto"), { recursive: true })
       writeFileSync(stale, "")
-      await saveProjectConfig(dir, { ...CONFIG_DEFAULTS, contextLimit: 256 })
+      await saveProjectConfig(dir, { ...CONFIG_DEFAULTS, build: "three" })
       expect(existsSync(stale)).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -349,15 +403,15 @@ describe("loadOverwriteBaseline (plans/0052 D4: the full-overwrite init baseline
     try {
       writeConfig(
         dir,
-        JSON.stringify({ commit: false, verify: true, agent: "auto", source: { dir: "legacy", path: "pkg" }, destDir: "app", contextLimit: 128, build: "make" }),
+        JSON.stringify({ commit: false, verify: true, agent: "claude", source: { dir: "legacy", path: "pkg" }, destDir: "app", executorLease: 90, build: "make" }),
       )
       await expect(loadProjectConfig(dir)).rejects.toThrow("commit: false is retired")
       const { config, retired } = await loadOverwriteBaseline(dir)
-      expect(config).toEqual({ ...CONFIG_DEFAULTS, contextLimit: 128, build: "make" })
+      expect(config).toEqual({ ...CONFIG_DEFAULTS, executorLease: 90, build: "make" })
       expect(retired.map(({ key, value }) => [key, value])).toEqual([
         ["commit", false],
         ["verify", true],
-        ["agent", "auto"],
+        ["agent", "claude"],
         ["source", { dir: "legacy", path: "pkg" }],
         ["destDir", "app"],
       ])
@@ -371,12 +425,40 @@ describe("loadOverwriteBaseline (plans/0052 D4: the full-overwrite init baseline
     const dir = tempDir()
     try {
       expect(await loadOverwriteBaseline(dir)).toEqual({ config: CONFIG_DEFAULTS, retired: [] })
-      writeConfig(dir, JSON.stringify({ verify: false, agent: "claude" }))
-      expect(await loadOverwriteBaseline(dir)).toEqual({ config: { ...CONFIG_DEFAULTS, agent: "claude" }, retired: [] })
-      writeConfig(dir, JSON.stringify({ source: "legacy", contextLimit: 0 }))
-      await expect(loadOverwriteBaseline(dir)).rejects.toThrow("contextLimit must be a positive integer")
-      writeConfig(dir, JSON.stringify({ agent: 2 }))
-      await expect(loadOverwriteBaseline(dir)).rejects.toThrow(/agent must be opencode\|claude$/)
+      writeConfig(dir, JSON.stringify({ verify: false, executorLease: 90 }))
+      expect(await loadOverwriteBaseline(dir)).toEqual({ config: { ...CONFIG_DEFAULTS, executorLease: 90 }, retired: [] })
+      writeConfig(dir, JSON.stringify({ source: "legacy", executorLease: 0 }))
+      await expect(loadOverwriteBaseline(dir)).rejects.toThrow("executorLease must be an integer in 1..1440")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // plans/0328: the same rule for the keys with no reader — a failing value
+  // is discarded and named (the whole key is retired, so every non-floor
+  // value fails, `agent: "claude"` included); the tool's own floors sink with
+  // the overwrite unnamed.
+  test("a stored key with no reader is discarded and named; the tool's own floors are simply gone with the overwrite (plans/0328)", async () => {
+    const dir = tempDir()
+    try {
+      writeConfig(
+        dir,
+        JSON.stringify({ contextLimit: 128, idleTime: 15, idleMax: 30, autoNumber: false, wrapup: false, lanes: { treeBudgetMB: 2048 }, agent: "claude", build: "make" }),
+      )
+      await expect(loadProjectConfig(dir)).rejects.toThrow('agent: "claude" is retired')
+      const { config, retired } = await loadOverwriteBaseline(dir)
+      expect(config).toEqual({ ...CONFIG_DEFAULTS, build: "make" })
+      expect(retired).toEqual([
+        { key: "agent", value: "claude", why: "the tool starts no session under the executor protocol — each agent claiming a grant brings its own host" },
+        { key: "contextLimit", value: 128, why: "a coding agent holding a grant carries its own context window — the tool renders none" },
+        { key: "idleTime", value: 15, why: "the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`)" },
+        { key: "idleMax", value: 30, why: "the script watchdog left with the push run — the tool's only clock is the lease (`executorLease`)" },
+        { key: "autoNumber", value: false, why: "auto numbering is always on — task numbers never repeat (the floor derivation)" },
+        { key: "wrapup", value: false, why: "the wrap-up grant always renders" },
+        { key: "lanes", value: { treeBudgetMB: 2048 }, why: 'the tier-1 knobs have no reader; `treeLanes: "on"` adds a plain worktree' },
+      ])
+      writeConfig(dir, JSON.stringify({ contextLimit: 64, idleTime: 10, idleMax: 0, autoNumber: true, wrapup: true, lanes: {}, agent: "opencode", build: "make" }))
+      expect(await loadOverwriteBaseline(dir)).toEqual({ config: { ...CONFIG_DEFAULTS, build: "make" }, retired: [] })
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -388,10 +470,10 @@ describe("loadOverwriteBaseline (plans/0052 D4: the full-overwrite init baseline
   test("a stored subtask mode is discarded and named; the tool's own off is simply gone with the overwrite (plans/0325)", async () => {
     const dir = tempDir()
     try {
-      writeConfig(dir, JSON.stringify({ subtask: "auto", contextLimit: 128 }))
+      writeConfig(dir, JSON.stringify({ subtask: "auto", executorLease: 90 }))
       await expect(loadProjectConfig(dir)).rejects.toThrow('subtask: "auto" is retired')
       const { config, retired } = await loadOverwriteBaseline(dir)
-      expect(config).toEqual({ ...CONFIG_DEFAULTS, contextLimit: 128 })
+      expect(config).toEqual({ ...CONFIG_DEFAULTS, executorLease: 90 })
       expect(retired).toEqual([{ key: "subtask", value: "auto", why: "whole-task sessions are the only mode" }])
       writeConfig(dir, JSON.stringify({ subtask: "off" }))
       expect(await loadOverwriteBaseline(dir)).toEqual({ config: CONFIG_DEFAULTS, retired: [] })
@@ -407,10 +489,10 @@ describe("loadOverwriteBaseline (plans/0052 D4: the full-overwrite init baseline
   test("a stored refused opt-in is discarded and named; the tool's own floors are simply gone with the overwrite (plans/0321 B3)", async () => {
     const dir = tempDir()
     try {
-      writeConfig(dir, JSON.stringify({ testByDriver: true, handoverTest: false, acceptanceGate: ["implement"], contextLimit: 128 }))
+      writeConfig(dir, JSON.stringify({ testByDriver: true, handoverTest: false, acceptanceGate: ["implement"], executorLease: 90 }))
       await expect(loadProjectConfig(dir)).rejects.toThrow("testByDriver: true is retired")
       const { config, retired } = await loadOverwriteBaseline(dir)
-      expect(config).toEqual({ ...CONFIG_DEFAULTS, contextLimit: 128 })
+      expect(config).toEqual({ ...CONFIG_DEFAULTS, executorLease: 90 })
       expect(retired).toEqual([
         { key: "testByDriver", value: true, why: "no grant hands its tests to a driver under the executor protocol" },
         { key: "acceptanceGate", value: ["implement"], why: "a phase type declares its own gates — `Gate: acceptance` in its .opencode/auto/phases/<type>.md" },
@@ -460,20 +542,24 @@ describe("legacy fallback (.auto/config.json)", () => {
   })
 })
 
-describe("watchdog key-rename fallback (verifyIdle/verifyMax → idleTime/idleMax)", () => {
-  test("the old keys apply while the new ones are missing; the new keys win; a bad old-key value reports under the new key name", async () => {
+// plans/0328: the watchdog's first spelling takes no RETIRED_KEYS row — it
+// was never a ProjectConfig member here, and a row strict at any value would
+// fail a working project over a key no reader had under pull. The loader's
+// fallbacks are gone: to the load it is an unknown key, ignored whatever the
+// value (the old default is not recoverable in this history, so no
+// value-sensitive row is possible); fix drops it named
+// (test/config-fix.test.ts).
+describe("the watchdog's first spelling (verifyIdle/verifyMax) — no key, ignored by the loader (plans/0328)", () => {
+  test("loads ignored at any value, beside the new spelling or alone; nothing reaches the config", async () => {
     const dir = tempDir()
     try {
       writeConfig(dir, JSON.stringify({ verifyIdle: 20, verifyMax: 30 }))
-      const config = await loadProjectConfig(dir)
-      expect(config.idleTime).toBe(20)
-      expect(config.idleMax).toBe(30)
-      // once a new key is given it wins over the old one
-      writeConfig(dir, JSON.stringify({ verifyIdle: 20, idleTime: 15 }))
-      expect((await loadProjectConfig(dir)).idleTime).toBe(15)
-      // a bad old-key value is still caught by validation (the error names the new key and its expected range)
-      writeConfig(dir, JSON.stringify({ verifyIdle: 999 }))
-      await expect(loadProjectConfig(dir)).rejects.toThrow(/idleTime must be an integer in 1\..120/)
+      expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
+      writeConfig(dir, JSON.stringify({ verifyIdle: 999, verifyMax: -1 }))
+      expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
+      writeConfig(dir, JSON.stringify({ verifyIdle: "soon", verifyMax: null }))
+      expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
+      for (const key of ["verifyIdle", "verifyMax"]) expect(key in RETIRED_KEYS, key).toBe(false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -481,71 +567,30 @@ describe("watchdog key-rename fallback (verifyIdle/verifyMax → idleTime/idleMa
 })
 
 describe("mergeProjectConfig and formatProjectConfig", () => {
-  const existing: ProjectConfig = { ...CONFIG_DEFAULTS, idleMax: 30, agent: "claude" }
+  const existing: ProjectConfig = { ...CONFIG_DEFAULTS, parallel: "medium", executorLease: 90 }
 
   test("merge: only explicitly given keys override, undefined counts as not given", () => {
-    expect(mergeProjectConfig(existing, { contextLimit: 32 })).toEqual({ ...existing, contextLimit: 32 })
-    expect(mergeProjectConfig(existing, { contextLimit: undefined, mode: "migrate" })).toEqual(existing)
+    expect(mergeProjectConfig(existing, { executorLease: 30 })).toEqual({ ...existing, executorLease: 30 })
+    expect(mergeProjectConfig(existing, { executorLease: undefined, mode: "migrate" })).toEqual(existing)
     // a repeated init without arguments (no explicit keys) does not reset the existing config
     expect(mergeProjectConfig(existing, {})).toEqual(existing)
     expect(mergeProjectConfig(CONFIG_DEFAULTS, {})).toEqual(CONFIG_DEFAULTS)
-    // autoNumber amend semantics: an explicit value overrides, an omitted one is kept
-    expect(mergeProjectConfig(existing, { autoNumber: true }).autoNumber).toBe(true)
-    expect(mergeProjectConfig({ ...existing, autoNumber: true }, { autoNumber: false }).autoNumber).toBe(false)
-    expect(mergeProjectConfig({ ...existing, autoNumber: true }, {}).autoNumber).toBe(true)
   })
 
   test("the summary line carries every key's effective value; the phases key rides nowhere in it (plans/0137: init-stamped machinery)", () => {
-    expect(formatProjectConfig(CONFIG_DEFAULTS)).toBe(
-      "mode migrate · agent opencode · watchdog idle 10m/max unset · auto-number on · context-limit 64k",
-    )
-    expect(formatProjectConfig(existing)).toBe(
-      "mode migrate · agent claude · watchdog idle 10m/max 30m · auto-number on · context-limit 64k",
-    )
+    expect(formatProjectConfig(CONFIG_DEFAULTS)).toBe("mode migrate")
+    expect(formatProjectConfig(existing)).toBe("mode migrate · parallel medium")
     expect(formatProjectConfig({ ...CONFIG_DEFAULTS, phases: "admtvk" })).not.toContain("phases")
     // the subtask key rides nowhere in it either (plans/0325: the option is retired)
     expect(formatProjectConfig(CONFIG_DEFAULTS)).not.toContain("subtask")
     // the refused opt-ins ride nowhere in it either (plans/0321 B3: retired)
     expect(formatProjectConfig(CONFIG_DEFAULTS)).not.toContain("test-by-driver")
     expect(formatProjectConfig(CONFIG_DEFAULTS)).not.toContain("acceptance gate")
-    // auto numbering on by default enters the summary (stable-refs D5); off removes the segment
-    expect(formatProjectConfig(CONFIG_DEFAULTS)).toContain("· auto-number on ·")
-    expect(formatProjectConfig({ ...CONFIG_DEFAULTS, autoNumber: false })).not.toContain("auto-number")
-    // wrapup defaulting to true stays out of the summary (zero change to today's output); off shows "wrapup off"
-    expect(formatProjectConfig(CONFIG_DEFAULTS)).not.toContain("wrapup")
-    expect(formatProjectConfig({ ...CONFIG_DEFAULTS, wrapup: false })).toContain("· wrapup off ·")
-  })
-})
-
-describe("config key agent (M6.1: the coding agent)", () => {
-  test("absent and opencode load as undefined; claude reads back; a retired contract name throws with a hint", async () => {
-    const dir = tempDir()
-    try {
-      writeConfig(dir, "{}")
-      expect((await loadProjectConfig(dir)).agent).toBeUndefined()
-      writeConfig(dir, JSON.stringify({ agent: "opencode" }))
-      expect((await loadProjectConfig(dir)).agent).toBeUndefined()
-      writeConfig(dir, JSON.stringify({ agent: "claude" }))
-      expect((await loadProjectConfig(dir)).agent).toBe("claude")
-      writeConfig(dir, JSON.stringify({ agent: "auto" }))
-      expect(loadProjectConfig(dir)).rejects.toThrow(/agent must be opencode\|claude \("auto" looks like an agent contract name/)
-      writeConfig(dir, JSON.stringify({ agent: 2 }))
-      expect(loadProjectConfig(dir)).rejects.toThrow(/agent must be opencode\|claude$/)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("opencode writes no key", async () => {
-    const dir = tempDir()
-    try {
-      writeConfig(dir, JSON.stringify({ agent: "opencode" }))
-      await saveProjectConfig(dir, await loadProjectConfig(dir))
-      expect(await Bun.file(join(dir, ".opencode", "auto", "config.json")).text()).not.toContain("agent")
-      await saveProjectConfig(dir, { ...CONFIG_DEFAULTS, agent: "claude" })
-      expect((await loadProjectConfig(dir)).agent).toBe("claude")
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
+    // the keys with no reader lost their five segments with the keys
+    // (plans/0328): no agent, watchdog, auto-number, wrapup or context-limit
+    for (const segment of ["agent", "watchdog", "auto-number", "wrapup", "context-limit"]) {
+      expect(formatProjectConfig(CONFIG_DEFAULTS), segment).not.toContain(segment)
+      expect(formatProjectConfig(existing), segment).not.toContain(segment)
     }
   })
 })

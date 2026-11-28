@@ -314,10 +314,12 @@ describe("claudeStream: stdout lines → AgentEvent", () => {
 
 describe("contract translation", () => {
   test("external_directory has no translation — the declared capability carries the limit (plans/0190 D1; 0165-040, its translation 033/step 058)", () => {
-    // The adapter declares externalDirectory: false and a declared wall's
-    // close refuses on that fact (plans/0190 D1). The opencode.json
-    // translation this pin once held is gone with plans/0296 — the host's
-    // configuration is never read, never translated.
+    // The adapter declares externalDirectory: false — the declared limit
+    // (plans/0190 D1). The opencode.json translation this pin once held is
+    // gone with plans/0296 — the host's configuration is never read, never
+    // translated; and the two readers the capability had, the wall's close
+    // gate and the status row, left with the config's agent key (plans/0328)
+    // — the record stands the adapter domain's, demolition-docketed.
     expect(CLAUDE_CAPABILITIES.externalDirectory).toBe(false)
     expect(OPENCODE_CAPABILITIES.externalDirectory).toBe(true)
   })
@@ -480,8 +482,8 @@ async function collect(events: AsyncIterable<AgentEvent>, until: (e: AgentEvent)
 describe("claudeAgent: process manager", () => {
   test("capabilities as measured: resume, whole-session fork, steer, abort; no question / permission / history; usage in-turn; external_directory not carried", () => {
     // plans/0190 D1: externalDirectory false is the adapter's declared limit
-    // (the contract translation has no external_directory row) — the wall's
-    // close consumes it, never a clamp.
+    // (the contract translation has no external_directory row) — never a
+    // clamp; reader-less since plans/0328, the pin standing.
     expect(CLAUDE_CAPABILITIES).toEqual({
       resume: true,
       fork: "session",
@@ -771,9 +773,9 @@ describe("claudeAgent: process manager", () => {
 
   test("the driver's own OPENCODE_AUTO_* variables never reach the child (plans/0059 X1); a profile may still set one", async () => {
     const { spawn, procs } = spawner(echo)
-    const vars = ["OPENCODE_AUTO_AGENT", "OPENCODE_AUTO_STEER", "OPENCODE_AUTO_SERVER", "OPENCODE_AUTO_SHARE"]
+    const vars = ["OPENCODE_AUTO_ANALYSIS", "OPENCODE_AUTO_STEER", "OPENCODE_AUTO_SERVER", "OPENCODE_AUTO_SHARE"]
     const saved = Object.fromEntries(vars.map((key) => [key, process.env[key]]))
-    process.env.OPENCODE_AUTO_AGENT = "claude"
+    process.env.OPENCODE_AUTO_ANALYSIS = "off"
     process.env.OPENCODE_AUTO_STEER = "on"
     process.env.OPENCODE_AUTO_SERVER = "http://127.0.0.1:4096"
     process.env.OPENCODE_AUTO_SHARE = "true"
@@ -789,14 +791,14 @@ describe("claudeAgent: process manager", () => {
       const other = ((await profiled.create({ title: "t" })) as { ok: true; value: { id: string } }).value.id
       await profiled.prompt({ session: other, text: "x" })
       expect(procs[1]!.env.OPENCODE_AUTO_ASK).toBe("proxy")
-      expect(procs[1]!.env.OPENCODE_AUTO_AGENT).toBeUndefined()
+      expect(procs[1]!.env.OPENCODE_AUTO_ANALYSIS).toBeUndefined()
     } finally {
       for (const [key, value] of Object.entries(saved)) {
         if (value === undefined) delete process.env[key]
         else process.env[key] = value
       }
     }
-    expect(claudeEnv(undefined, { OPENCODE_AUTO_AGENT: "claude", OPENCODE_AUTO_MODELS: "/m.json", OPENCODE_AUTO_HEAP_SNAPSHOT: "1", OPENCODE_CONFIG: "/c.json", A: "1" })).toEqual({
+    expect(claudeEnv(undefined, { OPENCODE_AUTO_ANALYSIS: "off", OPENCODE_AUTO_MODELS: "/m.json", OPENCODE_AUTO_HEAP_SNAPSHOT: "1", OPENCODE_CONFIG: "/c.json", A: "1" })).toEqual({
       OPENCODE_AUTO_HEAP_SNAPSHOT: "1",
       OPENCODE_CONFIG: "/c.json",
       A: "1",

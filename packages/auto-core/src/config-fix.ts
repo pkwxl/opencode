@@ -10,8 +10,8 @@
 //     repair (plans/0135: the note names an expected posture and its channel,
 //     never a person act — it fails no gate and asks nothing of anyone).
 //   - Only keys that fail to load or silently lose their meaning are broken.
-//     Valid alternative spellings (a phases array, parallel "none", agent
-//     "opencode") are left alone.
+//     Valid alternative spellings (a phases array, parallel "none") are left
+//     alone.
 //   - config.json is rewritten from its own raw record, so unknown keys and
 //     every key no rule names survive: fix never resets other keys.
 //   - The artifact rules render from the config, so they run only when the
@@ -77,11 +77,30 @@ export type FixPlan = {
 // file does not parse) and, when source/destDir move, the new brief text.
 type KeyPlan = { uninitialized: boolean; findings: FixFinding[]; record?: Record<string, unknown>; brief?: string }
 
-// Renamed watchdog keys: the old name is still read when the new one is absent.
-const RENAMED: [string, string][] = [
-  ["verifyIdle", "idleTime"],
-  ["verifyMax", "idleMax"],
-]
+// The keys `fix` drops every stored copy of, the tool's own floors included —
+// the value-sensitive retired keys (the subtask rule's shape, plans/0325 D1;
+// the refused opt-ins, plans/0321 B3; the keys with no reader, plans/0328):
+// a floor loads ignored and a failing value is strict, and a discard is named
+// with its value either way.
+const DROPPED_RETIRED_KEYS = [
+  "testByDriver",
+  "handoverTest",
+  "acceptanceGate",
+  "contextLimit",
+  "idleTime",
+  "idleMax",
+  "autoNumber",
+  "wrapup",
+  "lanes",
+  "agent",
+] as const
+
+// The watchdog's first spelling (plans/0328): never `ProjectConfig` members in
+// this corpus's history — the loader read them as fallbacks and fix renamed
+// them. The fallbacks are gone, so the loader ignores them like any unknown
+// key (a row in RETIRED_KEYS would fail a working project at any value), and
+// fix drops each as a named discard: the rename target left with the watchdog.
+const WATCHDOG_FIRST_SPELLING = ["verifyIdle", "verifyMax"] as const
 
 async function planKeys(dir: string): Promise<KeyPlan> {
   const text = await Bun.file(join(dir, CONFIG_FILE)).text().catch(() => undefined)
@@ -115,22 +134,14 @@ async function planKeys(dir: string): Promise<KeyPlan> {
   // value-sensitive retired key — off and ondemand load ignored, the rest
   // fail strictly; a discard is named with its value either way).
   if ("subtask" in record) drop("subtask", `subtask: ${JSON.stringify(record.subtask)} is retired (whole-task sessions are the only mode)`)
-  // plans/0321 B3: the refused opt-ins, every stored copy — the tool's own
-  // floors (`false`, an empty list) included, by the subtask rule's shape.
-  for (const key of ["testByDriver", "handoverTest", "acceptanceGate"] as const) {
+  // plans/0321 B3 and plans/0328: every stored copy, the tool's own floors
+  // included (the value-sensitive retired keys — a floor loads ignored, the
+  // rest fails strictly; a discard is named with its value either way).
+  for (const key of DROPPED_RETIRED_KEYS) {
     if (key in record) drop(key, `${key}: ${JSON.stringify(record[key])} is retired (${RETIRED_KEYS[key].why})`)
   }
-  if (retiredValue("agent", record.agent)) {
-    drop("agent", `agent "${record.agent}" is a retired agent name`)
-  }
-  for (const [old, key] of RENAMED) {
-    if (!(old in record)) continue
-    if (key in record) {
-      drop(old, `${old} was renamed to ${key}, which is also set`)
-      continue
-    }
-    findings.push({ class: "fixable", path: CONFIG_FILE, problem: `${old} was renamed to ${key}`, change: `rename it to ${key}` })
-    record = Object.fromEntries(Object.entries(record).map(([name, value]) => [name === old ? key : name, value]))
+  for (const key of WATCHDOG_FIRST_SPELLING) {
+    if (key in record) drop(key, `${key}: ${JSON.stringify(record[key])} is retired (the script watchdog left with the push run — neither spelling has a reader)`)
   }
   let brief: string | undefined
   let briefRead: string | undefined
