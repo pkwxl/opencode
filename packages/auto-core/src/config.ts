@@ -4,10 +4,13 @@
 // .opencode/auto/config.json, versioned, shared with the repository and
 // human-editable; unknown keys are ignored (forward compatibility). run only
 // controls this one execution and no longer accepts the corresponding options.
-// The legacy .auto/config.json (mode only) is read as a fallback only while
-// the new file is missing; once the new file is written it is never read
-// again; run does not clean it up (it naturally sinks inside gitignore), but
-// it belongs to the config layer, and reset removes it along with the rest.
+// A missing file is the defaults here and nothing else: the legacy
+// .auto/config.json fallback (0004 §E's window — the mode alone, read while
+// the new file was missing) is retired (plans/0331, measured: no such
+// directory in the fleet, and unreachable on the pull path). A directory
+// holding only that file is uninitialized to every command; the file itself
+// stays where it sank inside gitignore until reset removes it (reset.ts, its
+// one standing mention).
 import { existsSync, statSync } from "node:fs"
 import { chmod, mkdir, rename, rmdir } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
@@ -21,7 +24,12 @@ import { phaseTypeRoleProblems } from "./switches"
 export { PARALLEL_LEVELS, type ParallelLevel }
 
 export type ProjectConfig = {
-  // Must be a name registered in loadModes(dir).
+  // Must be a name registered in loadModes(dir). The standing mode —
+  // init-stamped machinery (plans/0321's selection rule): the mode a round's
+  // renders read where its index records none, and m mode's posture, fixed at
+  // birth. A round's own mode is declared by the `mode <name>` slot of its
+  // roadmap line and recorded in its index (src/mode.ts, plans/0330); amend
+  // revises this key no more than it revises `phases` (plans/0331).
   mode: string
   // The active intent pack (plans/0079 §2, unblocking 0031 D2): a pack name
   // loadIntents(dir) resolves — the built-in default, or one of the target
@@ -92,12 +100,11 @@ export const CONFIG_DEFAULTS: ProjectConfig = {
 }
 
 export const CONFIG_FILE = join(".opencode", "auto", "config.json")
-export const LEGACY_FILE = join(".auto", "config.json")
 
-// Load + validate: file missing → defaults + the legacy fallback (the mode of
-// .auto/config.json); bad JSON / a key out of range / an unregistered mode
-// (loadModes) → throw (the error names the key and what it expects), which the
-// CLI side turns into exit code 1. Both run and init go through this entry.
+// Load + validate: file missing → the defaults; bad JSON / a key out of range /
+// an unregistered mode (loadModes) → throw (the error names the key and what it
+// expects), which the CLI side turns into exit code 1. Both run and init go
+// through this entry.
 export async function loadProjectConfig(dir: string): Promise<ProjectConfig> {
   return validateProjectConfig(await readConfigRecord(dir), dir)
 }
@@ -124,13 +131,10 @@ export async function loadOverwriteBaseline(dir: string): Promise<{ config: Proj
   return { config: validateProjectConfig(record, dir), retired }
 }
 
-// The parsed config.json, or the defaults (plus the legacy mode) when it is missing.
+// The parsed config.json, or the defaults when it is missing.
 async function readConfigRecord(dir: string): Promise<unknown> {
   const text = await Bun.file(join(dir, CONFIG_FILE)).text().catch(() => undefined)
-  if (text === undefined) {
-    const legacy = await readLegacyMode(dir)
-    return legacy === undefined ? { ...CONFIG_DEFAULTS } : { ...CONFIG_DEFAULTS, mode: legacy }
-  }
+  if (text === undefined) return { ...CONFIG_DEFAULTS }
   try {
     return JSON.parse(text)
   } catch (error) {
@@ -342,20 +346,6 @@ export async function saveConfigRecord(dir: string, record: object): Promise<voi
   await rmdir(join(dir, ".auto")).catch(() => {})
 }
 
-// For run's startup notice: the new file is missing while the legacy
-// .auto/config.json still holds a persisted mode (the live mode comes from
-// the old location; re-running init fixes the full config); returns the old
-// value, undefined when there is none.
-export async function legacyModeFallback(dir: string): Promise<string | undefined> {
-  if (await Bun.file(join(dir, CONFIG_FILE)).exists()) return undefined
-  return readLegacyMode(dir)
-}
-
-async function readLegacyMode(dir: string): Promise<string | undefined> {
-  const config = (await Bun.file(join(dir, LEGACY_FILE)).json().catch(() => undefined)) as { mode?: unknown } | undefined
-  return typeof config?.mode === "string" ? config.mode : undefined
-}
-
 // The one-line config summary shared by run's startup banner and status.
 // The phases key rides nowhere in it (plans/0137): init-stamped machinery,
 // not a person surface — the operative phase list shows in the phase
@@ -371,6 +361,46 @@ export function formatProjectConfig(config: ProjectConfig): string {
   )
 }
 
+// The keys amend refuses outright — init-stamped machinery whose one channel
+// is the roadmap line: `phases` since plans/0137 D1, `mode` since plans/0331
+// (plans/0321 Stage A3; the flag and the amend operation's request key are
+// tombstones, init keeping the birth choice). The table is what the revision
+// table below and the shells' flag lists read, and the retirement sentence
+// has one home: the CLI's parse-site refusal, the request grammar's shape
+// phase and the sequence's belt (config-op.ts) each render it after their own
+// head — the lockstep 0193 D2 gave the revision hints (this file's comment on
+// that table records the drift it closed).
+export const AMEND_RETIRED_KEYS = ["phases", "mode"] as const
+export type AmendRetiredKey = (typeof AMEND_RETIRED_KEYS)[number]
+
+export function isAmendRetiredKey(key: string): key is AmendRetiredKey {
+  return (AMEND_RETIRED_KEYS as readonly string[]).includes(key)
+}
+
+// Why amend refuses the key and where the channel is — the sentence every
+// retirement refusal renders after its head (`-m/--mode is retired on amend:
+// `, `--phases is retired on amend: `, `config.mode is retired on amend: `, …).
+// The phases' is the literal the three sites carried before plans/0331, byte
+// for byte (pinned). The mode's ends where an m-mode project's act is: it has
+// no roadmap, so the line cannot reach it — the standing mode is re-stamped
+// by a re-init alone (`init -m`, the full overwrite, its gates the person's).
+export function amendRetiredSentence(key: AmendRetiredKey): string {
+  switch (key) {
+    case "phases":
+      return (
+        "a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in docs/analysis.md " +
+        "(an uncovered round becomes covered the moment its line exists; the next transfer re-derives the unstarted tail) — " +
+        "the config key is init-stamped machinery, chosen at init alone (the single-phase mode fixed at birth)"
+      )
+    case "mode":
+      return (
+        "a round's mode is declared by the `mode <name>` slot of its `- R-NN <phases> mode <name> — <goal>` line in docs/analysis.md " +
+        "(recorded in the round's index at its establishment — a later edit of the line changes the next round, never an open one; a line with no slot runs under the standing mode) — " +
+        "the config key is that standing mode, init-stamped machinery chosen at init alone, re-stamped by a re-init alone (`init -m`, the full overwrite) — m mode has no roadmap, so there that is the only channel"
+      )
+  }
+}
+
 // The frozen-key revision hints — the To-change clause of a constitutional
 // key's refusal, one table both shells render from (plans/0193 D2; before it
 // the CLI's amendHint and the service shell's CONFIG_KEYS mirrored each other
@@ -380,22 +410,22 @@ export function formatProjectConfig(config: ProjectConfig): string {
 // command in every shell — both shells' standing shape (plans/0067 §三 item
 // 5's remainder re-read by 0193: the CLI stays the named escape hatch beside
 // any daemon; a service shell's own revision surface is its operation, the
-// flag tail spelling its request field). phases maps to the roadmap teaching
-// instead: 0137 retired the amend flag, and the config key never changes
-// after init — the file edit the other keys' clause offers would bypass the
-// reshape ruling, so phases carries no such offer.
+// flag tail spelling its request field). The keys amend refuses outright (the
+// table above) map to the roadmap teaching instead: neither changes after
+// init — the file edit the other keys' clause offers would bypass the ruling
+// the line carries (a round's phases, a round's mode) — so neither carries
+// such an offer, and the rule is read from the table, not restated per key.
 export type ConfigKeyRevision = {
   // The To-change clause rendered after "To change: ".
   clause: string
-  // Whether ", or edit .opencode/auto/config.json directly" applies (every
-  // key but phases — see above).
+  // Whether ", or edit .opencode/auto/config.json directly" applies (no key
+  // amend refuses outright — see above).
   file: boolean
 }
 
 const AMEND_COMMAND = "opencode-auto amend <dir>"
 
 const CONFIG_KEY_HINTS: Record<string, string> = {
-  mode: "-m <value>",
   parallel: "--parallel <value>",
   intent: "--intent <value>",
   treeLanes: "--tree-lanes <value>",
@@ -405,23 +435,45 @@ const CONFIG_KEY_HINTS: Record<string, string> = {
   "scan-exempt": "--scan-exempt <value>",
 }
 
-// The phases revision clause (0137's own teaching, restated as a refusal's
-// remedy): the roadmap line is the one reshape channel.
+// The two init-stamped keys' revision clauses (0137's teaching and the mode's,
+// restated as a refusal's remedy): the roadmap line is the one channel.
 const PHASES_REVISION =
   "nothing on amend — a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in docs/analysis.md " +
   "(the config key is init-stamped machinery, chosen at init alone; the single-phase mode fixed at birth)"
+const MODE_REVISION =
+  "nothing on amend — a round's mode is declared by the `mode <name>` slot of its `- R-NN <phases> mode <name> — <goal>` line in docs/analysis.md " +
+  "(recorded in the round's index at its establishment; the config key is the standing mode a record-less round reads, init-stamped machinery chosen at init alone " +
+  "and re-stamped by a re-init alone — `init -m`, the full overwrite, m mode's only channel, since it has no roadmap)"
 
 export function configKeyRevision(key: string): ConfigKeyRevision {
-  if (key === "phases") return { clause: PHASES_REVISION, file: false }
+  if (isAmendRetiredKey(key)) return { clause: key === "phases" ? PHASES_REVISION : MODE_REVISION, file: false }
   const tail = CONFIG_KEY_HINTS[key]
   return { clause: `${AMEND_COMMAND} ${tail ?? `--${key} <value>`}`, file: true }
 }
 
-// Every spelling a frozen-key refusal recognizes (the file spellings and the
-// CLI's flag spellings of the same keys — a run request or command line may
-// carry either; a shell's key table is this list, its values the rendered
-// clauses).
-export const CONFIG_KEY_SPELLINGS: readonly string[] = [...Object.keys(CONFIG_KEY_HINTS), "phases"]
+// Every spelling a frozen-key refusal names (the file spellings and the
+// CLI's flag spellings of the same keys — a request or command line may carry
+// either). Unchanged by plans/0331, its order pinned: the mode leads as it
+// always did. (The CLI's own frozen-key refusal reads its flag table,
+// CONFIG_FLAGS — this list is the spellings' one enumeration.)
+export const CONFIG_KEY_SPELLINGS: readonly string[] = ["mode", ...Object.keys(CONFIG_KEY_HINTS), "phases"]
+
+// The refusal for a standing mode the registry does not hold — the belt both
+// shells keep under a registry that moves between the strict load and their
+// own read (the strict load refuses the name first: validateProjectConfig
+// above, so no entry reaches this arm without that race). The remedy names
+// the two acts that exist — restore the mode's file, or correct the key by
+// hand — and says why amend is not among them: the key is init-stamped
+// machinery (plans/0331). One home — the CLI's loadRunConfig and the daemon's
+// strictConfig render it — because an arm no entry reaches is an arm no
+// behavior test can hold: its text is pinned where it lives.
+export function unregisteredModeRefusal(mode: string, supported: readonly string[]): string {
+  return (
+    `configured mode "${mode}" is not registered (currently supported: ${supported.join(", ")}); ` +
+    `to fix: restore the mode's file (.opencode/auto/modes/${mode}.md — which also re-declares a built-in a newer release retired), ` +
+    `or correct the \`mode\` value in ${CONFIG_FILE} by hand — the key is init-stamped machinery no amend revises (a round's own mode is declared on its roadmap line)`
+  )
+}
 
 // Value ranges match the CLI-side parse*; unknown keys are ignored (forward
 // compatibility), missing keys fall back to the defaults.

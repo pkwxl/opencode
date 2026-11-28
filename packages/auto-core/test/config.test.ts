@@ -5,7 +5,6 @@ import { join } from "node:path"
 import {
   CONFIG_DEFAULTS,
   formatProjectConfig,
-  legacyModeFallback,
   loadOverwriteBaseline,
   loadProjectConfig,
   mergeProjectConfig,
@@ -15,6 +14,7 @@ import {
   splitGlobList,
   type ProjectConfig,
 } from "../src/config"
+import * as configModule from "../src/config"
 
 function tempDir() {
   return mkdtempSync(join(tmpdir(), "auto-config-"))
@@ -25,8 +25,8 @@ function writeConfig(dir: string, text: string) {
   writeFileSync(join(dir, ".opencode", "auto", "config.json"), text)
 }
 
-// Registers a custom mode in the target directory, for the unregistered-name /
-// legacy-fallback cases to reference.
+// Registers a custom mode in the target directory, for the unregistered-name
+// cases to reference.
 function registerMode(dir: string, name = "optimize") {
   const modes = join(dir, ".opencode", "auto", "modes")
   mkdirSync(modes, { recursive: true })
@@ -41,7 +41,6 @@ describe("loadProjectConfig", () => {
     const dir = tempDir()
     try {
       expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
-      expect(await legacyModeFallback(dir)).toBeUndefined()
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -505,40 +504,54 @@ describe("loadOverwriteBaseline (plans/0052 D4: the full-overwrite init baseline
   })
 })
 
-describe("legacy fallback (.auto/config.json)", () => {
-  test("falls back to the old mode while the new file is missing; once the new file is written the old one is no longer read", async () => {
+// plans/0331 (plans/0321 Stage A3): the legacy fallback — plans/0004 §E's
+// window, the pre-0004 `.auto/config.json` read for its mode while the new
+// file was missing — is retired. Measured at 6e1ef2254: the fallback was
+// unreachable on the pull path (the executor's initialized marker and every
+// strict command's missing-config refusal precede the load), its one live
+// door was fix's migration, and no directory in the fleet held only the old
+// file (0 among 102 projects; plans/0137's census of 2026-10-27 in agreement).
+// A directory holding only the old file is uninitialized to every command:
+// the defaults load, init's baseline neither carries nor judges the old mode,
+// and the module exports the fallback's names no more.
+describe("the legacy .auto/config.json fallback is retired (plans/0331)", () => {
+  test("a directory holding only the old file loads the defaults — the old mode is read by nothing", async () => {
     const dir = tempDir()
     try {
       registerMode(dir)
       mkdirSync(join(dir, ".auto"), { recursive: true })
       writeFileSync(join(dir, ".auto", "config.json"), JSON.stringify({ mode: "optimize" }))
-      const config = await loadProjectConfig(dir)
-      expect(config.mode).toBe("optimize")
-      expect(await legacyModeFallback(dir)).toBe("optimize")
-
-      await saveProjectConfig(dir, { ...config, mode: "migrate" })
-      expect(await loadProjectConfig(dir)).toEqual({ ...CONFIG_DEFAULTS })
-      expect(await legacyModeFallback(dir)).toBeUndefined()
-      // with the new file present, changes to the old value have no effect
-      writeFileSync(join(dir, ".auto", "config.json"), JSON.stringify({ mode: "optimize" }))
-      expect((await loadProjectConfig(dir)).mode).toBe("migrate")
+      expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
+      expect(await loadOverwriteBaseline(dir)).toEqual({ config: CONFIG_DEFAULTS, retired: [] })
+      // with the new file written, the old one was never read; it still is not
+      await saveProjectConfig(dir, { ...CONFIG_DEFAULTS })
+      writeFileSync(join(dir, ".auto", "config.json"), JSON.stringify({ mode: "debug" }))
+      expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
 
-  test("old file with bad JSON or a non-string mode → the fallback stops and defaults apply", async () => {
+  test("an old mode the project does not register is neither carried nor judged — the defaults, no refusal", async () => {
     const dir = tempDir()
     try {
+      // Before the retirement init's baseline load refused an unregistered
+      // old mode — a validation of a value the stateless overwrite then
+      // discarded; the old file's content is no input of any command now.
       mkdirSync(join(dir, ".auto"), { recursive: true })
-      writeFileSync(join(dir, ".auto", "config.json"), "{ bad json")
-      expect((await loadProjectConfig(dir)).mode).toBe("migrate")
-      expect(await legacyModeFallback(dir)).toBeUndefined()
-      writeFileSync(join(dir, ".auto", "config.json"), JSON.stringify({ mode: 123 }))
-      expect((await loadProjectConfig(dir)).mode).toBe("migrate")
+      for (const text of ['{"mode":"gone-since"}', "{ bad json", JSON.stringify({ mode: 123 })]) {
+        writeFileSync(join(dir, ".auto", "config.json"), text)
+        expect(await loadProjectConfig(dir)).toEqual(CONFIG_DEFAULTS)
+        expect(await loadOverwriteBaseline(dir)).toEqual({ config: CONFIG_DEFAULTS, retired: [] })
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  test("the config module exports the fallback's names no more", () => {
+    expect(Object.keys(configModule)).not.toContain("legacyModeFallback")
+    expect(Object.keys(configModule)).not.toContain("LEGACY_FILE")
   })
 })
 

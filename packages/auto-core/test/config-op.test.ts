@@ -4,16 +4,18 @@
 // the engine itself, shell-neutral: 0073's git bootstrap and the identity
 // prerequisite, the 0122/0147 root-symlink stamps' retirement (plans/0296 —
 // nothing stamped into the host's opencode.json), 0137's amend retirement
-// (the belt beneath both shells' shape refusals), the injected overwrite
-// gates, the dropper spellings and the wording carriers (the shells' own
-// e2e suites — packages/auto's e2e.test.ts, packages/auto-server's
-// ops.test.ts — pin the same sequence through their entries).
+// (the belt beneath both shells' shape refusals) and plans/0331's for the
+// mode key (plans/0321 Stage A3 — one sentence, one home), the injected
+// overwrite gates, the dropper spellings and the wording carriers (the
+// shells' own e2e suites — packages/auto's e2e.test.ts,
+// packages/auto-server's ops.test.ts — pin the same sequence through their
+// entries).
 import { describe, expect, test } from "bun:test"
 import { mkdtemp, mkdir, rm, symlink, chmod } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { runConfigSequence, type ConfigOpIo, type ConfigOpWording } from "../src/config-op"
-import { CONFIG_DEFAULTS, CONFIG_FILE, loadProjectConfig } from "../src/config"
+import { CONFIG_DEFAULTS, CONFIG_FILE, amendRetiredSentence, loadProjectConfig } from "../src/config"
 import { freshRepo, git } from "./fixtures/runner"
 import { withDirFactory } from "./fixtures/dir"
 
@@ -196,10 +198,55 @@ describe("runConfigSequence: amend's shape (0137, droppers, gates, wordings)", (
         refused = error as Refused
       }
       expect(refused).toBeInstanceOf(Refused)
-      expect(refused!.lines[0]).toContain("the phases key is retired on amend")
-      expect(refused!.lines[0]).toContain("`- R-NN <phases> — <goal>` line in docs/analysis.md")
+      // The sentence is the one function's (src/config.ts) — the belt keeps no copy.
+      expect(refused!.lines).toEqual([`the phases key is retired on amend: ${amendRetiredSentence("phases")}`])
       // The config is untouched by the refusal.
       expect((await loadProjectConfig(dir)).phases).toBe("am")
+    }),
+  )
+
+  // plans/0331 (plans/0321 Stage A3): the mode key is the phases' twin — the
+  // roadmap line's slot is the round's channel, the key the standing mode
+  // init stamps. The belt refuses the carrier before any value validation (a
+  // retired key's value is never judged — an unregistered name and a bare flag
+  // meet the same notice, never the registered-mode refusal) and before any
+  // line is printed or any key beside it is written.
+  test(
+    "the mode key on amend is refused by the engine itself — the belt beneath both shells' shape refusals (plans/0331)",
+    withDir(async (dir) => {
+      await runConfigSequence({ kind: "init", dir, keys: { explicit: {}, mode: "fix" }, io: makeIo(), wording: makeWording("cli") })
+      for (const mode of ["debug", "not-a-mode", ""]) {
+        const io = makeIo()
+        let refused: Refused | undefined
+        try {
+          await runConfigSequence({ kind: "amend", dir, keys: { explicit: { treeLanes: "on" }, mode }, io, wording: makeWording("api") })
+        } catch (error) {
+          refused = error as Refused
+        }
+        expect(refused, JSON.stringify(mode)).toBeInstanceOf(Refused)
+        expect(refused!.lines, JSON.stringify(mode)).toEqual([`the mode key is retired on amend: ${amendRetiredSentence("mode")}`])
+        expect(io.lines).toEqual([])
+        expect(io.gateRuns()).toBe(0)
+        // The standing mode is what init stamped, and the live key beside the retired one is not written.
+        expect(await loadProjectConfig(dir)).toEqual({ ...CONFIG_DEFAULTS, mode: "fix" })
+      }
+    }),
+  )
+
+  // The floor (P10): init keeps the birth choice — the same carrier, the same
+  // sequence, a full overwrite — and an amend naming no mode leaves the
+  // standing mode exactly as it found it.
+  test(
+    "init keeps the mode carrier as the birth choice; an amend without it keeps the standing mode",
+    withDir(async (dir) => {
+      await runConfigSequence({ kind: "init", dir, keys: { explicit: {}, mode: "debug" }, io: makeIo(), wording: makeWording("cli") })
+      expect(await loadProjectConfig(dir)).toEqual({ ...CONFIG_DEFAULTS, mode: "debug" })
+      await runConfigSequence({ kind: "init", dir, keys: { explicit: {}, mode: "fork" }, io: makeIo(), wording: makeWording("api") })
+      expect((await loadProjectConfig(dir)).mode).toBe("fork")
+      const io = makeIo()
+      await runConfigSequence({ kind: "amend", dir, keys: { explicit: { treeLanes: "on" } }, io, wording: makeWording("api") })
+      expect((await loadProjectConfig(dir)).mode).toBe("fork")
+      expect(io.lines.some((line) => line.startsWith("⚙ project config (.opencode/auto/config.json): mode fork"))).toBe(true)
     }),
   )
 

@@ -50,9 +50,11 @@ export type ResetEntry = {
 
 // The config-layer artifacts init writes, in the order inverse to the writing.
 const CONFIG_JSON = join(".opencode", "auto", "config.json")
-// The legacy config holding only mode (config.ts's LEGACY_FILE): it lives
-// under .auto/, but its nature is config, not runtime state, so it is in
-// scope; the rest of .auto/ is untouched.
+// The config a pre-0004 init wrote — the mode alone, under .auto/: its nature
+// is config, not runtime state, so it is in scope; the rest of .auto/ is
+// untouched. Read by nothing since the legacy fallback's retirement
+// (plans/0331) — reset is the file's one standing mention, and keeps removing
+// what an init of any release wrote.
 const LEGACY_CONFIG = join(".auto", "config.json")
 // Directories reclaimed when empty, from the inside out — the tool's own
 // subtree alone (plans/0296).

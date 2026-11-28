@@ -121,7 +121,10 @@ POST /projects/<project>/transfer
   current phase), and every prompt the round renders under the mode is refused until the mode's file is
   restored or the index's own `Mode:` line corrected — one spelling, `Mode: <name>` at the line's head; a
   hand-written variant is named by `status` as a problem of the index. A line naming no mode declares
-  none.
+  none. The config's `mode` key is the **standing mode**, init-stamped machinery: `init -m` chooses it at
+  birth, `amend -m` refuses outright (auto-core plans/0331 — the line is the mode's one channel), and it is
+  what a round whose line names no mode renders under (m mode has no roadmap: a re-init — `init -m`, the
+  full overwrite — is its only channel, and the retirement's sentence names it).
 
 ## 3. Cross a phase boundary — transfer → review → claim the grants
 
@@ -249,7 +252,7 @@ driver's unified commit is the completion condition.
 | Command | Purpose |
 | --- | --- |
 | `init [dir] [keys]` | open a project: write the config layer (full overwrite) |
-| `amend [dir] --<key> <value>` | rewrite only the given config keys (`--brief <text>` revises the project brief; the `phases` key excepted — a round reshapes by its roadmap line, `amend --phases` refuses) |
+| `amend [dir] --<key> <value>` | rewrite only the given config keys (`--brief <text>` revises the project brief; the `phases` and `mode` keys excepted — a round reshapes and takes its mode by its roadmap line; `amend --phases` and `amend -m` refuse) |
 | `fix [dir] [-f] [--dryrun]` | repair the config layer by rule |
 | `sync [dir] [-f] [--dryrun] [--from-bundle]` | upgrade a materialized intent bundle to the running binary's (never writes person-edited files, never deletes extras; `--from-bundle` overwrites differing unstamped files) |
 | `release [dir]` | the release gate: certify a destination repository (nested git repository) stands alone — the task-id/out-of-root/process-path findings the rounds recorded now block, beside a clean-tree check (read-only; fix with your agent, commit, re-run) |

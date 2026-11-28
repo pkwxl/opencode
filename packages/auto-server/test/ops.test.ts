@@ -26,13 +26,13 @@
 //     lock-acquiring ops' 423, and the registry's retryable 409 beside a
 //     live run of this daemon (a real worker over the fake `claude`).
 import { describe, expect, test } from "bun:test"
-import { existsSync, realpathSync } from "node:fs"
+import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { mkdir, mkdtemp, readdir, rename, rm, symlink } from "node:fs/promises"
 import { homedir, hostname, tmpdir } from "node:os"
 import { join } from "node:path"
 import { startDaemon, type DaemonHandle } from "../src/daemon"
 import { DaemonStore } from "../src/store"
-import { CONFIG_DEFAULTS, CONFIG_FILE, saveProjectConfig } from "@opencode-ai/auto-core/config"
+import { CONFIG_DEFAULTS, CONFIG_FILE, amendRetiredSentence, saveProjectConfig } from "@opencode-ai/auto-core/config"
 import { ensurePointer } from "@opencode-ai/auto-core/agents-block"
 import { ensureInitGitignore } from "@opencode-ai/auto-core/gitignore"
 import { establishRound } from "@opencode-ai/auto-core/phases"
@@ -366,6 +366,25 @@ describe("the lifecycle operations (P1d)", () => {
       expect(retiredBad.status).toBe(400)
       expect(String(retiredBad.body.error)).toContain("config.phases is retired on amend")
       expect(String(retiredBad.body.error)).not.toContain("config.phases is invalid")
+      // plans/0331 (plans/0321 Stage A3): the mode key's twin — config.mode on
+      // amend is refused at the shape phase before any value validation, the
+      // sentence the one function's (auto-core/config) naming the roadmap
+      // line's slot; beside a live key the retirement wins and nothing is
+      // written; the standing mode stays what the overwrite wrote. Both heads
+      // render the same sentence. Any value: a registered name, a typo, an
+      // empty string, a non-string (the shape phase reads the key's presence,
+      // never its value).
+      for (const config of [{ mode: "debug" }, { mode: "not-a-mode" }, { mode: "" }, { mode: null }, { mode: 7 }, { mode: "debug", treeLanes: "on" }]) {
+        const modeRetired = await h.call("POST", `/projects/${name}/amend`, h.config, { config })
+        expect(modeRetired.status, JSON.stringify(config)).toBe(400)
+        expect(String(modeRetired.body.error), JSON.stringify(config)).toBe(`config.mode is retired on amend: ${amendRetiredSentence("mode")}`)
+      }
+      expect(String((await h.call("POST", `/projects/${name}/amend`, h.config, { config: { phases: "m" } })).body.error)).toBe(
+        `config.phases is retired on amend: ${amendRetiredSentence("phases")}`,
+      )
+      const afterRefusals = JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())
+      expect(afterRefusals.mode).toBe("migrate")
+      expect(afterRefusals).not.toHaveProperty("treeLanes")
       // the guard: P01 done, a phases value that would drop it is refused
       // before any write — through init, the one command whose phases key is
       // live (the stateless full overwrite)
@@ -459,12 +478,20 @@ describe("the lifecycle operations (P1d)", () => {
       expect(stored).not.toHaveProperty("acceptanceGate")
       expect(stored).not.toHaveProperty("contextLimit")
       expect(stored).not.toHaveProperty("agent")
-      // no key → 400
-      expect((await h.call("POST", `/projects/${name}/amend`, h.config, { config: {} })).status).toBe(400)
+      // no key → 400, the message naming both init-stamped keys no amend revises
+      const keyless = await h.call("POST", `/projects/${name}/amend`, h.config, { config: {} })
+      expect(keyless.status).toBe(400)
+      expect(String(keyless.body.error)).toContain("the phases and mode keys are init-stamped machinery no amend revises — a round reshapes and takes its mode by its roadmap line")
       // the retired subtask key is a request tombstone on amend too, beside a live key (plans/0325)
       const retired = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { subtask: "off", treeLanes: "off" } })
       expect(retired.status).toBe(400)
       expect(String(retired.body.error)).toContain("config.subtask is retired (plans/0325)")
+      // the mode key on amend is the phases' twin (plans/0331): refused before
+      // any value validation, beside a live key too — nothing written (the
+      // re-read below)
+      const modeRetired = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { mode: "debug", treeLanes: "off" } })
+      expect(modeRetired.status).toBe(400)
+      expect(String(modeRetired.body.error)).toBe(`config.mode is retired on amend: ${amendRetiredSentence("mode")}`)
       // amend takes no gates: it discards no key
       const gated = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { treeLanes: "off" }, confirm: true })
       expect(gated.status).toBe(400)
@@ -518,14 +545,62 @@ describe("the lifecycle operations (P1d)", () => {
       const floored = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { treeLanes: "off" } })
       expect(floored.status).toBe(200)
       expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())).toEqual({ ...CONFIG_DEFAULTS, phases: "am" })
-      // nothing to amend on an uninitialized directory
+      // nothing to amend on an uninitialized directory — and (plans/0331: the
+      // legacy .auto/config.json fallback retired) on one holding only the
+      // pre-0004 file alike: init is named, the old mode and the fix that once
+      // wrote the file from it are not
       const blank = await gitBlank("auto-ops-noconfig-")
+      await mkdir(join(blank, ".auto"), { recursive: true })
+      await Bun.write(join(blank, ".auto/config.json"), '{"mode":"debug"}\n')
       const blankName = h.register(blank)
       const nothing = await h.call("POST", `/projects/${blankName}/amend`, h.config, { config: { treeLanes: "off" } })
       expect(nothing.status).toBe(409)
-      expect(String(nothing.body.error)).toContain("nothing to amend")
+      expect(String(nothing.body.error)).toContain(`nothing to amend: ${blank} has no ${CONFIG_FILE}; run the init operation (`)
+      expect(String(nothing.body.error)).not.toMatch(/legacy|fix/)
+      expect(await Bun.file(join(blank, ".auto/config.json")).text()).toBe('{"mode":"debug"}\n')
       await rm(dir, { recursive: true, force: true })
       await rm(blank, { recursive: true, force: true })
+    })
+  })
+
+  // plans/0331: the retirement sentence is the core's one function's; this
+  // shell's source keeps no copy of it — an output pin cannot tell a copy from
+  // the function (the audit's finding), so the source is scanned here, the
+  // shell's own suite over the shell's own module.
+  test("the shell's source renders the retirement sentence from the core and keeps no copy of it (plans/0331)", () => {
+    // A copy inside a template literal escapes its backticks — the scan reads
+    // the source as it would print.
+    const source = readFileSync(join(import.meta.dir, "..", "src", "ops.ts"), "utf8").replaceAll("\\`", "`")
+    for (const marker of ["reshape by moving or adding its", "is declared by the `mode <name>` slot of its"]) expect(source, marker).not.toContain(marker)
+    expect(source).toContain('amendRetiredSentence("mode")')
+    expect(source).toContain('amendRetiredSentence("phases")')
+  })
+
+  // plans/0331 (plans/0321 Stage A3; 0137 D1's split for the mode): the request
+  // grammar keeps config.mode as the birth choice on init — the value check
+  // standing where the key is live — and retires it on amend alone.
+  test("config.mode stays the request grammar's birth choice on init and is retired on amend alone (plans/0331)", async () => {
+    await withOps(async (h) => {
+      const dir = await gitBlank("auto-ops-mode-birth-")
+      const name = h.register(dir)
+      const born = await h.call("POST", `/projects/${name}/init`, h.config, { config: { mode: "fix", phases: "am" } })
+      expect(born.status).toBe(200)
+      expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())).toEqual({ ...CONFIG_DEFAULTS, mode: "fix", phases: "am" })
+      // the birth refusal stands on init: an unregistered name is the value
+      // check, never a retirement
+      const bad = await h.call("POST", `/projects/${name}/init`, h.config, { config: { mode: "not-a-mode" } })
+      expect(bad.status).toBe(409)
+      expect(linesOf(bad.body).some((line) => line.startsWith("config.mode must be a registered mode"))).toBe(true)
+      expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text()).mode).toBe("fix")
+      // on amend the same name meets the retirement, not the value check
+      const retired = await h.call("POST", `/projects/${name}/amend`, h.config, { config: { mode: "not-a-mode" } })
+      expect(retired.status).toBe(400)
+      expect(String(retired.body.error)).toBe(`config.mode is retired on amend: ${amendRetiredSentence("mode")}`)
+      // a re-init still chooses: the birth choice is init's, every time
+      const again = await h.call("POST", `/projects/${name}/init`, h.config, { confirm: true, cleanTree: true, config: { mode: "debug", phases: "am" } })
+      expect(again.status).toBe(200)
+      expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text()).mode).toBe("debug")
+      await rm(dir, { recursive: true, force: true })
     })
   })
 

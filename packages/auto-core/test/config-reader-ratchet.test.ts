@@ -79,9 +79,10 @@ const READERS: Record<string, Standing> = {
 }
 
 // Init-stamped machinery: stamped at birth, each still naming its reader.
-// `phases` is 0137 D2's — never revised after init. `mode` is plans/0321's
-// selection rule — the standing mode, its amend channel Stage A3's to
-// tombstone, not yet landed: `amend -m` still revises it today.
+// Neither is a person surface after init — `phases` since 0137 D2, never
+// revised after init; `mode` by plans/0321's selection rule — the standing
+// mode, its amend channel a tombstone since plans/0331 (Stage A3: the flag and
+// the amend operation's request key refuse, init keeping the birth choice).
 const MACHINERY: Record<string, Standing> = {
   mode: {
     what:

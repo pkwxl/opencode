@@ -5,7 +5,7 @@ import { hostname, tmpdir } from "node:os"
 import { join } from "node:path"
 import { taskStatePaths } from "@opencode-ai/auto-core/tasks"
 import { RUN_LOCK_FILE } from "@opencode-ai/auto-core/lock"
-import { CONFIG_DEFAULTS } from "@opencode-ai/auto-core/config"
+import { CONFIG_DEFAULTS, amendRetiredSentence, configKeyRevision } from "@opencode-ai/auto-core/config"
 import { completePhase, readPhases } from "@opencode-ai/auto-core/phases"
 import { establishRoundSetup } from "@opencode-ai/auto-core/plan"
 import { manage } from "@opencode-ai/auto-core/agent/opencode/server"
@@ -231,9 +231,10 @@ describe("CLI parsing: run-side options and the config", () => {
   test("close refuses the options frozen by init (exit code 1 + the amend revision hint)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-frozen-"))
     try {
+      // (-m/--mode stood in this list with the amend hint; plans/0331 retired
+      // the flag on amend and the key's clause teaches the roadmap line's slot
+      // — the dedicated test below pins it.)
       const fixed = [
-        ["-m", "migrate"],
-        ["--mode", "migrate"],
         ["--parallel", "low"],
         // The execution tier (auto-core plans/0096 D10): frozen like every
         // constitutional key, revised through amend.
@@ -307,10 +308,18 @@ describe("CLI parsing: run-side options and the config", () => {
   // plans/0328 retired the keys with no reader, and the hint table carries
   // no paired form any more, test/banner.test.ts pinning the spellings.)
 
-  test("-m/--mode's message has the same shape (the short form carries the revision hint)", async () => {
+  // plans/0331 (plans/0321 Stage A3): the mode key is the phases' twin — the
+  // clause teaches the roadmap line's `mode <name>` slot, never the amend
+  // flag retired on amend, and offers no file edit.
+  test("-m/--mode's message has the same shape (the short form carries the roadmap-line remedy, never the amend flag plans/0331 retired)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-frozen-shortform-"))
     try {
-      expect((await runCli(["close", "T-001", dir, "--reason", "r", "-m", "migrate"])).err).toContain("-m/--mode was frozen by init")
+      const frozen = await runCli(["close", "T-001", dir, "--reason", "r", "-m", "migrate"])
+      expect(frozen.code).toBe(1)
+      expect(frozen.err).toContain("-m/--mode was frozen by init")
+      expect(frozen.err).toContain(`To change: ${configKeyRevision("mode").clause}`)
+      expect(frozen.err).toContain("`- R-NN <phases> mode <name> — <goal>` line in docs/analysis.md")
+      expect(frozen.err).not.toMatch(/amend <dir> -m|edit that file directly/)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -2882,7 +2891,10 @@ describe("CLI: amend (plans/0052 D25)", () => {
         // The --amend flag is retired everywhere (init no longer takes it, so
         // no command does)
         [["--amend", "--tree-lanes", "on"], "--amend is retired: init is the stateless full overwrite; to change individual keys use opencode-auto amend <dir> --<key> <value>"],
-        [["--server", "http://x", "--tree-lanes", "on"], "--server is not an amend option: amend takes only config flags (-m/--mode, --phases,"],
+        // plans/0331: the list names the flags amend takes — neither of the
+        // two it refuses outright (each answers its own retirement at its
+        // parse site, below)
+        [["--server", "http://x", "--tree-lanes", "on"], "--server is not an amend option: amend takes only the config flags (--parallel, --scan-exempt, --isolate, --intent, --tree-lanes; the phases and mode keys are init-stamped machinery"],
         [["--max-sessions", "1", "--tree-lanes", "on"], "--max-sessions is not an amend option"],
         [["--source-dir", "legacy"], "--source-dir is retired"],
       ]
@@ -2950,7 +2962,10 @@ describe("CLI: amend (plans/0052 D25)", () => {
         [["--subtask", "auto"], "--subtask is retired (plans/0325): whole-task sessions are the only mode"],
         [["--test-by-driver"], "--test-by-driver is retired (plans/0321 B3): no grant hands its tests to a driver under the executor protocol"],
         [["--agent", "claude"], "--agent is retired (plans/0321 B2): the tool starts no session under the executor protocol"],
-        [["-m", "nope"], "--mode must be a registered mode"],
+        // plans/0331: a retired flag's value is never judged — the unregistered
+        // name meets the retirement, not the registered-mode refusal it met
+        // when amend still took the flag
+        [["-m", "nope"], "-m/--mode is retired on amend"],
         [["--phases", "dm"], "--phases is retired on amend"],
       ] as [string[], string][]) {
         const result = await runCli(["amend", dir, ...args])
@@ -2963,6 +2978,109 @@ describe("CLI: amend (plans/0052 D25)", () => {
       expect(retired.code).toBe(1)
       expect(retired.err).toContain("destDir is retired")
       expect(retired.err).toContain(`fix: opencode-auto fix ${dir}`)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+  // plans/0331 (plans/0321 Stage A3; 0137 D1's split for the mode): the flag
+  // is a tombstone on amend alone, refused at its parse site before any value
+  // validation — an unregistered name and a bare flag meet the same notice —
+  // and the notice is the one function's sentence (auto-core/config) with the
+  // roadmap line named; nothing is written, the live key beside it included.
+  // init keeps the birth choice, and the help says the same.
+  test("amend -m/--mode is retired: any form answers the one notice naming the roadmap line, nothing written; init keeps the birth choice (plans/0331)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
+    try {
+      expect((await runCli(["init", dir, "-m", "fix"])).code).toBe(0)
+      const config = await readConfig(dir)
+      expect(config).toEqual({ ...CONFIG_DEFAULTS, mode: "fix" })
+      const notice = `-m/--mode is retired on amend: ${amendRetiredSentence("mode")}`
+      for (const args of [
+        ["-m", "debug"],
+        ["--mode", "debug"],
+        ["--mode=debug"],
+        ["-m"],
+        ["--mode"],
+        ["-m", "nope"],
+        // beside a live key: the retirement wins, and the live key is not written
+        ["-m", "debug", "--tree-lanes", "on"],
+        ["--parallel", "medium", "-m", "debug"],
+      ]) {
+        const result = await runCli(["amend", dir, ...args])
+        expect(result.code, args.join(" ")).toBe(1)
+        // the one answer: exactly the notice, one line — a doubled refusal
+        // (the notice, then the belt's) is not the tombstone's shape
+        expect(result.err.trim(), args.join(" ")).toBe(notice)
+        expect(result.out, args.join(" ")).toBe("")
+        expect(await readConfig(dir)).toEqual(config)
+      }
+      // the phases twin answers the same shape — the sentence one home for both
+      expect((await runCli(["amend", dir, "--phases", "am"])).err).toContain(`--phases is retired on amend: ${amendRetiredSentence("phases")}`)
+      // the other keys still revise, and the standing mode stays what init stamped
+      const revised = await runCli(["amend", dir, "--tree-lanes", "on"])
+      expect(revised.code).toBe(0)
+      expect(await readConfig(dir)).toEqual({ ...CONFIG_DEFAULTS, mode: "fix", treeLanes: "on" })
+      // the "amend takes" list names neither retired flag (the list renders
+      // each flag as `--<name>`, so the pin reads those spellings)
+      const stranger = await runCli(["amend", dir, "--server", "http://x", "--tree-lanes", "on"])
+      expect(stranger.code).toBe(1)
+      expect(stranger.err).toContain("amend takes only the config flags (--parallel, --scan-exempt, --isolate, --intent, --tree-lanes; the phases and mode keys are init-stamped machinery")
+      expect(stranger.err).not.toMatch(/--mode|--phases\b/)
+      // the help: amend's synopsis drops the flag, its paragraph and the option's
+      // teach the retirement; init's synopsis keeps it
+      const help = await runCli(["amend", "--help"])
+      expect(help.code).toBe(0)
+      expect(help.out).toContain("opencode-auto amend [dir] [--intent <name>]")
+      expect(help.out).not.toContain("[-m|--mode <name>]")
+      expect(help.out).toContain(`The mode key likewise (plans/0331): amend refuses -m/--mode outright — ${amendRetiredSentence("mode")}`)
+      expect(help.out).toContain(`The phases key is init-stamped machinery (plans/0137): amend refuses --phases outright — ${amendRetiredSentence("phases")}`)
+      const initHelp = await runCli(["init", "--help"])
+      expect(initHelp.code).toBe(0)
+      expect(initHelp.out).toContain("opencode-auto init [dir] [-m|--mode <name>]")
+      expect(initHelp.out).toContain("init's alone (plans/0331): amend refuses -m/--mode outright — ")
+      expect(initHelp.out).toContain(`init's alone: amend refuses --phases outright (plans/0137 — ${amendRetiredSentence("phases")})`)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  // plans/0331: the retirement sentence is the core's one function's; this
+  // shell's source keeps no copy of it — an output pin cannot tell a copy
+  // from the function (the audit's finding), so the source is scanned here,
+  // the shell's own suite over the shell's own module.
+  test("the shell's source renders the retirement sentence from the core and keeps no copy of it (plans/0331)", async () => {
+    // A copy inside a template literal escapes its backticks — the scan reads
+    // the source as it would print (the mutation pass planted exactly that
+    // copy, and a scan over the raw bytes missed it).
+    const source = readFileSync(join(import.meta.dir, "..", "src", "index.ts"), "utf8").replaceAll("\\`", "`")
+    for (const marker of ["reshape by moving or adding its", "is declared by the `mode <name>` slot of its"]) expect(source, marker).not.toContain(marker)
+    expect(source).toContain('amendRetiredSentence("mode")')
+    expect(source).toContain('amendRetiredSentence("phases")')
+  })
+
+  // plans/0331: the legacy .auto/config.json fallback is retired — a directory
+  // holding only the pre-0004 file is uninitialized to amend, the refusal
+  // names init alone (the "(or fix, which writes it from the legacy mode)"
+  // clause stood here), and fix answers its own uninitialized refusal.
+  test("a directory holding only a legacy .auto/config.json is uninitialized: no fix pointer, nothing written (plans/0331)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
+    try {
+      await mkdir(join(dir, ".auto"), { recursive: true })
+      await writeFile(join(dir, ".auto/config.json"), '{"mode":"debug"}\n')
+      const amend = await runCli(["amend", dir, "--tree-lanes", "on"])
+      expect(amend.code).toBe(1)
+      expect(amend.err.trim()).toBe(`nothing to amend: ${dir} has no .opencode/auto/config.json; run opencode-auto init ${dir}`)
+      const close = await runCli(["close", "T-001", dir, "--reason", "r"])
+      expect(close.code).toBe(1)
+      expect(close.err.trim()).toBe(`nothing to close: ${dir} has no .opencode/auto/config.json; run opencode-auto init ${dir} first`)
+      const fix = await runCli(["fix", dir])
+      expect(fix.code).toBe(1)
+      expect(fix.err).toContain(`nothing to fix: ${dir} has no .opencode/auto/config.json; run opencode-auto init ${dir}`)
+      expect(await readdir(dir)).toEqual([".auto"])
+      expect(await Bun.file(join(dir, ".auto/config.json")).text()).toBe('{"mode":"debug"}\n')
+      // status renders the defaults — the old mode is read by nothing
+      const status = await runCli(["status", dir])
+      expect(status.out).toContain("⚙ project config (.opencode/auto/config.json): mode migrate")
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

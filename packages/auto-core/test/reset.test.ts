@@ -67,7 +67,11 @@ describe("reset: config-layer cleanup", () => {
     expect(await exists(join(dir, ".opencode", "auto", "brief.md"))).toBe(true)
   })
 
-  test("the old .auto/config.json belongs to the config layer and goes with it; the rest of .auto/ stays untouched", async () => {
+  // plans/0331 retired the legacy fallback — nothing reads the pre-0004
+  // .auto/config.json any more — and reset keeps removing it: it is what an
+  // init of that release wrote, and "the config-layer artifacts init wrote" is
+  // reset's contract across releases. This is the file's one standing mention.
+  test("the old .auto/config.json (what a pre-0004 init wrote, read by nothing since plans/0331) still goes with the config layer; the rest of .auto/ stays untouched", async () => {
     await seedInit(dir)
     await mkdir(join(dir, ".auto", "logs"), { recursive: true })
     await writeFile(join(dir, ".auto", "config.json"), '{"mode":"migrate"}\n')

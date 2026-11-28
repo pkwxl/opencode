@@ -6,15 +6,17 @@ import { confirm } from "@opencode-ai/auto-core/confirm"
 import {
   CONFIG_FILE,
   PARALLEL_LEVELS,
+  amendRetiredSentence,
   configKeyRevision,
   type ParallelLevel,
   formatProjectConfig,
   isolateProblem,
-  legacyModeFallback,
+  isAmendRetiredKey,
   loadProjectConfig,
   scanExemptProblem,
   splitGlobList,
   type ProjectConfig,
+  unregisteredModeRefusal,
 } from "@opencode-ai/auto-core/config"
 import { applyFix, fixHint, formatFixPlan, planFix } from "@opencode-ai/auto-core/config-fix"
 import { applySync, formatSyncPlan, planSync, syncWritesAnything, type SyncPlan } from "@opencode-ai/auto-core/sync"
@@ -357,11 +359,15 @@ const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
   [
     "amend",
     "amend changes the config keys given and keeps the rest (at least one key, or a brief revision with --brief <text> | --brief-file <path>; refuses without .opencode/auto/config.json); it rewrites config.json, the agent contract and the AGENTS.md block and never touches the rounds. " +
-      "The phases key is init-stamped machinery (plans/0137): amend refuses --phases outright — a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in docs/analysis.md, and the next transfer re-derives the round's unstarted tail before constructing",
+      "The phases key is init-stamped machinery (plans/0137): amend refuses --phases outright — " +
+      amendRetiredSentence("phases") +
+      ". " +
+      "The mode key likewise (plans/0331): amend refuses -m/--mode outright — " +
+      amendRetiredSentence("mode"),
   ],
   [
     "fix",
-    "fix repairs the config layer by rule, never changing a key's meaning: drops or renames retired keys in config.json (moving source/destDir into .opencode/auto/brief.md), writes config.json from a legacy .auto/config.json, " +
+    "fix repairs the config layer by rule, never changing a key's meaning: drops or renames retired keys in config.json (moving source/destDir into .opencode/auto/brief.md), " +
       "and rewrites the agent contract, the AGENTS.md block and the .gitignore entries when missing or out of step with the config — the .gitignore rules append the workdir, model-layer and nested-repository entries and remove the retired /.gitignore self-entry (plans/0138: the ignore set is a tracked surface), the retired /opencode.json line reported for the person, a visibility decision — (opencode.json only when missing; the brief is never written — its channels are the approved proposals and amend --brief); " +
       "anything else is reported for a person to fix (exit 1). It prints the plan, then asks like reset; it never commits. " +
       "fix --dryrun plans and prints the findings and writes nothing (exit 0 when there are none, 1 when there are any — a scripted gate on config drift), skipping only the write-side gates (the clean-tree check, the confirmation and the run-lock refusal)",
@@ -416,7 +422,12 @@ const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
     "run lock: close holds it around its writes, and land around its branch moves; init, amend, fix, sync and reset refuse while another process holds it (fix/sync --dryrun read and print only, so they run beside a live run; " +
       "-f does not override the refusal), and status shows it on its first line. The daemon-side operations (plan, transfer, clarify, the coordinator) hold the lock in their own process — a local command meeting it refuses the same way. A lock whose process is gone is removed by the next command that takes it",
   ],
-  ["mode", "-m/--mode prompt-level scenario mode (built-in migrate, debug, fix, fork, pr; add or override via .opencode/auto/modes/<name>.md in the target directory — new modes need no source changes)"],
+  [
+    "mode",
+    "-m/--mode prompt-level scenario mode (built-in migrate, debug, fix, fork, pr; add or override via .opencode/auto/modes/<name>.md in the target directory — new modes need no source changes). " +
+      "init's alone (plans/0331): amend refuses -m/--mode outright — " +
+      amendRetiredSentence("mode"),
+  ],
   [
     "prompt",
     "-p/--prompt is the planning input of plan (-p <text> | --file <path>; plan --scaffold prints a template to complete into a file); on every other command it is refused. " +
@@ -434,7 +445,9 @@ const OPTION_HELP: ReadonlyArray<readonly [key: string, text: string]> = [
     "--phases <admtvk subsequence with m | type-id list> phased flow (a analysis → d design → m migration implementation → t test → v acceptance → k knowledge distillation; " +
       '"m" default = the manual single phase P01-implement, no planning or handover session — the compatibility floor (plans/0137: machinery kept, not a supported way of working for new projects; a phased project starts at init --phases or --intent); alternatively a comma-separated list of phase type ids in any order, repeats allowed, containing implement (e.g. analysis,security-review,implement), ' +
       "where custom types are defined one per file in .opencode/auto/phases/<type>.md). " +
-      "init's alone: amend refuses --phases outright (plans/0137 — a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in docs/analysis.md, the next transfer re-deriving the unstarted tail; the config key is init-stamped machinery), and a mid-round re-init must keep the completed phases and the directories holding work (the prefix guard)",
+      "init's alone: amend refuses --phases outright (plans/0137 — " +
+      amendRetiredSentence("phases") +
+      "), and a mid-round re-init must keep the completed phases and the directories holding work (the prefix guard)",
   ],
   [
     "parallel",
@@ -571,7 +584,7 @@ const COMMANDS: readonly CommandHelp[] = [
     name: "amend",
     summary: "change the config keys given and keep the rest, rewriting what renders from the config",
     synopsis:
-      "opencode-auto amend [dir] [-m|--mode <name>] [--intent <name>] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]...|none [--brief <text> | --brief-file <path>]  # revise the config per key (the phases key excepted — init-stamped machinery, plans/0137: a round reshapes by its roadmap line)",
+      "opencode-auto amend [dir] [--intent <name>] [--parallel none|low|medium|high] [--tree-lanes off|auto|on] [--scan-exempt none|<globs>] [--isolate <rel-path>]...|none [--brief <text> | --brief-file <path>]  # revise the config per key (the phases and mode keys excepted — init-stamped machinery, plans/0137 and plans/0331: a round reshapes and takes its mode by its roadmap line)",
     options: ["frozen", "amend", "mode", "prompt", "phases", "parallel", "tree-lanes", "scan-exempt", "isolate"],
   },
   {
@@ -917,6 +930,11 @@ const KNOWN_FLAGS = new Set([...VALUE_FLAGS, ...BOOLEAN_FLAGS, ...Object.keys(RE
 // (The eight flags of the keys with no reader left for RETIRED_FLAGS above —
 // plans/0328.)
 const CONFIG_FLAGS = ["mode", "phases", "parallel", "scan-exempt", "isolate", "intent", "tree-lanes"]
+// The config flags amend takes — the two it refuses outright (the core's one
+// table of amend-retired keys: plans/0137 D1 for --phases, plans/0331 for
+// -m/--mode) are init's alone, and each answers its own retirement notice at
+// its parse site (parseConfigFlags), so no "amend takes" list names them.
+const AMEND_FLAGS = CONFIG_FLAGS.filter((key) => !isAmendRetiredKey(key))
 // install-prompts takes exactly one option: --check
 // (plans/0164's read-only drift gate); status, release, driver-helper
 // and clarify stay flagless (release certifies the destination as it stands —
@@ -1451,10 +1469,11 @@ if (command === "remove-fork") {
 }
 
 // The amend hint of one config flag: how a person changes a key init froze.
-// Shared by run/plan's frozen-flag refusal and close's whitelist — rendered
+// Read by close's and land's option refusal (strictOptionRefusal) — rendered
 // by the core's one revision table (configKeyRevision, plans/0193 D2), so
-// the hint for a key is written once for every shell (phases teaches the
-// roadmap line, not the amend flag 0137 retired).
+// the hint for a key is written once for every shell (the phases and mode
+// keys teach the roadmap line, not the amend flags 0137 and plans/0331
+// retired).
 function amendHint(key: string): string {
   return configKeyRevision(key).clause
 }
@@ -1504,22 +1523,15 @@ function flagOn(key: string): boolean {
 // vocabulary keeps its specific notices (0193 D5's layer, unchanged).
 
 // The missing-config refusal of the commands that need an initialized project
-// (plan, close, land, the amend command and — plans/0239 D5 — run): the verb
-// is the block's own word ("nothing to plan/close/land/amend/run"); `first`
-// carries the one wording difference (amend's line omits "first"). run passes
-// `legacyRuns`: a legacy project (only .auto/config.json holds its mode) is
-// initialized by an older release and keeps running on the documented legacy
-// floor — its banner note already teaches fix — so run lets it through while
-// plan keeps refusing it (the round setup needs the full config, and fix
-// writes it from the legacy mode).
-async function requireConfigFile(verb: string, first: boolean, legacyRuns = false): Promise<void> {
+// (close, land, fork, remove-fork and the amend command): the verb is the
+// block's own word ("nothing to close/land/fork/remove-fork/amend"); `first`
+// carries the one wording difference (amend's line omits "first"). (Before
+// plans/0331 the refusal named the legacy .auto/config.json's mode and the
+// fix that wrote the file from it, and run let such a directory through on a
+// legacy floor — both gone with the fallback and with run, plans/0283.)
+async function requireConfigFile(verb: string, first: boolean): Promise<void> {
   if (await Bun.file(join(directory, CONFIG_FILE)).exists()) return
-  const legacy = await legacyModeFallback(directory)
-  if (legacyRuns && legacy !== undefined) return
-  console.error(
-    `nothing to ${verb}: ${directory} has no ${CONFIG_FILE}; run opencode-auto init ${directory}${first ? " first" : ""}` +
-      (legacy !== undefined ? ` (or opencode-auto fix ${directory}, which writes it from the legacy .auto/config.json mode "${legacy}")` : ""),
-  )
+  console.error(`nothing to ${verb}: ${directory} has no ${CONFIG_FILE}; run opencode-auto init ${directory}${first ? " first" : ""}`)
   process.exit(1)
 }
 
@@ -1694,10 +1706,12 @@ function parseBriefSeed(): Promise<string | undefined> {
 
 // The project config (.opencode/auto/config.json) is the only source of the
 // constitutional options; a broken file is an environment error with exit 1
-// (strict failure beats silent fallback, with a fix hint appended). A missing
-// file takes the defaults plus the legacy fallback (the mode in
-// .auto/config.json, noted but never migrated). The configured mode must be
-// registered.
+// (strict failure beats silent fallback, with a fix hint appended). close
+// refuses a directory without the file first (requireConfigFile) — a missing
+// file is never loaded here. The configured mode must be registered: the
+// strict load refuses an unregistered one before this returns, so the check
+// below is the belt under a registry that moved between the two reads (the
+// same predicate both times).
 async function loadRunConfig(directory: string): Promise<{ config: ProjectConfig; mode: ModeSpec }> {
   let config: ProjectConfig
   try {
@@ -1711,13 +1725,13 @@ async function loadRunConfig(directory: string): Promise<{ config: ProjectConfig
   const modes = loadModeTable(directory)
   const mode = modes[config.mode]
   if (!mode) {
-    console.error(`configured mode "${config.mode}" is not registered (currently supported: ${Object.keys(modes).join(", ")}); to fix: opencode-auto amend <dir> -m <value>, or edit .opencode/auto/config.json directly`)
+    console.error(unregisteredModeRefusal(config.mode, Object.keys(modes)))
     process.exit(1)
   }
   return { config, mode }
 }
 
-// The banner of run and plan: the legacy-mode note, the config summary
+// The banner of run and plan: the config summary
 // and, when phased, the phase progress line — the core's
 // one emitter family (auto-core src/banner.ts, plans/0193 D1), rendered here
 // through the log sink.
@@ -1764,7 +1778,8 @@ function loadModeTable(directory: string): Record<string, ModeSpec> {
 // value exits 1. (The eight flags of the keys with no reader — --agent,
 // --context-limit, --idle-time, --idle-max, --auto-number/--no-auto-number
 // and --wrapup/--no-wrapup — never reach this function: RETIRED_FLAGS answers
-// them above, plans/0328.)
+// them above, plans/0328. Nor do amend's -m/--mode and --phases reach a value
+// check: their retirement notices answer here first, plans/0137 and plans/0331.)
 function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>; phases?: string; parallel?: string; scanExempt?: string; isolate?: string; treeLanes?: string } {
   // --parallel (auto-core plans/0046 D8): planning-guidance level, frozen like
   // every project attribute; none = the key is absent from config.json.
@@ -1798,6 +1813,17 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
       process.exit(1)
     }
   }
+  // -m/--mode: the scenario mode, frozen like every project attribute; init's
+  // value is judged by the sequence against the project's registry. amend's
+  // half is retired (plans/0331 — plans/0321 Stage A3, 0137 D1's split for
+  // the mode): the config key is init-stamped machinery, the standing mode a
+  // roadmap line with no `mode` slot runs under — a round's own mode is
+  // declared on its line — so the refusal fires before any value validation
+  // (a retired flag's value is never judged, a bare -m included).
+  if (flags.has("mode") && command === "amend") {
+    console.error(`-m/--mode is retired on amend: ${amendRetiredSentence("mode")}`)
+    process.exit(1)
+  }
   // --phases: the phased flow (design document plans/0006-phases-design.md);
   // "m" (the default) = no phase declaration, a single run, behavior unchanged.
   // amend's half is retired (plans/0137): the config key is init-stamped
@@ -1813,11 +1839,7 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
   let phases: string | undefined
   if (flags.has("phases")) {
     if (command === "amend") {
-      console.error(
-        "--phases is retired on amend: a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in docs/analysis.md " +
-          "(an uncovered round becomes covered the moment its line exists; the next transfer re-derives the unstarted tail) — " +
-          "the config key is init-stamped machinery, chosen at init alone (the single-phase mode fixed at birth)",
-      )
+      console.error(`--phases is retired on amend: ${amendRetiredSentence("phases")}`)
       process.exit(1)
     }
     const raw = flags.get("phases") ?? ""
@@ -1922,7 +1944,7 @@ if (command === "init" || command === "amend") {
           ? `-p/--prompt is not an amend option: the planning input is plan's (-p/--file of opencode-auto plan); the brief is revised with --brief <text> | --brief-file <path>`
           : key === "force"
             ? "-f/--force is not an amend option: amend discards no key, so there is no overwrite confirmation or worktree check to skip"
-            : `--${key} is not an amend option: amend takes only config flags (${CONFIG_FLAGS.map((name) => (name === "mode" ? "-m/--mode" : `--${name}`)).join(", ")})`,
+            : `--${key} is not an amend option: amend takes only the config flags (${AMEND_FLAGS.map((name) => `--${name}`).join(", ")}; the phases and mode keys are init-stamped machinery, a round reshapes and takes its mode by its roadmap line — \`amend --help\`)`,
       )
       process.exit(1)
     }

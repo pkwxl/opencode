@@ -6,22 +6,19 @@
 // teaching `plan` where the core's own status view taught `transfer` for
 // phased projects). The lines return as data; the sinks (a shell's log call,
 // status's printer) stay at the callers — the core renders, the shells print.
-import { formatProjectConfig, legacyModeFallback, loadProjectConfig, type ProjectConfig } from "./config"
+import { formatProjectConfig, loadProjectConfig, type ProjectConfig } from "./config"
 import { currentRound, formatPhases, phaseIndexPath, readPhases } from "./phases"
 import { surfaceOf } from "./shell"
 
 // The run banner of `run`, `plan` and the hidden `_lane` (and the worker
 // entry of a service shell — byte-identical lines so a tailing client cannot
 // tell the shells apart, the posture the worker's own header states): the
-// legacy-mode note, the config summary and, when phased, the phase progress
-// line. (0142 D3's driver-run tests line, rendered under `testByDriver`,
-// retired with the refused opt-ins, plans/0321 B3.) The legacy note names
-// the CLI's `fix` command in
-// both shells' today shape (the service shell's config-fix routes are its
-// operations; the note's wording is the standing posture both shells print).
+// config summary and, when phased, the phase progress line. (0142 D3's
+// driver-run tests line, rendered under `testByDriver`, retired with the
+// refused opt-ins, plans/0321 B3; the legacy-mode note — plans/0004 §E's
+// window — with the legacy fallback's retirement, plans/0331.)
 export async function runBannerLines(dir: string, config: ProjectConfig): Promise<string[]> {
   const lines: string[] = []
-  if (await legacyModeFallback(dir)) lines.push(`ℹ mode taken from the legacy persisted value in .auto/config.json; run opencode-auto fix ${dir} to write the full config`)
   lines.push(`⚙ project config (.opencode/auto/config.json): ${formatProjectConfig(config)}`)
   if (config.phases !== "m") lines.push(await phasesLine(dir, config.phases))
   return lines

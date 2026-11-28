@@ -94,7 +94,7 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     await rm(dir, { recursive: true, force: true })
   })
 
-  test("no config.json and no legacy mode: uninitialized, nothing planned", async () => {
+  test("no config.json: uninitialized, nothing planned", async () => {
     expect(await planFix(dir)).toEqual({ uninitialized: true, findings: [], writes: [] })
   })
 
@@ -507,16 +507,22 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     }
   })
 
-  test("a legacy .auto/config.json mode with no config.json: config.json is written", async () => {
+  // plans/0331 (plans/0321 Stage A3): the legacy fallback is retired — the
+  // door that wrote config.json from the pre-0004 .auto/config.json's mode
+  // closed with it. A directory holding only the old file is uninitialized to
+  // fix: nothing is planned, nothing written, no strict failure points a
+  // person at fix for the old file's sake, and the old file is left where it
+  // sits (reset alone removes it).
+  test("a directory holding only a legacy .auto/config.json is uninitialized: nothing planned, no hint, the old file untouched", async () => {
     await mkdir(join(dir, ".auto"), { recursive: true })
     await writeFile(join(dir, ".auto/config.json"), '{"mode":"migrate"}\n')
-    const plan = await planFix(dir)
-    expect(plan.uninitialized).toBe(false)
-    expect(formatFixPlan(plan)).toContain('fix: .opencode/auto/config.json: missing; the legacy .auto/config.json holds mode "migrate" → write it with mode "migrate" and the defaults')
-    await applyFix(plan)
-    expect(await readConfig(dir)).toEqual(CONFIG_DEFAULTS)
-    // The artifacts it lacks are planned in the same pass.
-    expect((await planFix(dir)).findings).toEqual([])
+    for (const legacy of ['{"mode":"migrate"}\n', '{"mode":"gone-since"}\n', "{ bad json"]) {
+      await writeFile(join(dir, ".auto/config.json"), legacy)
+      expect(await planFix(dir)).toEqual({ uninitialized: true, findings: [], writes: [] })
+      expect(await fixHint(dir)).toBeUndefined()
+      expect(await Bun.file(join(dir, ".opencode/auto/config.json")).exists()).toBe(false)
+    }
+    expect(await Bun.file(join(dir, ".auto/config.json")).text()).toBe("{ bad json")
   })
 
   test("manual findings are reported only, and the artifact rules are skipped", async () => {

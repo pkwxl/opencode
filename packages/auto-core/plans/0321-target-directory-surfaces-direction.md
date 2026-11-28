@@ -3,7 +3,7 @@
 Status: **direction ruling, 2026-11-26 — drafted at the maintainer's order, for
 their review; Stage B opened 2026-11-27 — B0 ruled on the maintainer's word:
 retire; Stage A opened 2026-11-28 — A1 enacted by plans/0329, A2 by
-plans/0330.** The
+plans/0330, A3 by plans/0331.** The
 maintainer's direction, in its substance: only intent data
 is kept in a target project persistently; mode data is a round's; no other
 data or config lives in the project. The question beside it: may the tool
@@ -339,6 +339,22 @@ its own Category scope, code homes and test homes.
   D1's split, init keeping the birth choice. The legacy `.auto/config.json`
   mode fallback (`src/config.ts:186-192`) is re-read in the same slice:
   retired, or named as a standing window.
+  **Enacted by plans/0331** (2026-11-28, on the maintainer's word): the flag
+  is refused at its parse site before any value validation — an unregistered
+  name and a bare flag meet the same notice — and the request key at the
+  shape phase with 400, the sequence's belt beneath both; `init -m` and
+  `POST /projects`' `config.mode` stay the birth choice; the notice is one
+  function's sentence (`amendRetiredSentence`), the phases' three
+  byte-identical literals gone into it, bytes unchanged; the revision clause
+  teaches the line and offers no file edit. The fallback's re-read is ruled
+  **retired, by measurement**: the fleet census finds no directory holding
+  only the old file (0 among 102 projects), the fallback is unreachable on
+  the pull path (the initialized marker and every strict command's refusal
+  precede the load), its one live door was `fix`'s, its floor lost its
+  caller with `run`, and its warning shipped in v0.1.0–v0.5.0 — 0225 D3's
+  behavior track; `reset` alone still removes the file. The first call is
+  the one most worth the maintainer's eye before landing (plans/0331, "For
+  the review").
 - **A4 — the teaching says one channel** (0137 D4): the analysis stub and its
   problem texts, the round-brief rules, the AGENTS.md block's guidance states,
   `status` and the person-proxy brief — each naming the round's mode and the
@@ -535,11 +551,11 @@ at its D1 (the first track, key by key), item 7's held share at its D5.
 
 | Residue (source) | Disposition | Stage |
 |---|---|---|
-| the mode selected per project, used per round (`config.mode`; `src/executor-steps.ts:415`, `:658`) | the line the one channel (the slot — **A1 enacted, plans/0329, 2026-11-28**; `amend -m`'s tombstone A3's), the index the record (**A2 enacted, plans/0330, 2026-11-28**), the key init-stamped machinery | A |
-| `amend -m` and the amend operation's `config.mode` (`../auto-server/src/ops.ts:249`, `:338`) | tombstones naming the line; `init -m` and `POST /projects`' `config.mode` stay as the birth choice (`../auto-server/src/project-creation.ts:137`) | A |
+| the mode selected per project, used per round (`config.mode`; `src/executor-steps.ts:415`, `:658`) | the line the one channel (the slot — **A1 enacted, plans/0329, 2026-11-28**; `amend -m`'s tombstone **A3 enacted, plans/0331, 2026-11-28**), the index the record (**A2 enacted, plans/0330, 2026-11-28**), the key init-stamped machinery | A |
+| `amend -m` and the amend operation's `config.mode` (`../auto-server/src/ops.ts:249`, `:338`) | tombstones naming the line; `init -m` and `POST /projects`' `config.mode` stay as the birth choice (`../auto-server/src/project-creation.ts:137`) — **enacted at A3 (plans/0331, 2026-11-28)**: the flag at its parse site, the key at the shape phase, the sequence's belt, the sentence one function's | A |
 | a composition changeable under a live lease by `amend -m` (0319, the pull-mode letters) | gone for the mode layer by construction — the index line is write-once | A |
 | a bundle's coherence split across two scopes: pack and types persistent, the mode named per round (0079 §3; 0319 E3) | the mixed composition named at round release | A5 |
-| the legacy `.auto/config.json` mode fallback (`src/config.ts:186-192`) | re-read with A3 — retired, or named a standing window | A |
+| the legacy `.auto/config.json` mode fallback (`src/config.ts:186-192`) | re-read with A3 — retired, or named a standing window — **ruled at A3 (plans/0331, 2026-11-28): retired, by measurement** — no directory holding only the old file in the fleet (0 among 102), unreachable on the pull path, its one live door `fix`'s, its floor callerless since `run` retired, its warning shipped in v0.1.0–v0.5.0; `reset` alone still removes the file | A |
 | `agent`, `contextLimit`, `idleTime`, `idleMax`, `wrapup`, `autoNumber`, `lanes` — no reader on the pull path | retire — **enacted at B2 (plans/0328, 2026-11-28)**, one track: 0225 D3's first, the second declined by measurement; `agent` with them, its status-tree reader measured false under pull | B2 (enacted) |
 | `testByDriver`, `handoverTest`, `acceptanceGate` — refused (0320 (a)) | retire with the test channel's teachings — **ruled at B0, 2026-11-27**; no channel ruled back | B0 (ruled), B3 (enacted — plans/0327, 2026-11-28) |
 | `subtask` — refused unless `off`; the bundles stamp `off` (`templates/bundles/*/bundle.json`) | the demolition track's subtask slice; pinned, not re-owned | B4 |
@@ -559,7 +575,8 @@ at its D1 (the first track, key by key), item 7's held share at its D5.
 
 premises this ruling changes: **plans/0243 A** ("`amend -m <name>` switches
 the project's posture in one act" — the posture becomes a round's, declared on
-its line, and the amend flag a tombstone; amended at Stage A), **plans/0137**
+its line, and the amend flag a tombstone; amended at Stage A — the flag's
+tombstone by plans/0331), **plans/0137**
 (the roadmap line "the one reshape channel" — widened from the phases to the
 mode; its D1–D4 are the pattern Stage A applies, D2's init-stamped machinery
 and D3's m-mode floor untouched; amended at Stage A), **plans/0319** (the

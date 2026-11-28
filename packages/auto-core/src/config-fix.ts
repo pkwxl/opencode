@@ -31,10 +31,7 @@ import { ensurePointer } from "./agents-block"
 import { provenanceComparison } from "./bundle"
 import { appendToSection, BRIEF_FILE, BRIEF_SOURCE_HEADING, BRIEF_TARGET_HEADING, writeBrief } from "./brief"
 import {
-  CONFIG_DEFAULTS,
   CONFIG_FILE,
-  legacyModeFallback,
-  LEGACY_FILE,
   RETIRED_KEYS,
   retiredValue,
   saveConfigRecord,
@@ -64,7 +61,9 @@ type FixFinding = {
 }
 
 export type FixPlan = {
-  // No config.json and no legacy mode: there is nothing to fix; the directory needs init.
+  // No config.json: there is nothing to fix; the directory needs init. (A
+  // directory holding only the legacy .auto/config.json is one of these — the
+  // fallback that once wrote the file from the old mode is retired, plans/0331.)
   uninitialized: boolean
   findings: FixFinding[]
   // Why the artifact rules did not run; undefined when they ran.
@@ -104,15 +103,7 @@ const WATCHDOG_FIRST_SPELLING = ["verifyIdle", "verifyMax"] as const
 
 async function planKeys(dir: string): Promise<KeyPlan> {
   const text = await Bun.file(join(dir, CONFIG_FILE)).text().catch(() => undefined)
-  if (text === undefined) {
-    const legacy = await legacyModeFallback(dir)
-    if (legacy === undefined) return { uninitialized: true, findings: [] }
-    return {
-      uninitialized: false,
-      findings: [{ class: "fixable", path: CONFIG_FILE, problem: `missing; the legacy ${LEGACY_FILE} holds mode "${legacy}"`, change: `write it with mode "${legacy}" and the defaults` }],
-      record: { ...CONFIG_DEFAULTS, mode: legacy },
-    }
-  }
+  if (text === undefined) return { uninitialized: true, findings: [] }
   let raw: unknown
   try {
     raw = JSON.parse(text)

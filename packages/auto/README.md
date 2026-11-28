@@ -213,7 +213,8 @@ retired — every invocation answers the retirement notice with exit code 1 (see
 [The push commands are retired](#the-push-commands-are-retired-plans0283)). The constitutional options
 (`-m/--mode`, `--intent`, `--phases`, `--parallel`, `--tree-lanes`, `--scan-exempt`, `--isolate`) stay fixed by `init` as
 project attributes (the strict commands
-— `close`, `land` — still refuse any of them with the amend revision hint). The keys with no reader are
+— `close`, `land` — still refuse any of them with the key's revision hint: the amend command for the keys it
+takes, the roadmap line for `phases` and `mode`, auto-core plans/0137 and plans/0331). The keys with no reader are
 retired with their flags (auto-core plans/0328): `--agent`, `--context-limit`, `--idle-time`, `--idle-max`,
 `--auto-number`/`--no-auto-number` and `--wrapup`/`--no-wrapup` are permanent usage tombstones, any form
 answering exit code 1 with the retirement and the stored key's rule (see the Retired row of the key table).
@@ -232,7 +233,7 @@ describes how this run executes and how a person watches it → run.**
 
 | Key | Value range | Default | Description |
 | --- | --- | --- | --- |
-| `mode` | A registered mode name | `migrate` | Prompt-level scenario mode, see [Mode layer](#mode-layer--m--mode) |
+| `mode` | A registered mode name | `migrate` | The **standing mode** — prompt-level scenario guidance, see [Mode layer](#mode-layer--m--mode). Init-stamped machinery (auto-core plans/0321 Stage A3, plans/0331): the birth choice alone — `init -m` / an `--intent` bundle's manifest stamps it, and `amend -m`/`--mode` is retired (a round's own mode is declared by the `mode <name>` slot of its `- R-NN <phases> mode <name> — <goal>` roadmap line in `docs/analysis.md`, recorded write-once in the round's index). The key is what a round whose line names no mode — every round established before the index record — renders under; a hand edit moves every such round at once, so the line is the channel. m mode has no roadmap: a re-init — `init -m`, the full overwrite — is the only channel that reaches its posture |
 | `subtask` | **Retired** | — | Whole-task sessions are the only mode (auto-core plans/0325): the pipeline the option selected left with the push session layer. A stored `off` or `ondemand` (what an older init wrote) loads and is ignored like an unknown key; any other stored value fails loading with exit 1 (`fix` deletes the key); any `--subtask` form is a usage error |
 | `verify` | **Retired** | — | Task-level acceptance was retired (2026-09-21): an existing config with `verify: true` fails loading with exit 1 (delete the key — `fix` does it — and plan acceptance as tasks or use the v phase); `false` or absent is ignored |
 | `commit` | **Retired** | — | Committing cannot be turned off. `false` was retired on 2026-09-15, and the key went entirely on 2026-09-29 with the flag: a stored `true` (what an older init wrote) loads and is ignored like an unknown key; any other stored value fails loading with exit 1 (`fix` deletes the key) |
@@ -283,8 +284,7 @@ There are four write channels:
 Bad JSON / out-of-range values / an unregistered `mode` → every strict-loading command (`init`, `amend`,
 `close`, `land` — and the daemon's operations) fails with exit code 1, the error naming the key and its
 expected range (strict failure over silent fallback); unknown keys are ignored (forward compatible). When
-the strict failure is of a class `fix` can repair (retired keys, only the legacy
-`.auto/config.json`), the message appends the line `fix: opencode-auto fix <dir>`, and `status` prints the
+the strict failure is of a class `fix` can repair (retired keys), the message appends the line `fix: opencode-auto fix <dir>`, and `status` prints the
 same line under its ⚠ line.
 
 **init validates everything, then writes** (auto-core plans/0052 D7): option values, modes, the prefix
@@ -325,13 +325,13 @@ Compatibility and migration:
 | Scenario | Behavior |
 | --- | --- |
 | `init` in a directory inside no git work tree (auto-core plans/0073) | **Breaking (behavior contract)**: `init` initializes the repository itself (branch: the configured `init.defaultBranch` when set, else `main`) and prints it loudly, instead of silently running on with every commit-side gate idle (no unified commit, no unit baselines, no rollback, no audit trail). No `--no-git` exists — the loud print is the disclosure. Identity as [above](#project-configuration-opencodeautoconfigjson): a resolving global identity passes, `--name`/`--email` are written as repository-local config, neither refuses with exit 1. The `.git` directory `init` created is not a `reset` artifact — undo it with `rm -rf .git` while it is still empty |
-| Old project (only `.auto/config.json` has a mode) | When the new file is missing, the old value is read as a fallback and a run prints a hint to "run `fix` to write out the full config" (`fix` writes the new file from the old mode + defaults); once init / fix has written the new file the fallback ends (the old file is not deleted — it sits ignored by git until `reset` cleans it up) |
-| Old scripts like `run -m xxx` | Exit code 1 + the retirement notice (plans/0283 — the protocol does nothing via push; the constitutional keys are revised through `amend`) |
+| Old project (only `.auto/config.json` has a mode) | **Retired (auto-core plans/0331)**: the legacy fallback — the old mode read while `.opencode/auto/config.json` was missing, `fix` writing the file from it — is gone, and such a directory is uninitialized to every command (`amend`/`close`/`land`/`fork` and `fix` name `init` alone; `status` renders the defaults). `init` writes a fresh config — pass `-m` to choose the mode again. The old file is read by nothing and left where it sits (`reset` still removes it). The window plans/0004 §E opened had shipped its warning since v0.1.0 (the banner note and the refusals' `fix` pointer); the measurement that closed it is the record's (auto-core plans/0331) |
+| Old scripts like `run -m xxx` | Exit code 1 + the retirement notice (plans/0283 — the protocol does nothing via push; the constitutional keys are fixed by `init` and revised per key through `amend`, the `phases` and `mode` keys excepted — init-stamped machinery, a round's by its roadmap line) |
 | Retired option `--commit` (any value, on any command) | Exit code 1 + retirement notice (committing cannot be turned off; a stored `commit: true` still loads and is ignored) |
 | Retired options `--verify` / `--review` / `--early` / `--early-review` / `--final-review` | Appearing on any command: exit code 1 + retirement notice (acceptance becomes planned tasks; the report result line `Result: FAIL` stops the run) |
 | Retired options `--source-dir` / `--source-path` / `--dest-dir` | Appearing on any command: exit code 1 + retirement notice (the migration source and target are intent and go into the project analysis's `## Project brief` proposal — or `amend --brief` — or the planning input) |
 | Existing config containing `source` / `destDir` | `amend` / `init` / `land` fail strictly (`status` prints a ⚠ line); the message names the original value and the fix (copy into brief.md, then delete the key) and points at `fix` — `fix` migrates the value into brief.md's `## Source` / `## Target` sections and deletes the key; a no-argument `init` drops them, prints the original values, and overwrites as usual |
-| Retired options `init -p` / `--prompt` (init takes no prompt and no brief; the planning input is the phase's `plan-input.md`), `init --brief` / `--brief-file` (init writes no brief — the project analysis's approved `## Project brief` proposal installs it; a later manual override: `amend --brief`), `amend --phases` (plans/0137: the config `phases` key is init-stamped machinery — a round reshapes by its `- R-NN <phases> — <goal>` line in `docs/analysis.md`, the daemon's transfer operation re-deriving the unstarted tail) and `--amend` | Appearing: exit code 1 + retirement notice (the first points at the analysis flow, the second at the analysis flow and `amend --brief`, the third at the `amend` subcommand); the retired `continue` subcommand likewise: exit code 1 + retirement notice (pointing at the transfer operation of a daemon — `POST /projects/<project>/transfer` — it runs the round-close checks and opens the next round); the retired `check` subcommand likewise: exit code 1 + retirement notice (pointing at `fix --dryrun` — the principle scan and the reference check were removed) |
+| Retired options `init -p` / `--prompt` (init takes no prompt and no brief; the planning input is the phase's `plan-input.md`), `init --brief` / `--brief-file` (init writes no brief — the project analysis's approved `## Project brief` proposal installs it; a later manual override: `amend --brief`), `amend --phases` (plans/0137: the config `phases` key is init-stamped machinery — a round reshapes by its `- R-NN <phases> — <goal>` line in `docs/analysis.md`, the daemon's transfer operation re-deriving the unstarted tail), `amend -m` / `--mode` (auto-core plans/0331: the config `mode` key is the standing mode, init-stamped machinery — a round's own mode is declared by the `mode <name>` slot of that same line; `init -m` stays the birth choice) and `--amend` | Appearing: exit code 1 + retirement notice (the first points at the analysis flow, the second at the analysis flow and `amend --brief`, the next two at the roadmap line, the last at the `amend` subcommand); the retired `continue` subcommand likewise: exit code 1 + retirement notice (pointing at the transfer operation of a daemon — `POST /projects/<project>/transfer` — it runs the round-close checks and opens the next round); the retired `check` subcommand likewise: exit code 1 + retirement notice (pointing at `fix --dryrun` — the principle scan and the reference check were removed) |
 | Unknown `--` options (including misspellings like `--next`) | Exit code 1 + near-name suggestions (breaking; previously silently ignored). `status` accepts only a directory argument and rejects any option; `reset` accepts only a directory argument and `-f`; `fix` accepts only a directory argument, `-f` and `--dryrun` |
 | Close-family flags (`--reason`, `--cascade`, `--commit-changes`, `--stash-changes`) or the lane value flags (`--unit`, `--merge`) on `init`, `close`, `land` or any other live command | Exit code 1 + a pointer at the owning command — `close` for the close family, the demolished hidden `_lane` entry for the lane flags (breaking; previously silently ignored — `init --dryrun` wrote everything and `run --merge <dir>` swallowed the directory; `plan` silently dropped the lane flags until the 0159 guard; the lane entry itself retired with `run`, plans/0283) |
 | Repeated `init` (no arguments) | **Every key falls back to its default** (breaking: previously "config unchanged"); templates and the marker block stay idempotent |
@@ -341,14 +341,14 @@ Compatibility and migration:
 | Overwriting an existing config on an interactive terminal | Asks for confirmation `[y/N]`; anything but `y` cancels with no changes; non-TTY (CI/scripts) overwrites directly |
 | An existing PLAN.md (with `verify:` / `verified:` / `final:` field lines, `T-F<k>` tasks) | Not read since M3.4; migrate the tasks into task units (see [Task unit format](#task-unit-format)) to continue |
 | Retired option `--subtask` (any value, on any command; the `subtask` config key) | Exit code 1 + retirement notice (whole-task sessions are the only mode, auto-core plans/0325); a stored `subtask: "off"` or `"ondemand"` still loads and is ignored, any other stored value fails with exit 1 (`fix` deletes the key and keeps the rest) |
-| Changing `mode` mid-run | Only the prompt copy changes (modes do not enter the scheduling state machine) |
+| Changing the standing `mode` under a round | No amend does it (auto-core plans/0331): an open round's mode is its index's write-once record (plans/0330) — a roadmap-line edit reaches the next round alone — and the record-less rounds (those whose line names no mode) follow the key, which only a re-init re-stamps: `init -m <name>`, the full overwrite behind its gates (a clean tree, the confirmation), every key not given again reset to its default. A hand edit of the key moves the same record-less rounds — the tool offers no such edit for it. Modes never enter the scheduling state machine (plans/0079 §5) |
 | Turning `commit` off | No longer possible: `commit: false` was retired on 2026-09-15, and on 2026-09-29 the flag and the config key went entirely — any `--commit` form is exit 1 + retirement notice; a stored `commit: true` loads and is ignored, any other stored value fails with exit 1 (`fix` deletes the key and keeps the rest; or delete it by hand, or a no-argument `init` full overwrite — dropping and printing the key) |
 
 ### init options (fixing and amending)
 
 | Option | Description |
 | --- | --- |
-| `-m` / `--mode <name>` | Scenario mode, written to the config's `mode` key (precedence: explicit value > existing config value > default `migrate`; an unregistered name is a usage error with exit code 1, the message listing the currently supported modes); see [Mode layer](#mode-layer--m--mode) |
+| `-m` / `--mode <name>` | The standing mode, written to the config's `mode` key (the stateless full overwrite: an explicit value, else the default `migrate`; an unregistered name is a usage error with exit code 1, the message listing the currently supported modes); see [Mode layer](#mode-layer--m--mode). Init's alone (auto-core plans/0331): `amend -m`/`--mode` is retired outright — the config key is the standing mode, init-stamped machinery a round's renders read where its index records none; a round's own mode is declared by the `mode <name>` slot of its `- R-NN <phases> mode <name> — <goal>` roadmap line in `docs/analysis.md` (m mode has no roadmap: a re-init — `init -m`, the full overwrite — is its only channel) |
 | `--phases <admtvk subsequence containing m \| phase type list>` | Phased flow, written to the config's `phases` key (default `"m"` = single run); the comma form of full type ids (`--phases spec-read,design,implement,test,audit`, custom types included) is the expressive spelling — any order, repeats allowed, `implement` required. Init's alone (plans/0137): `amend --phases` is retired outright — a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in `docs/analysis.md` (an uncovered round becomes covered the moment its line exists; the next `transfer` re-derives the round's unstarted tail from it before constructing). When completed phases exist, a re-init must additionally satisfy the prefix guardrail (the completed phases form a prefix of the new value), otherwise it errors and points at rolling back the phase index by hand. See [Phased flow](#phased-flow---phases) |
 | `--intent <name>` | The active intent pack, written to the config's `intent` key (auto-core plans/0079; default = the built-in `default` pack, key not written): the name must be a pack the loader resolves in this directory (built-in plus `.opencode/auto/intents/`). On `init` the value may instead name an **intent bundle** — a built-in one (`cleanroom` ships with the tool: the Clean-Room Redesign workflow — spec read, design, implement, test, spec-compliance audit, with the clean-room boundary carried by its pack and mode), a registered bundle, or a directory holding a `bundle.json` manifest with `phases/`, `intents/` and `modes/` files. A bundle is validated as a whole (nothing written on a parse failure), materialized into the ordinary `.opencode/auto/` surfaces, and stamps `intent`, `phases`, `mode` and any manifest config keys (explicit flags win over the manifest; the bundle's phase sequence uses the comma form of full type ids only). `amend` takes plain pack names |
 | `--parallel <none\|low\|medium\|high>` | The parallel planning level, written to the config's `parallel` key (default/`none` writes no key): the planning prompts arrange tasks for parallel execution at that level; a run's width (the daemon's run request `maxSessions`) activates concurrent execution — see [Parallel execution](#parallel-execution-parallel---max-sessions) |
@@ -373,14 +373,18 @@ the daemon's transfer operation — its plan operation in `m` mode) and starts n
 
 `opencode-auto amend [dir] --<key-option> <value> ...` rewrites the given config keys and keeps the rest at
 their existing values (auto-core plans/0052 D25; the old spelling `init --amend` is retired, folded into this
-command). It accepts the same key options and values as init (`-m/--mode`, `--intent` a plain pack name, `--parallel`,
+command). It accepts the same key options and values as init (`--intent` a plain pack name, `--parallel`,
 `--tree-lanes`, `--scan-exempt`, and `--isolate <rel-path>` repeatable with
 `none` clearing the key); value-range validation shares its code with init, and the
 brief rides its own channel — `--brief <text> | --brief-file <path>` revises `.opencode/auto/brief.md`
-verbatim (satisfying "at least one key" on its own). `--phases` is the one init key amend refuses outright
-(plans/0137: the config `phases` key is init-stamped machinery — a round's phases reshape by moving or
-adding its `- R-NN <phases> — <goal>` line in `docs/analysis.md`, the daemon's transfer operation re-deriving the
-unstarted tail; the prefix guardrail guards init's changes alone, since amend never changes the key).
+verbatim (satisfying "at least one key" on its own). `--phases` and `-m`/`--mode` are the two init keys amend
+refuses outright (plans/0137 for the first, auto-core plans/0331 for the second: the config `phases` and `mode`
+keys are init-stamped machinery — a round reshapes by moving or adding its `- R-NN <phases> — <goal>` line in
+`docs/analysis.md`, the daemon's transfer operation re-deriving the unstarted tail, and takes its mode from
+that line's `mode <name>` slot, recorded in the round's index; the prefix guardrail guards init's changes
+alone, since amend never changes either key). Either flag answers exit code 1 before its value is judged —
+`amend -m nope` meets the retirement, not the registered-mode refusal — and nothing is written, a live key
+beside it included.
 
 - **Config keys only**: `-p` is a usage error (the planning input is the phase's `plan-input.md`, read by
   the formulation grant; the brief is revised with `amend --brief <text> | --brief-file <path>`, or by hand
@@ -389,14 +393,14 @@ unstarted tail; the prefix guardrail guards init's changes alone, since amend ne
 - **At least one key**: giving no key option at all is a usage error, and the message points at `fix` (to
   only refresh the contract / AGENTS.md block to match the existing config, use `fix`).
 - **Refused without a config**: when the target directory has no `.opencode/auto/config.json`, exit code 1
-  pointing at `init` (with only the legacy `.auto/config.json` it also points at `fix`, which writes the full
-  config from the old mode).
+  pointing at `init` (a directory holding only the legacy `.auto/config.json` is one of these — the fallback
+  and the `fix` door that once wrote the file from the old mode are retired, auto-core plans/0331).
 - **Strict loading**: if the existing config fails to load (retired keys, out-of-range values, …) it fails
   rather than carrying bad keys forward; when the failure is of a class `fix` can repair, a `fix:` line is
   appended to the message.
 - **What it writes**: config.json, the agent contract and the AGENTS.md marker block (both rendered from
   the config — plus the brief when `--brief`/`--brief-file` was given) and nothing else: it never touches
-  round directories (`--phases` is refused, never drifted); `opencode.json` and `.gitignore` belong to
+  round directories (`--phases` and `-m/--mode` are refused, never drifted); `opencode.json` and `.gitignore` belong to
   `init` / `fix`, which amend does not touch.
 - On success it prints `✓ amended (<given options>)`; the changes stay in the worktree, uncommitted — review
   and commit them yourself.
@@ -471,7 +475,6 @@ exit code stays green.
 
 | Object | Finding | Action |
 | --- | --- | --- |
-| `config.json` missing, legacy `.auto/config.json` has a mode | Fixable | Write the new file from the old mode + defaults |
 | `commit` (any stored value but `true`) / `verify` (any value) / any stored `contextLimit`, `idleTime`, `idleMax`, `autoNumber`, `wrapup`, `lanes`, `agent` | Fixable | Delete the key (the keys with no reader are retired whole, auto-core plans/0328 — the floors an older init wrote included) |
 | `verifyIdle` / `verifyMax` | Fixable | Delete the key (the watchdog left with the push run and neither spelling has a reader — auto-core plans/0328; the rename the rule once did went with the watchdog keys) |
 | `source` / `destDir` | Fixable | Migrate the original value to the end of brief.md's `## Source` / `## Target` section (append the section at the end of the file if missing; start from the stub if brief.md is missing), then delete the key |
@@ -509,7 +512,7 @@ live run) — and keeps fix's other refusals, including the uninitialized and le
 
 | Case | Exit code |
 | --- | --- |
-| No config and no legacy mode (not initialized; run `init` first) | 1 |
+| No config.json (not initialized; run `init` first — a directory holding only the legacy `.auto/config.json` is one, auto-core plans/0331) | 1 |
 | No findings at all (the config layer matches the config) | 0 |
 | All fixable items applied, no manual items | 0 |
 | Only informational notes (nothing to repair) | 0, nothing written |
@@ -538,7 +541,7 @@ Cleanup scope (an enumerated whitelist — no globs, no recursive deletion):
 | --- | --- |
 | `.opencode/auto/config.json` | Deleted |
 | `.opencode/auto/brief.md` | **Kept unconditionally** — an installed approved proposal or a person's `amend --brief` write (human intent, not an init product; the printed list says so); delete it by hand if you mean to |
-| `.auto/config.json` | Deleted (the legacy leftover config holding only `mode`) |
+| `.auto/config.json` | Deleted (what a pre-0004 `init` wrote — the mode alone; read by nothing since the legacy fallback's retirement, auto-core plans/0331) |
 | `.opencode/agent/auto.md` | Deleted (`init` already overwrites it unconditionally from the template — a pure auto product) |
 | `opencode.json` | **Deleted only when byte-identical to the built-in template**; if edited it is kept and the list explains why |
 | `AGENTS.md` | Only the `opencode-auto` marker block is removed, the rest of the body kept verbatim; if only a hollow heading is left (i.e. the file was init-created in the first place) the whole file is deleted |
@@ -733,7 +736,9 @@ POST /projects/<p>/transfer   # when the window is done: fill the `## Close` of 
 - **The kind, not a mode**: `open` is a round kind in the roadmap grammar (the one reshape channel,
   plans/0137) — never a phase type (`open` beside other tokens is a release problem the analysis flow
   names; a custom phase type named `open` is refused at load). The scenario *prose* for maintenance work
-  rides the mode layer instead: `amend -m debug|fix` (see [Mode layer](#mode-layer--m--mode)).
+  rides the mode layer instead: the `mode <name>` slot on the round's own line (auto-core plans/0329) —
+  `- R-05 open mode fix — <goal>`; `amend -m` is retired (auto-core plans/0331) (see
+  [Mode layer](#mode-layer--m--mode)).
 - **What stays**: everything per-task — the execute session, the independent verification session, the
   bounded fix loop, the unified commit, the regression boundary between units, work orders, the retry
   fork. The round's index records its kind (`Kind: open` in `docs/R-NN/phases.md`, write-once); the round
@@ -1551,7 +1556,8 @@ keeping custom templates from silently breaking the driver protocol.
 
 ## Mode layer (-m/--mode)
 
-`-m/--mode <name>` (accepted by `init` only, written to the config's `mode` key; default `migrate`; an
+`-m/--mode <name>` (`init`'s alone — `amend -m`/`--mode` is retired, auto-core plans/0331; written to the
+config's `mode` key; default `migrate`; an
 explicit value must be a registered mode name, otherwise a usage error with exit code 1 and a message
 listing the currently supported modes) is **prompt-level** scenario guidance; it does not change the
 driver's scheduling state machine:
@@ -1597,13 +1603,19 @@ Both sections are required; a missing or unknown section is a parse error. The t
 sections `## final: audit` /
 `## final: validate` / `## final: finalize` still load, content ignored.
 
-The mode is fixed in the project config's `mode` key (`.opencode/auto/config.json`): `init -m <name>`
-amends it explicitly (precedence: explicit value > existing config value > default `migrate`); a run reads
-and resolves it from the config and no longer accepts `-m` (appearing is a usage error). Additional
+The config's `mode` key (`.opencode/auto/config.json`) is the **standing mode**: `init -m <name>` chooses
+it at birth (the stateless full overwrite — an explicit value, else the default `migrate`), and it is
+init-stamped machinery since auto-core plans/0321 Stage A3 (plans/0331) — `amend -m`/`--mode` is retired
+outright, any form answering exit code 1 with the retirement and the roadmap line named, exactly as
+`amend --phases` does (plans/0137). A round's own mode is its roadmap line's to declare (below); the key is
+what a round whose line names no mode renders under — every round established before the index record. A
+hand edit of the key moves every such round at once; m mode has no roadmap, so a re-init — `init -m`, the
+full overwrite behind its gates — is the only channel that reaches its posture, and the retirement's
+sentence names it. Additional
 scenarios like `optimize` / `implement` / `test` are just files in the format above. A mode is scenario
 prose only (plans/0079 §5): the light *work shape* for maintenance is the open round's (see
-[Open rounds](#open-rounds)), not a mode's — `amend -m debug` switches the prose posture while an `open`
-roadmap line carries the shape.
+[Open rounds](#open-rounds)), not a mode's — the `mode` slot on an `open` line switches the prose posture
+while the line carries the shape.
 
 A roadmap line may also name the mode a round is declared under (auto-core plans/0329): `- R-NN <phases>
 mode <name> — <goal>`, the keyword and a registered mode's name after the phases value, separated by ASCII

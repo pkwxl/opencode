@@ -18,7 +18,7 @@
 // line lost 0138's committed-surfaces teaching) — 0165-056's whole family.
 import { join } from "node:path"
 import type { ParallelLevel, ProjectConfig, RetiredKey } from "./config"
-import { CONFIG_DEFAULTS, CONFIG_FILE, formatProjectConfig, loadOverwriteBaseline, loadProjectConfig, mergeProjectConfig, saveProjectConfig } from "./config"
+import { CONFIG_DEFAULTS, CONFIG_FILE, amendRetiredSentence, formatProjectConfig, loadOverwriteBaseline, loadProjectConfig, mergeProjectConfig, saveProjectConfig } from "./config"
 import { fixHint } from "./config-fix"
 import { bootstrapRepository, commitIdentityProblem, writeLocalIdentity } from "./git"
 import { ensureInitGitignore } from "./gitignore"
@@ -40,6 +40,9 @@ import { usePromptLibrary } from "./template"
 // the stored one).
 export type ConfigOpKeys = {
   explicit: Partial<ProjectConfig>
+  // The mode key as the shell's grammar carried it — init's birth choice
+  // (a flag value, a request field); amend refuses it outright (plans/0331),
+  // so on an amend the sequence never reads it past the belt.
   mode?: string
   parallel?: "none" | ParallelLevel
   treeLanes?: "off" | "auto" | "on"
@@ -118,17 +121,18 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
   const amend = kind === "amend"
   const { line, refuse } = io
 
-  // 0137 on every shell: the phases key is init-stamped machinery — amend
-  // refuses it outright, before any value validation (a retired key's value
-  // is never judged), the reshape channel being the roadmap line. (The CLI
-  // refuses its flag at parse time; the sequence's refusal is the request
-  // grammar's, and the belt beneath both.)
+  // The keys amend refuses outright, on every shell, before any value
+  // validation (a retired key's value is never judged): init-stamped
+  // machinery whose one channel is the roadmap line — `phases` since plans/
+  // 0137 D1, `mode` since plans/0331 (plans/0321 Stage A3). (The CLI refuses
+  // its flag at parse time and the request grammar at its shape phase; the
+  // sequence's refusal is the belt beneath both — the sentence one function's,
+  // src/config.ts.)
   if (amend && keys.explicit.phases !== undefined) {
-    refuse([
-      "the phases key is retired on amend: a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in docs/analysis.md " +
-        "(an uncovered round becomes covered the moment its line exists; the next transfer re-derives the unstarted tail) — " +
-        "the config key is init-stamped machinery, chosen at init alone (the single-phase mode fixed at birth)",
-    ])
+    refuse([`the phases key is retired on amend: ${amendRetiredSentence("phases")}`])
+  }
+  if (amend && keys.mode !== undefined) {
+    refuse([`the mode key is retired on amend: ${amendRetiredSentence("mode")}`])
   }
 
   // The baseline: amend loads the existing config strictly (it would carry a

@@ -50,13 +50,14 @@ import { confirm, type ConfirmIO } from "@opencode-ai/auto-core/confirm"
 import {
   CONFIG_FILE,
   PARALLEL_LEVELS,
+  amendRetiredSentence,
   formatProjectConfig,
   isolateProblem,
-  legacyModeFallback,
   loadProjectConfig,
   scanExemptProblem,
   type ParallelLevel,
   type ProjectConfig,
+  unregisteredModeRefusal,
 } from "@opencode-ai/auto-core/config"
 import { applyFix, fixHint, formatFixPlan, planFix } from "@opencode-ai/auto-core/config-fix"
 import { runConfigSequence } from "@opencode-ai/auto-core/config-op"
@@ -232,9 +233,11 @@ async function gates(
   return undefined
 }
 
-// The strict config load the CLI's run/plan/close share (loadRunConfig):
-// strict failure beats silent fallback, the fix hint names the repair route,
-// and the configured mode must be registered. 409 with the CLI's exit 1.
+// The strict config load the CLI's close shares (loadRunConfig): strict
+// failure beats silent fallback, the fix hint names the repair route, and the
+// configured mode must be registered — the strict load refuses an unregistered
+// one before this returns, so the check is the belt under a registry that
+// moved between the two reads. 409 with the CLI's exit 1.
 async function strictConfig(project: RegisteredProject): Promise<{ config: ProjectConfig } | OpOutcome> {
   let config: ProjectConfig
   try {
@@ -251,11 +254,7 @@ async function strictConfig(project: RegisteredProject): Promise<{ config: Proje
   } catch (error) {
     return refused(1, [textOf(error)])
   }
-  if (!modes[config.mode]) {
-    return refused(1, [
-      `configured mode "${config.mode}" is not registered (currently supported: ${Object.keys(modes).join(", ")}); to fix: the amend operation with config.mode (${route(project, "amend")}), or edit .opencode/auto/config.json directly`,
-    ])
-  }
+  if (!modes[config.mode]) return refused(1, [unregisteredModeRefusal(config.mode, Object.keys(modes))])
   return { config }
 }
 
@@ -264,11 +263,7 @@ async function strictConfig(project: RegisteredProject): Promise<{ config: Proje
 // rather than operated on with the defaults.
 async function requireConfig(project: RegisteredProject, what: string): Promise<OpOutcome | undefined> {
   if (await Bun.file(join(project.directory, CONFIG_FILE)).exists()) return undefined
-  const legacy = await legacyModeFallback(project.directory)
-  return refused(1, [
-    `nothing to ${what}: ${project.directory} has no ${CONFIG_FILE}; run the init operation first (${route(project, "init")})` +
-      (legacy !== undefined ? ` (or the fix operation (${route(project, "fix")}), which writes it from the legacy .auto/config.json mode "${legacy}")` : ""),
-  ])
+  return refused(1, [`nothing to ${what}: ${project.directory} has no ${CONFIG_FILE}; run the init operation first (${route(project, "init")})`])
 }
 
 // The constitutional keys an init/amend request may carry (the config-file
@@ -472,17 +467,17 @@ async function runConfigOp(kind: "init" | "amend", request: OpRequest): Promise<
     }
     return bad(`unknown ${kind} field "${key}" (the ${kind} request takes "config"${amend ? "" : ', "confirm" and "cleanTree"'})`)
   }
-  // config.phases on amend is refused before any value validation (0137 on
-  // every shell, plans/0193 D4 / 0165-056/S30-01: the CLI's flag parse
-  // refuses first; the API's shape phase does — a retired key's value is
-  // never judged, the roadmap line being the one reshape channel). The core
-  // sequence carries the same refusal as the belt beneath both shells.
-  if (amend && typeof body?.config === "object" && body.config !== null && !Array.isArray(body.config) && "phases" in body.config) {
-    return bad(
-      "config.phases is retired on amend: a round's phases reshape by moving or adding its `- R-NN <phases> — <goal>` line in docs/analysis.md " +
-        "(an uncovered round becomes covered the moment its line exists; the next transfer re-derives the unstarted tail) — " +
-        "the config key is init-stamped machinery, chosen at init alone (the single-phase mode fixed at birth)",
-    )
+  // config.phases and config.mode on amend are refused before any value
+  // validation (0137 and plans/0331 on every shell, plans/0193 D4 /
+  // 0165-056/S30-01: the CLI's flag parse refuses first; the API's shape phase
+  // does — a retired key's value is never judged, the roadmap line being the
+  // one channel for a round's phases and its mode). The core sequence carries
+  // the same refusals as the belt beneath both shells, the sentence one
+  // function's (auto-core/config).
+  if (amend && typeof body?.config === "object" && body.config !== null && !Array.isArray(body.config)) {
+    const given = body.config as Record<string, unknown>
+    if ("phases" in given) return bad(`config.phases is retired on amend: ${amendRetiredSentence("phases")}`)
+    if ("mode" in given) return bad(`config.mode is retired on amend: ${amendRetiredSentence("mode")}`)
   }
   // AUTO-DECISION (check order): request-shape errors answer before any
   // target read (an API's validation precedes resource state; the CLI
@@ -494,17 +489,18 @@ async function runConfigOp(kind: "init" | "amend", request: OpRequest): Promise<
     if (error instanceof RequestError) return bad(error.message)
     return refused(1, [textOf(error)])
   }
+  // (The mode carrier is not counted: an amend carrying it was refused above,
+  // so on an amend `keys.mode` is always undefined.)
   if (
     amend &&
     !Object.keys(keys.explicit).length &&
-    keys.mode === undefined &&
     keys.parallel === undefined &&
     keys.treeLanes === undefined &&
     keys.scanExempt === undefined &&
     keys.isolate === undefined
   ) {
     return bad(
-      `name at least one key to change in "config" (for example: {"config":{"treeLanes":"on"}}; the phases key is init-stamped machinery no amend revises — a round reshapes by its roadmap line); to refresh the AGENTS.md block without changing a key, run the fix operation (${route(project, "fix")})`,
+      `name at least one key to change in "config" (for example: {"config":{"treeLanes":"on"}}; the phases and mode keys are init-stamped machinery no amend revises — a round reshapes and takes its mode by its roadmap line); to refresh the AGENTS.md block without changing a key, run the fix operation (${route(project, "fix")})`,
     )
   }
   // An old-layout project is a usage error before anything is read or
@@ -517,11 +513,7 @@ async function runConfigOp(kind: "init" | "amend", request: OpRequest): Promise<
   const holder = liveRunLock(dir)
   if (holder !== undefined) return locked(dir, holder)
   if (amend && !(await Bun.file(join(dir, CONFIG_FILE)).exists())) {
-    const legacyMode = await legacyModeFallback(dir)
-    return refused(1, [
-      `nothing to amend: ${dir} has no ${CONFIG_FILE}; run the init operation (${route(project, "init")})` +
-        (legacyMode !== undefined ? ` (or the fix operation (${route(project, "fix")}), which writes it from the legacy .auto/config.json mode "${legacyMode}")` : ""),
-    ])
+    return refused(1, [`nothing to amend: ${dir} has no ${CONFIG_FILE}; run the init operation (${route(project, "init")})`])
   }
 
   // The sequence itself is the core's one home (runConfigSequence,
@@ -586,7 +578,6 @@ async function runConfigOp(kind: "init" | "amend", request: OpRequest): Promise<
         identityPairRemedy: "",
         amendGiven: [
           ...Object.keys(keys.explicit),
-          ...(keys.mode !== undefined ? ["mode"] : []),
           ...(keys.parallel === "none" ? ["parallel"] : []),
           ...(keys.treeLanes === "off" ? ["treeLanes"] : []),
           ...(keys.scanExempt !== undefined ? ["scanExempt"] : []),
