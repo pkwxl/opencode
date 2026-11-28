@@ -152,9 +152,31 @@ const INDEX_NOTE =
 // the only kinds the driver writes are the ones it can honor.
 const KIND_LINE = /^Kind:\s*(\S+)\s*$/m
 
-function renderPhaseIndex(round: string, units: readonly PhaseUnit[], done: ReadonlySet<string> = new Set(), open = false): string {
+// The round's mode record (plans/0321 A2): `Mode: <name>` directly under the
+// index title, beside the Kind line — the write-once record of the mode the
+// round's released roadmap line declared (plans/0329's slot), read by every
+// render in the round. The record is the line's declaration at the
+// establishment, nothing else: a line naming no mode writes none (every
+// index written before the record, m mode), and an absent line is the
+// standing mode — config `mode`. A later edit of the roadmap changes the
+// next round, never an open one (P20, by construction: the one writer below
+// keeps an existing index's record or its absence). The name is read as
+// grammar here, as the Kind line is; whether it still loads is judged where
+// the mode is consumed (resolveRoundMode, src/mode.ts — this module does not
+// reach the mode layer, and an index is no mode registry's client).
+// One legal spelling (P13), and a line that reads as a record to a person
+// without being one is named, never silently absent: the remedy the reader
+// names is a hand correction of this very line, so a correction that misses
+// — `mode: fix`, an indented or list-marked `Mode: fix`, a second word after
+// the name, a `Mode:` with no name — must not drop without a word (P8, P12).
+// The separators are spaces and tabs alone: a name on the line below a bare
+// `Mode:` is no record, it is the near-miss named.
+const MODE_LINE = /^Mode:[ \t]*(\S+)[ \t]*$/m
+const MODE_NEAR_MISS = /^\s*[-*]?\s*mode[ \t]*[:：]/i
+
+function renderPhaseIndex(round: string, units: readonly PhaseUnit[], done: ReadonlySet<string> = new Set(), open = false, mode?: string): string {
   const lines = units.map((unit) => `- [${done.has(unit.id) ? "x" : " "}] ${unit.id} ${unit.type}`)
-  return [`# Phases (${round})`, ...(open ? [`Kind: ${OPEN_KIND}`] : []), "", INDEX_NOTE, "", ...lines, ""].join("\n")
+  return [`# Phases (${round})`, ...(open ? [`Kind: ${OPEN_KIND}`] : []), ...(mode !== undefined ? [`Mode: ${mode}`] : []), "", INDEX_NOTE, "", ...lines, ""].join("\n")
 }
 
 // A phase's todo.md as written at round start: the qualified id and display
@@ -178,6 +200,12 @@ export type PhaseState = {
   // tasks enter through task-add, and the round closes by
   // transfer at the person's `## Close`.
   open: boolean
+  // The round's mode record (plans/0321 A2): the index's `Mode: <name>` line —
+  // the mode the round's renders run under, the roadmap line's declaration as
+  // the establishment recorded it. Absent = the standing mode (config
+  // `mode`); see MODE_LINE above. The name alone: its loading is the render's
+  // to judge (resolveRoundMode, src/mode.ts).
+  mode?: string
 }
 
 // Read a round's phase index and the state files of its phases (round defaults
@@ -225,6 +253,18 @@ export async function readPhases(dir: string, round?: number): Promise<PhaseStat
     if (kind[1] !== OPEN_KIND) problems.push(`unknown round kind "${kind[1]}" (the Kind line is either absent or \`Kind: ${OPEN_KIND}\`)`)
     else open = true
   }
+  // The mode record (plans/0321 A2): the line's name as written, or absent.
+  // Present exactly when the index carries the line, so every index written
+  // before the record reads as it did. A line that reads as a record without
+  // being the one spelling is a problem of the index (MODE_LINE above).
+  const mode = MODE_LINE.exec(text)?.[1]
+  for (const line of text.split("\n")) {
+    if (!MODE_NEAR_MISS.test(line) || MODE_LINE.test(line)) continue
+    problems.push(
+      `the line \`${line.trim()}\` reads as a mode record but is not one — the record is one line, \`Mode: <name>\`, starting at the line's head: ` +
+        "the keyword with a capital M, a colon, a space and a registered mode's name, nothing else on the line; correct the line or remove it",
+    )
+  }
   if (problems.length) {
     throw new Error(
       `phase index ${index} is invalid: ${problems.join("; ")}. ` +
@@ -232,7 +272,7 @@ export async function readPhases(dir: string, round?: number): Promise<PhaseStat
         "(`Depends:` in it names phases of this round); fix it manually and re-run",
     )
   }
-  return { round: n, index, phases, done: scan.done, closed: scan.closed, open }
+  return { round: n, index, phases, done: scan.done, closed: scan.closed, open, ...(mode !== undefined ? { mode } : {}) }
 }
 
 // The phase index (routing already validated it; re-read here only for the
@@ -266,7 +306,10 @@ export function doneTypes(state: Pick<PhaseState, "phases" | "done">): string[] 
 // nothing but todo.md — anything else throws before a file is touched.
 // `open` (plans/0243 B) renders the Kind line — the caller passes it only at
 // an open round's establishment; an existing index's kind is preserved below.
-export async function syncPhaseIndex(dir: string, round: number, phases: string, open = false): Promise<PhaseUnit[]> {
+// `mode` (plans/0321 A2) renders the Mode line the same way: the caller
+// passes the line's declared mode at the establishment alone, and an existing
+// index keeps its record or its absence.
+export async function syncPhaseIndex(dir: string, round: number, phases: string, open = false, mode?: string): Promise<PhaseUnit[]> {
   const { units, existing, keep } = await phaseSync(dir, round, phases)
   const name = roundDirName(round)
   if (existing) {
@@ -280,8 +323,13 @@ export async function syncPhaseIndex(dir: string, round: number, phases: string,
   }
   // The round kind is write-once: a re-sync of an open round's index keeps
   // the Kind line (the kind's phase list is its definition; the drift check
-  // below pins it, so this render only happens at the establishment).
-  await Bun.write(join(dir, phaseIndexPath(round)), renderPhaseIndex(name, units, existing?.done ?? new Set(), existing?.open ?? open))
+  // below pins it, so this render only happens at the establishment). The
+  // mode record (plans/0321 A2) is write-once the same way, and a phased
+  // round's tail re-sync does re-render its index: an existing index keeps
+  // its record — or its absence, a round established before its line named a
+  // mode never gains one — and only an index written here first takes the
+  // caller's. The establishment is thus the record's one writer (P20).
+  await Bun.write(join(dir, phaseIndexPath(round)), renderPhaseIndex(name, units, existing?.done ?? new Set(), existing?.open ?? open, existing ? existing.mode : mode))
   return units
 }
 
@@ -686,12 +734,16 @@ export async function roundRoot(dir: string, round: number): Promise<string | un
 // An open round (plans/0243 B, `opts.open` from a released `open` roadmap
 // line): the index records the Kind line and the brief is pre-seeded with the
 // line's goal — the person's G1 review edits or accepts it, so the light
-// round still opens bracketed by their round-start commit.
-export async function establishRound(dir: string, opts: { phases: string; round?: number; open?: { goal: string } }): Promise<{ round: number; root: string }> {
+// round still opens bracketed by their round-start commit. A line naming a
+// mode (plans/0329's slot) is recorded the same way (plans/0321 A2,
+// `opts.mode`): the index's write-once Mode line, read by every render in
+// the round — the establishment is its one writer, the caller having judged
+// the name against the registry before anything is written.
+export async function establishRound(dir: string, opts: { phases: string; round?: number; open?: { goal: string }; mode?: string }): Promise<{ round: number; root: string }> {
   const round = opts.round ?? (await currentRound(dir))
   const root = roundDir(round)
   await mkdir(join(dir, root), { recursive: true })
-  await syncPhaseIndex(dir, round, opts.phases, opts.open !== undefined)
+  await syncPhaseIndex(dir, round, opts.phases, opts.open !== undefined, opts.mode)
   // The no-phase mode has no round loop (plans/0048 §2), so no brief.
   const brief = join(dir, roundBriefPath(round))
   if (opts.phases !== "m" && !(await Bun.file(brief).exists())) {

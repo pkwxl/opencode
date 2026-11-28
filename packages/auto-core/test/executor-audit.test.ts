@@ -97,6 +97,30 @@ async function closingProject(opts: { table?: boolean; auditPhase?: boolean; con
   return dir
 }
 
+// plans/0330: the audit grant renders under the round's mode, like every
+// whole-task grant — a record the project cannot load refuses it as the
+// person's (`blocked` `config`, the record's file and remedy named), never a
+// mode-less audit brief; the menu admits nothing, a claim is refused.
+const UNLOADABLE_RECORD =
+  'the round\'s phase index (docs/R-01/phases.md) records mode "gone-since" in its `Mode:` line, which this project cannot load: not a registered mode (known: migrate, debug, fix, fork, pr) — ' +
+  "restore the mode's file (.opencode/auto/modes/gone-since.md), or correct the index's `Mode:` line to a registered mode; the round renders under no other mode while the line stands"
+
+test("a record naming a mode the project cannot load refuses the audit grant — the person's blocked config, never a mode-less brief (plans/0330)", async () => {
+  const dir = await closingProject({ construct: true })
+  // The standing audit unit is the claimable work before the record turns.
+  expect(await readExecutorPreview(dir)).toMatchObject({ kind: "audit" })
+  write(dir, PHASES, "# Phases\n\nKind: open\nMode: gone-since\n\n- [ ] P01 implement\n")
+  commitFixture(dir, "record a mode the project cannot load")
+  expect(await readExecutorPreview(dir)).toEqual({ kind: "blocked", reason: "config", actor: "person", detail: UNLOADABLE_RECORD })
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    expect(await coordinator.ready(worker)).toMatchObject({ claimable: [] })
+    expect(await coordinator.claim(worker)).toEqual({ kind: "blocked", reason: "config", actor: "person", detail: UNLOADABLE_RECORD })
+  } finally {
+    await coordinator.close()
+  }
+})
+
 // The audit session's valid findings document: one section per due row, the
 // row's id in the section's heading, the result line as the last line of
 // body text (the registered template's own grammar).

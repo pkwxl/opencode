@@ -885,7 +885,10 @@ export async function establishRoundSetup(
   }
   let state: PhaseState | undefined
   try {
-    await establishRound(dir, { phases, round, ...(open ? { open } : {}) })
+    // The line's mode rides into the establishment (plans/0321 A2): judged
+    // strictly above, the name is the index's write-once record from here on —
+    // the round renders under it whatever the line says later.
+    await establishRound(dir, { phases, round, ...(open ? { open } : {}), ...(mode !== undefined ? { mode } : {}) })
     state = await readPhases(dir, round)
   } catch (error) {
     return { type: "error", error: error instanceof Error ? error.message : String(error) }

@@ -365,8 +365,10 @@ export type RoundPhasesResolution = { phases: string; roadmap?: RoadmapRound; ki
 // index's Kind line and the pre-seeded brief from it. A line's mode
 // (plans/0329) rides the line itself (`roadmap.mode`), present exactly when
 // the line carries the slot: the establishment judges it against the
-// registry and the recorded-state notes read it (supersedingMode,
-// src/roadmap.ts) — no second member mirrors it here. m mode never consults
+// registry, then records it as the round's index `Mode:` line (plans/0321
+// A2) — the one record every render in the round reads — and the
+// recorded-state note compares it with the record (modeNote,
+// src/roadmap.ts); no second member mirrors it here. m mode never consults
 // the roadmap (an m-mode project has no phased roadmap), whatever lines the
 // document carries.
 export async function resolveRoundPhases(dir: string, round: number, fallback: string): Promise<RoundPhasesResolution> {

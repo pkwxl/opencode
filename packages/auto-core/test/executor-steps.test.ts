@@ -6,9 +6,10 @@ import { CONFIG_FILE } from "../src/config"
 import { materializeIntentBundle, parseIntentBundle, resolveIntentBundle } from "../src/bundle"
 import { HANDOVER_SECTIONS } from "../src/document/roles"
 import { DEMANDS_DOC } from "../src/docpaths"
-import { ACTOR_OF_REASON, BLOCK_REASONS, readExecutorFollowUp, readExecutorPreview } from "../src/executor-steps"
+import { ACTOR_OF_REASON, BLOCK_REASONS, constructPhaseFloor, readExecutorAdmissionBlock, readExecutorFollowUp, readExecutorPreview } from "../src/executor-steps"
 import { executorTypeCatalog, openExecutorCoordinator } from "../src/executor-coordinator"
 import { constructFormulation } from "../src/formulate"
+import { readPhases } from "../src/phases"
 import { loadPhaseTypes } from "../src/phases/custom"
 
 const projects: string[] = []
@@ -75,6 +76,134 @@ test("previews the serial loop's ready task and renders its brief without writin
   expect(await readExecutorPreview(dir)).toMatchObject({ kind: "blocked", reason: "cleanTree" })
   expect(git(dir, "status", "--porcelain")).toBe("?? extra.txt\n")
   expect(git(dir, "rev-parse", "HEAD")).toBe(head)
+})
+
+// plans/0321 Stage A2 (plans/0330): the round's mode is its index's record —
+// `Mode: <name>`, written once at the establishment — and every render in
+// the round reads it through one resolution (resolveRoundMode): the record's
+// mode, else the standing one (config `mode`). The fixture: a round whose
+// standing mode is migrate, its index recording what the test names.
+function recordedProject(record?: string, withTask = true) {
+  const dir = project()
+  write(dir, CONFIG_FILE, JSON.stringify({ mode: "migrate" }))
+  const path = phase(dir, "implement")
+  write(dir, "docs/R-01/phases.md", `# Phases\n${record !== undefined ? `Mode: ${record}\n` : ""}\n- [ ] P01 implement\n`)
+  if (withTask) {
+    write(dir, `${path}/tasks.md`, "# Tasks\n\n- [ ] T-001 Ready\n")
+    write(dir, "docs/T-001/todo.md", "# Ready\n\nDepends: none\nDecompose: whole\n\n## Goal\n\nDeliver.\n\n## Scope\n\nImplement the widget.\n\n## Acceptance\n\nIt works.\n")
+  }
+  commitFixture(dir)
+  return dir
+}
+
+test("every render in the round follows the index's record — the whole-task, fix and wrap-up prompts and the formulation floor under the recorded mode, never the standing one; no record, the standing mode (plans/0330)", async () => {
+  const recorded = recordedProject("debug")
+  const preview = await readExecutorPreview(recorded)
+  expect(preview).toMatchObject({ kind: "execute", unit: "T-001" })
+  if (preview.kind !== "execute") throw new Error(JSON.stringify(preview))
+  expect(preview.prompt).toContain("Debugging mode notes:")
+  expect(preview.prompt).not.toContain("Migration/upgrade mode notes:")
+  // The fix and the wrap-up renders of a landed share: the same resolution,
+  // one round one mode.
+  const fix = await readExecutorFollowUp(recorded, { kind: "fix", unit: "T-001", round: 1, head: "e4f5a6b" }, false)
+  if (fix.kind !== "fix") throw new Error(JSON.stringify(fix))
+  expect(fix.prompt).toContain("Debugging mode notes:")
+  expect(fix.prompt).not.toContain("Migration/upgrade mode notes:")
+  const wrap = await readExecutorFollowUp(recorded, { kind: "verify", unit: "T-001", baseline: "a1b2c3d", head: "e4f5a6b" })
+  if (wrap.kind !== "verify") throw new Error(JSON.stringify(wrap))
+  expect(wrap.prompt).toContain("Debugging mode notes:")
+  expect(wrap.prompt).not.toContain("Migration/upgrade mode notes:")
+  // The construction's floor: the mode preamble of the formulation todo.
+  const planning = recordedProject("debug", false)
+  const floor = await constructPhaseFloor(planning, (await readPhases(planning))!.phases[0]!)
+  expect(floor.type).toBe("constructed")
+  if (floor.type !== "constructed") throw new Error(JSON.stringify(floor))
+  expect(readFileSync(join(planning, `docs/${floor.id}/todo.md`), "utf8")).toContain("## Input: scenario-mode preamble (debug)")
+  // No record — every index written before it: the standing mode.
+  const standing = recordedProject()
+  const base = await readExecutorPreview(standing)
+  if (base.kind !== "execute") throw new Error(JSON.stringify(base))
+  expect(base.prompt).toContain("Migration/upgrade mode notes:")
+  expect(base.prompt).not.toContain("Debugging mode notes:")
+  // A record naming the standing mode is no record at all, byte for byte.
+  const agreeing = recordedProject("migrate")
+  const same = await readExecutorPreview(agreeing)
+  if (same.kind !== "execute") throw new Error(JSON.stringify(same))
+  expect(same.prompt.replaceAll(agreeing, standing)).toBe(base.prompt.replaceAll(agreeing, standing))
+})
+
+// A record naming a mode the project cannot load (plans/0321 Stage A2, P12):
+// never a silent drop to the standing mode and never a mode-less prompt —
+// the person's `blocked` `config` answer at every step that renders under
+// the mode (the preview's grants, the follow-up renders, a claim), the
+// construction's failed question, naming the round's own index and the
+// remedy; the steps that render no mode text proceed — the distill step,
+// whose brief carries no mode, is not the mode's to refuse (P8). Either
+// remedy restores the render.
+const UNLOADABLE_RECORD =
+  'the round\'s phase index (docs/R-01/phases.md) records mode "gone-since" in its `Mode:` line, which this project cannot load: not a registered mode (known: migrate, debug, fix, fork, pr) — ' +
+  "restore the mode's file (.opencode/auto/modes/gone-since.md), or correct the index's `Mode:` line to a registered mode; the round renders under no other mode while the line stands"
+
+test("a record naming a mode the project cannot load answers blocked config at every step that renders under the mode and fails the construction naming the record — either remedy restores it (plans/0330)", async () => {
+  const dir = recordedProject("gone-since")
+  const refusal = { kind: "blocked", reason: "config", actor: "person", detail: UNLOADABLE_RECORD } as const
+  expect(await readExecutorPreview(dir)).toEqual(refusal)
+  // The admission read answers its gate arm alone — the record is not its.
+  expect(await readExecutorAdmissionBlock(dir)).toBeUndefined()
+  expect(await readExecutorFollowUp(dir, { kind: "fix", unit: "T-001", round: 1, head: "e4f5a6b" }, false)).toEqual(refusal)
+  expect(await readExecutorFollowUp(dir, { kind: "verify", unit: "T-001", baseline: "a1b2c3d", head: "e4f5a6b" })).toEqual(refusal)
+  // The construction: the failed question carrying the same words.
+  const planning = recordedProject("gone-since", false)
+  expect(await constructPhaseFloor(planning, (await readPhases(planning))!.phases[0]!)).toEqual({ type: "failed", question: UNLOADABLE_RECORD })
+  expect(existsSync(join(planning, "docs/T-001"))).toBe(false)
+  // The menu admits nothing and a claim is refused with the answer.
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    expect(await coordinator.ready({ token: "reader", channel: "menu" })).toMatchObject({ claimable: [] })
+    expect(await coordinator.claim({ token: "reader", channel: "menu" })).toEqual(refusal)
+  } finally {
+    await coordinator.close()
+  }
+  // The other remedy — the line corrected to a registered mode — and the
+  // first: the file restored. Either way the round renders again.
+  write(dir, "docs/R-01/phases.md", "# Phases\nMode: fix\n\n- [ ] P01 implement\n")
+  commitFixture(dir)
+  const corrected = await readExecutorPreview(dir)
+  if (corrected.kind !== "execute") throw new Error(JSON.stringify(corrected))
+  expect(corrected.prompt).toContain("Fix mode notes:")
+  write(dir, "docs/R-01/phases.md", "# Phases\nMode: gone-since\n\n- [ ] P01 implement\n")
+  write(dir, ".opencode/auto/modes/gone-since.md", "# gone-since\n\n## init\nPlan it your way.\n\n## exec\nOwn notes:\n- plan it your way\n")
+  commitFixture(dir)
+  const restored = await readExecutorPreview(dir)
+  if (restored.kind !== "execute") throw new Error(JSON.stringify(restored))
+  expect(restored.prompt).toContain("Own notes:")
+  expect(restored.prompt).not.toContain("Migration/upgrade mode notes:")
+})
+
+// The finer gate (plans/0330, the audit's finding): the refusal belongs to
+// the steps that render under the mode. The distill step renders the
+// handover brief, which carries no mode text — it proceeds under a record
+// the project cannot load, as a completed round answers `done`.
+test("the steps that render no mode text proceed under an unloadable record — the distill step is derived, a complete round answers done (plans/0330)", async () => {
+  const dir = recordedProject("gone-since")
+  // The phase's one task done, no handover: the distill boundary.
+  write(dir, "docs/R-01/P01-implement/tasks.md", "# Tasks\n\n- [x] T-001 Ready\n")
+  rmSync(join(dir, "docs/T-001/todo.md"))
+  write(dir, "docs/T-001/done.md", "# Ready\n\nPhase: R-01.P01\n\nDelivered.\n\n<!-- auto: eof -->\n")
+  commitFixture(dir)
+  expect(await readExecutorPreview(dir)).toMatchObject({ kind: "distill", unit: "R-01.P01", handover: "docs/R-01/P01-implement/handover.md" })
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    expect(await coordinator.ready({ token: "reader", channel: "menu" })).toMatchObject({ claimable: [{ unit: "R-01.P01", kinds: ["distill"] }] })
+  } finally {
+    await coordinator.close()
+  }
+  // The phase completed: the round is complete and answers `done`.
+  write(dir, "docs/R-01/phases.md", "# Phases\nMode: gone-since\n\n- [x] P01 implement\n")
+  rmSync(join(dir, "docs/R-01/P01-implement/todo.md"))
+  write(dir, "docs/R-01/P01-implement/done.md", "# R-01.P01: Implementation\n\nType: implement\n\n<!-- auto: eof -->\n")
+  commitFixture(dir)
+  expect(await readExecutorPreview(dir)).toEqual({ kind: "done" })
 })
 
 // plans/0325 D1/D3: the `subtask` block reason left the wire with the option.

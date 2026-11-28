@@ -97,6 +97,46 @@ export function parseModeFile(name: string, text: string): ModeSpec {
   }
 }
 
+// The mode a round renders under (plans/0321 A2 — the selection rule's one
+// reader): the name its phase index records (`Mode: <name>`, written once at
+// the establishment from the round's roadmap line), else the standing mode —
+// config `mode`, the fallback for every round whose index carries no record.
+// Loaded from the project's registry here and nowhere else on a render path:
+// every construction and grant in the round takes its ModeSpec from this one
+// resolution (P5 — the record has one reader), so the round's mode cannot
+// differ between two prompts of one round. A name the registry does not hold
+// — a mode file removed since the round was established, or a built-in a
+// newer binary retired — is never a silent drop to another mode and never a
+// mode-less render: it is answered as a problem naming its remedy (P12), and
+// each path answers in its own shape (the executor's `blocked` `config`, the
+// construction's failed question, the composition's person-owned refusal).
+// A mode FILE that does not parse is another matter, and not this reader's:
+// `loadModes` throws the loader's own message, as it does for the config's
+// strict load ahead of every render (plans/0329 D4 — the line may be right).
+// The standing mode is judged by the same yardstick while it is here: the
+// config's strict load refuses an unregistered one before any render reads
+// this, so that arm is the conservative floor, not a second config
+// validation. `index` is the round's own index path, named in the remedy —
+// a person told to correct a line is told which file; the pattern stands in
+// where no round is in hand.
+export type RoundModeResolution = { ok: true; name: string; spec: ModeSpec } | { ok: false; name: string; problem: string }
+
+export function resolveRoundMode(dir: string, recorded: string | undefined, standing: string, index = "docs/R-NN/phases.md"): RoundModeResolution {
+  const modes = loadModes(dir)
+  const name = recorded ?? standing
+  if (Object.hasOwn(modes, name)) return { ok: true, name, spec: modes[name]! }
+  const known = `known: ${Object.keys(modes).join(", ")}`
+  return {
+    ok: false,
+    name,
+    problem:
+      recorded !== undefined
+        ? `the round's phase index (${index}) records mode "${name}" in its \`Mode:\` line, which this project cannot load: not a registered mode (${known}) — ` +
+          `restore the mode's file (.opencode/auto/modes/${name}.md), or correct the index's \`Mode:\` line to a registered mode; the round renders under no other mode while the line stands`
+        : `the config's standing mode "${name}" is not a registered mode (${known})`,
+  }
+}
+
 function trimBody(lines: string[]): string[] {
   const copy = [...lines]
   while (copy.length && !copy[0].trim()) copy.shift()

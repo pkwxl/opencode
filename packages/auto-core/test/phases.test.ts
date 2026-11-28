@@ -614,3 +614,110 @@ describe("the open round (plans/0243 B): the index Kind line, the establishment,
     expect(await phaseTailDrift(dir, 1, "implement")).toBeUndefined()
   }))
 })
+
+describe("the round's mode record (plans/0321 Stage A2, plans/0330): the index Mode line, write-once at the establishment", () => {
+  test("establishRound with a mode writes the Mode line directly under the title, after Kind; readPhases records the name", withDir(async (dir) => {
+    await establishRound(dir, { phases: "implement", round: 1, open: { goal: "absorb fixes" }, mode: "fix" })
+    expect(await read(dir, "docs/R-01/phases.md")).toContain("# Phases (R-01)\nKind: open\nMode: fix\n\n")
+    expect((await readPhases(dir, 1))!.mode).toBe("fix")
+    // A phased round: the same line, with no Kind line before it.
+    await establishRound(dir, { phases: "am", round: 2, mode: "debug" })
+    expect(await read(dir, "docs/R-02/phases.md")).toContain("# Phases (R-02)\nMode: debug\n\n")
+    expect((await readPhases(dir, 2))!.mode).toBe("debug")
+  }))
+
+  test("no mode given writes no Mode line — the pre-record index byte for byte; readPhases records none", withDir(async (dir) => {
+    await establishRound(dir, { phases: "am", round: 1 })
+    const index = await read(dir, "docs/R-01/phases.md")
+    expect(index.startsWith("# Phases (R-01)\n\nPhase index (opencode-auto):")).toBe(true)
+    expect(index).not.toContain("Mode:")
+    expect("mode" in (await readPhases(dir, 1))!).toBe(false)
+    // The property is absent, not undefined-valued: every pin over a
+    // pre-record index reads as it did.
+    expect(await readPhases(dir, 1)).not.toHaveProperty("mode")
+  }))
+
+  test("the record is write-once: a re-sync keeps it and never rewrites it, an index written without one never gains it, and the index tick leaves it", withDir(async (dir) => {
+    // Written with a record: later syncs — with another mode, or none — keep it.
+    await syncPhaseIndex(dir, 1, "am", false, "fix")
+    await syncPhaseIndex(dir, 1, "amt", false, "debug")
+    expect(await read(dir, "docs/R-01/phases.md")).toContain("# Phases (R-01)\nMode: fix\n\n")
+    expect((await readPhases(dir, 1))!.phases.map(phaseLabel)).toEqual(["P01-analysis", "P02-implement", "P03-test"])
+    // The drift path transfer takes: the tail re-derives, the record rides along.
+    expect(await phaseTailDrift(dir, 1, "amtv")).toBeDefined()
+    await syncPhaseIndex(dir, 1, "amtv")
+    expect(await read(dir, "docs/R-01/phases.md")).toContain("Mode: fix\n")
+    // Written without one: an establishment re-run over the standing index
+    // writes no record (the line is read at the establishment alone) — and
+    // nor does a re-render that is out of sync with a caller naming a mode:
+    // the absence is the existing index's to keep, as a record would be.
+    await establishRound(dir, { phases: "am", round: 2 })
+    await establishRound(dir, { phases: "am", round: 2, mode: "fix" })
+    expect(await read(dir, "docs/R-02/phases.md")).not.toContain("Mode:")
+    await syncPhaseIndex(dir, 2, "amt", false, "fix")
+    expect((await readPhases(dir, 2))!.phases.map(phaseLabel)).toEqual(["P01-analysis", "P02-implement", "P03-test"])
+    expect(await read(dir, "docs/R-02/phases.md")).not.toContain("Mode:")
+    // The completion tick rewrites the phase's line alone.
+    const [unit] = (await readPhases(dir, 1))!.phases
+    expect(await completePhase(dir, unit, [])).toEqual([])
+    expect(await read(dir, "docs/R-01/phases.md")).toContain("Mode: fix\n")
+    expect(await read(dir, "docs/R-01/phases.md")).toContain("- [x] P01 analysis\n- [ ] P02 implement\n")
+  }))
+
+  test("the record is read as grammar alone — a name no registry knows is the render's to judge, never the index's problem", withDir(async (dir) => {
+    await establishRound(dir, { phases: "am", round: 1, mode: "gone-since" })
+    expect((await readPhases(dir, 1))!.mode).toBe("gone-since")
+    expect(await roundIsOpen(dir)).toBe(false)
+    // A quoted name is the name as written — the registry's to refuse.
+    await Bun.write(join(dir, phaseIndexPath(1)), "# Phases (R-01)\nMode: \"fix\"\n\n- [ ] P01 analysis\n- [ ] P02 implement\n")
+    expect((await readPhases(dir, 1))!.mode).toBe('\"fix\"')
+    // Whitespace around the line and the colon is the one spelling; a name
+    // on the line below a bare `Mode:` is not a record.
+    await Bun.write(join(dir, phaseIndexPath(1)), "# Phases (R-01)\nMode:fix\n\n- [ ] P01 analysis\n- [ ] P02 implement\n")
+    expect((await readPhases(dir, 1))!.mode).toBe("fix")
+    await Bun.write(join(dir, phaseIndexPath(1)), "# Phases (R-01)\nMode:\nfix\n\n- [ ] P01 analysis\n- [ ] P02 implement\n")
+    await expect(readPhases(dir, 1)).rejects.toThrow(/the line `Mode:` reads as a mode record but is not one/)
+    // A CRLF index reads as an LF one.
+    await Bun.write(join(dir, phaseIndexPath(1)), "# Phases (R-01)\r\nMode: fix\r\n\r\n- [ ] P01 analysis\r\n- [ ] P02 implement\r\n")
+    expect((await readPhases(dir, 1))!.mode).toBe("fix")
+  }))
+
+  // One legal spelling (P13), and a miss is named (P8, P12): the remedy the
+  // reader names is a hand correction of this line, so a correction that
+  // misses must not drop without a word — the round would render under the
+  // standing mode while the person believes otherwise. Every shape a hand
+  // writes for "the mode is fix" other than the one is a problem of the
+  // index; the index's own lines — the title, the note, the phase lines,
+  // the Kind line — are never named.
+  test("a line that reads as a mode record without being the one spelling is a problem of the index, named with the spelling — never a silently absent record", withDir(async (dir) => {
+    // The open round's establishment, for its phase directory and todo.
+    await establishRound(dir, { phases: "implement", round: 1, open: { goal: "absorb fixes" } })
+    const base = "# Phases (R-01)\nKind: open\n\nPhase index (opencode-auto): order and membership only. A phase is complete when its directory holds done.md; the driver ticks the line when it renames todo.md.\n\n- [ ] P01 implement\n"
+    const index = (head: string) => Bun.write(join(dir, phaseIndexPath(1)), base.replace("Kind: open\n", `Kind: open\n${head}\n`))
+    const problem = (miss: string) =>
+      `the line \`${miss.trim()}\` reads as a mode record but is not one — the record is one line, \`Mode: <name>\`, starting at the line's head: ` +
+      "the keyword with a capital M, a colon, a space and a registered mode's name, nothing else on the line; correct the line or remove it"
+    const refusal = async (miss: string) => {
+      const outcome = await readPhases(dir, 1).then(
+        () => undefined,
+        (error: Error) => error.message,
+      )
+      expect(outcome, miss).toContain(problem(miss))
+    }
+    for (const miss of ["mode: fix", "  Mode: fix", "- Mode: fix", "Mode: fix debug", "Mode: fix <!-- the posture -->", "Mode:", "MODE: fix", "Mode：fix"]) {
+      await index(miss)
+      await refusal(miss)
+    }
+    // The one spelling beside the Kind line, and a type id carrying the
+    // letters: neither is named.
+    await index("Mode: fix")
+    expect((await readPhases(dir, 1))!.mode).toBe("fix")
+    await Bun.write(join(dir, phaseIndexPath(1)), base.replace("- [ ] P01 implement", "- [ ] P01 read-mode"))
+    const unknown = await readPhases(dir, 1).then(
+      () => undefined,
+      (error: Error) => error.message,
+    )
+    expect(unknown).toContain('unknown phase type "read-mode"')
+    expect(unknown).not.toContain("reads as a mode record")
+  }))
+})

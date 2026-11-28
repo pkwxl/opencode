@@ -1610,11 +1610,19 @@ mode <name> — <goal>`, the keyword and a registered mode's name after the phas
 spaces. One spelling: a colon (`mode:fix`), a capitalized name or any other shape outside it does not
 parse, and `mode` with no name after it is named at the release; a name the project does not register is
 named with the registered ones. The analysis release judges the name and the establishment judges it
-again, so a mode removed since the release fails the round's opening naming the line. The renders follow
-the line's mode from the round's index record (auto-core plans/0321 Stage A2): until a round's index
-carries it the round renders under the config's standing `mode`, and `status` and `fix` say so beside the
-note they record for a line naming another mode than the config's — an informational note, nothing to
-repair. A line naming no mode declares none.
+again, so a mode removed since the release fails the round's opening naming the line. The establishment
+then records the line's mode once, as a `Mode: <name>` line at the head of the round's phase index
+(`docs/R-NN/phases.md`, beside `Kind:`), and every prompt the round composes — its grants and its
+formulation floor alike — renders under it (auto-core plans/0321 Stage A2, plans/0330). The record is
+write-once: a later edit of the round's own line never reaches the open round. A line naming
+no mode writes no record, and a round whose index carries none — every round established before the
+record — renders under the config's standing `mode`. `status` and `fix` record which mode the round
+renders under wherever the standing mode, the record and the line's declaration are not one mode — an
+informational note, nothing to repair. A record naming a mode the registry no longer holds warns in
+`status` and is a manual finding in `fix` (while the round has a current phase), and every prompt the round
+renders under the mode is refused until the mode's file is restored or the index's own `Mode:` line
+corrected — one spelling: `Mode: <name>` at the line's head; a hand-written variant (`mode: fix`) is named
+by `status` as a problem of the index. A line naming no mode declares none.
 
 ## Phased flow (--phases)
 

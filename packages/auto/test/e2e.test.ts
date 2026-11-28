@@ -3103,8 +3103,11 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
   // state: an info note in `fix`, exit 0, nothing written, no person trailer;
   // agreement prints nothing. A name that is not registered holds the
   // analysis release where the CLI's scan runs (the person-proxy brief — the
-  // transfer operation is the daemon's), naming the mode.
-  test("a roadmap line's mode: another mode than the config's is an info note in fix; an unregistered name holds the analysis release", async () => {
+  // transfer operation is the daemon's), naming the mode. plans/0330
+  // (Stage A2): the round's record — the index's `Mode:` line — is what the
+  // note reads beside the line, and a record that does not load is a warning
+  // in `status`, a manual finding in `fix` (exit 1, the person's trailer).
+  test("a roadmap line's mode: another mode than the config's is an info note in fix; an unregistered name holds the analysis release; the round's record names the mode it renders under", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       expect((await runCli(["init", dir, "--phases", "mt"])).code).toBe(0)
@@ -3114,7 +3117,7 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
       expect(dry.code).toBe(0)
       expect(dry.out).toContain("config-layer notes in")
       expect(dry.out).toContain(
-        `  info: .opencode/auto/config.json: mode (config "migrate"): R-01's line names "fix" under the released roadmap of docs/analysis.md — this round renders under the standing mode "migrate" until its index records the line's; nothing to repair`,
+        `  info: .opencode/auto/config.json: mode (config "migrate"): R-01's line names "fix" under the released roadmap of docs/analysis.md — the round is not established yet; its establishment records the line's mode in its index, and the round renders under it; nothing to repair`,
       )
       expect(dry.out).toContain("dryrun: nothing was changed; the note(s) above are informational — nothing to repair")
       expect(dry.err).not.toContain("need a person")
@@ -3137,6 +3140,37 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
       // (The brief still holds this minimal document for its missing sections;
       // what leaves is the mode.)
       expect(passed.out).not.toContain("names mode")
+      // The round's record (the establishment's write, placed as it leaves
+      // it): the note reads it — the round renders under it, in `status` and
+      // `fix` alike — and a record that does not load warns in `status` and
+      // is a manual finding in `fix`: exit 1, the person's trailer, nothing
+      // written.
+      const index = join(dir, "docs/R-01/phases.md")
+      const record = (mode: string) => Bun.write(index, `# Phases (R-01)\nMode: ${mode}\n\nPhase index (opencode-auto): order and membership only.\n\n- [ ] P01 implement\n`)
+      await mkdir(join(dir, "docs/R-01/P01-implement"), { recursive: true })
+      await Bun.write(join(dir, "docs/R-01/P01-implement/todo.md"), "# R-01.P01: Implementation\n\nType: implement\n\n<!-- auto: eof -->\n")
+      await record("fix")
+      const recorded = await runCli(["fix", dir, "--dryrun"])
+      expect(recorded.code).toBe(0)
+      expect(recorded.out).toContain(
+        `  info: .opencode/auto/config.json: mode (config "migrate"): R-01 renders under "fix", recorded in its index at its establishment — the config value never applies to this round; nothing to repair`,
+      )
+      const status = await runCli(["status", dir])
+      expect(status.out).toContain(
+        'ℹ mode (config "migrate"): R-01 renders under "fix", recorded in its index at its establishment — the config value never applies to this round; nothing to repair',
+      )
+      await record("gone-since")
+      const unloadable = await runCli(["fix", dir, "--dryrun"])
+      expect(unloadable.code).toBe(1)
+      expect(unloadable.out).toContain("config-layer findings in")
+      expect(unloadable.out).toContain(
+        `  manual: docs/R-01/phases.md: the round's phase index (docs/R-01/phases.md) records mode "gone-since" in its \`Mode:\` line, which this project cannot load: not a registered mode (known: migrate, debug, fix, fork, pr) — restore the mode's file (.opencode/auto/modes/gone-since.md), or correct the index's \`Mode:\` line to a registered mode; the round renders under no other mode while the line stands`,
+      )
+      expect(unloadable.err).toContain("1 finding(s) need a person")
+      const warned = await runCli(["status", dir])
+      expect(warned.out).toContain('⚠ the round\'s phase index (docs/R-01/phases.md) records mode "gone-since"')
+      expect(warned.out).not.toContain("ℹ mode (config")
+      expect(await Bun.file(join(dir, ".opencode/auto/config.json")).text()).toBe(config)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

@@ -6,7 +6,7 @@ import { ensurePointer } from "../src/agents-block"
 import { appendToSection, briefProposal, projectBriefText } from "../src/brief"
 import { CONFIG_DEFAULTS, loadProjectConfig, saveConfigRecord } from "../src/config"
 import { applyFix, fixHint, formatFixPlan, planFix, type FixPlan } from "../src/config-fix"
-
+import { seedUnits } from "./fixtures/units"
 
 const CONFIG = ".opencode/auto/config.json"
 const BRIEF = ".opencode/auto/brief.md"
@@ -105,7 +105,11 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     expect(plan.skipped).toBeUndefined()
   })
 
-  test("a covering line naming another mode records the same info note — both values named, agreement and a mode-less line silent, m mode never consulting (plans/0329)", async () => {
+  // The mode's note (plans/0329, re-keyed on the round's record by plans/0321
+  // A2): the same facts `status` renders, read here with the index's one
+  // reader. No round yet, the note says the establishment will record the
+  // line's mode; a round's record says which mode it renders under.
+  test("a line naming another mode records the info note — the round's record read beside it; agreement and a mode-less line silent, m mode never consulting (plans/0329, plans/0330)", async () => {
     await seedInit(dir, { ...CONFIG_DEFAULTS, phases: "mt" })
     const analysis = (line: string) => Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", line, "", "Clarified: yes", ""].join("\n"))
     await analysis("- R-01 mt mode fix — port the core")
@@ -114,18 +118,19 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
       {
         class: "info",
         path: CONFIG,
-        problem: 'mode (config "migrate"): R-01\'s line names "fix" under the released roadmap of docs/analysis.md — this round renders under the standing mode "migrate" until its index records the line\'s; nothing to repair',
+        problem:
+          'mode (config "migrate"): R-01\'s line names "fix" under the released roadmap of docs/analysis.md — the round is not established yet; its establishment records the line\'s mode in its index, and the round renders under it; nothing to repair',
       },
     ])
     expect(plan.writes).toEqual([])
     expect(formatFixPlan(plan)).toBe(
-      `  info: ${CONFIG}: mode (config "migrate"): R-01's line names "fix" under the released roadmap of docs/analysis.md — this round renders under the standing mode "migrate" until its index records the line's; nothing to repair`,
+      `  info: ${CONFIG}: mode (config "migrate"): R-01's line names "fix" under the released roadmap of docs/analysis.md — the round is not established yet; its establishment records the line's mode in its index, and the round renders under it; nothing to repair`,
     )
     // Both differ: two notes, the phases one first.
     await analysis("- R-01 mtv mode fix — port the core")
     expect(info(await planFix(dir)).map((finding) => finding.problem)).toEqual([
       'phases (config "mt"): R-01\'s line establishes "mtv" under the released roadmap of docs/analysis.md — nothing to repair (reshape the round by moving its line)',
-      'mode (config "migrate"): R-01\'s line names "fix" under the released roadmap of docs/analysis.md — this round renders under the standing mode "migrate" until its index records the line\'s; nothing to repair',
+      'mode (config "migrate"): R-01\'s line names "fix" under the released roadmap of docs/analysis.md — the round is not established yet; its establishment records the line\'s mode in its index, and the round renders under it; nothing to repair',
     ])
     // Agreement, a mode-less line and an unreleased roadmap name nothing.
     await analysis("- R-01 mt mode migrate — port the core")
@@ -137,6 +142,79 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     // m mode never consults the roadmap.
     await seedInit(dir, { ...CONFIG_DEFAULTS, phases: "m" })
     await analysis("- R-01 mt mode fix — port the core")
+    expect((await planFix(dir)).findings).toEqual([])
+  })
+
+  // The round's record (plans/0321 A2): a round established from a line
+  // naming another mode renders under it — the info note, the config value
+  // never applying to that round. A record naming a mode the project cannot
+  // load is no recorded state: every prompt of the round is refused until it
+  // loads again, so it is manual — reported with its remedy, written never,
+  // a guess between restoring the mode and correcting the line made by
+  // nobody. An index that does not read is no mode finding of fix's.
+  test("the round's record records which mode it renders under; a record that does not load is a manual finding naming the remedy, nothing written; an unreadable index records no mode note (plans/0330)", async () => {
+    await seedInit(dir, { ...CONFIG_DEFAULTS, phases: "mt" })
+    await seedUnits(dir, "## T-001: a [pending]\nA.\n")
+    const index = "docs/R-01/phases.md"
+    const record = async (mode?: string) => {
+      const text = (await Bun.file(join(dir, index)).text()).replace(/^Mode: .*\n/gm, "")
+      await Bun.write(join(dir, index), mode === undefined ? text : text.replace(/^(# Phases \(R-01\)\n)/m, `$1Mode: ${mode}\n`))
+    }
+    await Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", "- R-01 mt mode fix — port the core", "", "Clarified: yes", ""].join("\n"))
+    await record("fix")
+    const plan = await planFix(dir)
+    expect(plan.findings).toEqual([
+      {
+        class: "info",
+        path: CONFIG,
+        problem: 'mode (config "migrate"): R-01 renders under "fix", recorded in its index at its establishment — the config value never applies to this round; nothing to repair',
+      },
+    ])
+    expect(plan.writes).toEqual([])
+    // The line edited after the establishment: the round stays on its record.
+    await Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", "- R-01 mt — port the core", "", "Clarified: yes", ""].join("\n"))
+    expect(info(await planFix(dir)).map((finding) => finding.problem)).toEqual([
+      'mode (config "migrate"): R-01 renders under "fix", recorded in its index at its establishment — the config value never applies to this round; its line now names no mode — a round reads its line\'s mode at its establishment alone, so a later edit of the line never reaches an open one; nothing to repair',
+    ])
+    // A record that does not load: manual, the index its path, nothing written.
+    await record("gone-since")
+    const broken = await planFix(dir)
+    expect(manual(broken).map(({ path, problem }) => ({ path, problem }))).toEqual([
+      {
+        path: index,
+        problem:
+          'the round\'s phase index (docs/R-01/phases.md) records mode "gone-since" in its `Mode:` line, which this project cannot load: not a registered mode (known: migrate, debug, fix, fork, pr) — restore the mode\'s file (.opencode/auto/modes/gone-since.md), or correct the index\'s `Mode:` line to a registered mode; the round renders under no other mode while the line stands',
+      },
+    ])
+    expect(broken.writes).toEqual([])
+    expect(info(broken)).toEqual([])
+    // Restored: the mode loads, the note returns.
+    await mkdir(join(dir, ".opencode/auto/modes"), { recursive: true })
+    await Bun.write(join(dir, ".opencode/auto/modes/gone-since.md"), "# gone-since\n\n## init\nPlan it.\n\n## exec\nOwn notes.\n")
+    expect(manual(await planFix(dir))).toEqual([])
+    expect(info(await planFix(dir)).map((finding) => finding.problem)).toEqual([
+      'mode (config "migrate"): R-01 renders under "gone-since", recorded in its index at its establishment — the config value never applies to this round; its line now names no mode — a round reads its line\'s mode at its establishment alone, so a later edit of the line never reaches an open one; nothing to repair',
+    ])
+    // m mode: the note is the roadmap's and m mode never consults it, but the
+    // record's refusal is not the roadmap's — an m-mode round's unloadable
+    // record is refused by the executor, and fix does not fall silent on it.
+    await record("gone-since")
+    await rm(join(dir, ".opencode/auto/modes/gone-since.md"))
+    await seedInit(dir, { ...CONFIG_DEFAULTS, phases: "m" })
+    expect(manual(await planFix(dir)).map(({ path }) => path)).toEqual([index])
+    await seedInit(dir, { ...CONFIG_DEFAULTS, phases: "mt" })
+    // A complete round renders nothing — the executor answers `done` there —
+    // so an unloadable record is no finding: history, not a refusal.
+    await rm(join(dir, "docs/R-01/P01-implement/todo.md"))
+    await Bun.write(join(dir, "docs/R-01/P01-implement/done.md"), "# R-01.P01: Implementation\n\nType: implement\n\n<!-- auto: eof -->\n")
+    expect((await planFix(dir)).findings).toEqual([])
+    await Bun.write(join(dir, "docs/R-01/P01-implement/todo.md"), "# Phase\n")
+    await rm(join(dir, "docs/R-01/P01-implement/done.md"))
+    // An index that does not read is plan's to name: no mode note from fix —
+    // neither the record's (the line still names a mode) nor a claim that the
+    // round is not established, which the unreadable index cannot say.
+    await Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", "- R-01 mt mode fix — port the core", "", "Clarified: yes", ""].join("\n"))
+    await Bun.write(join(dir, index), "# Phases (R-01)\n\nMode: gone\n\n- [ ] P01 nope\n")
     expect((await planFix(dir)).findings).toEqual([])
   })
 

@@ -23,7 +23,7 @@ import { clarifiedMark, surveyForks } from "../src/phases"
 import { parsePhaseTypeFile } from "../src/phases/custom"
 import { BUILTIN_PHASE_TYPES } from "../src/phases/registry"
 import { loadModes } from "../src/mode"
-import { phasesDiverge, releasedRoadmapRound, roadmapPhases, roadmapRounds, supersedingMode } from "../src/roadmap"
+import { modeNote, modeNoteText, phasesDiverge, releasedRoadmapRound, roadmapPhases, roadmapRounds } from "../src/roadmap"
 
 // The registered modes' names (plans/0329) — the yardstick the release judges a
 // roadmap line's mode slot against, as the phase types judge its phases value; the
@@ -804,27 +804,145 @@ describe("the mode slot in roadmap lines (plans/0329)", () => {
     }
   })
 
-  test("supersedingMode: a covering line naming another mode is the recorded state; agreement, a mode-less line, an uncovered round and an unreleased roadmap name nothing", async () => {
+  // The mode note's facts (plans/0329's note, re-keyed on the round's record
+  // by plans/0321 A2): three compared — the standing mode, the round's index
+  // record, the covering line's declaration — and silence where they are one.
+  test("modeNote: no record — the line naming another mode than the standing one is the recorded state, established or not; agreement, a mode-less line, an uncovered round and an unreleased roadmap name nothing", async () => {
     const dir = mkdtempSync(join(tmpdir(), "auto-mode-note-"))
     const analysis = (line: string, released = true) => ["# Project analysis", "", line, "", ...(released ? ["Clarified: yes"] : []), ""].join("\n")
+    const line = (round: number, phases: string, goal: string, mode?: string) => ({ round, phases, goal, ...(mode !== undefined ? { mode } : {}) })
     try {
       mkdirSync(join(dir, "docs"), { recursive: true })
       await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode fix — port the core"))
-      expect(await supersedingMode(dir, "migrate", 1)).toMatchObject({ round: 1, mode: "fix" })
+      // Not established yet: the establishment is still to read the line.
+      expect(await modeNote(dir, "migrate", 1, undefined)).toEqual({ kind: "unrecorded", line: line(1, "mt", "port the core", "fix"), established: false, loadable: true })
+      // Established without a record: the line is read at the establishment alone.
+      expect(await modeNote(dir, "migrate", 1, {})).toEqual({ kind: "unrecorded", line: line(1, "mt", "port the core", "fix"), established: true, loadable: true })
       // Agreement is the designed state (0136 D3, for the mode).
-      expect(await supersedingMode(dir, "fix", 1)).toBeUndefined()
+      expect(await modeNote(dir, "fix", 1, undefined)).toBeUndefined()
+      expect(await modeNote(dir, "fix", 1, {})).toBeUndefined()
       // A mode-less line is the floor: the standing mode.
       await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt — port the core"))
-      expect(await supersedingMode(dir, "migrate", 1)).toBeUndefined()
+      expect(await modeNote(dir, "migrate", 1, undefined)).toBeUndefined()
       // An uncovered round and an unreleased roadmap never rule.
       await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-02 mt mode fix — later round"))
-      expect(await supersedingMode(dir, "migrate", 1)).toBeUndefined()
+      expect(await modeNote(dir, "migrate", 1, undefined)).toBeUndefined()
       await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode fix — port the core", false))
-      expect(await supersedingMode(dir, "migrate", 1)).toBeUndefined()
+      expect(await modeNote(dir, "migrate", 1, undefined)).toBeUndefined()
       // A line naming a mode that no longer loads still differs and still
-      // surfaces (fail loud): whether it loads is the establishment's to judge.
+      // surfaces (fail loud): whether it loads is the render's to judge.
       await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode gone-since — port the core"))
-      expect(await supersedingMode(dir, "migrate", 1)).toMatchObject({ mode: "gone-since" })
+      expect(await modeNote(dir, "migrate", 1, undefined)).toEqual({ kind: "unrecorded", line: line(1, "mt", "port the core", "gone-since"), established: false, loadable: false })
+      expect(await modeNote(dir, "migrate", 1, { index: "docs/R-01/phases.md" })).toEqual({ kind: "unrecorded", line: line(1, "mt", "port the core", "gone-since"), established: true, loadable: false })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("modeNote: a record — the round renders under it; noted when it displaces the standing mode or the line no longer names it, silent on agreement", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "auto-mode-record-"))
+    const analysis = (line: string, released = true) => ["# Project analysis", "", line, "", ...(released ? ["Clarified: yes"] : []), ""].join("\n")
+    const line = (round: number, phases: string, goal: string, mode?: string) => ({ round, phases, goal, ...(mode !== undefined ? { mode } : {}) })
+    try {
+      mkdirSync(join(dir, "docs"), { recursive: true })
+      // A record the project cannot load is no recorded state: the reader's
+      // problem, judged here once so no caller prints a render that does not
+      // happen — the round's own index named when the caller has it.
+      expect(await modeNote(dir, "migrate", 1, { mode: "gone-since" })).toEqual({
+        kind: "unloadable",
+        mode: "gone-since",
+        problem:
+          'the round\'s phase index (docs/R-NN/phases.md) records mode "gone-since" in its `Mode:` line, which this project cannot load: not a registered mode (known: migrate, debug, fix, fork, pr) — ' +
+          "restore the mode's file (.opencode/auto/modes/gone-since.md), or correct the index's `Mode:` line to a registered mode; the round renders under no other mode while the line stands",
+      })
+      expect(await modeNote(dir, "migrate", 5, { mode: "gone-since", index: "docs/R-05/phases.md" })).toMatchObject({ kind: "unloadable", problem: expect.stringContaining("the round's phase index (docs/R-05/phases.md) records mode \"gone-since\"") })
+      // The line still names the record: the round renders under it, and the
+      // config value never applies to this round (the phases note's twin).
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode fix — port the core"))
+      expect(await modeNote(dir, "migrate", 1, { mode: "fix" })).toEqual({ kind: "recorded", mode: "fix", displaced: true, edited: undefined, line: line(1, "mt", "port the core", "fix") })
+      // Agreement everywhere: a record equal to the standing mode.
+      expect(await modeNote(dir, "fix", 1, { mode: "fix" })).toBeUndefined()
+      // The line edited after the establishment — the round is pinned (P20):
+      // another mode, the slot removed, the roadmap no longer covering it.
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode debug — port the core"))
+      expect(await modeNote(dir, "migrate", 1, { mode: "fix" })).toEqual({ kind: "recorded", mode: "fix", displaced: true, edited: "another mode", line: line(1, "mt", "port the core", "debug") })
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt — port the core"))
+      expect(await modeNote(dir, "migrate", 1, { mode: "fix" })).toEqual({ kind: "recorded", mode: "fix", displaced: true, edited: "no mode", line: line(1, "mt", "port the core") })
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-02 mt — later round"))
+      expect(await modeNote(dir, "migrate", 1, { mode: "fix" })).toEqual({ kind: "recorded", mode: "fix", displaced: true, edited: "no line", line: undefined })
+      // A round the released roadmap does not cover, its record the standing
+      // mode: an uncovered round establishes the standing mode, which is what
+      // the round renders under — no disagreement.
+      expect(await modeNote(dir, "fix", 1, { mode: "fix" })).toBeUndefined()
+      // The line edited back to the standing mode: the round stays on its
+      // record — still displaced, the edit still named.
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode migrate — port the core"))
+      expect(await modeNote(dir, "migrate", 1, { mode: "fix" })).toEqual({ kind: "recorded", mode: "fix", displaced: true, edited: "another mode", line: line(1, "mt", "port the core", "migrate") })
+      // A record equal to the standing mode displaces nothing; a line naming
+      // another mode is still an edit the round will not take, while a
+      // mode-less line declares the standing mode — the mode it renders under.
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode debug — port the core"))
+      expect(await modeNote(dir, "fix", 1, { mode: "fix" })).toEqual({ kind: "recorded", mode: "fix", displaced: false, edited: "another mode", line: line(1, "mt", "port the core", "debug") })
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt — port the core"))
+      expect(await modeNote(dir, "fix", 1, { mode: "fix" })).toBeUndefined()
+      // An unreleased document never rules (the phases' own rule): an edit in
+      // the balance reads as no edit — the record stands on its own, and no
+      // line is named. So too with no analysis at all.
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode debug — port the core", false))
+      expect(await modeNote(dir, "fix", 1, { mode: "fix" })).toBeUndefined()
+      expect(await modeNote(dir, "migrate", 1, { mode: "fix" })).toEqual({ kind: "recorded", mode: "fix", displaced: true, edited: undefined, line: undefined })
+      rmSync(dir + "/docs/analysis.md")
+      expect(await modeNote(dir, "fix", 1, { mode: "fix" })).toBeUndefined()
+      expect(await modeNote(dir, "migrate", 1, { mode: "fix" })).toEqual({ kind: "recorded", mode: "fix", displaced: true, edited: undefined, line: undefined })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("modeNoteText: one sentence per state, naming the mode the round renders under", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "auto-mode-text-"))
+    const analysis = (line: string) => ["# Project analysis", "", line, "", "Clarified: yes", ""].join("\n")
+    const text = async (standing: string, state: { mode?: string } | undefined, round = 1) => {
+      const note = await modeNote(dir, standing, round, state)
+      return note === undefined ? undefined : modeNoteText(note, round, standing)
+    }
+    try {
+      mkdirSync(join(dir, "docs"), { recursive: true })
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-05 mt mode fix — land the retry fix"))
+      expect(await text("migrate", undefined, 5)).toBe(
+        "R-05's line names \"fix\" under the released roadmap of docs/analysis.md — the round is not established yet; its establishment records the line's mode in its index, and the round renders under it",
+      )
+      expect(await text("migrate", {}, 5)).toBe(
+        "R-05's line names \"fix\" under the released roadmap of docs/analysis.md — the round's index records no mode (a round's establishment, alone, reads its line's mode), so it renders under the standing mode \"migrate\"",
+      )
+      // A line's mode the project cannot load: no promise of a render — the
+      // establishment refuses the line (plans/0329 D4).
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-05 mt mode gone-since — land the retry fix"))
+      expect(await text("migrate", undefined, 5)).toBe(
+        "R-05's line names \"gone-since\" under the released roadmap of docs/analysis.md, a mode the project cannot load — the round is not established yet, and its establishment will refuse the line until the mode does",
+      )
+      expect(await text("migrate", {}, 5)).toBe(
+        "R-05's line names \"gone-since\" under the released roadmap of docs/analysis.md — the round's index records no mode (a round's establishment, alone, reads its line's mode), so it renders under the standing mode \"migrate\"",
+      )
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-05 mt mode fix — land the retry fix"))
+      expect(await text("migrate", { mode: "fix" }, 5)).toBe('R-05 renders under "fix", recorded in its index at its establishment — the config value never applies to this round')
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-05 mt mode debug — land the retry fix"))
+      expect(await text("migrate", { mode: "fix" }, 5)).toBe(
+        'R-05 renders under "fix", recorded in its index at its establishment — the config value never applies to this round; its line now names "debug" — a round reads its line\'s mode at its establishment alone, so a later edit of the line never reaches an open one',
+      )
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-05 mt — land the retry fix"))
+      expect(await text("migrate", { mode: "fix" }, 5)).toBe(
+        'R-05 renders under "fix", recorded in its index at its establishment — the config value never applies to this round; its line now names no mode — a round reads its line\'s mode at its establishment alone, so a later edit of the line never reaches an open one',
+      )
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-06 mt — later round"))
+      expect(await text("migrate", { mode: "fix" }, 5)).toBe(
+        'R-05 renders under "fix", recorded in its index at its establishment — the config value never applies to this round; the released roadmap of docs/analysis.md no longer covers the round — a round reads its line\'s mode at its establishment alone, so a later edit of the line never reaches an open one',
+      )
+      // A record equal to the standing mode displaces nothing; the edit is still named.
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-05 mt mode debug — land the retry fix"))
+      expect(await text("fix", { mode: "fix" }, 5)).toBe(
+        'R-05 renders under "fix", recorded in its index at its establishment; its line now names "debug" — a round reads its line\'s mode at its establishment alone, so a later edit of the line never reaches an open one',
+      )
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

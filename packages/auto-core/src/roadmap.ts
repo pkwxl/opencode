@@ -16,8 +16,10 @@
 // document, and on an interrupted start it opens the round from config
 // unmarked (the slice's measurement, plans/0329). A line naming no mode is
 // the floor. The renders follow the line's mode from the round's index, Stage
-// A2's record; until then every round renders under the standing mode (config
-// `mode`), and the notes and the establishment stop say so.
+// A2's record (plans/0330): the establishment writes the line's mode once
+// into the round's `Mode:` line, every render in the round reads it, and an
+// index carrying none — every round established before the record — reads
+// the standing mode (config `mode`).
 // Split from src/analysis.ts (plans/0114 D4, provenance's
 // precedent) so the runtime plane reaches the readers beside the pipeline
 // (`fix`'s supersession finding names the config key a covering roadmap
@@ -25,8 +27,9 @@
 // resolution that composes these. Pure parsing plus the one file read;
 // clarifiedMark comes from the phases domain like analysis's own use of it.
 import { join } from "node:path"
-import { ANALYSIS_DOC } from "./docpaths"
-import { clarifiedMark } from "./phases"
+import { ANALYSIS_DOC, roundDirName } from "./docpaths"
+import { resolveRoundMode } from "./mode"
+import { clarifiedMark, type PhaseState } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
 import { OPEN_KIND, resolvePhases } from "./phases/registry"
 
@@ -141,20 +144,96 @@ export async function supersedingPhases(dir: string, configPhases: string, round
   return covered !== undefined && (await phasesDiverge(dir, configPhases, covered)) ? covered : undefined
 }
 
-// The covering line whose mode is other than the standing one (plans/0329,
-// the recorded-state class of 0135/0136 applied to the mode): undefined when
-// the round is not covered, when its line names no mode (the floor — the round
-// runs under config `mode`) and when it names the standing mode (agreement,
-// the designed state — 0136 D3's rule, nothing surfaces to read as drift).
-// Mode names compare literally: a mode has one name and no preset/list
-// duality, so no registry resolves the comparison. A line naming a mode that
-// no longer loads still differs and still surfaces (fail loud, P12); whether
-// the name loads is the release's and the establishment's to judge, never
-// this note's. m mode is the caller's guard, as for the phases: it never
-// consults the roadmap.
-export async function supersedingMode(dir: string, standingMode: string, round: number): Promise<RoadmapRound | undefined> {
-  const covered = await releasedRoadmapRound(dir, round)
-  return covered?.mode !== undefined && covered.mode !== standingMode ? covered : undefined
+// The mode note's facts for one round (plans/0329's recorded-state note for
+// the line's slot, re-keyed on the round's record by plans/0321 A2). Until
+// the record the note compared the line's mode with the standing one alone —
+// the line was all there was. A round now renders under its index's record
+// (`Mode: <name>`, written once at the establishment), and the line is what
+// the *next* establishment reads: the note compares three — the standing
+// mode (config `mode`), the record, and the covering line's declaration —
+// and surfaces when they are not one mode, each disagreement named with
+// which one the round renders under (two homes, and the person is told
+// which wins — 0137's diagnosis, 0329's rule). `state` is the round's phase
+// index as readPhases read it; undefined = no round established. Undefined
+// again = agreement everywhere, the designed state (0136 D3's rule, nothing
+// surfaces to read as drift): a mode-less line, a record equal to the
+// standing mode, a line still naming the record. The caller guards m mode,
+// as for the phases: it never consults the roadmap.
+export type ModeNote =
+  // The round carries no record while its line names a mode other than the
+  // standing one — plans/0329's note, made true by what the round does:
+  // `established` says whether an establishment is still to read the line,
+  // and `loadable` whether the mode it names still loads — the note promises
+  // a render only when the establishment will not refuse the line.
+  | { kind: "unrecorded"; line: RoadmapRound; established: boolean; loadable: boolean }
+  // The round's record names a mode the project cannot load: nothing of the
+  // round renders under it, so this is no recorded state — the caller's
+  // warning, the reader's own problem (named with the round's index). Judged
+  // here, once, so no caller can print a render that does not happen.
+  | { kind: "unloadable"; mode: string; problem: string }
+  // The round renders under `mode`, its record. `displaced`: other than the
+  // standing mode, so the config value never applies to this round. `edited`:
+  // the covering line of a released roadmap no longer declares the record —
+  // its slot rewritten ("another mode") or removed ("no mode") after the
+  // establishment, or the roadmap no longer covering the round ("no line");
+  // undefined while the line declares it (its slot, else the standing mode)
+  // and whenever no released roadmap rules (an unreleased document is
+  // mid-edit, never a decision).
+  | { kind: "recorded"; mode: string; displaced: boolean; edited: "another mode" | "no mode" | "no line" | undefined; line: RoadmapRound | undefined }
+
+export async function modeNote(dir: string, standingMode: string, round: number, state: Pick<PhaseState, "mode"> & { index?: string } | undefined): Promise<ModeNote | undefined> {
+  const released = await releasedRoadmapRounds(dir)
+  const covered = released?.find((entry) => entry.round === round)
+  if (state?.mode === undefined) {
+    if (covered?.mode === undefined || covered.mode === standingMode) return undefined
+    // The line's mode is the establishment's to judge (plans/0329 D4); the
+    // note only says whether the round will render under it.
+    const loadable = resolveRoundMode(dir, undefined, covered.mode).ok
+    return { kind: "unrecorded", line: covered, established: state !== undefined, loadable }
+  }
+  const resolved = resolveRoundMode(dir, state.mode, standingMode, state.index)
+  if (!resolved.ok) return { kind: "unloadable", mode: state.mode, problem: resolved.problem }
+  const displaced = state.mode !== standingMode
+  // The line judges nothing unless a released roadmap rules (the phases' own
+  // rule): an unreleased document is not the person's decision, so a round
+  // in the balance of an edit reads as no edit. What a ruling line declares
+  // is its slot, else the standing mode — a mode-less line and an uncovered
+  // round both establish the standing mode, so a record equal to it disagrees
+  // with neither.
+  const declared = covered?.mode ?? standingMode
+  const edited =
+    released === undefined || declared === state.mode
+      ? undefined
+      : covered === undefined
+        ? "no line"
+        : covered.mode === undefined
+          ? "no mode"
+          : "another mode"
+  return displaced || edited !== undefined ? { kind: "recorded", mode: state.mode, displaced, edited, line: covered } : undefined
+}
+
+// The note as one sentence, the one wording `status` and `fix` both render
+// beside their own prefix — the recorded-state class (0135, 0136): the
+// caller adds "nothing to repair"; the note names no person act. (The
+// unrecorded-unestablished sentence is `fix`'s alone to print: `status`
+// returns on a missing index before its notes.) An unloadable record is no
+// sentence of this note's — its problem is returned for the caller's warning.
+export function modeNoteText(note: ModeNote, round: number, standingMode: string): string {
+  const name = roundDirName(round)
+  const roadmap = `the released roadmap of ${ANALYSIS_DOC}`
+  if (note.kind === "unloadable") return note.problem
+  if (note.kind === "unrecorded") {
+    if (!note.established) {
+      return note.loadable
+        ? `${name}'s line names "${note.line.mode}" under ${roadmap} — the round is not established yet; its establishment records the line's mode in its index, and the round renders under it`
+        : `${name}'s line names "${note.line.mode}" under ${roadmap}, a mode the project cannot load — the round is not established yet, and its establishment will refuse the line until the mode does`
+    }
+    return `${name}'s line names "${note.line.mode}" under ${roadmap} — the round's index records no mode (a round's establishment, alone, reads its line's mode), so it renders under the standing mode "${standingMode}"`
+  }
+  const head = `${name} renders under "${note.mode}", recorded in its index at its establishment${note.displaced ? " — the config value never applies to this round" : ""}`
+  if (note.edited === undefined) return head
+  const now = note.edited === "no line" ? `${roadmap} no longer covers the round` : `its line now names ${note.edited === "no mode" ? "no mode" : `"${note.line!.mode}"`}`
+  return `${head}; ${now} — a round reads its line's mode at its establishment alone, so a later edit of the line never reaches an open one`
 }
 
 // The released roadmap's lines as a set (plans/0101 D2 shape 4): undefined

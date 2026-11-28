@@ -111,10 +111,17 @@ POST /projects/<project>/transfer
 - **A round's mode on its line**: a roadmap line may name the mode the round is declared under —
   `- R-NN <phases> mode <name> — <goal>`, the keyword and a registered mode's name after the phases
   value, separated by ASCII spaces, one spelling (auto-core plans/0329). The release judges the name
-  against the registered modes and the establishment judges it again. The renders follow the line's mode
-  from the round's index record (auto-core plans/0321 Stage A2): until a round's index carries it the
-  round renders under the config's standing mode, which `status` and `fix` say beside the informational
-  note they record. A line naming no mode declares none.
+  against the registered modes and the establishment judges it again, then records it once as a
+  `Mode: <name>` line at the head of the round's phase index (`docs/R-NN/phases.md`): every prompt the
+  round composes under the mode renders under it, and a later edit of the round's own line never reaches
+  the open round (auto-core plans/0321 Stage A2, plans/0330). A round whose index carries no `Mode:`
+  line renders under the config's standing mode; `status` and `fix` record which mode the round renders
+  under wherever the standing mode, the record and the line are not one mode. A record naming a mode the
+  registry no longer holds warns in `status`, is a manual finding in `fix` (while the round has a
+  current phase), and every prompt the round renders under the mode is refused until the mode's file is
+  restored or the index's own `Mode:` line corrected — one spelling, `Mode: <name>` at the line's head; a
+  hand-written variant is named by `status` as a problem of the index. A line naming no mode declares
+  none.
 
 ## 3. Cross a phase boundary — transfer → review → claim the grants
 

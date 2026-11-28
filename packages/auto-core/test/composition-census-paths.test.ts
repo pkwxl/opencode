@@ -33,7 +33,7 @@ import { ledgerSection, seededLedgerRows, synthesizePromptText } from "../src/fo
 import { packSubsection } from "../src/intent/load"
 import { DEFAULT_INTENT } from "../src/intent/types"
 import { docEligible } from "../src/lane-scope"
-import { loadModes } from "../src/mode"
+import { resolveRoundMode } from "../src/mode"
 import { type PhaseUnit } from "../src/phases"
 import { phaseType } from "../src/phases/registry"
 import { planDutyText, renderFormulationTodo } from "../src/prompt-plan"
@@ -126,12 +126,16 @@ async function comboOf(pack: string) {
   }
   return combos.get(pack)!
 }
-// The facts and mode a snapshot renders under (src/executor-steps.ts:514,
-// :519 — the policy read's facts, the selected mode) — a mirror draws the
-// values the derivation does.
+// The facts and mode a snapshot renders under (src/executor-steps.ts — the
+// policy read's facts, the round's mode) — a mirror draws the values the
+// derivation does: the same one resolution the snapshot calls (plans/0321
+// A2 — resolveRoundMode, the index's record else the standing mode; these
+// fixtures carry no record).
 async function live(dir: string) {
   const config = await loadProjectConfig(dir)
-  return { facts: promptFacts({ dir, intent: config.intent }), mode: loadModes(dir)[config.mode]!, c: await comboOf(config.intent ?? DEFAULT_INTENT) }
+  const mode = resolveRoundMode(dir, undefined, config.mode)
+  if (!mode.ok) throw new Error(mode.problem)
+  return { facts: promptFacts({ dir, intent: config.intent }), mode: mode.spec, c: await comboOf(config.intent ?? DEFAULT_INTENT) }
 }
 
 // One witness: the production derivation over a real project renders its

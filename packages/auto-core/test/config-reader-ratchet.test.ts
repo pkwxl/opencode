@@ -84,10 +84,14 @@ const READERS: Record<string, Standing> = {
 // tombstone, not yet landed: `amend -m` still revises it today.
 const MACHINERY: Record<string, Standing> = {
   mode: {
-    what: "the mode the grants render under — the standing mode; the same standing value the recorded-state note measures a roadmap line's mode slot against (plans/0329) — the round's own mode on its line is plans/0321 Stage A's",
+    what:
+      "the standing mode — the fallback a round's renders read where its index records none: the round's own mode is its index's record since plans/0321 Stage A2 (plans/0330), read beside the standing value at the same sites — the snapshot's grants, the construction's floor; " +
+      "the same standing value the mode note compares the record and the roadmap line's slot against (plans/0329, re-keyed on the record)",
     reads: [
-      { file: "src/executor-steps.ts", needle: "mode: loadModes(dir)[config.mode]," },
-      { file: "src/status.ts", needle: "supersedingMode(dir, config.mode, round)" },
+      { file: "src/executor-steps.ts", needle: "resolveRoundMode(dir, round.mode, config.mode, round.index)" },
+      { file: "src/executor-steps.ts", needle: "resolveRoundMode(dir, state.mode, config.mode, state.index)" },
+      { file: "src/roadmap.ts", needle: "resolveRoundMode(dir, state.mode, standingMode, state.index)" },
+      { file: "src/status.ts", needle: "modeNote(dir, config.mode, round, state)" },
     ],
   },
   phases: {

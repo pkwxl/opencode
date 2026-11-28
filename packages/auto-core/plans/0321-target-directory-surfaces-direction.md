@@ -2,7 +2,8 @@
 
 Status: **direction ruling, 2026-11-26 — drafted at the maintainer's order, for
 their review; Stage B opened 2026-11-27 — B0 ruled on the maintainer's word:
-retire; Stage A opened 2026-11-28 — A1 enacted by plans/0329.** The
+retire; Stage A opened 2026-11-28 — A1 enacted by plans/0329, A2 by
+plans/0330.** The
 maintainer's direction, in its substance: only intent data
 is kept in a target project persistently; mode data is a round's; no other
 data or config lives in the project. The question beside it: may the tool
@@ -314,6 +315,25 @@ its own Category scope, code homes and test homes.
 - **A2 — the index records it.** A write-once `Mode:` line beside `Kind:`,
   written at establishment and read by every render in the round. An index
   naming a mode that no longer loads fails loud, naming the remedy (P12).
+  **Enacted by plans/0330** (2026-11-28, on the maintainer's word): the line
+  is written by the establishment alone, exactly when the roadmap line names
+  a mode — a mode-less line writes none, and every earlier index reads the
+  standing mode at render; `readPhases` reads it as grammar, and one reader
+  (`resolveRoundMode`, `src/mode.ts`) resolves every render — the snapshot's
+  grants and the formulation floor — from the record, else the standing
+  mode. A record that no longer loads is refused with its remedy on three
+  paths, each in its own shape — the executor's `blocked` `config` at each
+  step that renders under the mode, the construction's stop, the
+  composition's person-owned answer — and the steps and operations that
+  render no mode text proceed (the distill step among them, measured). The
+  recorded-state note is
+  re-keyed on the record: three compared — the standing mode, the record,
+  the line's declaration. The stage gate's two halves are measured in the
+  suite. Measured against this bullet's letter: the boundary renders no
+  mode text, so "every construction, grant, boundary and close-audit reads
+  the index" holds where a mode is rendered; and the settlement's arm for a
+  composition that cannot render is unreachable through the entries today —
+  docketed in plans/0330.
 - **A3 — one channel.** `amend`'s mode flag and the amend operation's
   `config.mode` key become tombstones with the notice naming the line — 0137
   D1's split, init keeping the birth choice. The legacy `.auto/config.json`
@@ -515,7 +535,7 @@ at its D1 (the first track, key by key), item 7's held share at its D5.
 
 | Residue (source) | Disposition | Stage |
 |---|---|---|
-| the mode selected per project, used per round (`config.mode`; `src/executor-steps.ts:415`, `:658`) | the line the one channel (the slot — **A1 enacted, plans/0329, 2026-11-28**; `amend -m`'s tombstone A3's), the index the record, the key init-stamped machinery | A |
+| the mode selected per project, used per round (`config.mode`; `src/executor-steps.ts:415`, `:658`) | the line the one channel (the slot — **A1 enacted, plans/0329, 2026-11-28**; `amend -m`'s tombstone A3's), the index the record (**A2 enacted, plans/0330, 2026-11-28**), the key init-stamped machinery | A |
 | `amend -m` and the amend operation's `config.mode` (`../auto-server/src/ops.ts:249`, `:338`) | tombstones naming the line; `init -m` and `POST /projects`' `config.mode` stay as the birth choice (`../auto-server/src/project-creation.ts:137`) | A |
 | a composition changeable under a live lease by `amend -m` (0319, the pull-mode letters) | gone for the mode layer by construction — the index line is write-once | A |
 | a bundle's coherence split across two scopes: pack and types persistent, the mode named per round (0079 §3; 0319 E3) | the mixed composition named at round release | A5 |

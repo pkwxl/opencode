@@ -424,34 +424,79 @@ describe("renderStatus roadmap supersession (plans/0114 D2; divergence-only sinc
     expect((await renderStatus(dir)).some((line) => line.includes("phases (config"))).toBe(false)
   })
 
-  // The mode's note (plans/0329, plans/0321 Stage A1): a covering line whose
-  // mode slot names a mode other than the standing one is the same recorded
-  // state — one ℹ line, info and no act — and it says which mode the round
-  // renders under: the standing one, until the round's index records the
-  // line's (Stage A2). Two homes, and the person is told which wins.
-  test("a covering line naming another mode is recorded once; agreement, a mode-less line and m mode name nothing (plans/0329)", async () => {
+  // The mode's note (plans/0329, re-keyed on the round's record by plans/0321
+  // A2): the standing mode, the round's index record and its covering line's
+  // declaration compared — one ℹ line, info and no act — naming the mode the
+  // round renders under wherever the three are not one mode. Three homes
+  // were two at A1; the person is still told which wins.
+  test("the mode note names the mode the round renders under — no record, the record displacing the standing mode, the line edited after the establishment; agreement, a mode-less line and m mode name nothing (plans/0329, plans/0330)", async () => {
     await seedUnits(dir, "## T-001: a [pending]\nA.\n")
     await mkdir(join(dir, ".opencode/auto"), { recursive: true })
     await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "mt", mode: "migrate" }))
     const analysis = (line: string) => Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", line, "", "Clarified: yes", ""].join("\n"))
+    const record = async (mode?: string) => {
+      const path = join(dir, "docs/R-01/phases.md")
+      const text = (await Bun.file(path).text()).replace(/^Kind: .*\n|^Mode: .*\n/gm, "")
+      await Bun.write(path, mode === undefined ? text : text.replace(/^(# Phases \(R-01\)\n)/m, `$1Mode: ${mode}\n`))
+    }
+    const notes = async () => (await renderStatus(dir)).filter((line) => /mode/.test(line) && !line.includes("phases (config"))
     await analysis("- R-01 mt mode fix — port the core")
-    const lines = await renderStatus(dir)
-    expect(lines).toContain('ℹ mode (config "migrate"): R-01\'s line names "fix" under the roadmap of docs/analysis.md — this round renders under the standing mode "migrate" until its index records the line\'s; nothing to repair')
+    // The index carries no record (established from a line that named no
+    // mode): the line is read at the establishment alone, so the round stays
+    // on the standing mode — said, never a silence read as application.
+    expect(await notes()).toEqual([
+      'ℹ mode (config "migrate"): R-01\'s line names "fix" under the released roadmap of docs/analysis.md — the round\'s index records no mode (a round\'s establishment, alone, reads its line\'s mode), so it renders under the standing mode "migrate"; nothing to repair',
+    ])
     // Exactly once — not per phase.
-    expect(lines.filter((line) => line.includes("mode (config")).length).toBe(1)
+    expect((await renderStatus(dir)).filter((line) => line.includes("mode (config")).length).toBe(1)
     // The phases agree: the phases note stays silent.
-    expect(lines.some((line) => line.includes("phases (config"))).toBe(false)
+    expect((await renderStatus(dir)).some((line) => line.includes("phases (config"))).toBe(false)
+    // The record: the round renders under it, and the config value never
+    // applies to this round — the phases note's twin.
+    await record("fix")
+    expect(await notes()).toEqual(['ℹ mode (config "migrate"): R-01 renders under "fix", recorded in its index at its establishment — the config value never applies to this round; nothing to repair'])
+    // The line edited after the establishment: the round is pinned on its
+    // record, and the note says which wins (P20, by construction).
+    await analysis("- R-01 mt mode debug — port the core")
+    expect(await notes()).toEqual([
+      'ℹ mode (config "migrate"): R-01 renders under "fix", recorded in its index at its establishment — the config value never applies to this round; its line now names "debug" — a round reads its line\'s mode at its establishment alone, so a later edit of the line never reaches an open one; nothing to repair',
+    ])
+    await analysis("- R-01 mt — port the core")
+    expect(await notes()).toEqual([
+      'ℹ mode (config "migrate"): R-01 renders under "fix", recorded in its index at its establishment — the config value never applies to this round; its line now names no mode — a round reads its line\'s mode at its establishment alone, so a later edit of the line never reaches an open one; nothing to repair',
+    ])
+    // Agreement is the designed state (0136 D3, for the mode): the record is
+    // the standing mode, the line naming it or nothing.
+    await record("migrate")
+    expect(await notes()).toEqual([])
+    await record()
+    expect(await notes()).toEqual([])
+    // A mode-less line is the floor: the standing mode.
+    expect(await notes()).toEqual([])
+    // A record naming a mode the project cannot load is no recorded state: a
+    // warning row naming the remedy — no prompt of the round renders until it
+    // loads again — and no note beside it.
+    await record("gone-since")
+    expect(await notes()).toEqual([
+      '⚠ the round\'s phase index (docs/R-01/phases.md) records mode "gone-since" in its `Mode:` line, which this project cannot load: not a registered mode (known: migrate, debug, fix, fork, pr) — restore the mode\'s file (.opencode/auto/modes/gone-since.md), or correct the index\'s `Mode:` line to a registered mode; the round renders under no other mode while the line stands',
+    ])
+    // A complete round renders nothing — the executor answers `done` there —
+    // so the read model warns of nothing: the record is history.
+    await rm(join(dir, "docs/R-01/P01-implement/todo.md"))
+    await Bun.write(join(dir, "docs/R-01/P01-implement/done.md"), "# R-01.P01: Implementation\n\nType: implement\n\n<!-- auto: eof -->\n")
+    expect(await notes()).toEqual([])
+    await Bun.write(join(dir, "docs/R-01/P01-implement/todo.md"), "# Phase\n")
+    await rm(join(dir, "docs/R-01/P01-implement/done.md"))
+    await Bun.write(join(dir, ".opencode/auto/modes/gone-since.md"), "# gone-since\n\n## init\nPlan it.\n\n## exec\nOwn notes.\n")
+    expect(await notes()).toEqual([
+      'ℹ mode (config "migrate"): R-01 renders under "gone-since", recorded in its index at its establishment — the config value never applies to this round; its line now names no mode — a round reads its line\'s mode at its establishment alone, so a later edit of the line never reaches an open one; nothing to repair',
+    ])
+    await record()
     // Both differ: two notes, each its own value pair.
     await analysis("- R-01 mtv mode fix — port the core")
     const both = await renderStatus(dir)
     expect(both.some((line) => line.includes('phases (config "mt"): R-01\'s line establishes "mtv"'))).toBe(true)
     expect(both.some((line) => line.includes('mode (config "migrate")'))).toBe(true)
-    // Agreement is the designed state (0136 D3, for the mode).
-    await analysis("- R-01 mt mode migrate — port the core")
-    expect((await renderStatus(dir)).some((line) => line.includes("mode (config"))).toBe(false)
-    // A mode-less line is the floor: the standing mode.
-    await analysis("- R-01 mt — port the core")
-    expect((await renderStatus(dir)).some((line) => line.includes("mode (config"))).toBe(false)
     // m mode never consults the roadmap.
     await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "m", mode: "migrate" }))
     await analysis("- R-01 mt mode fix — port the core")

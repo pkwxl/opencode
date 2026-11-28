@@ -8,7 +8,7 @@ import { releasedRoadmapRounds } from "../src/roadmap"
 import { setShellProfile, surfaceOf } from "../src/shell"
 import { transferDeterministic } from "../src/transfer"
 import { openExecutorCoordinator } from "../src/executor-coordinator"
-import { readExecutorPreview } from "../src/executor-steps"
+import { constructPhaseFloor, readExecutorFollowUp, readExecutorPreview, readFormulationBaseInput } from "../src/executor-steps"
 import { CONFIG_FILE } from "../src/config"
 import { saveProgress } from "../src/resume"
 import { addTask } from "../src/task-add"
@@ -862,8 +862,8 @@ describe("transfer: the open round (plans/0243 B — establish, absorb, close)",
   // round's mode after its phases value — judged at the release and again at
   // the establishment, so a mode removed since the release meets the released
   // document strictly, naming the line; a registered one moves nothing the
-  // establishment writes, and the stop names it beside the mode the round
-  // renders under (the index's record of it is Stage A2's).
+  // establishment writes but the record (plans/0321 Stage A2, plans/0330):
+  // the index's write-once `Mode:` line beside `Kind:`, the stop naming it.
   test("a line's mode the project cannot load fails the establishment exit 1 naming the line and the mode — nothing of the round is written", async () => {
     const line = "- R-01 open mode gone-since — absorb fixes and small features"
     const dir = await openRepo(line)
@@ -890,23 +890,166 @@ describe("transfer: the open round (plans/0243 B — establish, absorb, close)",
     expect(existsSync(join(dir, "docs/R-01/phases.md"))).toBe(false)
   })
 
-  test("a registered mode on the line establishes the round exactly as the same line without it — the slot is judged, the stop naming the mode and what the round renders under", async () => {
+  test("a registered mode on the line establishes the round exactly as the same line without it but for one line — the slot judged, recorded once in the round's index beside Kind, the stop naming the record", async () => {
     const dir = await openRepo("- R-01 open mode fix — absorb fixes and small features")
     const out = await capture(() => transferDeterministic(dir, { phases: "mt" }))
     expect(out.code).toBe(0)
-    expect(await Bun.file(join(dir, "docs/R-01/phases.md")).text()).toContain("Kind: open\n")
+    // The record: the write-once `Mode:` line directly under the title, after
+    // the Kind line — the line's declaration as the establishment read it.
+    const index = await Bun.file(join(dir, "docs/R-01/phases.md")).text()
+    expect(index.startsWith("# Phases (R-01)\nKind: open\nMode: fix\n\n")).toBe(true)
+    expect(index.split("\n").filter((line) => line.startsWith("Mode:"))).toEqual(["Mode: fix"])
+    expect((await readPhases(dir, 1))!.mode).toBe("fix")
     expect((await readPhases(dir, 1))!.phases.map(phaseLabel)).toEqual(["P01-implement"])
     expect(await Bun.file(join(dir, "docs/R-01/round.md")).text()).toContain("## Goal\n\nabsorb fixes and small features")
-    // The sourced suffix names the line's mode and the mode the round renders
-    // under — the standing one, until the round's index records the line's
-    // (Stage A2): application visible, and so is its absence.
+    // The sourced suffix names the line's mode and where the round reads it.
     expect(
       out.lines.some((line) =>
         line.includes(
-          "✓ round R-01 established: P01-implement — open round from the roadmap of docs/analysis.md (R-01 line \"absorb fixes and small features\"; the kind establishes its single implement phase; the line names mode \"fix\" — the round renders under the standing mode until its index records it; config default was \"mt\")",
+          "✓ round R-01 established: P01-implement — open round from the roadmap of docs/analysis.md (R-01 line \"absorb fixes and small features\"; the kind establishes its single implement phase; the line names mode \"fix\" — recorded in the round's index, and the round renders under it; config default was \"mt\")",
         ),
       ),
     ).toBe(true)
+  })
+
+  // The floor (plans/0321 Stage A, P10): a line naming no mode writes no
+  // record — every establishment's index byte-identical to the pre-record
+  // one, on either kind of line — and an uncovered round reads no roadmap at
+  // all. An index carrying no record reads the standing mode.
+  test("a line naming no mode writes no record — the index byte-identical, on an open line and a phased one; an uncovered round likewise", async () => {
+    const open = await openRepo()
+    expect((await capture(() => transferDeterministic(open, { phases: "mt" }))).code).toBe(0)
+    const openIndex = await Bun.file(join(open, "docs/R-01/phases.md")).text()
+    expect(openIndex.startsWith("# Phases (R-01)\nKind: open\n\n")).toBe(true)
+    expect(openIndex).not.toContain("Mode:")
+    expect((await readPhases(open, 1))!.mode).toBeUndefined()
+    const phased = await openRepo("- R-01 m — port the core")
+    expect((await capture(() => transferDeterministic(phased, { phases: "mt" }))).code).toBe(0)
+    const phasedIndex = await Bun.file(join(phased, "docs/R-01/phases.md")).text()
+    expect(phasedIndex.startsWith("# Phases (R-01)\n\nPhase index (opencode-auto):")).toBe(true)
+    expect(phasedIndex).not.toContain("Mode:")
+    expect((await readPhases(phased, 1))!.mode).toBeUndefined()
+    // An uncovered round: config's phases, no roadmap line for it, no record.
+    const bare = await repo()
+    await Bun.write(join(bare, "docs/analysis.md"), ANALYSIS(["- R-02 m — later round"]))
+    expect((await capture(() => transferDeterministic(bare, { phases: "mt" }))).code).toBe(0)
+    expect(await Bun.file(join(bare, "docs/R-01/phases.md")).text()).not.toContain("Mode:")
+  })
+
+  // The round is pinned (plans/0321 Stage A2, P20 — by construction): the
+  // record is written once, at the establishment. A later edit of the round's
+  // own line — the slot rewritten, or removed — changes the next round and
+  // never the open one: the index keeps its record through the tail re-sync
+  // that re-renders it, and every render in the round stays on the recorded
+  // mode. (The stage's gate, measured here: the rendered mode identical
+  // before and after the line is edited.)
+  test("the round is pinned on its record: a later edit of its own line changes the next round, never the open one — the record stands through a tail re-sync, the floor composed under it alone", async () => {
+    const dir = await openRepo("- R-01 m mode fix — port the core")
+    await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "mt", mode: "migrate" }))
+    await commitAll(dir, "config")
+    expect((await capture(() => transferDeterministic(dir, { phases: "mt" }))).code).toBe(0)
+    const index = join(dir, "docs/R-01/phases.md")
+    expect((await readPhases(dir, 1))!.mode).toBe("fix")
+    await commitAll(dir, "round start")
+    // The floor composes under the record — fix, not the standing migrate.
+    const floor = await constructPhaseFloor(dir, (await readPhases(dir, 1))!.phases[0]!)
+    expect(floor.type).toBe("constructed")
+    const formulation = await Bun.file(join(dir, "docs/T-001/todo.md")).text()
+    expect(formulation).toContain("## Input: scenario-mode preamble (fix)")
+    expect(formulation).not.toContain("scenario-mode preamble (migrate)")
+    // (The construction landed the floor on the driver's own commit.)
+    expect((await git(dir, "status", "--porcelain")).trim()).toBe("")
+    // The slot rewritten to another mode: the index and the floor stand.
+    await Bun.write(join(dir, "docs/analysis.md"), ANALYSIS(["- R-01 m mode debug — port the core"]))
+    await commitAll(dir, "line edited")
+    const rewritten = await capture(() => transferDeterministic(dir, { phases: "mt" }))
+    expect(rewritten.code).toBe(0)
+    expect((await readPhases(dir, 1))!.mode).toBe("fix")
+    expect(await Bun.file(join(dir, "docs/T-001/todo.md")).text()).toBe(formulation)
+    // The phases value widened with the slot removed: the unstarted tail
+    // re-derives — the index is re-rendered — and the record rides along,
+    // the floor still under it.
+    await Bun.write(join(dir, "docs/analysis.md"), ANALYSIS(["- R-01 mt — port the core"]))
+    await commitAll(dir, "line reshaped")
+    const reshaped = await capture(() => transferDeterministic(dir, { phases: "mt" }))
+    expect(reshaped.code).toBe(0)
+    expect(reshaped.lines.some((line) => line.includes("unstarted tail of round R-01 re-derived"))).toBe(true)
+    expect((await readPhases(dir, 1))!.phases.map(phaseLabel)).toEqual(["P01-implement", "P02-test"])
+    expect((await readPhases(dir, 1))!.mode).toBe("fix")
+    expect(await Bun.file(join(index)).text()).toContain("Mode: fix\n")
+    expect(await Bun.file(join(dir, "docs/T-001/todo.md")).text()).toBe(formulation)
+    expect((await git(dir, "status", "--porcelain")).trim()).toBe("")
+  })
+
+  // A record naming a mode the project cannot load (plans/0321 Stage A2,
+  // P12): the construction that renders the round's floor stops on it, exit
+  // 2, naming the record and its remedy — never a floor composed without its
+  // mode or under another — and nothing is written.
+  test("a record naming a mode the project cannot load stops the construction exit 2 naming the record and the remedy — nothing composed", async () => {
+    const dir = await openRepo("- R-01 m mode own — port the core")
+    await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "mt", mode: "migrate" }))
+    await Bun.write(join(dir, ".opencode/auto/modes/own.md"), "# own\n\n## init\nPlan it your way.\n\n## exec\nOwn notes.\n")
+    await commitAll(dir, "config")
+    expect((await capture(() => transferDeterministic(dir, { phases: "mt" }))).code).toBe(0)
+    expect((await readPhases(dir, 1))!.mode).toBe("own")
+    await commitAll(dir, "round start")
+    // The mode's file removed since the establishment.
+    rmSync(join(dir, ".opencode/auto/modes/own.md"))
+    await commitAll(dir, "mode removed")
+    const out = await capture(() => transferDeterministic(dir, { phases: "mt" }))
+    expect(out.code).toBe(2)
+    expect(out.lines[0]).toBe(
+      "⏸ the round's phase index (docs/R-01/phases.md) records mode \"own\" in its `Mode:` line, which this project cannot load: not a registered mode (known: migrate, debug, fix, fork, pr) — " +
+        "restore the mode's file (.opencode/auto/modes/own.md), or correct the index's `Mode:` line to a registered mode; the round renders under no other mode while the line stands",
+    )
+    expect(existsSync(join(dir, "docs/T-001"))).toBe(false)
+    expect(existsSync(join(dir, "docs/R-01/P01-implement/tasks.md"))).toBe(false)
+    expect((await git(dir, "status", "--porcelain")).trim()).toBe("")
+    // The remedy: the file restored, the floor composes under it.
+    await Bun.write(join(dir, ".opencode/auto/modes/own.md"), "# own\n\n## init\nPlan it your way.\n\n## exec\nOwn notes.\n")
+    await commitAll(dir, "mode restored")
+    const restored = await capture(() => transferDeterministic(dir, { phases: "mt" }))
+    expect(restored.code).toBe(0)
+    expect(await Bun.file(join(dir, "docs/T-001/todo.md")).text()).toContain("## Input: scenario-mode preamble (own)")
+  })
+
+  // The stage's gate (plans/0321 Stage A), its first half measured in the
+  // suite: two consecutive rounds under two modes with no amend between them
+  // — each round's establishment reads its own line, each index records its
+  // own mode, and the render of each round follows its own record while the
+  // config's standing mode never moves.
+  test("two consecutive rounds under two modes, no amend between them — each index its own record, each render under its own", async () => {
+    const dir = await repo()
+    await Bun.write(join(dir, ".gitignore"), ".auto/\ntmp/\n/AGENTS.md\n")
+    await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "mt", mode: "migrate" }))
+    await Bun.write(join(dir, "docs/analysis.md"), ANALYSIS(["- R-01 mt mode fix — port the core", "- R-02 mt mode debug — harden the port"]))
+    await commitAll(dir, "setup")
+    const config = await Bun.file(join(dir, ".opencode/auto/config.json")).text()
+    // The render a round's floor would compose under, without composing it.
+    const renderedMode = async (round: number) => (await readFormulationBaseInput(dir, { phase: (await readPhases(dir, round))!.phases[0]! })).input.mode?.name
+    // Round 1: established from its line, under fix.
+    expect((await capture(() => transferDeterministic(dir, { phases: "mt" }))).code).toBe(0)
+    await commitAll(dir, "round 1 start")
+    expect((await readPhases(dir, 1))!.mode).toBe("fix")
+    expect(await renderedMode(1)).toBe("fix")
+    // Round 1 completes the way the handover path and the close leave it.
+    for (const unit of (await readPhases(dir, 1))!.phases) expect(await completePhase(dir, unit, [])).toEqual([])
+    await Bun.write(join(dir, reportForUserPath(1)), ["# Round report", "", "The round's account for the person.", "", EOF_MARK, ""].join("\n"))
+    const brief = join(dir, "docs/R-01/round.md")
+    await Bun.write(brief, `${(await Bun.file(brief).text()).split("## Close")[0]!}## Close\n\n- Everything restated into the target's own docs; nothing accepted as lost.\n`)
+    await commitAll(dir, "round 1 complete")
+    // Round 1 closes and round 2 opens from its own line — one advance, the
+    // shape-4 continuation — under debug: no amend, the config's standing
+    // mode untouched.
+    expect((await capture(() => transferDeterministic(dir, { phases: "mt" }))).code).toBe(0)
+    await commitAll(dir, "round 2 start")
+    expect((await readPhases(dir, 2))!.mode).toBe("debug")
+    expect(await renderedMode(2)).toBe("debug")
+    // Round 1's record is history that stands: its own line, its own mode.
+    expect((await readPhases(dir, 1))!.mode).toBe("fix")
+    expect(await Bun.file(join(dir, "docs/R-01/phases.md")).text()).toContain("Mode: fix\n")
+    expect(await Bun.file(join(dir, "docs/R-02/phases.md")).text()).toContain("Mode: debug\n")
+    expect(await Bun.file(join(dir, ".opencode/auto/config.json")).text()).toBe(config)
   })
 
   test("nothing to advance: the empty round and the pending round refuse teaching the open channels", async () => {

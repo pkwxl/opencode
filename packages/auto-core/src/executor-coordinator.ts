@@ -1615,6 +1615,20 @@ export async function openExecutorCoordinator(
     const restore = await git(checkout, ["restore", "--source", base, "--", `:(literal)${todo}`])
     if (restore.code !== 0) return blocked(restore.err.trim() || "The reply channel could not be restored to the booked floor.", "operator")
     const composed = await composeSynthesizedTodo(checkout, replyText)
+    if (composed.kind === "unavailable") {
+      // plans/0321 A2: the composition cannot render — the round's index
+      // records a mode the project cannot load. The person's cause, never the
+      // holder's (the reply is not judged): the report boundary's own
+      // person-necessary arm, the escalated family default, so the wrapper
+      // names that retrying cannot fix it. The reply was consumed like any
+      // other: the holder rewrites it once the mode loads again.
+      return outsidePerimeter(
+        blocked(
+          `the round's mode does not load, so the reply cannot be composed: ${composed.problem}. ` +
+            `The submitted reply was consumed and ${todo} was restored; once the mode loads again, write the reply at ${todo}, then retry the original report.`,
+        ),
+      )
+    }
     if (composed.kind === "problems") {
       return blocked(`the synthesis reply is invalid: ${composed.problems.join("; ")}. The submitted reply was consumed and ${todo} was restored. Write the complete corrected reply at ${todo}, then retry the original report.`, "executor")
     }

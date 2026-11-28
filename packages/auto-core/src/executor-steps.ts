@@ -20,10 +20,10 @@ import { repoRoots, statusEntriesRead, workdirEntry, workTree } from "./git"
 import { guaranteesProblem, resolvedVerifyPlan, verifyPlanCharterText, PromptGuaranteeError } from "./intent/guarantees"
 import { testLanesProblem } from "./intent/test-lanes"
 import { docEligible } from "./lane-scope"
-import { loadModes, type ModeSpec } from "./mode"
+import { resolveRoundMode, type ModeSpec } from "./mode"
 import { DEFAULT_CONTEXT_LIMIT } from "./opts"
 import { taskNumber, taskNumberFloor } from "./numbering"
-import { currentPhase, phaseGateProblems, phaseGates, phaseHandoverDoc, phaseState, phaseSurveyDoc, phaseTitle, readPhases, type PhaseUnit } from "./phases"
+import { currentPhase, phaseGateProblems, phaseGates, phaseHandoverDoc, phaseState, phaseSurveyDoc, phaseTitle, readPhases, type PhaseState, type PhaseUnit } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
 import type { PhaseTypeEntry } from "./phases/registry"
 import { planInputPath, readPlanInput } from "./plan-input"
@@ -73,6 +73,13 @@ export const ACTOR_OF_REASON: Record<WaitReason | BlockReason, Actor> = {
 
 type Blocked = { kind: "blocked"; reason: BlockReason; actor: Actor; detail: string }
 
+// The round's mode refused (plans/0321 A2): a snapshot whose index records a
+// mode the project cannot load answers the reader's problem — the person's
+// `blocked` `config`, the policy read's own class — at every step that
+// renders under the mode, and only there.
+const modeRefusal = (current: { modeProblem?: string }): Blocked | undefined =>
+  current.modeProblem !== undefined ? { kind: "blocked", reason: "config", actor: "person", detail: current.modeProblem } : undefined
+
 export type ExecutorPreview =
   | Blocked
   | { kind: "human"; gate: "project-start" | "survey-release"; document: string; detail?: string }
@@ -111,7 +118,13 @@ export type ExecutorSnapshot = {
       surveyPresent: boolean
       gateProblems: readonly string[]
       facts: PromptFacts
+      // The round's mode (plans/0321 A2), and — exactly when the index's
+      // record names a mode the project cannot load — the reader's problem in
+      // its place: every step that renders under the mode answers it as the
+      // person's `blocked` `config` (modeRefusal), and the steps that render
+      // no mode text — the distill step, the boundary, the waits — proceed.
       mode?: ModeSpec
+      modeProblem?: string
       // 0277 (0256 stage 2's second convergence kind, the transfer advance's
       // session work): the boundary derivation's durable inputs — the phase
       // after the current one (the distillation brief's `next`) and whether
@@ -245,6 +258,11 @@ export function deriveExecutorPreview(state: ExecutorSnapshot): ExecutorPreview 
         }),
       }
     }
+    // (No assembly stands when the round's mode does not load — the synthesize
+    // step is never reached past an unloadable record; the formulate step
+    // below answers the refusal.)
+    const refused = modeRefusal(current)
+    if (refused) return refused
     const views = promptViews(plan, awaiting)
     return {
       kind: "formulate",
@@ -284,6 +302,8 @@ export function deriveExecutorPreview(state: ExecutorSnapshot): ExecutorPreview 
     if (task.closeAudit !== undefined && !state.route?.followUp) {
       const round = /^R-(\d+)$/.exec(task.closeAudit)?.[1]
       if (task.status !== "in_progress" && round !== undefined) {
+        const refused = modeRefusal(current)
+        if (refused) return refused
         const views = promptViews(plan, task)
         return {
           kind: "audit",
@@ -308,6 +328,8 @@ export function deriveExecutorPreview(state: ExecutorSnapshot): ExecutorPreview 
     if ((task.status === "in_progress" || task.formulate) && !state.route?.followUp) {
       return { kind: "wait", reason: "not-ready", actor: "workflow", detail: `${task.id} requires specialized routing before a whole-task brief can be rendered.` }
     }
+    const refused = modeRefusal(current)
+    if (refused) return refused
     const views = promptViews(plan, task)
     const prompt = renderWhole(current.facts, views.plan, views.task, taskDocPaths(task.id), {
       phase,
@@ -503,17 +525,29 @@ async function snapshotStep(dir: string, continuationUnit?: string, checkout = d
     const handoverValid = validHandover(await Bun.file(join(dir, phaseHandoverDoc(phase))).text().catch(() => ""))
     const facts = policyFacts(dir, config)
     if ("kind" in facts) return facts
+    // The round's mode (plans/0321 A2): the index's record, else the standing
+    // mode — resolved once here, the one read every grant of the snapshot
+    // renders under (the whole-task, fix and wrap-up prompts) and a
+    // pre-derived input of the synthesize assembly below, so one snapshot
+    // never resolves it twice. A record naming a mode the registry does not
+    // hold is the person's problem: it rides the snapshot as `modeProblem`
+    // and each step that renders under the mode answers it like the policy
+    // read's — the `blocked` `config` step carries the remedy — while the
+    // steps that render no mode text proceed (P8: the render is what is
+    // blocked, nothing wider). No mode, no synthesize assembly: its floor
+    // renders under the mode too.
+    const mode = resolveRoundMode(dir, round.mode, config.mode, round.index)
     state.round.current = {
       phase, plan, indexPresent, surveyPresent, gateProblems,
       facts,
-      mode: loadModes(dir)[config.mode],
+      ...(mode.ok ? { mode: mode.spec } : { modeProblem: mode.problem }),
       ...(following ? { following } : {}),
       handoverValid,
     }
     // 0281: the synthesize grant's derivation inputs, read once when the
     // gate family holds (the assembly's own checks decline fast otherwise —
     // undefined leaves the formulate floor byte-identical, P10).
-    state.synthesis = await readSynthesisAssembly(dir, { phase, plan, config, facts })
+    if (mode.ok) state.synthesis = await readSynthesisAssembly(dir, { phase, plan, config, facts, mode: mode.spec })
   }
   return state
 }
@@ -600,10 +634,13 @@ export type SynthesisAssembly = {
 // disk, never persisted). The pre-derived inputs let the snapshot pass
 // what it already read; the settlement passes nothing and the function
 // re-reads. Returns undefined whenever the synthesize grant does not
-// derive — the byte-identical formulate floor (P10).
+// derive — the byte-identical formulate floor (P10). `mode` (plans/0321 A2)
+// is the snapshot's resolved round mode: passed, the assembly renders its
+// floor under the same resolution the snapshot's grants do; absent, the
+// base input resolves the round's record itself.
 export async function readSynthesisAssembly(
   dir: string,
-  pre: { phase?: PhaseUnit; plan?: Plan; config?: ProjectConfig; facts?: PromptFacts } = {},
+  pre: { phase?: PhaseUnit; plan?: Plan; config?: ProjectConfig; facts?: PromptFacts; mode?: ModeSpec } = {},
 ): Promise<SynthesisAssembly | undefined> {
   // The switch (the push compose's own gate): off forces the floor.
   if (!autoSwitches().synthesis) return undefined
@@ -670,7 +707,7 @@ export async function readSynthesisAssembly(
       ? Math.max(taskNumber(awaiting.id) ?? 0, ...prefixIds.map((id) => taskNumber(id) ?? 0)) + 1
       : (await formulationNumber(dir, phase)) + 1
   const charter = formulationAcceptance(facts, entry)
-  const base = await readFormulationBaseInput(dir, { phase, plan, config, facts })
+  const base = await readFormulationBaseInput(dir, { phase, plan, config, facts, ...(pre.mode !== undefined ? { mode: pre.mode } : {}) })
   return {
     phase,
     unit: awaiting.id,
@@ -706,9 +743,29 @@ export type FormulationBase = {
   facts: PromptFacts | undefined
 }
 
+// A render outside the snapshot that cannot name the round's mode (plans/
+// 0321 A2): the record names a mode the project cannot load, and a floor
+// composed without its mode — or under another — would be the silent drop
+// P12 refuses. Thrown by the base input, caught by each caller into its own
+// answer (the construction's failed question, the settlement's person-owned
+// refusal); a caller that forgets fails loud, never mode-less.
+export class RoundModeProblem extends Error {}
+
+// The round's mode for a render the snapshot did not resolve (plans/0321 A2):
+// the same one resolution, over the index the base input already read.
+// `state` is the lenient phaseState — an index that does not read carries no
+// record, and the caller's own strict read names that problem — so a valid
+// index yields its record and the floor yields the standing mode, exactly as
+// every render did before the record existed.
+function formulationMode(dir: string, state: PhaseState, config: ProjectConfig): ModeSpec {
+  const mode = resolveRoundMode(dir, state.mode, config.mode, state.index)
+  if (mode.ok) return mode.spec
+  throw new RoundModeProblem(mode.problem)
+}
+
 export async function readFormulationBaseInput(
   dir: string,
-  pre: { phase: PhaseUnit; plan?: Plan; config?: ProjectConfig; facts?: PromptFacts; standing?: Plan["tasks"][number] },
+  pre: { phase: PhaseUnit; plan?: Plan; config?: ProjectConfig; facts?: PromptFacts; standing?: Plan["tasks"][number]; mode?: ModeSpec },
 ): Promise<FormulationBase> {
   const phase = pre.phase
   const plan = pre.plan ?? await loadPlan(dir, phase).catch(() => undefined)
@@ -751,7 +808,9 @@ export async function readFormulationBaseInput(
     ...(input ? { input, inputPath: planInputPath(phase) } : {}),
     handovers: parts.handovers,
     ...(block.prevRound ? { prevRound: block.prevRound } : {}),
-    ...(config === undefined ? {} : { mode: loadModes(dir)[config.mode] }),
+    // The round's mode (plans/0321 A2): the snapshot's resolution when it
+    // passed one, else the index's record, else the standing mode.
+    ...(config === undefined ? {} : { mode: pre.mode ?? formulationMode(dir, state, config) }),
     trimmedPhases: !state.phases.some((unit) => (unit.type === "analysis" || unit.type === "design") && !state.closed.has(unit.id)),
     ...(delta ? { delta } : {}),
     charter,
@@ -774,7 +833,16 @@ export async function readFormulationBaseInput(
 // person's review at the stop, the executor's verify share over the
 // formulation unit). Returns constructFormulation's own shapes.
 export async function constructPhaseFloor(dir: string, phase: PhaseUnit, opts: { resynthesize?: boolean } = {}) {
-  const base = await readFormulationBaseInput(dir, { phase })
+  let base: FormulationBase
+  try {
+    base = await readFormulationBaseInput(dir, { phase })
+  } catch (error) {
+    // The round's mode does not load (plans/0321 A2): the construction's own
+    // refusal carries the remedy — the advance stops on it, exit 2, naming
+    // the record; the floor is never composed without its mode.
+    if (error instanceof RoundModeProblem) return { type: "failed" as const, question: error.message }
+    throw error
+  }
   if (base.todo === undefined) {
     return { type: "failed" as const, question: "the formulation render facts could not load — inspect the project configuration" }
   }
@@ -798,11 +866,21 @@ export type SynthesizedConstruction = {
   record: { digest?: string; prefix?: string[]; stage: "phase-synthesize" }
 }
 
+// `unavailable` (plans/0321 A2): the composition cannot render — the round's
+// record names a mode the project cannot load. The person's problem, never
+// the holder's: the reply is not judged, and the coordinator answers the
+// person, where `problems` tells the holder its reply is invalid.
 export async function composeSynthesizedTodo(
   dir: string,
   replyText: string,
-): Promise<{ kind: "ok"; construction: SynthesizedConstruction } | { kind: "problems"; problems: string[] }> {
-  const assembly = await readSynthesisAssembly(dir)
+): Promise<{ kind: "ok"; construction: SynthesizedConstruction } | { kind: "problems"; problems: string[] } | { kind: "unavailable"; problem: string }> {
+  let assembly: SynthesisAssembly | undefined
+  try {
+    assembly = await readSynthesisAssembly(dir)
+  } catch (error) {
+    if (error instanceof RoundModeProblem) return { kind: "unavailable", problem: error.message }
+    throw error
+  }
   if (assembly === undefined) {
     return { kind: "problems", problems: ["no synthesizable formulation stands for the current phase (the formulation unit, its floor todo, the resolved charter, or the OPENCODE_AUTO_SYNTHESIS switch)"] }
   }

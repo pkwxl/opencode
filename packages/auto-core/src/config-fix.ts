@@ -49,8 +49,8 @@ import {
 } from "./gitignore"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
 import { provenanceFindings } from "./provenance"
-import { currentRound } from "./phases"
-import { supersedingMode, supersedingPhases } from "./roadmap"
+import { currentPhase, currentRound, readPhases, type PhaseState } from "./phases"
+import { modeNote, modeNoteText, supersedingPhases } from "./roadmap"
 import { loadIntents } from "./intent/load"
 import { shellProfile } from "./shell"
 
@@ -310,8 +310,8 @@ export async function planFix(dir: string): Promise<FixPlan> {
   // exactly what init stamped — and no note surfaces to read as drift. m mode
   // never consults the roadmap; a round the roadmap does not cover keeps the
   // key as its live establishment authority and names nothing.
+  const round = await currentRound(dir)
   if (config.phases !== "m") {
-    const round = await currentRound(dir)
     const superseded = await supersedingPhases(dir, config.phases, round)
     if (superseded !== undefined) {
       findings.push({
@@ -320,19 +320,33 @@ export async function planFix(dir: string): Promise<FixPlan> {
         problem: `phases (config "${config.phases}"): ${roundDirName(round)}'s line establishes "${superseded.phases}" under the released roadmap of ${ANALYSIS_DOC} — nothing to repair (reshape the round by moving its line)`,
       })
     }
-    // The mode's note (plans/0329, plans/0321 Stage A1): the same class over
-    // the line's mode slot — a covering line naming a mode other than the
-    // standing one (config `mode`) is recorded, never repaired. Agreement and
-    // a mode-less line name nothing. The note says which mode the round
-    // renders under: the standing one, until the round's index records the
-    // line's (Stage A2).
-    const modeCovered = await supersedingMode(dir, config.mode, round)
-    if (modeCovered !== undefined) {
-      findings.push({
-        class: "info",
-        path: CONFIG_FILE,
-        problem: `mode (config "${config.mode}"): ${roundDirName(round)}'s line names "${modeCovered.mode}" under the released roadmap of ${ANALYSIS_DOC} — this round renders under the standing mode "${config.mode}" until its index records the line's; nothing to repair`,
-      })
+  }
+  // The mode's note (plans/0329, re-keyed on the round's record by plans/0321
+  // A2): the standing mode, the round's index record and its covering
+  // line's declaration, compared (modeNote, roadmap.ts — the same facts
+  // `status` renders). The record is read with the index's one reader; an
+  // index that does not read is no mode finding of fix's (phase-index
+  // inconsistencies belong to `plan`, 0052 D22), so the note waits on it.
+  // A record naming a mode the project cannot load is no recorded state —
+  // every step of the round that renders under the mode is refused until it
+  // loads again — so, while the round has a current phase, it is manual:
+  // report only, never a guess between restoring the mode and correcting
+  // the line, the two remedies the problem names. A complete round renders
+  // nothing and is no finding (the executor answers `done` there). The note
+  // itself is m-guarded, the roadmap's; the record's refusal is not.
+  let state: PhaseState | undefined
+  let readable = true
+  try {
+    state = await readPhases(dir, round)
+  } catch {
+    readable = false
+  }
+  if (readable) {
+    const note = await modeNote(dir, config.mode, round, state)
+    if (note?.kind === "unloadable") {
+      if (state !== undefined && currentPhase(state) !== undefined) findings.push({ class: "manual", path: state.index, problem: note.problem })
+    } else if (note !== undefined && config.phases !== "m") {
+      findings.push({ class: "info", path: CONFIG_FILE, problem: `mode (config "${config.mode}"): ${modeNoteText(note, round, config.mode)}; nothing to repair` })
     }
   }
   // A missing brief is no longer a finding (plans/0081 D11): omitted seed

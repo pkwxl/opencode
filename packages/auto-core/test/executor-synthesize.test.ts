@@ -20,7 +20,7 @@ import { BRIEF_FILE } from "../src/brief"
 import { CONFIG_FILE } from "../src/config"
 import { constructFormulation } from "../src/formulate"
 import { ledgerOf, seededLedgerRows } from "../src/formulate-synthesis"
-import { readExecutorPreview } from "../src/executor-steps"
+import { composeSynthesizedTodo, readExecutorPreview } from "../src/executor-steps"
 import { executorTypeCatalog, openExecutorCoordinator } from "../src/executor-coordinator"
 import { clampSwitches } from "../src/switches"
 import { phaseType } from "../src/phases/registry"
@@ -300,6 +300,77 @@ test("the collect: an invalid reply blocks replayable with the push loop's own f
   } finally {
     await coordinator.close()
   }
+})
+
+// plans/0321 Stage A2 (plans/0330): the round's mode is its index's record,
+// and a record naming a mode the project cannot load composes no synthesis —
+// the composition's own answer is `unavailable`, never `problems`: a reply
+// is not judged invalid for a mode the person must restore. Measured here
+// with the settlement's own order: a mode's file removed *under a live
+// lease* moves HEAD or dirties the tree, and the settlement's ground-truth
+// checks refuse that ahead of the composition ("HEAD moved outside the
+// booked construction", or the out-of-scope-edits refusal) — so the
+// coordinator's person-necessary arm for `unavailable` is not reachable
+// through the entries today (docketed in plans/0330: the one path left is a
+// registry that moves with HEAD and tree fixed — a built-in retired across a
+// daemon's restart); the pure composition is.
+const UNLOADABLE_OWN =
+  'the round\'s phase index (docs/R-01/phases.md) records mode "own" in its `Mode:` line, which this project cannot load: not a registered mode (known: migrate, debug, fix, fork, pr) — ' +
+  "restore the mode's file (.opencode/auto/modes/own.md), or correct the index's `Mode:` line to a registered mode; the round renders under no other mode while the line stands"
+
+test("the collect over a round whose recorded mode does not load: the composition answers unavailable — never \"the reply is invalid\"; a mode removed under a live lease meets the settlement's ground-truth refusal first", async () => {
+  const { dir, unit } = await synthesisProject()
+  const todoPath = `docs/${unit}/todo.md`
+  // The round's record and the mode it names — committed, as an
+  // establishment leaves them.
+  write(dir, ".opencode/auto/modes/own.md", "# own\n\n## init\nPlan it your way.\n\n## exec\nOwn notes.\n")
+  write(dir, "docs/R-01/phases.md", "# Phases\nMode: own\n\n- [ ] P01 implement\n")
+  commitFixture(dir, "record the round's mode")
+  const recorded = git(dir, "rev-parse", "HEAD").trim()
+  expect(await readExecutorPreview(dir)).toMatchObject({ kind: "synthesize", unit })
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    const grant = await coordinator.claim(WORKER)
+    if (grant.kind !== "synthesize") throw new Error(JSON.stringify(grant))
+    // The grant renders under the record: the holder's reply lands in the
+    // worktree; then the person removes the mode's file — a committed act
+    // under a live lease. The settlement refuses the moved HEAD before any
+    // composition: its ground-truth refusal, the person's, never a judgment
+    // of the reply.
+    write(dir, todoPath, reply())
+    git(dir, "rm", "-q", ".opencode/auto/modes/own.md")
+    git(dir, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "remove the mode")
+    const shape = await coordinator.report(WORKER, grant.id, grant.lease, "ended")
+    expect(shape).toMatchObject({ kind: "blocked", reason: "commitFailed", actor: "person" })
+    if (shape.kind !== "blocked") throw new Error(JSON.stringify(shape))
+    expect(shape.detail).toBe("HEAD moved outside the booked synthesis construction. The cause is outside this lease's permitted writes — a person must inspect the state; retrying cannot fix it.")
+    expect(shape.detail).not.toContain("the synthesis reply is invalid")
+    expect(git(dir, "rev-parse", "HEAD").trim()).not.toBe(recorded)
+    expect(readFileSync(join(dir, todoPath), "utf8")).toContain("<<<SOURCES-BRIEF")
+  } finally {
+    await coordinator.close()
+  }
+  // Over the clean tree the mode left behind: no synthesize step is offered
+  // — the assembly's floor renders under the mode too, so none is read — the
+  // formulate step's place answers the person's refusal instead.
+  git(dir, "checkout", "--", todoPath)
+  expect(await readExecutorPreview(dir)).toEqual({
+    kind: "blocked",
+    reason: "config",
+    actor: "person",
+    detail:
+      'the round\'s phase index (docs/R-01/phases.md) records mode "own" in its `Mode:` line, which this project cannot load: not a registered mode (known: migrate, debug, fix, fork, pr) — ' +
+      "restore the mode's file (.opencode/auto/modes/own.md), or correct the index's `Mode:` line to a registered mode; the round renders under no other mode while the line stands",
+  })
+  // The pure composition over the booked floor (the channel restored by
+  // hand, as the settlement's own first act would): no judgment of the reply,
+  // the composition's own unavailability, the record and its remedy named.
+  git(dir, "checkout", "--", todoPath)
+  expect(await composeSynthesizedTodo(dir, reply())).toEqual({ kind: "unavailable", problem: UNLOADABLE_OWN })
+  // The remedy: the mode's file restored, the round composes.
+  write(dir, ".opencode/auto/modes/own.md", "# own\n\n## init\nPlan it your way.\n\n## exec\nOwn notes.\n")
+  commitFixture(dir, "restore the mode")
+  expect(await composeSynthesizedTodo(dir, reply())).toMatchObject({ kind: "ok" })
 })
 
 test("a 111-row ledger missing its dashes names the first bad line and the consumed reply can be resubmitted", async () => {

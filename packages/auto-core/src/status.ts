@@ -19,7 +19,7 @@ import { provenanceComparison } from "./bundle"
 import { awaitingFormulation } from "./formulate"
 import { loadProjectConfig } from "./config"
 import { provenanceFindings } from "./provenance"
-import { supersedingMode, supersedingPhases } from "./roadmap"
+import { modeNote, modeNoteText, supersedingPhases } from "./roadmap"
 import { surfaceOf } from "./shell"
 import { checklistTitle, laneRecords, loadPlan, type Task } from "./tasks"
 
@@ -93,20 +93,27 @@ export async function renderStatus(dir: string): Promise<string[]> {
       `ℹ phases (config "${config!.phases}"): ${roundDirName(round)}'s line establishes "${superseded.phases}" under the roadmap of ${ANALYSIS_DOC} — the config value never applies to this round; reshape by moving its \`${roundDirName(round)} <phases> — <goal>\` line there`,
     )
   }
-  // The mode's note (plans/0329, plans/0321 Stage A1): a covering line whose
-  // mode slot names a mode other than the standing one (config `mode`) is the
-  // same recorded state — info, no act. A line naming no mode and a line
-  // naming the standing one name nothing; m mode never consults the roadmap.
-  // The note says which mode the round renders under: the standing one, until
-  // the round's index records the line's (Stage A2) — two homes, and the
-  // person is told which wins (0137's diagnosis).
-  const modeCovered = config !== undefined && config.phases !== "m" ? await supersedingMode(dir, config.mode, round) : undefined
-  if (modeCovered !== undefined) {
-    lines.push(
-      `ℹ mode (config "${config!.mode}"): ${roundDirName(round)}'s line names "${modeCovered.mode}" under the roadmap of ${ANALYSIS_DOC} — this round renders under the standing mode "${config!.mode}" until its index records the line's; nothing to repair`,
-    )
-  }
+  // The mode's note (plans/0329, re-keyed on the round's record by plans/0321
+  // A2): the standing mode, the round's index record and its covering line's
+  // declaration, compared — the same recorded state, info and no act, naming
+  // the mode the round renders under wherever the three are not one mode
+  // (modeNote, roadmap.ts). A record naming a mode the project cannot load is
+  // no recorded state: every step of the round that renders under the mode
+  // is refused until it loads again, so — while the round has a current
+  // phase, as the executor's own snapshot has it — the row is the read
+  // model's warning, naming the record's file and the remedy; a complete
+  // round renders nothing and says nothing (the executor answers `done`
+  // there). m mode never consults the roadmap; the record is not the
+  // roadmap's, so its warning is not m-guarded.
   const current = currentPhase(state)
+  if (config !== undefined) {
+    const note = await modeNote(dir, config.mode, round, state)
+    if (note?.kind === "unloadable") {
+      if (current !== undefined) lines.push(`⚠ ${note.problem}`)
+    } else if (note !== undefined && config.phases !== "m") {
+      lines.push(`ℹ mode (config "${config.mode}"): ${modeNoteText(note, round, config.mode)}; nothing to repair`)
+    }
+  }
   // An open round names its kind (plans/0243 B): the phase count never moves
   // until the person closes the round, so the line teaches the rhythm instead
   // of reading as a stalled round.

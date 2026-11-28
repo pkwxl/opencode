@@ -681,12 +681,12 @@ async function establishStop(directory: string, round: number, opts: RunAllOpts,
   // An open round's establishment carries the seed's goal (the resolved
   // line's).
   const openGoal = ok?.resolved.kind === "open" && ok.resolved.roadmap ? ok.resolved.roadmap.goal : undefined
-  // A line's mode (plans/0329): the stop names what the line declares and
-  // what the round renders under — the standing mode, until the round's index
-  // records the line's (plans/0321 Stage A2). Application is visible (0101
-  // D5), and so is its absence.
+  // A line's mode (plans/0329, recorded by plans/0321 A2): the stop names
+  // what the line declares and where the round reads it — the write-once
+  // record the establishment just wrote into the round's index, the mode
+  // every render in the round runs under. Application is visible (0101 D5).
   const lineMode = ok?.resolved.roadmap?.mode
-  const modeNote = lineMode !== undefined ? `; the line names mode "${lineMode}" — the round renders under the standing mode until its index records it` : ""
+  const modeNote = lineMode !== undefined ? `; the line names mode "${lineMode}" — recorded in the round's index, and the round renders under it` : ""
   // The D5 sourced suffix (plans/0101 D5): a roadmap-established round names
   // the line that ruled, beside the config default it displaced. An open
   // line names its kind — the phases it establishes are the kind's
