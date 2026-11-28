@@ -145,6 +145,22 @@ describe("driver-helper: the map rows (plans/0105 D5)", () => {
     write(dir, ANALYSIS_DOC, ["# no sections at all", "", "Clarified: yes", ""].join("\n"))
     const held = await renderHelperBrief(dir, { phases: "mt" })
     expect(held).toContain("⏸ docs/analysis.md has problems that hold its release:")
+    // A roadmap line naming a mode that is not registered is held the same
+    // way, the mode named with the registered ones — the brief's scan is the
+    // one grammar with the gate's (plans/0329).
+    write(dir, ANALYSIS_DOC, ANALYSIS(["- R-01 mt mode fixx — port the core"]))
+    const unregistered = await renderHelperBrief(dir, { phases: "mt" })
+    expect(unregistered).toContain("⏸ docs/analysis.md has problems that hold its release:")
+    expect(unregistered.some((line) => line.includes('the roadmap line for R-01 names mode "fixx", which is not a registered mode (known modes: migrate, debug, fix, fork, pr)'))).toBe(true)
+    write(dir, ANALYSIS_DOC, ANALYSIS(["- R-01 mt mode fix — port the core"]))
+    expect((await renderHelperBrief(dir, { phases: "mt" })).some((line) => line.includes("has problems that hold its release"))).toBe(false)
+    // The yardstick is the project's registry, never the built-ins alone: a
+    // mode the project defines is held until its file exists.
+    write(dir, ANALYSIS_DOC, ANALYSIS(["- R-01 mt mode optimise — port the core"]))
+    expect((await renderHelperBrief(dir, { phases: "mt" })).some((line) => line.includes('names mode "optimise", which is not a registered mode'))).toBe(true)
+    mkdirSync(join(dir, ".opencode/auto/modes"), { recursive: true })
+    write(dir, ".opencode/auto/modes/optimise.md", "# optimise\n\n## init\nTighten what exists.\n\n## exec\nThe smallest coherent diff.\n")
+    expect((await renderHelperBrief(dir, { phases: "mt" })).some((line) => line.includes('names mode "optimise"'))).toBe(false)
     // m mode keys the same rows on plan (the mode's advance command).
     const manual = await repo("m")
     write(manual, ANALYSIS_DOC, ANALYSIS(["- R-01 m — port the core"]))

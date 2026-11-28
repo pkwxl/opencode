@@ -2,7 +2,8 @@
 
 Status: **direction ruling, 2026-11-26 — drafted at the maintainer's order, for
 their review; Stage B opened 2026-11-27 — B0 ruled on the maintainer's word:
-retire.** The maintainer's direction, in its substance: only intent data
+retire; Stage A opened 2026-11-28 — A1 enacted by plans/0329.** The
+maintainer's direction, in its substance: only intent data
 is kept in a target project persistently; mode data is a round's; no other
 data or config lives in the project. The question beside it: may the tool
 extend to accept project-defined config that works with the coordinator. This
@@ -297,6 +298,19 @@ its own Category scope, code homes and test homes.
   class (0135, 0136): `info`, no act. The spelling is the slice's measurement
   under two constraints: one legal spelling (P13), and an old binary meets the
   new spelling as a refusal naming the line, never a silent drop (P12).
+  **Enacted by plans/0329** (2026-11-28, on the maintainer's word): the line is
+  `- R-NN <phases> mode <name> — <goal>` — the keyword and a registered mode's
+  name after the phases value, spelled inside the phases charset because the
+  real advance refuses it naming the line on every path, where a slot outside
+  it does not parse and meets, on a binary from before the slot, a stop that
+  misstates the document or an unmarked config round (the residual below,
+  corrected); the release and the establishment judge the name against the
+  project's registry, the establishment failing strictly and naming the line;
+  `supersedingMode` carries the recorded-state note into `status` and `fix`;
+  the five statements the slot falsified are made true. The index's record is
+  A2's: until it lands, a declared mode is judged and recorded, not rendered —
+  and the notes and the establishment stop say which mode the round renders
+  under.
 - **A2 — the index records it.** A write-once `Mode:` line beside `Kind:`,
   written at establishment and read by every render in the round. An index
   naming a mode that no longer loads fails loud, naming the remedy (P12).
@@ -501,7 +515,7 @@ at its D1 (the first track, key by key), item 7's held share at its D5.
 
 | Residue (source) | Disposition | Stage |
 |---|---|---|
-| the mode selected per project, used per round (`config.mode`; `src/executor-steps.ts:415`, `:658`) | the line the one channel, the index the record, the key init-stamped machinery | A |
+| the mode selected per project, used per round (`config.mode`; `src/executor-steps.ts:415`, `:658`) | the line the one channel (the slot — **A1 enacted, plans/0329, 2026-11-28**; `amend -m`'s tombstone A3's), the index the record, the key init-stamped machinery | A |
 | `amend -m` and the amend operation's `config.mode` (`../auto-server/src/ops.ts:249`, `:338`) | tombstones naming the line; `init -m` and `POST /projects`' `config.mode` stay as the birth choice (`../auto-server/src/project-creation.ts:137`) | A |
 | a composition changeable under a live lease by `amend -m` (0319, the pull-mode letters) | gone for the mode layer by construction — the index line is write-once | A |
 | a bundle's coherence split across two scopes: pack and types persistent, the mode named per round (0079 §3; 0319 E3) | the mixed composition named at round release | A5 |
@@ -557,6 +571,16 @@ subtask family (0256) — and re-reads it there.
   binary, so the field needs a spelling that either leaves the charset or is
   refused by today's resolver — both fail loud, neither silent. Which one is
   A1's measurement, with its near-miss arms.
+  **Measured at A1 (plans/0329):** the last clause was half right. Both
+  families fail loud where the release scan runs (the release and R-01). Past
+  it, a spelling that leaves the charset does not parse: on the ordinary path
+  of a later round it meets the roadmap-exhausted stop, whose sentence
+  misstates the document and names no line, and on an interrupted start it
+  opens the round from config unmarked; a spelling today's resolver refuses is
+  refused naming the line on every path. The slot is inside the charset, and
+  the near-miss arms are tabled in plans/0329 — one uncovered row docketed to
+  A4 (a non-parsing line drafted into a released document between rounds, a
+  gap older than the slot; the stop that answers it is the exhausted one).
 - **An open round cannot change its mode.** The price of pinning — the same
   write-once discipline as the open round's kind (0243 D2). The remedy is the
   next round.

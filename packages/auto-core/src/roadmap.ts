@@ -6,6 +6,18 @@
 // reserved kind word `open` alone — `- R-NN open — <goal>`, the open round
 // (the light maintenance kind: one implicit implement phase, no formulation,
 // no handover, closing by transfer at the person's `## Close`).
+// Since plans/0329 (plans/0321 Stage A1) a line may declare the round's mode
+// after its phases value — `- R-NN <phases> mode <name> — <goal>` — one legal
+// spelling, the keyword and a registered mode's name, both inside the phases
+// slot's charset on purpose: a binary from before the slot reads the line as a
+// phases value it cannot resolve and refuses it naming the line, in every
+// flow. A spelling outside the charset does not parse there: on the ordinary
+// path it meets the roadmap-exhausted stop, whose sentence misstates the
+// document, and on an interrupted start it opens the round from config
+// unmarked (the slice's measurement, plans/0329). A line naming no mode is
+// the floor. The renders follow the line's mode from the round's index, Stage
+// A2's record; until then every round renders under the standing mode (config
+// `mode`), and the notes and the establishment stop say so.
 // Split from src/analysis.ts (plans/0114 D4, provenance's
 // precedent) so the runtime plane reaches the readers beside the pipeline
 // (`fix`'s supersession finding names the config key a covering roadmap
@@ -24,11 +36,27 @@ import { OPEN_KIND, resolvePhases } from "./phases/registry"
 // capture (a session's natural `a, b, c` list parses; the line grammar must
 // accept exactly what the phases grammar accepts, or a correct fix bounces);
 // the separator is an em dash, with `--` accepted as the ASCII spelling.
+// The optional mode slot (plans/0329) follows the phases value: the keyword
+// `mode`, ASCII spaces, and a name beginning with a lowercase letter. A
+// registered mode's name is the one legal value, and the registry judges it —
+// the release (src/analysis.ts) and the establishment (src/plan.ts) — so no
+// second copy of the mode name grammar stands here (P5). The separators are
+// the ASCII space alone, as the phases charset's whitespace is: a tab or a
+// non-ASCII space in the slot leaves the line unparsed on this binary and on
+// one from before the slot alike, no second spelling for a newer binary alone
+// (P13). The phases group stays lazy and its charset unchanged: it stops at
+// the first point the rest of the line matches, so a legal slot is the slot
+// and a phase type id carrying the letters (`read-mode`, a last id named
+// `mode`) is still a type id — a valid phases value never holds a space that
+// is not beside a comma. A spelling outside the charset (`mode:fix`,
+// `Mode:fix`, a capitalized name) does not parse; the bare keyword with no
+// name after it parses as a phases value that does not resolve — both are
+// named at the release, neither silently a mode-less line.
 // Lines that do not match anywhere in the document are prose and ignored —
 // the whole-document scan is the survey `Fork:` line's rule (a roadmap line
 // under a scratch heading still counts: the person reads the whole file
 // before releasing, and so does the driver).
-const ROADMAP_LINE = /^\s*[-*]\s*R-(\d+)\s+([a-z][a-z0-9,() -]*?)\s+(?:—|--)\s*(.+)$/
+const ROADMAP_LINE = /^\s*[-*]\s*R-(\d+)\s+([a-z][a-z0-9,() -]*?)(?: +mode +([a-z]\S*))?\s+(?:—|--)\s*(.+)$/
 
 // CRLF normalized once at entry (the phase-type file's precedent,
 // src/phases/custom.ts): `.` never matches a `\r`, so a CRLF line split on
@@ -47,22 +75,26 @@ export const normalizeNewlines = (text: string): string => text.replace(/\r\n/g,
 // "implement" by definition; it is never a phase-type id, and `open` beside
 // other tokens is a release problem analysis.ts names (one legal spelling).
 
-export type RoadmapRound = { round: number; phases: string; goal: string; kind?: "open" }
+// `mode` (plans/0329) is present exactly when the line carries the slot — the
+// mode the person declared for the round, judged against the registry by the
+// release and the establishment; absent on every mode-less line.
+export type RoadmapRound = { round: number; phases: string; goal: string; kind?: "open"; mode?: string }
 
 // Every roadmap round line in the document, in order (whole-document scan).
 // An open-kind line carries `phases: "implement"` (the kind's definition) and
 // `kind: "open"`; consumers that compare phases values skip kind lines (the
 // divergence predicate below), and the establishment resolves them like any
-// other line.
+// other line. The mode slot rides either kind of line.
 export function roadmapRounds(text: string): RoadmapRound[] {
   const rounds: RoadmapRound[] = []
   for (const line of normalizeNewlines(text).split("\n")) {
     const match = ROADMAP_LINE.exec(line)
     if (!match) continue
     const round = Number(match[1]!)
-    const goal = match[3]!.trim()
+    const goal = match[4]!.trim()
     const phases = match[2]!.replace(/\s+/g, "")
-    rounds.push(phases === OPEN_KIND ? { round, phases: "implement", goal, kind: OPEN_KIND } : { round, phases, goal })
+    const slot = match[3] === undefined ? {} : { mode: match[3] }
+    rounds.push(phases === OPEN_KIND ? { round, phases: "implement", goal, kind: OPEN_KIND, ...slot } : { round, phases, goal, ...slot })
   }
   return rounds
 }
@@ -107,6 +139,22 @@ export async function phasesDiverge(dir: string, configPhases: string, covered: 
 export async function supersedingPhases(dir: string, configPhases: string, round: number): Promise<RoadmapRound | undefined> {
   const covered = await releasedRoadmapRound(dir, round)
   return covered !== undefined && (await phasesDiverge(dir, configPhases, covered)) ? covered : undefined
+}
+
+// The covering line whose mode is other than the standing one (plans/0329,
+// the recorded-state class of 0135/0136 applied to the mode): undefined when
+// the round is not covered, when its line names no mode (the floor — the round
+// runs under config `mode`) and when it names the standing mode (agreement,
+// the designed state — 0136 D3's rule, nothing surfaces to read as drift).
+// Mode names compare literally: a mode has one name and no preset/list
+// duality, so no registry resolves the comparison. A line naming a mode that
+// no longer loads still differs and still surfaces (fail loud, P12); whether
+// the name loads is the release's and the establishment's to judge, never
+// this note's. m mode is the caller's guard, as for the phases: it never
+// consults the roadmap.
+export async function supersedingMode(dir: string, standingMode: string, round: number): Promise<RoadmapRound | undefined> {
+  const covered = await releasedRoadmapRound(dir, round)
+  return covered?.mode !== undefined && covered.mode !== standingMode ? covered : undefined
 }
 
 // The released roadmap's lines as a set (plans/0101 D2 shape 4): undefined

@@ -347,6 +347,9 @@ describe("transfer: the review gate and the rejected-edit channel (plans/0101 D3
     expect(out.code).toBe(1)
     expect(out.lines.some((line) => line.includes('the roadmap of docs/analysis.md plans R-01 with "analysis,nonexistent,implement"'))).toBe(true)
     expect(out.lines.some((line) => line.includes("unknown phase type(s) nonexistent"))).toBe(true)
+    // The remedy tail names what the line may need: the phase types (plans/0329
+    // gave the mode's arm its own tail; this one is the phases arm's).
+    expect(out.lines.some((line) => line.includes("fix the roadmap line (or the phase types it names), then re-run"))).toBe(true)
     expect(existsSync(join(dir, "docs/R-01/phases.md"))).toBe(false)
   })
 
@@ -853,6 +856,57 @@ describe("transfer: the open round (plans/0243 B — establish, absorb, close)",
     expect(await Bun.file(join(dir, "AGENTS.md")).text()).toContain("round-start gate, an open round")
     // The setup stays uncommitted (the G1 review is the person's commit).
     expect((await git(dir, "status", "--porcelain")).trim()).not.toBe("")
+  })
+
+  // The mode slot (plans/0329, plans/0321 Stage A1): a line may name the
+  // round's mode after its phases value — judged at the release and again at
+  // the establishment, so a mode removed since the release meets the released
+  // document strictly, naming the line; a registered one moves nothing the
+  // establishment writes, and the stop names it beside the mode the round
+  // renders under (the index's record of it is Stage A2's).
+  test("a line's mode the project cannot load fails the establishment exit 1 naming the line and the mode — nothing of the round is written", async () => {
+    const line = "- R-01 open mode gone-since — absorb fixes and small features"
+    const dir = await openRepo(line)
+    // The release gate judges the slot first: the document is unreleased here.
+    await Bun.write(join(dir, "docs/analysis.md"), ANALYSIS([line], false))
+    const held = await capture(() => transferDeterministic(dir, { phases: "mt" }))
+    expect(held.code).toBe(2)
+    expect(held.lines.some((line) => line.includes('names mode "gone-since", which is not a registered mode (known modes: migrate, debug, fix, fork, pr)'))).toBe(true)
+    expect(existsSync(join(dir, "docs/R-01"))).toBe(false)
+    // Released by hand, the round directory standing without its index: the
+    // interrupted-start shape, where the establishment meets the line past
+    // the gate — the refusal names the line's round and its mode, and its own
+    // remedy.
+    await Bun.write(join(dir, "docs/analysis.md"), ANALYSIS([line]))
+    mkdirSync(join(dir, "docs/R-01"), { recursive: true })
+    const out = await capture(() => transferDeterministic(dir, { phases: "mt" }))
+    expect(out.code).toBe(1)
+    expect(
+      out.lines.some((line) =>
+        line.includes('the roadmap of docs/analysis.md names mode "gone-since" for R-01, which this project cannot load: not a registered mode (known: migrate, debug, fix, fork, pr)'),
+      ),
+    ).toBe(true)
+    expect(out.lines.some((line) => line.includes("fix the roadmap line (or the mode it names), then re-run"))).toBe(true)
+    expect(existsSync(join(dir, "docs/R-01/phases.md"))).toBe(false)
+  })
+
+  test("a registered mode on the line establishes the round exactly as the same line without it — the slot is judged, the stop naming the mode and what the round renders under", async () => {
+    const dir = await openRepo("- R-01 open mode fix — absorb fixes and small features")
+    const out = await capture(() => transferDeterministic(dir, { phases: "mt" }))
+    expect(out.code).toBe(0)
+    expect(await Bun.file(join(dir, "docs/R-01/phases.md")).text()).toContain("Kind: open\n")
+    expect((await readPhases(dir, 1))!.phases.map(phaseLabel)).toEqual(["P01-implement"])
+    expect(await Bun.file(join(dir, "docs/R-01/round.md")).text()).toContain("## Goal\n\nabsorb fixes and small features")
+    // The sourced suffix names the line's mode and the mode the round renders
+    // under — the standing one, until the round's index records the line's
+    // (Stage A2): application visible, and so is its absence.
+    expect(
+      out.lines.some((line) =>
+        line.includes(
+          "✓ round R-01 established: P01-implement — open round from the roadmap of docs/analysis.md (R-01 line \"absorb fixes and small features\"; the kind establishes its single implement phase; the line names mode \"fix\" — the round renders under the standing mode until its index records it; config default was \"mt\")",
+        ),
+      ),
+    ).toBe(true)
   })
 
   test("nothing to advance: the empty round and the pending round refuse teaching the open channels", async () => {

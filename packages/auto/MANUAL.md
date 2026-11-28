@@ -108,6 +108,13 @@ POST /projects/<project>/transfer
   `- R-NN <phases> — <goal>` line in `docs/analysis.md` — an uncovered round becomes covered the
   moment its line exists, and `amend --phases` refuses outright (plans/0137: the config `phases`
   key is init-stamped machinery, chosen at birth). Started or completed phases are never reshaped.
+- **A round's mode on its line**: a roadmap line may name the mode the round is declared under —
+  `- R-NN <phases> mode <name> — <goal>`, the keyword and a registered mode's name after the phases
+  value, separated by ASCII spaces, one spelling (auto-core plans/0329). The release judges the name
+  against the registered modes and the establishment judges it again. The renders follow the line's mode
+  from the round's index record (auto-core plans/0321 Stage A2): until a round's index carries it the
+  round renders under the config's standing mode, which `status` and `fix` say beside the informational
+  note they record. A line naming no mode declares none.
 
 ## 3. Cross a phase boundary — transfer → review → claim the grants
 

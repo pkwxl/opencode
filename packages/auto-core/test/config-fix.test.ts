@@ -105,6 +105,41 @@ describe("planFix / applyFix (plans/0052 D10)", () => {
     expect(plan.skipped).toBeUndefined()
   })
 
+  test("a covering line naming another mode records the same info note — both values named, agreement and a mode-less line silent, m mode never consulting (plans/0329)", async () => {
+    await seedInit(dir, { ...CONFIG_DEFAULTS, phases: "mt" })
+    const analysis = (line: string) => Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", line, "", "Clarified: yes", ""].join("\n"))
+    await analysis("- R-01 mt mode fix — port the core")
+    const plan = await planFix(dir)
+    expect(plan.findings).toEqual([
+      {
+        class: "info",
+        path: CONFIG,
+        problem: 'mode (config "migrate"): R-01\'s line names "fix" under the released roadmap of docs/analysis.md — this round renders under the standing mode "migrate" until its index records the line\'s; nothing to repair',
+      },
+    ])
+    expect(plan.writes).toEqual([])
+    expect(formatFixPlan(plan)).toBe(
+      `  info: ${CONFIG}: mode (config "migrate"): R-01's line names "fix" under the released roadmap of docs/analysis.md — this round renders under the standing mode "migrate" until its index records the line's; nothing to repair`,
+    )
+    // Both differ: two notes, the phases one first.
+    await analysis("- R-01 mtv mode fix — port the core")
+    expect(info(await planFix(dir)).map((finding) => finding.problem)).toEqual([
+      'phases (config "mt"): R-01\'s line establishes "mtv" under the released roadmap of docs/analysis.md — nothing to repair (reshape the round by moving its line)',
+      'mode (config "migrate"): R-01\'s line names "fix" under the released roadmap of docs/analysis.md — this round renders under the standing mode "migrate" until its index records the line\'s; nothing to repair',
+    ])
+    // Agreement, a mode-less line and an unreleased roadmap name nothing.
+    await analysis("- R-01 mt mode migrate — port the core")
+    expect((await planFix(dir)).findings).toEqual([])
+    await analysis("- R-01 mt — port the core")
+    expect((await planFix(dir)).findings).toEqual([])
+    await Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", "- R-01 mt mode fix — port the core", ""].join("\n"))
+    expect((await planFix(dir)).findings).toEqual([])
+    // m mode never consults the roadmap.
+    await seedInit(dir, { ...CONFIG_DEFAULTS, phases: "m" })
+    await analysis("- R-01 mt mode fix — port the core")
+    expect((await planFix(dir)).findings).toEqual([])
+  })
+
   test("a covering roadmap line records an info note only when its phases diverge from the config key's — agreement is silent, nothing written (plans/0114 D2; 0135 the class; 0136 divergence-only)", async () => {
     await seedInit(dir, { ...CONFIG_DEFAULTS, phases: "mt" })
     // A real divergence, both values named: config "mt", the line "mtv".

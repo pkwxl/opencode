@@ -661,7 +661,8 @@ POST /projects/<project>/executor/claim   # the executor workers' pull surface: 
 - **Project start (no round yet)**: with the assisted analysis on (`OPENCODE_AUTO_ANALYSIS`, default) the
   first transfer opens `docs/analysis.md` — work with your agent on the analysis, the goals, one `Fork:`
   line per open decision, the `## Project brief` proposal and the multi-round `## Roadmap`
-  (`- R-NN <phases> — <goal>` per round, or the single word `open`, the
+  (`- R-NN <phases> — <goal>` per round, optionally `- R-NN <phases> mode <name> — <goal>` naming the
+  mode the round is declared under (auto-core plans/0329), or the single word `open`, the
   [open round](#open-rounds) kind), then release it: the clarify operation writes the whole line
   `Clarified: yes` and commits it (adding the line and committing by hand remains fully supported); the
   next transfer installs the approved brief verbatim and establishes `R-01` under the roadmap's line (the
@@ -710,7 +711,8 @@ POST /projects/<project>/executor/claim   # the executor workers' pull surface: 
 
 ### Open rounds
 
-A roadmap line whose phases slot is the single word `open` — `- R-05 open — <goal>`, nothing beside it —
+A roadmap line whose phases slot is the single word `open` — `- R-05 open — <goal>`, nothing beside it
+in the phases slot —
 establishes an **open round** (auto-core plans/0243): the light maintenance kind, for the work that comes
 back after a project ships (bug fixes found in application, small features, debugging). Where a phased
 round carries the full ceremony — a formulation floor per phase, a handover distillation per phase, a
@@ -1602,6 +1604,17 @@ scenarios like `optimize` / `implement` / `test` are just files in the format ab
 prose only (plans/0079 §5): the light *work shape* for maintenance is the open round's (see
 [Open rounds](#open-rounds)), not a mode's — `amend -m debug` switches the prose posture while an `open`
 roadmap line carries the shape.
+
+A roadmap line may also name the mode a round is declared under (auto-core plans/0329): `- R-NN <phases>
+mode <name> — <goal>`, the keyword and a registered mode's name after the phases value, separated by ASCII
+spaces. One spelling: a colon (`mode:fix`), a capitalized name or any other shape outside it does not
+parse, and `mode` with no name after it is named at the release; a name the project does not register is
+named with the registered ones. The analysis release judges the name and the establishment judges it
+again, so a mode removed since the release fails the round's opening naming the line. The renders follow
+the line's mode from the round's index record (auto-core plans/0321 Stage A2): until a round's index
+carries it the round renders under the config's standing `mode`, and `status` and `fix` say so beside the
+note they record for a line naming another mode than the config's — an informational note, nothing to
+repair. A line naming no mode declares none.
 
 ## Phased flow (--phases)
 

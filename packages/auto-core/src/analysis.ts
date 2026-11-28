@@ -26,8 +26,11 @@
 // cover. Since plans/0115 the document also carries the round-brief
 // proposals — the optional `## Round briefs` section whose released `### R-NN`
 // subsections install verbatim as each round's round.md at its open, the
-// proposal-install family's third member. The line grammar and the released
-// readers live in src/roadmap.ts (plans/0114 D4, provenance's precedent) so
+// proposal-install family's third member. Since plans/0329 (plans/0321 Stage
+// A1) a line may declare the round's mode after its phases value —
+// `- R-NN <phases> mode <name> — <goal>` — judged here against the registered
+// modes as the phases value is against the types.
+// The line grammar and the released readers live in src/roadmap.ts (plans/0114 D4, provenance's precedent) so
 // the runtime plane's detection sites reach them beside this module; the
 // release grammar gates, the round-brief proposals and the establishment
 // resolution stay here.
@@ -293,16 +296,17 @@ export function renderAnalysisStub(): string {
     "## Roadmap",
     "",
     "<!-- The long-term plan for the next few rounds (usually 2-5), one machine-parsed line per -->",
-    "<!-- round: `- R-NN <phases> — <goal>` exactly — nothing else between the round id and the dash -->",
-    "<!-- (bold markers or a parenthetical there breaks the parse); <phases> is the value -->",
-    "<!-- the round's phases value: a letter preset or comma-separated type ids. -->",
+    "<!-- round: `- R-NN <phases> — <goal>`, or `- R-NN <phases> mode <name> — <goal>` naming the -->",
+    "<!-- mode the round is declared under — nothing else between the round id and the dash (bold -->",
+    "<!-- markers or a parenthetical there breaks the parse); <phases> is the round's phases value: a -->",
+    "<!-- letter preset or comma-separated type ids. -->",
     "<!-- Under each line: that round's key work at task granularity, its acceptance posture, its -->",
     "<!-- dependencies on earlier rounds, and the risks it resolves. The bar: a reader of this roadmap -->",
     "<!-- can tell what each of the next rounds is for without new deciding. -->",
 
-    "<!-- Roadmap round lines parse mechanically: `- R-NN <phases> — <goal>` with nothing else between -->",
-    "<!-- the round id and the dash — a decorated bullet does not parse and holds this release; a -->",
-    "<!-- round's detail lives under its line as prose. -->",
+    "<!-- Roadmap round lines parse mechanically: `- R-NN <phases> — <goal>`, optionally with `mode <name>` -->",
+    "<!-- after the phases value, and nothing else between the round id and the dash — a decorated -->",
+    "<!-- bullet does not parse and holds this release; a round's detail lives under its line as prose. -->",
     "<!-- Release: add the line `Clarified: yes` (whole line) and commit; the next plan or transfer -->",
     "<!-- operation installs the approved brief and opens round R-01. -->",
     "",
@@ -358,7 +362,11 @@ export type RoundPhasesResolution = { phases: string; roadmap?: RoadmapRound; ki
 // The line rides along for the sourced stop line and the strict-failure
 // naming. An open-kind line (plans/0243 B) resolves to `phases: "implement"`
 // with `kind: "open"` riding along — the caller's establishment writes the
-// index's Kind line and the pre-seeded brief from it. m mode never consults
+// index's Kind line and the pre-seeded brief from it. A line's mode
+// (plans/0329) rides the line itself (`roadmap.mode`), present exactly when
+// the line carries the slot: the establishment judges it against the
+// registry and the recorded-state notes read it (supersedingMode,
+// src/roadmap.ts) — no second member mirrors it here. m mode never consults
 // the roadmap (an m-mode project has no phased roadmap), whatever lines the
 // document carries.
 export async function resolveRoundPhases(dir: string, round: number, fallback: string): Promise<RoundPhasesResolution> {
@@ -392,8 +400,12 @@ function nearMissHeads(text: string): string[] {
 // releasable in shape (whether it is good is the person's call — the release
 // line `Clarified: yes` is theirs, checked by phases.ts clarifiedMark).
 // `types` resolves the roadmap's phases values against the builtins plus the
-// project's custom types — the same yardstick the config key uses.
-export function analysisProblems(text: string, types: readonly PhaseTypeEntry[]): string[] {
+// project's custom types — the same yardstick the config key uses. `modes`
+// (plans/0329) is the registered modes' names — loadModes(dir)'s keys — the
+// yardstick a line's mode slot is judged against, the same way; the caller
+// passes the project's, never a built-in-only default that would refuse a
+// mode the project defines.
+export function analysisProblems(text: string, types: readonly PhaseTypeEntry[], modes: readonly string[]): string[] {
   const problems: string[] = []
   for (const heading of ANALYSIS_SECTIONS) {
     const body = sectionBody(text, heading)
@@ -407,19 +419,28 @@ export function analysisProblems(text: string, types: readonly PhaseTypeEntry[])
   if (!rounds.length) {
     const named = near.length ? `; this document's round-like bullets do not parse: ${near.slice(0, 3).join("; ")}${tail}` : ""
     problems.push(
-      `\`## Roadmap\` plans no round: one line per planned round, \`- R-NN <phases> — <goal>\` exactly — nothing else between the round id and the dash (bold markers or a parenthetical there breaks the parse; a round's detail goes under the line as prose); <phases> is the round's phases value — a letter preset over admtvk containing m, or comma-separated type ids from the known types (${known.join(", ")}), at least one of them implement — for example \`- R-01 adm — port the retry ladder with tests\` or \`- R-01 analysis,implement — port the core and tests\`${named}`,
+      `\`## Roadmap\` plans no round: one line per planned round, \`- R-NN <phases> — <goal>\` — or \`- R-NN <phases> mode <name> — <goal>\`, naming the round's declared mode — with nothing else between the round id and the dash (bold markers or a parenthetical there breaks the parse; a round's detail goes under the line as prose); <phases> is the round's phases value — a letter preset over admtvk containing m, or comma-separated type ids from the known types (${known.join(", ")}), at least one of them implement — for example \`- R-01 adm — port the retry ladder with tests\` or \`- R-01 analysis,implement — port the core and tests\`${named}`,
     )
   } else if (near.length) {
     // A passing roadmap with a decorated leftover is silently lossy: the
     // bullet's round looks planned but carries no phases advice, so it is a
     // problem of its own, not a footnote to the empty case.
     problems.push(
-      `rounds that look planned but do not parse (each planned round is one line \`- R-NN <phases> — <goal>\`, nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): ${near.slice(0, 3).join("; ")}${tail}`,
+      `rounds that look planned but do not parse (each planned round is one line \`- R-NN <phases> — <goal>\`, or \`- R-NN <phases> mode <name> — <goal>\`, naming the round's declared mode, with nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): ${near.slice(0, 3).join("; ")}${tail}`,
     )
   }
   for (const entry of rounds) {
     if (resolvePhases(entry.phases, types)) continue
     problems.push(`the roadmap line \`R-${String(entry.round).padStart(2, "0")} ${entry.phases}\` is not a phases value (a letter preset over admtvk, or a comma-separated type-id list; known types: ${known.join(", ")})`)
+  }
+  // The mode slot (plans/0329): a line's mode is judged against the
+  // registered modes as its phases value is against the types — the built-ins
+  // plus the project's own. The establishment judges it again (a mode removed
+  // since the release meets the released document there).
+  for (const entry of rounds) {
+    if (entry.mode !== undefined && !modes.includes(entry.mode)) {
+      problems.push(`the roadmap line for R-${String(entry.round).padStart(2, "0")} names mode "${entry.mode}", which is not a registered mode (known modes: ${modes.join(", ")})`)
+    }
   }
   // The open-kind reservation (plans/0243 B): `open` alone in a line's
   // phases slot is the open-round kind; the word beside anything else
@@ -433,7 +454,24 @@ export function analysisProblems(text: string, types: readonly PhaseTypeEntry[])
     if (slot.replace(/\s+/g, "") !== OPEN_KIND && /\bopen\b/.test(slot)) {
       problems.push(
         `the roadmap line \`${match[0]!.trim()}\` uses \`open\` beside other phases tokens — \`open\` is a round kind, not a phase type: ` +
-          `the open round's line is \`- R-NN open — <goal>\` alone (no phases list; the kind establishes its single implement phase itself), and a phased round's line lists phases only`,
+          `the open round's line is \`- R-NN open — <goal>\` alone in its phases slot (no phases list; the kind establishes its single implement phase itself — a mode may still follow, \`- R-NN open mode <name> — <goal>\`), and a phased round's line lists phases only`,
+      )
+    }
+    // The mode keyword where no mode slot parses (plans/0329): the line
+    // parses as a phases value that cannot resolve, and the generic message
+    // above would quote a value glued by the capture (`openmode`) that the
+    // person never wrote — this names the line as written and the spelling.
+    // The keyword is a whole token of the slot — whitespace-, comma- or
+    // paren-delimited — never the tail of a hyphenated type id (`read-mode`,
+    // `mode-switch`); and a `mode` that is a comma-delimited id of the list
+    // is a type reference, not the keyword. Those two rules cover every
+    // phases value that resolves — a letter preset cannot spell the word, and
+    // a type list holds it only as an id — so a legal mode-less line is never
+    // named here (P10); the phases arms own that line.
+    const tokens = slot.split(/[\s,()]+/).filter(Boolean)
+    if (match[3] === undefined && tokens.includes("mode") && !slot.split(",").some((id) => id.trim() === "mode")) {
+      problems.push(
+        `the roadmap line \`${match[0]!.trim()}\` carries \`mode\` but no mode slot parses — the slot is the keyword and a registered mode's name, separated by spaces, after the phases value: \`- R-NN <phases> mode <name> — <goal>\`; a line with no \`mode\` declares none`,
       )
     }
   }

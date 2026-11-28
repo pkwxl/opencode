@@ -84,8 +84,11 @@ const READERS: Record<string, Standing> = {
 // tombstone, not yet landed: `amend -m` still revises it today.
 const MACHINERY: Record<string, Standing> = {
   mode: {
-    what: "the mode the grants render under — the standing mode (a round's own on its roadmap line is plans/0321 Stage A's)",
-    reads: [{ file: "src/executor-steps.ts", needle: "mode: loadModes(dir)[config.mode]," }],
+    what: "the mode the grants render under — the standing mode; the same standing value the recorded-state note measures a roadmap line's mode slot against (plans/0329) — the round's own mode on its line is plans/0321 Stage A's",
+    reads: [
+      { file: "src/executor-steps.ts", needle: "mode: loadModes(dir)[config.mode]," },
+      { file: "src/status.ts", needle: "supersedingMode(dir, config.mode, round)" },
+    ],
   },
   phases: {
     what: "the round's phase list where no released roadmap line covers the round — the one resolution the establishment and the drift checks share (0101 D5)",

@@ -424,6 +424,40 @@ describe("renderStatus roadmap supersession (plans/0114 D2; divergence-only sinc
     expect((await renderStatus(dir)).some((line) => line.includes("phases (config"))).toBe(false)
   })
 
+  // The mode's note (plans/0329, plans/0321 Stage A1): a covering line whose
+  // mode slot names a mode other than the standing one is the same recorded
+  // state — one ℹ line, info and no act — and it says which mode the round
+  // renders under: the standing one, until the round's index records the
+  // line's (Stage A2). Two homes, and the person is told which wins.
+  test("a covering line naming another mode is recorded once; agreement, a mode-less line and m mode name nothing (plans/0329)", async () => {
+    await seedUnits(dir, "## T-001: a [pending]\nA.\n")
+    await mkdir(join(dir, ".opencode/auto"), { recursive: true })
+    await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "mt", mode: "migrate" }))
+    const analysis = (line: string) => Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", line, "", "Clarified: yes", ""].join("\n"))
+    await analysis("- R-01 mt mode fix — port the core")
+    const lines = await renderStatus(dir)
+    expect(lines).toContain('ℹ mode (config "migrate"): R-01\'s line names "fix" under the roadmap of docs/analysis.md — this round renders under the standing mode "migrate" until its index records the line\'s; nothing to repair')
+    // Exactly once — not per phase.
+    expect(lines.filter((line) => line.includes("mode (config")).length).toBe(1)
+    // The phases agree: the phases note stays silent.
+    expect(lines.some((line) => line.includes("phases (config"))).toBe(false)
+    // Both differ: two notes, each its own value pair.
+    await analysis("- R-01 mtv mode fix — port the core")
+    const both = await renderStatus(dir)
+    expect(both.some((line) => line.includes('phases (config "mt"): R-01\'s line establishes "mtv"'))).toBe(true)
+    expect(both.some((line) => line.includes('mode (config "migrate")'))).toBe(true)
+    // Agreement is the designed state (0136 D3, for the mode).
+    await analysis("- R-01 mt mode migrate — port the core")
+    expect((await renderStatus(dir)).some((line) => line.includes("mode (config"))).toBe(false)
+    // A mode-less line is the floor: the standing mode.
+    await analysis("- R-01 mt — port the core")
+    expect((await renderStatus(dir)).some((line) => line.includes("mode (config"))).toBe(false)
+    // m mode never consults the roadmap.
+    await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "m", mode: "migrate" }))
+    await analysis("- R-01 mt mode fix — port the core")
+    expect((await renderStatus(dir)).some((line) => line.includes("mode (config"))).toBe(false)
+  })
+
   test("no analysis, an unreleased one, a round it does not cover, or m mode: no line — the key is the live authority", async () => {
     await seedUnits(dir, "## T-001: a [pending]\nA.\n")
     await mkdir(join(dir, ".opencode/auto"), { recursive: true })

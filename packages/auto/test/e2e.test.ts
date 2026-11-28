@@ -3097,6 +3097,51 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
     }
   })
 
+  // plans/0329 (plans/0321 Stage A1): a roadmap line may name the round's mode
+  // after its phases value — `- R-NN <phases> mode <name> — <goal>`. A line
+  // naming another mode than the config's standing one is the same recorded
+  // state: an info note in `fix`, exit 0, nothing written, no person trailer;
+  // agreement prints nothing. A name that is not registered holds the
+  // analysis release where the CLI's scan runs (the person-proxy brief — the
+  // transfer operation is the daemon's), naming the mode.
+  test("a roadmap line's mode: another mode than the config's is an info note in fix; an unregistered name holds the analysis release", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
+    try {
+      expect((await runCli(["init", dir, "--phases", "mt"])).code).toBe(0)
+      const config = await Bun.file(join(dir, ".opencode/auto/config.json")).text()
+      await Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", "- R-01 mt mode fix — port the core", "", "Clarified: yes", ""].join("\n"))
+      const dry = await runCli(["fix", dir, "--dryrun"])
+      expect(dry.code).toBe(0)
+      expect(dry.out).toContain("config-layer notes in")
+      expect(dry.out).toContain(
+        `  info: .opencode/auto/config.json: mode (config "migrate"): R-01's line names "fix" under the released roadmap of docs/analysis.md — this round renders under the standing mode "migrate" until its index records the line's; nothing to repair`,
+      )
+      expect(dry.out).toContain("dryrun: nothing was changed; the note(s) above are informational — nothing to repair")
+      expect(dry.err).not.toContain("need a person")
+      expect(await Bun.file(join(dir, ".opencode/auto/config.json")).text()).toBe(config)
+      // Agreement: the line names the standing mode — nothing anywhere.
+      await Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", "- R-01 mt mode migrate — port the core", "", "Clarified: yes", ""].join("\n"))
+      const agree = await runCli(["fix", dir, "--dryrun"])
+      expect(agree.code).toBe(0)
+      expect(agree.out).toContain("✓ nothing to fix: the config layer of")
+      expect(agree.out).not.toContain("info:")
+      // A name that is not registered holds the analysis release (the
+      // harness runs the analysis off; the brief's scan is the analysis flow).
+      await Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", "- R-01 mt mode fixx — port the core", "", "Clarified: yes", ""].join("\n"))
+      const held = await runCli(["driver-helper", dir], { OPENCODE_AUTO_ANALYSIS: "on" })
+      expect(held.out).toContain("⏸ docs/analysis.md has problems that hold its release:")
+      expect(held.out).toContain('the roadmap line for R-01 names mode "fixx", which is not a registered mode (known modes: migrate, debug, fix, fork, pr)')
+      // And the registered name passes the same scan.
+      await Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", "- R-01 mt mode fix — port the core", "", "Clarified: yes", ""].join("\n"))
+      const passed = await runCli(["driver-helper", dir], { OPENCODE_AUTO_ANALYSIS: "on" })
+      // (The brief still holds this minimal document for its missing sections;
+      // what leaves is the mode.)
+      expect(passed.out).not.toContain("names mode")
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test("repairs retired keys and missing artifacts, keeps the other keys, is idempotent; run works again", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {

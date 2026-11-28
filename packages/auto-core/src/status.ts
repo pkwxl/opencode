@@ -19,7 +19,7 @@ import { provenanceComparison } from "./bundle"
 import { awaitingFormulation } from "./formulate"
 import { loadProjectConfig } from "./config"
 import { provenanceFindings } from "./provenance"
-import { supersedingPhases } from "./roadmap"
+import { supersedingMode, supersedingPhases } from "./roadmap"
 import { surfaceOf } from "./shell"
 import { checklistTitle, laneRecords, loadPlan, type Task } from "./tasks"
 
@@ -91,6 +91,19 @@ export async function renderStatus(dir: string): Promise<string[]> {
   if (superseded !== undefined) {
     lines.push(
       `ℹ phases (config "${config!.phases}"): ${roundDirName(round)}'s line establishes "${superseded.phases}" under the roadmap of ${ANALYSIS_DOC} — the config value never applies to this round; reshape by moving its \`${roundDirName(round)} <phases> — <goal>\` line there`,
+    )
+  }
+  // The mode's note (plans/0329, plans/0321 Stage A1): a covering line whose
+  // mode slot names a mode other than the standing one (config `mode`) is the
+  // same recorded state — info, no act. A line naming no mode and a line
+  // naming the standing one name nothing; m mode never consults the roadmap.
+  // The note says which mode the round renders under: the standing one, until
+  // the round's index records the line's (Stage A2) — two homes, and the
+  // person is told which wins (0137's diagnosis).
+  const modeCovered = config !== undefined && config.phases !== "m" ? await supersedingMode(dir, config.mode, round) : undefined
+  if (modeCovered !== undefined) {
+    lines.push(
+      `ℹ mode (config "${config!.mode}"): ${roundDirName(round)}'s line names "${modeCovered.mode}" under the roadmap of ${ANALYSIS_DOC} — this round renders under the standing mode "${config!.mode}" until its index records the line's; nothing to repair`,
     )
   }
   const current = currentPhase(state)

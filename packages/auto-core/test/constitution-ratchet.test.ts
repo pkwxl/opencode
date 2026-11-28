@@ -305,6 +305,19 @@ describe("constitution drift ratchet", () => {
     // fix by.
     expect(GUIDANCE.ANALYSIS_STATE).toContain("one machine-parsed line per round")
     expect(GUIDANCE.ANALYSIS_STATE).toContain("does not parse")
+    // The line's optional mode slot (plans/0329) is named where the grammar
+    // is: the statement that nothing else stands between the round id and the
+    // dash stays true to the grammar, which grew the slot after the phases
+    // value — the phrase "nothing else between them" without it would teach a
+    // grammar the release no longer holds.
+    expect(GUIDANCE.ANALYSIS_STATE).toContain("with optionally `mode <name>` after the phases value")
+    expect(GUIDANCE.ANALYSIS_STATE).toContain("whose mode is not registered")
+    // The state calls the slot a declaration and promises no render ahead of
+    // the round's index (Stage A2): nothing on the surface says a line with a
+    // mode takes anything but the standing mode.
+    expect(GUIDANCE.ANALYSIS_STATE).toContain("a line without it declares none")
+    expect(GUIDANCE.ANALYSIS_STATE).not.toContain("takes the standing mode")
+    expect(GUIDANCE.ANALYSIS_STATE_PHASED).toContain("with optionally `mode <name>` after the phases value")
     for (const guidance of [
       { kind: "analysis", manual: true },
       { kind: "round", round: "R-01", manual: true },

@@ -126,6 +126,31 @@ async function surveyBoundary(dir: string, survey?: string[]): Promise<void> {
 const FORKED_SURVEY = ["# Survey", "", "The reference's map.", "", "Fork: scope — the journal too; Recommend: the core only.", "", "<!-- auto: eof -->", ""]
 
 describe("clarify: the analysis release (plans/0116 D1/D4)", () => {
+  // plans/0329: a roadmap line may name the round's mode after its phases
+  // value. The release judges the name against the registered modes — an
+  // unregistered one holds the release — and its review listing shows the
+  // mode the line puts in force: the person approves what the line says.
+  test("a line's mode is judged at the release and shown in its review listing (plans/0329)", async () => {
+    const dir = await repo()
+    await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ phases: "mt" }))
+    const naming = (mode: string) => Bun.write(join(dir, "docs/analysis.md"), ANALYSIS(false).replace("- R-01 mt —", `- R-01 mt mode ${mode} —`))
+    naming("fixx")
+    const held = await capture(() => clarifyGate(dir, { phases: "mt" }))
+    expect(held.result.type).toBe("held")
+    expect(held.result.lines.some((line) => line.includes('the roadmap line for R-01 names mode "fixx", which is not a registered mode (known modes: migrate, debug, fix, fork, pr)'))).toBe(true)
+    // The yardstick is the project's registry, never the built-ins alone: a
+    // mode the project defines is held until its file exists.
+    naming("optimise")
+    const own = await capture(() => clarifyGate(dir, { phases: "mt" }))
+    expect(own.result.type).toBe("held")
+    expect(own.result.lines.some((line) => line.includes('names mode "optimise", which is not a registered mode'))).toBe(true)
+    mkdirSync(join(dir, ".opencode/auto/modes"), { recursive: true })
+    await Bun.write(join(dir, ".opencode/auto/modes/optimise.md"), "# optimise\n\n## init\nTighten what exists.\n\n## exec\nThe smallest coherent diff.\n")
+    const { result } = await capture(() => clarifyGate(dir, { phases: "mt" }))
+    expect(result.type).toBe("released")
+    expect(result.lines.some((line) => line.includes("- R-01 mt mode optimise — port the core"))).toBe(true)
+  })
+
   test("writes the mark on the unreleased analysis (the review prints the roadmap and forks) and commits it; the following transfer establishes R-01", async () => {
     const dir = await repo()
     // The novice state: init's never-committed config layer beside the whole

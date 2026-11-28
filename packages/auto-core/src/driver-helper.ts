@@ -108,6 +108,7 @@ import { ANALYSIS_DOC, roundBriefPath, roundDirName, taskDoc } from "./docpaths"
 import { awaitingFormulation } from "./formulate"
 import { changedFiles, nestedRepoPrefixes, repoRoots } from "./git"
 import { liveRunLock, lockStatusLine } from "./lock"
+import { loadModes } from "./mode"
 import {
   analysisAwaitingLines,
   analysisHeldLines,
@@ -328,7 +329,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
       } else {
         let problems: string[]
         try {
-          problems = analysisProblems(raw, loadPhaseTypes(dir))
+          problems = analysisProblems(raw, loadPhaseTypes(dir), Object.keys(loadModes(dir)))
         } catch (error) {
           facts.push(`⚠ ${error instanceof Error ? error.message : String(error)}`)
           problems = []

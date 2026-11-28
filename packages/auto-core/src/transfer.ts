@@ -681,14 +681,20 @@ async function establishStop(directory: string, round: number, opts: RunAllOpts,
   // An open round's establishment carries the seed's goal (the resolved
   // line's).
   const openGoal = ok?.resolved.kind === "open" && ok.resolved.roadmap ? ok.resolved.roadmap.goal : undefined
+  // A line's mode (plans/0329): the stop names what the line declares and
+  // what the round renders under — the standing mode, until the round's index
+  // records the line's (plans/0321 Stage A2). Application is visible (0101
+  // D5), and so is its absence.
+  const lineMode = ok?.resolved.roadmap?.mode
+  const modeNote = lineMode !== undefined ? `; the line names mode "${lineMode}" — the round renders under the standing mode until its index records it` : ""
   // The D5 sourced suffix (plans/0101 D5): a roadmap-established round names
   // the line that ruled, beside the config default it displaced. An open
   // line names its kind — the phases it establishes are the kind's
   // definition, not an ordinary phases value.
   const sourceSuffix = ok?.resolved.roadmap
     ? openGoal !== undefined
-      ? ` — open round from the roadmap of ${ANALYSIS_DOC} (${name} line "${truncateGoal(openGoal)}"; the kind establishes its single implement phase; config default was "${opts.phases}")`
-      : ` — phases from the roadmap of ${ANALYSIS_DOC} (${name} line "${truncateGoal(ok.resolved.roadmap.goal)}"; config default was "${opts.phases}")`
+      ? ` — open round from the roadmap of ${ANALYSIS_DOC} (${name} line "${truncateGoal(openGoal)}"; the kind establishes its single implement phase${modeNote}; config default was "${opts.phases}")`
+      : ` — phases from the roadmap of ${ANALYSIS_DOC} (${name} line "${truncateGoal(ok.resolved.roadmap.goal)}"${modeNote}; config default was "${opts.phases}")`
     : ""
   // The round-brief proposal channel (plans/0115 D3): a released `### R-NN`
   // proposal passes the round-start gate — the person's release was the

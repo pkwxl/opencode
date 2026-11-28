@@ -50,7 +50,7 @@ import {
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
 import { provenanceFindings } from "./provenance"
 import { currentRound } from "./phases"
-import { supersedingPhases } from "./roadmap"
+import { supersedingMode, supersedingPhases } from "./roadmap"
 import { loadIntents } from "./intent/load"
 import { shellProfile } from "./shell"
 
@@ -318,6 +318,20 @@ export async function planFix(dir: string): Promise<FixPlan> {
         class: "info",
         path: CONFIG_FILE,
         problem: `phases (config "${config.phases}"): ${roundDirName(round)}'s line establishes "${superseded.phases}" under the released roadmap of ${ANALYSIS_DOC} — nothing to repair (reshape the round by moving its line)`,
+      })
+    }
+    // The mode's note (plans/0329, plans/0321 Stage A1): the same class over
+    // the line's mode slot — a covering line naming a mode other than the
+    // standing one (config `mode`) is recorded, never repaired. Agreement and
+    // a mode-less line name nothing. The note says which mode the round
+    // renders under: the standing one, until the round's index records the
+    // line's (Stage A2).
+    const modeCovered = await supersedingMode(dir, config.mode, round)
+    if (modeCovered !== undefined) {
+      findings.push({
+        class: "info",
+        path: CONFIG_FILE,
+        problem: `mode (config "${config.mode}"): ${roundDirName(round)}'s line names "${modeCovered.mode}" under the released roadmap of ${ANALYSIS_DOC} — this round renders under the standing mode "${config.mode}" until its index records the line's; nothing to repair`,
       })
     }
   }

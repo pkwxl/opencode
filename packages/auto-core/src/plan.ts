@@ -23,7 +23,7 @@ import { analysisProblems, renderAnalysisStub, releasedRoundBriefProposal, resol
 import { briefProposal, BRIEF_FILE, BRIEF_PROPOSAL_HEADING, installBriefProposal, projectBriefText } from "./brief"
 import { ANALYSIS_DOC, roundBriefPath, roundDirName } from "./docpaths"
 import { dirtyStopLines, log } from "./log"
-import type { ModeSpec } from "./mode"
+import { loadModes, type ModeSpec } from "./mode"
 import { loadIntents } from "./intent/load"
 import { planningInputScaffold } from "./intent/load"
 import {
@@ -820,7 +820,10 @@ function addedLines(dir: string, added: { id: string; index: string; handoverRem
 type EstablishSetup =
   | { type: "dirty"; repos: { rel: string; files: string[] }[] }
   | { type: "failed"; error: string; switched: string[] }
-  | { type: "invalid"; problem: string }
+  // `remedy` (plans/0329) names what the line may need beside itself: the
+  // phase types it names (a phases value that does not resolve), or the mode
+  // it names (a mode that does not load); absent is the phases arm's own.
+  | { type: "invalid"; problem: string; remedy?: string }
   | { type: "error"; error: string }
   | { type: "ok"; round: number; state: PhaseState; units: PhaseUnit[]; isolated: string[]; resolved: RoundPhasesResolution; branch: string }
 
@@ -857,6 +860,27 @@ export async function establishRoundSetup(
       }
     } catch {
       // a broken custom-type table surfaces through establishRound's own path below
+    }
+  }
+  // A line's mode (plans/0329) fails the same way: the release judged the
+  // slot against the modes of its day, and this is where a mode removed since
+  // meets the released document — strictly, naming the line, before anything
+  // of the round is established. A mode file that does not load is the
+  // loader's own failure and the establishment's error: the line may be right.
+  const mode = resolved.roadmap?.mode
+  if (mode !== undefined) {
+    let registered: ReturnType<typeof loadModes>
+    try {
+      registered = loadModes(dir)
+    } catch (error) {
+      return { type: "error", error: error instanceof Error ? error.message : String(error) }
+    }
+    if (!Object.hasOwn(registered, mode)) {
+      return {
+        type: "invalid",
+        problem: `the roadmap of ${ANALYSIS_DOC} names mode "${mode}" for ${name}, which this project cannot load: not a registered mode (known: ${Object.keys(registered).join(", ")})`,
+        remedy: "the mode it names",
+      }
     }
   }
   let state: PhaseState | undefined
@@ -1087,7 +1111,7 @@ export function establishStopLines(
     }
   }
   if (setup.type === "invalid") {
-    return { code: 1, lines: [`⏸ ${setup.problem}; fix the roadmap line (or the phase types it names), then re-run: ${command === "plan" ? surface.plan(dir) : surface.transfer(dir)}`] }
+    return { code: 1, lines: [`⏸ ${setup.problem}; fix the roadmap line (or ${setup.remedy ?? "the phase types it names"}), then re-run: ${command === "plan" ? surface.plan(dir) : surface.transfer(dir)}`] }
   }
   if (setup.type === "error") {
     return { code: 1, lines: [`round establishment failed: ${setup.error}`] }
@@ -1178,7 +1202,16 @@ export async function analysisGate(
   } catch (error) {
     return { type: "stop", code: 1, lines: [`⏸ ${error instanceof Error ? error.message : String(error)}`] }
   }
-  const problems = analysisProblems(raw, types)
+  // The registered modes (plans/0329): the yardstick a roadmap line's mode
+  // slot is judged against, loaded beside the types and stopping the same way
+  // when a mode file does not load.
+  let modes: string[]
+  try {
+    modes = Object.keys(loadModes(dir))
+  } catch (error) {
+    return { type: "stop", code: 1, lines: [`⏸ ${error instanceof Error ? error.message : String(error)}`] }
+  }
+  const problems = analysisProblems(raw, types, modes)
   if (problems.length) {
     await ensurePointer(dir, { guidance: { kind: "analysis", manual: opts.manual } })
     return { type: "stop", code: 2, lines: [...analysisHeldLines(dir, command, problems), ...(await analysisOrderLines(dir))] }

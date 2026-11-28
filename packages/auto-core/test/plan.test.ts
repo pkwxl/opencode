@@ -910,6 +910,35 @@ describe("planPrelude: the pre-round project analysis, m mode (rows 0a–0d, pla
   )
 
   test(
+    "row 0b: a roadmap line naming a mode that is not registered holds the release, naming the mode; the project's own mode is registered to its project (plans/0329)",
+    withDir(async (dir) => {
+      analysisOn()
+      await commitAll(dir)
+      mkdirSync(join(dir, "docs"), { recursive: true })
+      const naming = (mode: string) => writeFileSync(join(dir, "docs/analysis.md"), FILLED_ANALYSIS.replace("- R-02 mtv —", `- R-02 mtv mode ${mode} —`))
+      naming("fixx")
+      const held = await planPrelude(dir, { phases: "m" })
+      expect(held.type === "stop" && held.code).toBe(2)
+      expect(held.type === "stop" && held.lines[0]).toBe("⏸ docs/analysis.md has problems that hold its release:")
+      expect(
+        held.type === "stop" && held.lines.some((line) => line.includes('the roadmap line for R-02 names mode "fixx", which is not a registered mode (known modes: migrate, debug, fix, fork, pr)')),
+      ).toBe(true)
+      // The yardstick is the project's registry, never the built-ins alone: a
+      // mode the project defines is held until its file exists, then passes.
+      naming("optimise")
+      const own = await planPrelude(dir, { phases: "m" })
+      expect(own.type === "stop" && own.lines.some((line) => line.includes('the roadmap line for R-02 names mode "optimise", which is not a registered mode (known modes: migrate, debug, fix, fork, pr)'))).toBe(true)
+      mkdirSync(join(dir, ".opencode/auto/modes"), { recursive: true })
+      await Bun.write(join(dir, ".opencode/auto/modes/optimise.md"), "# optimise\n\n## init\nTighten what exists.\n\n## exec\nThe smallest coherent diff.\n")
+      const released = await planPrelude(dir, { phases: "m" })
+      // A registered mode on the line passes — and m mode's establishment
+      // never consults the roadmap, the mode included: it moves nothing here.
+      expect(released.type === "stop" && released.code).toBe(0)
+      expect(released.type === "stop" && released.lines.some((line) => line.includes("✓ round R-01 established: single phase P01-implement"))).toBe(true)
+    }),
+  )
+
+  test(
     "row 0d: a released analysis installs the brief and establishes the single phase (the roadmap never rules m mode, D8/D5)",
     withDir(async (dir) => {
       analysisOn()

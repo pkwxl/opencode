@@ -50,6 +50,7 @@ import { analysisProblems, askVsCharterBlock, ASK_VS_CHARTER_HEADING, roundBrief
 import { briefProposal, BRIEF_PROPOSAL_HEADING } from "./brief"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
 import { EOF_MARK } from "./doccheck"
+import { loadModes } from "./mode"
 import { changedFiles, commitTree, driverStateFile, repoRoots } from "./git"
 import {
   CLARIFIED_MARK,
@@ -142,7 +143,15 @@ async function evaluateClarification(directory: string, opts: ClarifyOptions, ap
     } catch (error) {
       return { type: "error", lines: [`⏸ ${error instanceof Error ? error.message : String(error)}`] }
     }
-    const problems = analysisProblems(raw, types)
+    // The registered modes (plans/0329): the yardstick a roadmap line's mode
+    // slot is judged against, the gate's own loading.
+    let modes: string[]
+    try {
+      modes = Object.keys(loadModes(directory))
+    } catch (error) {
+      return { type: "error", lines: [`⏸ ${error instanceof Error ? error.message : String(error)}`] }
+    }
+    const problems = analysisProblems(raw, types, modes)
     if (problems.length) {
       return {
         type: "held",
@@ -164,7 +173,7 @@ async function evaluateClarification(directory: string, opts: ClarifyOptions, ap
       raw,
       [
         `the release of ${ANALYSIS_DOC} puts in force, as written:`,
-        ...roadmapRounds(raw).map((entry) => `  - ${roundDirName(entry.round)} ${entry.phases} — ${entry.goal}`),
+        ...roadmapRounds(raw).map((entry) => `  - ${roundDirName(entry.round)} ${entry.phases}${entry.mode !== undefined ? ` mode ${entry.mode}` : ""} — ${entry.goal}`),
         ...(briefs.size
           ? [...briefs.keys()].map((round) => {
               // D6's carry (plans/0244): the reconciliation block rides the

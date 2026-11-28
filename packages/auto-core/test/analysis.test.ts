@@ -20,8 +20,15 @@ import {
   roundBriefProposals,
 } from "../src/analysis"
 import { clarifiedMark, surveyForks } from "../src/phases"
+import { parsePhaseTypeFile } from "../src/phases/custom"
 import { BUILTIN_PHASE_TYPES } from "../src/phases/registry"
-import { phasesDiverge, releasedRoadmapRound, roadmapPhases, roadmapRounds } from "../src/roadmap"
+import { loadModes } from "../src/mode"
+import { phasesDiverge, releasedRoadmapRound, roadmapPhases, roadmapRounds, supersedingMode } from "../src/roadmap"
+
+// The registered modes' names (plans/0329) — the yardstick the release judges a
+// roadmap line's mode slot against, as the phase types judge its phases value; the
+// built-ins alone in this pure suite, derived from the registry (never a second list).
+const MODES = Object.keys(loadModes())
 
 // A released, well-formed analysis: every section holds real content, one
 // open-recorded fork (answered beside, per the release recipe), a brief
@@ -60,7 +67,7 @@ describe("the project analysis document (plans/0084)", () => {
     const stub = renderAnalysisStub()
     for (const heading of ANALYSIS_SECTIONS) expect(stub).toContain(`\n${heading}\n`)
     // Comment-only sections hold no content: the stub is never releasable.
-    expect(analysisProblems(stub, BUILTIN_PHASE_TYPES).length).toBe(ANALYSIS_SECTIONS.length + 1)
+    expect(analysisProblems(stub, BUILTIN_PHASE_TYPES, MODES).length).toBe(ANALYSIS_SECTIONS.length + 1)
     // The hints teach the round line as machine grammar, and a hint line
     // itself never parses as a round (placeholders, not digits and ids).
     expect(stub).toContain("machine-parsed")
@@ -68,7 +75,7 @@ describe("the project analysis document (plans/0084)", () => {
   })
 
   test("a released document passes the grammar checks and parses into rounds", () => {
-    expect(analysisProblems(RELEASED, BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(RELEASED, BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     expect(roadmapRounds(RELEASED)).toEqual([
       { round: 1, phases: "adm", goal: "port the core and its tests" },
       { round: 2, phases: "mtv", goal: "acceptance pass and knowledge" },
@@ -118,7 +125,7 @@ describe("the project analysis document (plans/0084)", () => {
       { round: 1, phases: "adm", goal: "port the core and its tests" },
       { round: 2, phases: "mtv", goal: "acceptance pass and knowledge" },
     ])
-    expect(analysisProblems(crlf, BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(crlf, BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     expect(clarifiedMark(crlf)).toBe(true)
   })
 
@@ -129,7 +136,7 @@ describe("the project analysis document (plans/0084)", () => {
       "- R-02 mtv — acceptance pass and knowledge",
       "- **R-02 mtv — acceptance pass and knowledge**",
     )
-    const problems = analysisProblems(decorated, BUILTIN_PHASE_TYPES)
+    const problems = analysisProblems(decorated, BUILTIN_PHASE_TYPES, MODES)
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain(
       "do not parse: - **R-01 adm — port the core and its tests**; - **R-02 mtv — acceptance pass and knowledge**",
@@ -140,32 +147,32 @@ describe("the project analysis document (plans/0084)", () => {
     // A passing roadmap with a decorated leftover is silently lossy: the
     // bullet's round looks planned but carries no phases advice.
     const mixed = RELEASED.replace("- R-02 mtv — acceptance pass and knowledge", "- **R-02 mtv — acceptance pass and knowledge**")
-    expect(analysisProblems(mixed, BUILTIN_PHASE_TYPES)).toEqual([
-      "rounds that look planned but do not parse (each planned round is one line `- R-NN <phases> — <goal>`, nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): - **R-02 mtv — acceptance pass and knowledge**",
+    expect(analysisProblems(mixed, BUILTIN_PHASE_TYPES, MODES)).toEqual([
+      "rounds that look planned but do not parse (each planned round is one line `- R-NN <phases> — <goal>`, or `- R-NN <phases> mode <name> — <goal>`, naming the round's declared mode, with nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): - **R-02 mtv — acceptance pass and knowledge**",
     ])
   })
 
   test("a roadmap line with an invalid phases value is a named problem, and a roadmapless document says so", () => {
     const bad = RELEASED.replace("- R-02 mtv — acceptance pass and knowledge", "- R-02 tz — acceptance pass")
-    expect(analysisProblems(bad, BUILTIN_PHASE_TYPES)).toEqual([
+    expect(analysisProblems(bad, BUILTIN_PHASE_TYPES, MODES)).toEqual([
       'the roadmap line `R-02 tz` is not a phases value (a letter preset over admtvk, or a comma-separated type-id list; known types: analysis, design, implement, test, acceptance, knowledge)',
     ])
     // A comma-separated type-id list is legal roadmap grammar too.
     const listed = RELEASED.replace("- R-01 adm — port the core and its tests", "- R-01 analysis,implement — port the core and its tests")
-    expect(analysisProblems(listed, BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(listed, BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     expect(roadmapPhases(listed, 1)).toBe("analysis,implement")
     // No round line at all: the roadmap problem names the grammar, the
     // phases vocabulary (the second problem's known-types list reachable
     // only after a line parses — here it is up front), and both examples.
     const none = RELEASED.split("\n").filter((line) => !/^- R-0|Key work:/.test(line)).join("\n")
-    expect(analysisProblems(none, BUILTIN_PHASE_TYPES)).toEqual([
-      "`## Roadmap` plans no round: one line per planned round, `- R-NN <phases> — <goal>` exactly — nothing else between the round id and the dash (bold markers or a parenthetical there breaks the parse; a round's detail goes under the line as prose); <phases> is the round's phases value — a letter preset over admtvk containing m, or comma-separated type ids from the known types (analysis, design, implement, test, acceptance, knowledge), at least one of them implement — for example `- R-01 adm — port the retry ladder with tests` or `- R-01 analysis,implement — port the core and tests`",
+    expect(analysisProblems(none, BUILTIN_PHASE_TYPES, MODES)).toEqual([
+      "`## Roadmap` plans no round: one line per planned round, `- R-NN <phases> — <goal>` — or `- R-NN <phases> mode <name> — <goal>`, naming the round's declared mode — with nothing else between the round id and the dash (bold markers or a parenthetical there breaks the parse; a round's detail goes under the line as prose); <phases> is the round's phases value — a letter preset over admtvk containing m, or comma-separated type ids from the known types (analysis, design, implement, test, acceptance, knowledge), at least one of them implement — for example `- R-01 adm — port the retry ladder with tests` or `- R-01 analysis,implement — port the core and tests`",
     ])
   })
 
   test("a missing section is a named problem", () => {
     const missing = RELEASED.split("\n## Project brief\n\nA faithful port of the core into the monorepo, tests included.\n").join("\n")
-    expect(analysisProblems(missing, BUILTIN_PHASE_TYPES)).toEqual([
+    expect(analysisProblems(missing, BUILTIN_PHASE_TYPES, MODES)).toEqual([
       "docs/analysis.md is missing its `## Project brief` section",
     ])
   })
@@ -254,7 +261,7 @@ describe("the round-brief proposals (plans/0115)", () => {
     // No section: the floor — nothing parsed, no problems from it.
     expect(roundBriefProposals(RELEASED).size).toBe(0)
     expect(roundBriefNearMisses(RELEASED)).toEqual([])
-    expect(analysisProblems(RELEASED, BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(RELEASED, BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     // With it: each subsection's body runs to the next `###`/`##` heading.
     const briefs = roundBriefProposals(WITH_BRIEFS)
     expect(briefs.get(1)).toBe(
@@ -278,27 +285,27 @@ describe("the round-brief proposals (plans/0115)", () => {
       "The acceptance pass and the knowledge distillation.\n\n#### Ask vs charter\n\nThe line's goal — acceptance pass and knowledge — drafted whole; the distillation names\nthe knowledge work. No narrowing.\n",
       "",
     )
-    expect(analysisProblems(empty, BUILTIN_PHASE_TYPES)).toEqual([
+    expect(analysisProblems(empty, BUILTIN_PHASE_TYPES, MODES)).toEqual([
       "round-brief proposals that hold no content: `### R-02` — fill each with that round's brief (goal, acceptance and release criteria) or remove it; an empty proposal installs nothing",
     ])
     // Near-misses: a level-4 heading or a suffix on the line reads as drafted
     // and never matches its round.
     const near = WITH_BRIEFS.replace("### R-02", "#### R-02").replace("### R-01", "### R-01 — the port round")
     expect(roundBriefNearMisses(near)).toEqual(["### R-01 — the port round", "#### R-02"])
-    const problems = analysisProblems(near, BUILTIN_PHASE_TYPES)
+    const problems = analysisProblems(near, BUILTIN_PHASE_TYPES, MODES)
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain("round-brief proposal headings that do not parse")
     expect(problems[0]).toContain("`### R-01 — the port round`; `#### R-02`")
     // The stub's hint section is comments only: no subsections, no problems.
     expect(roundBriefProposals(renderAnalysisStub()).size).toBe(0)
-    expect(analysisProblems(renderAnalysisStub(), BUILTIN_PHASE_TYPES).some((problem) => problem.includes("round-brief"))).toBe(false)
+    expect(analysisProblems(renderAnalysisStub(), BUILTIN_PHASE_TYPES, MODES).some((problem) => problem.includes("round-brief"))).toBe(false)
   })
 
   test("the stub teaches the channel; a well-formed section passes the grammar checks", () => {
     const stub = renderAnalysisStub()
     expect(stub).toContain("## Round briefs")
     expect(stub).toContain("installs the round's proposal verbatim when the round opens")
-    expect(analysisProblems(WITH_BRIEFS.replace("\nClarified: yes", "") + "\nClarified: yes\n", BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(WITH_BRIEFS.replace("\nClarified: yes", "") + "\nClarified: yes\n", BUILTIN_PHASE_TYPES, MODES)).toEqual([])
   })
 
   test("releasedRoundBriefProposal: released only, empty never installs, the floor is undefined", async () => {
@@ -342,7 +349,7 @@ describe("the round-brief proposals (plans/0115)", () => {
     expect(briefs.has(3)).toBe(false)
     expect(roundBriefNearMisses(doc)).toEqual(["#### R-03 notes"])
     // The release-time scan still names it where it runs (the project start).
-    expect(analysisProblems(doc, BUILTIN_PHASE_TYPES).some((problem) => problem.includes("#### R-03 notes"))).toBe(true)
+    expect(analysisProblems(doc, BUILTIN_PHASE_TYPES, MODES).some((problem) => problem.includes("#### R-03 notes"))).toBe(true)
     // The install path composes: released, R-02's proposal carries no trace
     // of the near-miss body, R-03 installs nothing.
     const dir = mkdtempSync(join(tmpdir(), "analysis-nearmiss-"))
@@ -403,7 +410,7 @@ describe("the round-brief proposals (plans/0115)", () => {
     // The grammar checks pass: no false "holds no content" for a proposal
     // opening with a sub-heading, no near-miss named, nothing stranded.
     expect(roundBriefNearMisses(sectioned)).toEqual([])
-    expect(analysisProblems(sectioned, BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(sectioned, BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     // The install path composes: the released sectioned proposal carries
     // its sections verbatim.
     const dir = mkdtempSync(join(tmpdir(), "analysis-sectioned-"))
@@ -444,14 +451,14 @@ describe("the round-brief proposals (plans/0115)", () => {
     expect(briefs.has(2)).toBe(false)
     // The release scan names the stranded heads (capped naming, the family
     // convention), teaching the move.
-    const problems = analysisProblems(stranded, BUILTIN_PHASE_TYPES)
+    const problems = analysisProblems(stranded, BUILTIN_PHASE_TYPES, MODES)
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain("round-brief proposals after the section's end: `### R-02`")
     expect(problems[0]).toContain("a `##` heading ends `## Round briefs`")
     // No section or nothing after its end: the floor.
     expect(roundBriefProposals(RELEASED).size).toBe(0)
     const noneAfter = WITH_BRIEFS
-    expect(analysisProblems(noneAfter, BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(noneAfter, BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     // The round's open: the note's second arm names the stranded head of the
     // round being opened (released document, living governance); rounds the
     // stranded heads do not name stay quiet.
@@ -504,7 +511,7 @@ describe("the ask-vs-charter reconciliation (plans/0244 D6)", () => {
   ].join("\n")
 
   test("a divergent proposal without the block is a named problem; with the block the grammar passes", () => {
-    const problems = analysisProblems(DIVERGENT, BUILTIN_PHASE_TYPES)
+    const problems = analysisProblems(DIVERGENT, BUILTIN_PHASE_TYPES, MODES)
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain("round-brief proposals that re-frame their roadmap line's goal with no `#### Ask vs charter` block: `### R-01`")
     expect(problems[0]).toContain("what this round will not do that the goal implied, and where that work goes instead")
@@ -515,7 +522,7 @@ describe("the ask-vs-charter reconciliation (plans/0244 D6)", () => {
       "Classify the five; code defects route to a successor round.",
       "Classify the five; code defects route to a successor round.\n\n#### Ask vs charter\n\nThe line asks `port the core and its tests`; this charter classifies instead — the port lands in the successor round it names.",
     )
-    expect(analysisProblems(withBlock, BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(withBlock, BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     // The block rides the proposal verbatim (it installs with the body).
     expect(askVsCharterBlock(roundBriefProposals(withBlock).get(1)!)).toBe(
       "The line asks `port the core and its tests`; this charter classifies instead — the port lands in the successor round it names.",
@@ -529,12 +536,12 @@ describe("the ask-vs-charter reconciliation (plans/0244 D6)", () => {
       "Classify the five; code defects route to a successor round.",
       "Port the core and its tests, with the retry ladder intact.",
     )
-    expect(analysisProblems(verbatim, BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(verbatim, BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     expect(askVsCharterBlock(roundBriefProposals(verbatim).get(1)!)).toBeUndefined()
     // R-03 has no roadmap line: no mechanical ask in the channel, the block
     // stays optional.
     const uncovered = DIVERGENT.replace("### R-01", "### R-03")
-    expect(analysisProblems(uncovered, BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(uncovered, BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     // No section at all: nothing of D6 fires (the channel's own floor).
     expect(askVsCharterNearMisses(RELEASED)).toEqual([])
   })
@@ -555,7 +562,7 @@ describe("the ask-vs-charter reconciliation (plans/0244 D6)", () => {
     // One problem, the empty-block arm: its remedy (fill it with the ask
     // restated and the difference named) covers the divergence too — the
     // block stands, it says nothing.
-    const problems = analysisProblems(emptyBlock, BUILTIN_PHASE_TYPES)
+    const problems = analysisProblems(emptyBlock, BUILTIN_PHASE_TYPES, MODES)
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain("round-brief proposals whose `#### Ask vs charter` block holds no content: `### R-01`")
     // Near-misses: same words, not the frozen spelling — named always (they
@@ -566,7 +573,7 @@ describe("the ask-vs-charter reconciliation (plans/0244 D6)", () => {
       "Classify the five; code defects route to a successor round.\n\n#### Ask vs. charter\n\nThe difference, named.",
     )
     expect(askVsCharterNearMisses(near)).toEqual(["#### Ask vs. charter"])
-    const nearProblems = analysisProblems(near, BUILTIN_PHASE_TYPES)
+    const nearProblems = analysisProblems(near, BUILTIN_PHASE_TYPES, MODES)
     expect(nearProblems).toHaveLength(2)
     expect(nearProblems.some((problem) => problem.includes("ask-vs-charter block headings that do not parse (the block is one heading `#### Ask vs charter` — exactly, like its `#### Acceptance criteria` siblings): `#### Ask vs. charter`"))).toBe(true)
     expect(nearProblems.some((problem) => problem.includes("with no `#### Ask vs charter` block: `### R-01`"))).toBe(true)
@@ -585,7 +592,7 @@ describe("the ask-vs-charter reconciliation (plans/0244 D6)", () => {
 describe("the open-round kind in roadmap lines (plans/0243 B)", () => {
   test("`open` alone in the phases slot is the kind: it establishes implement, never a phase-type id", async () => {
     const text = RELEASED.replace("- R-02 mtv — acceptance pass and knowledge", "- R-02 open — absorb fixes and small features")
-    expect(analysisProblems(text, BUILTIN_PHASE_TYPES)).toEqual([])
+    expect(analysisProblems(text, BUILTIN_PHASE_TYPES, MODES)).toEqual([])
     expect(roadmapRounds(text)).toEqual([
       { round: 1, phases: "adm", goal: "port the core and its tests" },
       { round: 2, phases: "implement", goal: "absorb fixes and small features", kind: "open" },
@@ -612,8 +619,214 @@ describe("the open-round kind in roadmap lines (plans/0243 B)", () => {
   test("`open` beside other tokens is the named reserved-word problem, one legal spelling", () => {
     for (const line of ["- R-02 open implement — fixes", "- R-02 implement,open — fixes", "- R-02 analysis, open — fixes"]) {
       const text = RELEASED.replace("- R-02 mtv — acceptance pass and knowledge", line)
-      const problems = analysisProblems(text, BUILTIN_PHASE_TYPES)
+      const problems = analysisProblems(text, BUILTIN_PHASE_TYPES, MODES)
       expect(problems.some((problem) => problem.includes("uses `open` beside other phases tokens — `open` is a round kind, not a phase type"))).toBe(true)
+    }
+  })
+})
+
+// The mode slot in roadmap lines (plans/0329, plans/0321 Stage A1): a round's
+// mode is declared on its own line — `- R-NN <phases> mode <name> — <goal>` —
+// judged at the release against the registered modes and read by the
+// recorded-state notes. One legal spelling; every other shape is either a
+// line that does not parse or a phases value that does not resolve, both
+// named, neither silently a mode-less line.
+describe("the mode slot in roadmap lines (plans/0329)", () => {
+  const R02 = "- R-02 mtv — acceptance pass and knowledge"
+  const withLine = (line: string) => RELEASED.replace(R02, line)
+  // A project phase type, as loadPhaseTypes reads it from a file.
+  const type = (name: string) => parsePhaseTypeFile(name, `# ${name}\n\n## plan duties\n\nx\n`)
+  const PHASES_PROBLEM =
+    "is not a phases value (a letter preset over admtvk, or a comma-separated type-id list; known types: analysis, design, implement, test, acceptance, knowledge)"
+
+  test("the slot is the keyword and a name after the phases value; a mode-less line parses exactly as before", () => {
+    const before = roadmapRounds(RELEASED)
+    for (const entry of before) expect("mode" in entry).toBe(false)
+    expect(before).toEqual([
+      { round: 1, phases: "adm", goal: "port the core and its tests" },
+      { round: 2, phases: "mtv", goal: "acceptance pass and knowledge" },
+    ])
+    expect(roadmapRounds("- R-05 open mode fix — land the retry fix")).toEqual([
+      { round: 5, phases: "implement", goal: "land the retry fix", kind: "open", mode: "fix" },
+    ])
+    // The ASCII separator and a hyphenated name (a registered mode's own
+    // spelling) are the slot too.
+    expect(roadmapRounds("- R-01 adm mode clean-room -- port the core")).toEqual([{ round: 1, phases: "adm", goal: "port the core", mode: "clean-room" }])
+    // The phases reader is untouched by the slot.
+    expect(roadmapPhases("- R-05 open mode fix — land the retry fix", 5)).toBe("implement")
+  })
+
+  test("a type id carrying the letters is a type id — at the release too, with the types registered; and a goal may say mode", () => {
+    const text = [
+      "- R-01 read-mode — a type id carrying the letters",
+      "- R-02 adm,mode — a last type id named mode",
+      "- R-03 adm, mode — the same, spaced",
+      "- R-04 adm,mode mode fix — that type, then the slot",
+      "- R-05 adm — port the mode parser",
+      "- R-06 adm — mode fix is the goal",
+    ].join("\n")
+    const rounds = roadmapRounds(text)
+    expect(rounds).toEqual([
+      { round: 1, phases: "read-mode", goal: "a type id carrying the letters" },
+      { round: 2, phases: "adm,mode", goal: "a last type id named mode" },
+      { round: 3, phases: "adm,mode", goal: "the same, spaced" },
+      { round: 4, phases: "adm,mode", goal: "that type, then the slot", mode: "fix" },
+      { round: 5, phases: "adm", goal: "port the mode parser" },
+      { round: 6, phases: "adm", goal: "mode fix is the goal" },
+    ])
+    for (const at of [0, 1, 2, 4, 5]) expect("mode" in rounds[at]!).toBe(false)
+    // The release over lines with the types registered: every mode-less line
+    // is legal and names nothing. The keyword arm reads a whole token of the
+    // slot and only a value that does not resolve — never the tail of a
+    // hyphenated id, which the audit found refused as "carries `mode`"
+    // (`read-mode,implement`, `mode-switch`, a spaced `deploy-mode`).
+    const types = [...BUILTIN_PHASE_TYPES, type("read-mode"), type("mode"), type("mode-switch"), type("deploy-mode")]
+    for (const line of [
+      "- R-02 read-mode,implement — port the core",
+      "- R-02 analysis,mode-switch,implement — port the core",
+      "- R-02 mode-switch,implement — the word first in a hyphenated id",
+      "- R-02 implement, deploy-mode — spaced",
+      "- R-02 analysis,implement,mode — a last type id named mode",
+      "- R-02 analysis, implement, mode — the same, spaced",
+    ]) {
+      expect(analysisProblems(withLine(line), types, MODES), line).toEqual([])
+    }
+    // A mode line under those types passes the same way.
+    expect(analysisProblems(withLine("- R-02 read-mode,implement mode fix — port the core"), types, MODES)).toEqual([])
+  })
+
+  test("one legal spelling: anything else is no slot — a line that does not parse, or a phases value that does not resolve", () => {
+    // Outside the phases slot's charset: the whole line does not parse.
+    const unparsed = [
+      "- R-05 open mode:fix — x",
+      "- R-05 open mode: fix — x",
+      "- R-05 open Mode:fix — x",
+      "- R-05 open Mode fix — x",
+      "- R-05 open mode Fix — x",
+      "- R-05 open mode=fix — x",
+      // The slot's separators are the ASCII space alone, as the phases
+      // charset's whitespace is: a tab or a non-ASCII space leaves the line
+      // unparsed here and on a binary from before the slot alike — no second
+      // spelling for a newer binary alone.
+      "- R-05 open\tmode fix — x",
+      "- R-05 open mode\tfix — x",
+      "- R-05 open\u00a0mode fix — x",
+      "- R-05 open mode\u2003fix — x",
+    ]
+    for (const line of unparsed) expect(roadmapRounds(line), line).toEqual([])
+    // Inside it but not the slot: the phases group takes the words, and the
+    // value cannot resolve — an old binary reads exactly this and refuses.
+    expect(roadmapRounds("- R-05 open mode — x")).toEqual([{ round: 5, phases: "openmode", goal: "x" }])
+    expect(roadmapRounds("- R-01 adm mode 5x — x")).toEqual([{ round: 1, phases: "admmode5x", goal: "x" }])
+    expect(roadmapRounds("- R-01 adm mode -fix — x")).toEqual([{ round: 1, phases: "admmode-fix", goal: "x" }])
+    expect(roadmapRounds("- R-01 adm (mode fix) — x")).toEqual([{ round: 1, phases: "adm(modefix)", goal: "x" }])
+    // A doubled slot: the last one is the slot and the rest cannot resolve.
+    expect(roadmapRounds("- R-01 adm mode fix mode debug — x")).toEqual([{ round: 1, phases: "admmodefix", goal: "x", mode: "debug" }])
+    // A name the registry will refuse still parses as a slot, so the release
+    // quotes what the person wrote.
+    expect(roadmapRounds("- R-01 adm mode fix) — x")).toEqual([{ round: 1, phases: "adm", goal: "x", mode: "fix)" }])
+  })
+
+  test("the release judges the slot against the registered modes — an unregistered mode is a named problem, the project's own modes included", () => {
+    expect(analysisProblems(withLine("- R-02 open mode fix — absorb fixes"), BUILTIN_PHASE_TYPES, MODES)).toEqual([])
+    const unknown = withLine("- R-02 open mode fixx — absorb fixes")
+    expect(analysisProblems(unknown, BUILTIN_PHASE_TYPES, MODES)).toEqual([
+      'the roadmap line for R-02 names mode "fixx", which is not a registered mode (known modes: migrate, debug, fix, fork, pr)',
+    ])
+    // The same line passes where the project registers that mode: the
+    // yardstick is the caller's registry, never a built-in-only default.
+    expect(analysisProblems(unknown, BUILTIN_PHASE_TYPES, [...MODES, "fixx"])).toEqual([])
+    // A stray character in the name is quoted as written.
+    expect(analysisProblems(withLine("- R-02 open mode fix) — absorb fixes"), BUILTIN_PHASE_TYPES, MODES)).toEqual([
+      'the roadmap line for R-02 names mode "fix)", which is not a registered mode (known modes: migrate, debug, fix, fork, pr)',
+    ])
+  })
+
+  test("the bare keyword is named as written — never the phases value the capture glued and the person did not write", () => {
+    const teaching =
+      "carries `mode` but no mode slot parses — the slot is the keyword and a registered mode's name, separated by spaces, after the phases value: `- R-NN <phases> mode <name> — <goal>`; a line with no `mode` declares none"
+    for (const line of [
+      "- R-02 open mode — fixes",
+      "- R-02 adm mode — fixes",
+      "- R-02 adm mode 5x — fixes",
+      "- R-02 adm mode -fix — fixes",
+      "- R-02 adm (mode fix) — fixes",
+    ]) {
+      expect(analysisProblems(withLine(line), BUILTIN_PHASE_TYPES, MODES).some((problem) => problem === `the roadmap line \`${line}\` ${teaching}`), line).toBe(true)
+    }
+    // A `mode` that is a comma-delimited id of the list is a type reference,
+    // not the keyword: the phases arm owns the line and says so alone.
+    expect(analysisProblems(withLine("- R-02 adm,mode — fixes"), BUILTIN_PHASE_TYPES, MODES)).toEqual([`the roadmap line \`R-02 adm,mode\` ${PHASES_PROBLEM}`])
+    // And so does a hyphenated id carrying the letters, the type unregistered.
+    expect(analysisProblems(withLine("- R-02 read-mode,implement — fixes"), BUILTIN_PHASE_TYPES, MODES)).toEqual([`the roadmap line \`R-02 read-mode,implement\` ${PHASES_PROBLEM}`])
+  })
+
+  test("a spelling outside the charset does not parse: the release names the line and teaches the slot's spelling", () => {
+    for (const line of ["- R-02 open mode:fix — fixes", "- R-02 open Mode:fix — fixes", "- R-02 open mode Fix — fixes"]) {
+      expect(analysisProblems(withLine(line), BUILTIN_PHASE_TYPES, MODES), line).toEqual([
+        `rounds that look planned but do not parse (each planned round is one line \`- R-NN <phases> — <goal>\`, or \`- R-NN <phases> mode <name> — <goal>\`, naming the round's declared mode, with nothing else between the round id and the dash; a non-parsing bullet's round gets no phases advice): ${line}`,
+      ])
+    }
+  })
+
+  test("the open-kind problem and the stub teach the slot where they spell the grammar — a declaration, never a promise of a render", () => {
+    const beside = withLine("- R-02 open implement — fixes")
+    expect(
+      analysisProblems(beside, BUILTIN_PHASE_TYPES, MODES).some((problem) =>
+        problem.includes(
+          "the open round's line is `- R-NN open — <goal>` alone in its phases slot (no phases list; the kind establishes its single implement phase itself — a mode may still follow, `- R-NN open mode <name> — <goal>`)",
+        ),
+      ),
+    ).toBe(true)
+    const stub = renderAnalysisStub()
+    expect(stub).toContain("`- R-NN <phases> mode <name> — <goal>` naming the")
+    expect(stub).toContain("optionally with `mode <name>`")
+    // The renders follow the line's mode from the round's index (Stage A2):
+    // until then the stub promises no render.
+    expect(stub).not.toContain("to run the round under")
+    expect(stub).not.toContain("under another mode")
+    // Still comment-only: the stub is never releasable.
+    expect(analysisProblems(stub, BUILTIN_PHASE_TYPES, MODES).length).toBe(ANALYSIS_SECTIONS.length + 1)
+  })
+
+  test("the line's mode rides the line the resolution carries — no second member, and m mode never consults the roadmap", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "auto-mode-"))
+    try {
+      mkdirSync(join(dir, "docs"), { recursive: true })
+      writeFileSync(join(dir, "docs/analysis.md"), RELEASED.replace("- R-02 mtv —", "- R-02 open mode fix —"))
+      const resolved = await resolveRoundPhases(dir, 2, "adm")
+      expect(resolved.roadmap?.mode).toBe("fix")
+      expect("mode" in resolved).toBe(false)
+      expect(await resolveRoundPhases(dir, 1, "am")).toEqual({ phases: "adm", roadmap: { round: 1, phases: "adm", goal: "port the core and its tests" } })
+      expect(await resolveRoundPhases(dir, 2, "m")).toEqual({ phases: "m" })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("supersedingMode: a covering line naming another mode is the recorded state; agreement, a mode-less line, an uncovered round and an unreleased roadmap name nothing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "auto-mode-note-"))
+    const analysis = (line: string, released = true) => ["# Project analysis", "", line, "", ...(released ? ["Clarified: yes"] : []), ""].join("\n")
+    try {
+      mkdirSync(join(dir, "docs"), { recursive: true })
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode fix — port the core"))
+      expect(await supersedingMode(dir, "migrate", 1)).toMatchObject({ round: 1, mode: "fix" })
+      // Agreement is the designed state (0136 D3, for the mode).
+      expect(await supersedingMode(dir, "fix", 1)).toBeUndefined()
+      // A mode-less line is the floor: the standing mode.
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt — port the core"))
+      expect(await supersedingMode(dir, "migrate", 1)).toBeUndefined()
+      // An uncovered round and an unreleased roadmap never rule.
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-02 mt mode fix — later round"))
+      expect(await supersedingMode(dir, "migrate", 1)).toBeUndefined()
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode fix — port the core", false))
+      expect(await supersedingMode(dir, "migrate", 1)).toBeUndefined()
+      // A line naming a mode that no longer loads still differs and still
+      // surfaces (fail loud): whether it loads is the establishment's to judge.
+      await Bun.write(join(dir, "docs/analysis.md"), analysis("- R-01 mt mode gone-since — port the core"))
+      expect(await supersedingMode(dir, "migrate", 1)).toMatchObject({ mode: "gone-since" })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 })
