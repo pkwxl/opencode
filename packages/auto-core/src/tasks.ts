@@ -401,11 +401,6 @@ type Runtime = {
   // `Floor-Digest:` field; this record is the pre-0205 fallback (its write
   // retired — the reader serves constructions from before the field).
   synthDigest?: string
-  // The landed-todo digest (plans/0171 D6): the content digest of the
-  // formulation todo.md as the driver last wrote it — the collect's pin that
-  // the ledger and the Acceptance it judges are the landed text, not the
-  // session's edited copy.
-  todoDigest?: string
 }
 type Units = { tasks: Record<string, Runtime> }
 
@@ -444,7 +439,14 @@ const sanitizedRuntime = (entry: Runtime): Runtime => ({
   ...entry,
   ...(entry.status !== undefined ? { status: entry.status === "in_progress" || entry.status === "blocked" ? entry.status : undefined } : {}),
   ...(entry.attempts !== undefined ? { attempts: typeof entry.attempts === "number" && Number.isInteger(entry.attempts) && entry.attempts >= 0 ? entry.attempts : 0 } : {}),
-})
+  // The retired landed-todo digest (plans/0334, retiring plans/0171 D6's
+  // write): its reader died with the push collect (0317 deliberately did not
+  // rebuild it — the fence excludes the unit's own todo, so an edit is an
+  // out-of-scope never-set row, not a digest mismatch). A stored value sheds
+  // here — the one home every consumer loads through — so the registry
+  // converges to the field's absence; JSON.stringify drops the undefined.
+  todoDigest: undefined,
+} as Runtime)
 
 // One ⚠ per registry file for an unparseable read (plans/0236 D2,
 // 0165-151): the read is hot (loadPlan, every driver write) and the person
@@ -862,21 +864,6 @@ export async function recordSynthDigest(dir: string, id: string, digest: string 
 // collect and the wrap-up judge are the driver's landed text, never the
 // session's edited copy. Absent (pre-0171 constructions) = no check, the
 // byte-identical floor.
-
-// The content digest of a landed formulation todo (sha256 hex).
-export function todoDigest(document: string): string {
-  return new Bun.CryptoHasher("sha256").update(document).digest("hex")
-}
-
-// Records (or, with undefined, drops) a task's landed-todo digest.
-export async function recordTodoDigest(dir: string, id: string, digest: string | undefined): Promise<void> {
-  await updateTask(dir, id, (entry) => {
-    const next = { ...entry }
-    if (digest === undefined) delete next.todoDigest
-    else next.todoDigest = digest
-    return next
-  })
-}
 
 // —— The dependency park (plans/0096 D7) ——
 

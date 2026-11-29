@@ -664,6 +664,26 @@ describe("runtime state (.auto/units.json)", () => {
     })
   })
 
+  // The retired landed-todo digest (plans/0334, retiring plans/0171 D6's
+  // write): the reader died with the push collect, so a stored value sheds
+  // at the sanitizer — the one home every consumer loads through — and the
+  // registry converges to the field's absence on the entry's next rewrite.
+  test("a stored todoDigest sheds at the load; the next write persists its absence (plans/0334)", async () => {
+    await seedUnits(dir, SAMPLE)
+    await mkdir(join(dir, ".auto"), { recursive: true })
+    await Bun.write(join(dir, UNITS_FILE), JSON.stringify({ tasks: { "T-002": { status: "blocked", attempts: 1, todoDigest: "dead-beef" } } }))
+    // The load carries no digest: the field has no reader, so it reads as
+    // absent on every consumer path.
+    const plan = await loadPlan(dir, phase)
+    expect(plan.tasks[1]).toMatchObject({ status: "blocked", attempts: 1 })
+    expect((plan.tasks[1] as Record<string, unknown>).todoDigest).toBeUndefined()
+    // Any rewrite of the entry persists the absence: the registry converges.
+    await begin(dir, "T-002")
+    const stored = JSON.parse(await Bun.file(join(dir, UNITS_FILE)).text())
+    expect(stored.tasks["T-002"].todoDigest).toBeUndefined()
+    expect(Object.keys(stored.tasks["T-002"])).toEqual(["status", "attempts"])
+  })
+
   // plans/0236 D2 (0165-151): the parse failure names itself and the next
   // write preserves the evidence instead of silently replacing it.
   test("an unparseable units.json notes one ⚠ line and the next write moves the corrupt bytes aside — the lane records survive for hand recovery", async () => {

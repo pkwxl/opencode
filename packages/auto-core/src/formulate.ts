@@ -16,7 +16,7 @@ import { taskNumber, taskNumberFloor } from "./numbering"
 import { phaseLabel, phaseName, type PhaseUnit } from "./phases"
 import type { PhaseTypeEntry } from "./phases/registry"
 import type { PromptFacts } from "./prompt"
-import { loadPlan, qualifiedPhase, recordTodoDigest, renderTaskIndex, renderTaskTodo, taskIndexPath, taskStatePaths, todoDigest, unitSynthDigest, type PlanPhase, type Task } from "./tasks"
+import { loadPlan, qualifiedPhase, renderTaskIndex, renderTaskTodo, taskIndexPath, taskStatePaths, unitSynthDigest, type PlanPhase, type Task } from "./tasks"
 import { parseIndex, parseUnitDoc } from "./document/unit"
 
 // The formulation marker (plans/0095 D1): the task document's `Formulate:`
@@ -159,14 +159,7 @@ export async function constructFormulation(
   })
   const previous = await Bun.file(join(dir, pending)).text().catch(() => undefined)
   const fresh = state.type === "none"
-  // The landed-todo digest (plans/0171 D6): recorded beside the floor digest
-  // on every construction (and re-recorded on the idempotent `current`
-  // return, which heals a pre-0171 standing construction whose todo still
-  // matches the render) — the formulation collect compares the file on disk
-  // against it, so the ledger and the Acceptance it judges are the driver's
-  // landed text, never the session's edited copy.
   if (previous === document && !fresh) {
-    await recordTodoDigest(dir, id, todoDigest(document))
     return { type: "current", id, numberStart: n + 1 }
   }
   // Transfer compares the input floor even when the landed todo carries a
@@ -190,7 +183,6 @@ export async function constructFormulation(
       question: `formulation commit failed: ${settled.failures.map((failure) => `${failure.rel}: ${failure.error}`).join("; ")}. The task is left in the worktree; commit manually — a re-run writes the same content and does not duplicate it`,
     }
   }
-  await recordTodoDigest(dir, id, todoDigest(document))
   return { type: fresh ? "constructed" : "current", id, numberStart: n + 1 }
 }
 

@@ -13,8 +13,10 @@ import { bundleFileMap, materializeIntentBundle, parseIntentBundle, resolveInten
 import {
   PROVENANCE_FILE,
   compareProvenance,
+  compositionIdentity,
   headingLines,
   headingsDelta,
+  layerIdentity,
   parseProvenanceStamp,
   provenanceStampOf,
   renderProvenanceStamp,
@@ -313,6 +315,38 @@ describe("headingsDelta", () => {
     expect(headingsDelta(["## a", "### b"], ["### b", "## a"])).toEqual({ added: [], removed: [] })
     expect(headingsDelta(["## a"], ["## a", "### new"])).toEqual({ added: ["### new"], removed: [] })
     expect(headingsDelta(["## a", "## b"], ["## a"])).toEqual({ added: [], removed: ["## b"] })
+  })
+})
+
+// The layer identities (plans/0319 Stage B1, plans/0334): derived, never
+// authored — a digest over the resolved text, a composition digest over the
+// ordered pairs one artifact bound.
+describe("layer identities (plans/0334)", () => {
+  test("layerIdentity is the sha256 of the resolved text — derived, content-addressed", () => {
+    expect(layerIdentity("resolved pack text")).toBe(sha256Text("resolved pack text"))
+    expect(layerIdentity("a")).not.toBe(layerIdentity("b"))
+    // The same resolved content carries the same identity wherever it
+    // resolves — no version field, no authoring (P5, P6).
+    expect(layerIdentity("same bytes")).toBe(layerIdentity("same bytes"))
+  })
+
+  test("compositionIdentity digests the ordered (layer, identity) pairs", () => {
+    const a = compositionIdentity([["frame", "f1"], ["intent", "i1"]])
+    // Deterministic over the same binding.
+    expect(a).toBe(compositionIdentity([["frame", "f1"], ["intent", "i1"]]))
+    // Order is supplied: the same pairs in a different binding order
+    // compose differently.
+    expect(a).not.toBe(compositionIdentity([["intent", "i1"], ["frame", "f1"]]))
+    // Any pair difference changes the composition.
+    expect(a).not.toBe(compositionIdentity([["frame", "f2"], ["intent", "i1"]]))
+    expect(a).not.toBe(compositionIdentity([["frame", "f1"]]))
+    // The digest covers every pair (a superset binds differently).
+    expect(a).not.toBe(compositionIdentity([["frame", "f1"], ["intent", "i1"], ["mode", "m1"]]))
+  })
+
+  test("compositionIdentity is anchored per layer — the layer name enters the digest", () => {
+    // The same identity bytes under two layer names compose differently.
+    expect(compositionIdentity([["intent", "x"]])).not.toBe(compositionIdentity([["mode", "x"]]))
   })
 })
 

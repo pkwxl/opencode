@@ -45,6 +45,39 @@ export function sha256Text(text: string): string {
   return new Bun.CryptoHasher("sha256").update(text).digest("hex")
 }
 
+// —— Layer identities (plans/0319 Stage B1, plans/0334) ——
+//
+// The prompt specification's identity rule (plans/0319, "Identity is
+// content-derived; ordering is supplied"): every layer's resolved content —
+// after override resolution — has a content identity, a sha256 over its
+// text; a composition identity digests the ordered (layer, identity) pairs
+// one artifact actually bound. Identity is derived, never authored: no
+// version field enters any content grammar (P5 — an authored version is a
+// second source of truth; P6 — derived state re-derives and persists
+// nothing). This module is the digest home (it already owned the sidecar's
+// sha256); the per-layer resolution lives above and hands resolved texts
+// in — these functions stay pure like the rest of the file. The consumers
+// land with their slices: selection stamps (B2), the census's carried
+// identities (B3), the record stamps (Stage C).
+
+// The prompt layers whose resolved content carries an identity. Frozen
+// additive-only (P13): Stage D's slot table names the same six.
+export type IdentityLayer = "frame" | "intent" | "mode" | "phase" | "round" | "unit"
+
+// One layer's content identity: a sha256 hex over the layer's resolved text.
+export function layerIdentity(resolvedText: string): string {
+  return sha256Text(resolvedText)
+}
+
+// The composition identity: a sha256 hex over the ordered (layer, identity)
+// pairs one artifact bound. Order is supplied by the caller — the digest
+// over the pairs as bound, never a canonical reorder (the same pairs in a
+// different binding order compose differently; a composition identity names
+// one artifact's actual construction).
+export function compositionIdentity(pairs: readonly (readonly [IdentityLayer, string])[]): string {
+  return sha256Text(pairs.map(([layer, identity]) => `${layer}\0${identity}`).join("\n"))
+}
+
 // A text's heading lines, trimmed, in order — the delta vocabulary. Only the
 // two pack-grammar levels count (`## sections`, `### subsections`); deeper
 // headings are body prose.
