@@ -35,4 +35,7 @@ adds no persistent fields.
 All three packages typechecked. The core suite passed 1,820 tests, the
 CLI passed 140 with one opt-in skip, and the daemon passed 129. The
 two-round fixture covers the selection and render path. The Stage A
-field gate remains open.
+field gate passed on 2026-11-29 — measured on the person's real target
+under the merged binary (plans/0321 Stage A's recorded measurement: two
+consecutive rounds under two modes, no amend, the line-edit render
+byte-identical).

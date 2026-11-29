@@ -386,6 +386,29 @@ modes with no amend between them; an open round's rendered mode identical
 before and after its own roadmap line is edited; the prompt suites green, the
 goldens regenerated only where the ruling changed the bytes.
 
+**Measured 2026-11-29, the gate passes** (the person's real target, the
+merged binary at f2e0a6dc4 over the daemon, every count cited in
+plans/INDEX.md's field-test row and the worktree's field-test-report.md):
+R-03 under the standing mode `migrate` and R-04 under the line-declared
+`mode fix` ran back to back — the establishment stamped `Mode: fix` into
+R-04's phase index (plans/0321 A2's record), the config byte-identical
+across both rounds (`git diff` empty from the init re-stamp commit through
+the close, zero amends); the line-edit check measured on the open R-03 —
+its roadmap line edited `mode migrate` → `mode fix` mid-round, the rendered
+mode line byte-identical before and after (`MODE-RENDER-IDENTICAL`, the
+standing mode and the absent record winning over the line for an
+established round), R-04's recorded mode displacing the standing value in
+every render (`the config value never applies to this round`). The prompt
+suites stayed green; no golden regenerated (A5 changed no bound section).
+One establishment subtlety the field run surfaced: a line rules only after
+the roadmap's whole-line `Clarified: yes` release — R-04 first established
+under the standing mode from the unreleased roadmap and was re-established
+from the released line (the person's direct act, the empty stub removed
+uncommitted). Two rounds, ten units, every share PASS: the protocol's
+full grammar (formulate/execute/verify/distill, task-add, the
+blocked-commitFailed replay, the phase-boundary advances) exercised
+end to end under pull.
+
 ### Stage B — `config.json` holds what has a reader
 
 - **B0 — the maintainer's word on 0320 (a).** The refused opt-ins —
