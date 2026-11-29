@@ -35,11 +35,24 @@ export const PROVENANCE_FILE = ".opencode/auto/provenance.json"
 // `### verify-plan-test`", never "digest mismatch").
 export type ProvenanceFile = { sha256: string; headings: string[] }
 
+// The selection stamp (plans/0319 Stage B2, plans/0335): the built-ins the
+// project selected by name at the materialization, with the identity each
+// had at that moment — so a later binary can digest its own built-ins for
+// the same names and name which one changed since the selection. Additive
+// to the sidecar's shape (P13): a stamp without it parses unchanged, and
+// the comparison never requires it. The bundle side of the selection is
+// the stamp's own `bundle`/`bundleDigest` (the materialization IS the
+// bundle selection); the mode side — the standing mode, the one other
+// named built-in selection, its content identity at selection — rides
+// here. Identity is derived (P5, P6): the digest of the resolved text, no
+// version field.
+export type SelectionStamp = { mode: string; modeIdentity: string }
+
 // The sidecar's shape. bundle names the materialized bundle (the key the
 // running shell re-resolves it by); bundleDigest digests the managed set
 // (sorted path + per-file sha256), so one comparison names a bundle-level
 // change before any per-file walk.
-type ProvenanceStamp = { bundle: string; bundleDigest: string; files: Record<string, ProvenanceFile> }
+type ProvenanceStamp = { bundle: string; bundleDigest: string; files: Record<string, ProvenanceFile>; selection?: SelectionStamp }
 
 export function sha256Text(text: string): string {
   return new Bun.CryptoHasher("sha256").update(text).digest("hex")
@@ -102,19 +115,20 @@ export function headingsDelta(from: readonly string[], to: readonly string[]): {
 
 // Build a stamp from the bytes a materialization wrote (or would write):
 // files maps repository-relative path → text, exactly the managed set.
-export function provenanceStampOf(bundle: string, files: Record<string, string>): ProvenanceStamp {
+// selection carries the standing-mode selection when the caller resolved it.
+export function provenanceStampOf(bundle: string, files: Record<string, string>, selection?: SelectionStamp): ProvenanceStamp {
   const out: Record<string, ProvenanceFile> = {}
   for (const path of Object.keys(files).sort()) {
     const text = files[path]!
     out[path] = { sha256: sha256Text(text), headings: headingLines(text) }
   }
-  return provenanceStampOfEntries(bundle, out)
+  return provenanceStampOfEntries(bundle, out, selection)
 }
 
 // The same stamp from pre-digested entries (sync's shape: a person-edited
 // path keeps its original stamp entry — the tool's last-written bytes —
 // which no text map holds anymore).
-export function provenanceStampOfEntries(bundle: string, files: Record<string, ProvenanceFile>): ProvenanceStamp {
+export function provenanceStampOfEntries(bundle: string, files: Record<string, ProvenanceFile>, selection?: SelectionStamp): ProvenanceStamp {
   const out: Record<string, ProvenanceFile> = {}
   for (const path of Object.keys(files).sort()) {
     out[path] = files[path]!
@@ -125,14 +139,14 @@ export function provenanceStampOfEntries(bundle: string, files: Record<string, P
       .map((path) => `${path}\0${out[path]!.sha256}`)
       .join("\n"),
   )
-  return { bundle, bundleDigest, files: out }
+  return { bundle, bundleDigest, files: out, ...(selection !== undefined ? { selection } : {}) }
 }
 
 // Serialize the sidecar (stable key order, trailing newline — house style).
 export function renderProvenanceStamp(stamp: ProvenanceStamp): string {
   const files: Record<string, ProvenanceFile> = {}
   for (const path of Object.keys(stamp.files).sort()) files[path] = stamp.files[path]!
-  return `${JSON.stringify({ bundle: stamp.bundle, bundleDigest: stamp.bundleDigest, files }, null, 2)}\n`
+  return `${JSON.stringify({ bundle: stamp.bundle, bundleDigest: stamp.bundleDigest, files, ...(stamp.selection !== undefined ? { selection: stamp.selection } : {}) }, null, 2)}\n`
 }
 
 // Parse the sidecar; undefined when the text is not a stamp (an unparsable
@@ -158,7 +172,19 @@ export function parseProvenanceStamp(text: string): ProvenanceStamp | undefined 
     if (!Array.isArray(file.headings) || file.headings.some((heading) => typeof heading !== "string")) return undefined
     files[path] = { sha256: file.sha256, headings: file.headings as string[] }
   }
-  return { bundle: record.bundle, bundleDigest: record.bundleDigest, files }
+  // The selection stamp: absent on pre-0335 sidecars (the floor), present
+  // and well-formed on newer ones — a malformed selection fails the whole
+  // parse like any other mangled field (the unparsable sidecar degrades to
+  // the unstamped floor, report-only).
+  let selection: SelectionStamp | undefined
+  if (record.selection !== undefined) {
+    if (typeof record.selection !== "object" || record.selection === null || Array.isArray(record.selection)) return undefined
+    const candidate = record.selection as Record<string, unknown>
+    if (typeof candidate.mode !== "string" || !candidate.mode.trim()) return undefined
+    if (typeof candidate.modeIdentity !== "string" || !candidate.modeIdentity) return undefined
+    selection = { mode: candidate.mode, modeIdentity: candidate.modeIdentity }
+  }
+  return { bundle: record.bundle, bundleDigest: record.bundleDigest, files, ...(selection !== undefined ? { selection } : {}) }
 }
 
 // The three-state truth for one managed file (plans/0100 D2). The direction
@@ -232,6 +258,39 @@ export function compareProvenance(stamp: ProvenanceStamp, disk: Record<string, s
     }
   }
   return { bundle: stamp.bundle, files, binaryStamp: provenanceStampOf(stamp.bundle, binary) }
+}
+
+// —— The selection drift (plans/0319 Stage B2, plans/0335) ——
+//
+// The named-drift comparison the selection stamp exists for: a later binary
+// digests its own built-ins for the names the project selected and the rows
+// say which one changed since the selection. Pure over handed-in resolved
+// content — the caller resolves (bundleFileMap, resolvedModeText) and hands
+// the texts in. Each row names the built-in by its selection name, never a
+// digest; an unresolvable selection contributes no row (nothing to compare
+// against — the quiet floor, never a guess). Detection state only (P8):
+// rows are what status renders and sync teaches, never a refusal.
+
+export type SelectionDriftRow = { name: string; changed: boolean }
+
+export function selectionDriftRows(
+  stamp: ProvenanceStamp,
+  resolved: { bundleFiles?: Record<string, string>; modeText?: string },
+): SelectionDriftRow[] {
+  const rows: SelectionDriftRow[] = []
+  // The bundle side: the running binary re-digests its own managed set for
+  // the selected name; a digest difference names the bundle as changed
+  // (the same bundle-level comparison the three-state walk starts from).
+  if (resolved.bundleFiles !== undefined) {
+    const now = provenanceStampOfEntries(stamp.bundle, Object.fromEntries(Object.entries(resolved.bundleFiles).map(([path, text]) => [path, { sha256: sha256Text(text), headings: headingLines(text) }])))
+    rows.push({ name: `intent bundle "${stamp.bundle}"`, changed: now.bundleDigest !== stamp.bundleDigest })
+  }
+  // The mode side: only a selection stamp carries it (pre-0335 sidecars
+  // name no mode selection — no row, not a false "unchanged").
+  if (stamp.selection !== undefined && resolved.modeText !== undefined) {
+    rows.push({ name: `mode "${stamp.selection.mode}"`, changed: layerIdentity(resolved.modeText) !== stamp.selection.modeIdentity })
+  }
+  return rows
 }
 
 // —— the detection messages (plans/0100 D3) ——

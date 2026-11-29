@@ -290,9 +290,15 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
   // The bundle's files join the write phase here (0079 §3): every check has
   // passed, so the materialization lands with the config that names it.
   if (input.bundle) {
+    // The selection stamp's mode half (plans/0335, 0319 B2): the standing
+    // mode's name rides the materialization; the writer digests the mode's
+    // resolved text itself, after the bundle's files land — a
+    // bundle-supplied mode resolves to its landed overlay file, which only
+    // exists then. The mode passed the registered check above; a text that
+    // still resolves to nothing fails the materialization loudly (P12).
     let written!: string[]
     try {
-      written = await materializeIntentBundle(dir, input.bundle)
+      written = await materializeIntentBundle(dir, input.bundle, { mode: config.mode })
     } catch (error) {
       refuse([`--intent ${input.bundleIntent}: materializing the bundle into ${dir} failed: ${textOf(error)}`])
     }

@@ -61,6 +61,30 @@ export function loadModes(dir?: string): Record<string, ModeSpec> {
   return modes
 }
 
+// The resolved raw text of one registered mode (plans/0335, 0319 B2's
+// selection stamp's input): the target directory's overlay file when the
+// name is overridden there, else the built-in's own text — the same
+// resolution order loadModes applies, handed to the identity home as the
+// layer's resolved content. Undefined when the name resolves to nothing
+// (the caller refuses loudly; P12 — a mode that passed the registered check
+// but resolves to no text is a state error, never a silent digest of
+// nothing).
+export function resolvedModeText(dir: string | undefined, name: string): string | undefined {
+  const builtins: Record<string, string> = {
+    migrate: builtinMigrate,
+    debug: builtinDebug,
+    fix: builtinFix,
+    fork: builtinFork,
+    pr: builtinPr,
+  }
+  if (dir !== undefined) {
+    for (const file of overlayMarkdownFiles(dir, "modes", "mode")) {
+      if (file.name === name) return file.text
+    }
+  }
+  return builtins[name]
+}
+
 // Parse a mode file's content; throws on an invalid file, naming the missing or
 // offending section.
 export function parseModeFile(name: string, text: string): ModeSpec {

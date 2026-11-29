@@ -244,6 +244,19 @@ describe("materializeIntentBundle", () => {
       // Idempotent re-materialization: the same bytes, no drift copy.
       await materializeIntentBundle(dir, bundle)
       expect(existsSync(join(dir, ".opencode/auto/phases/spec-read.md"))).toBe(true)
+      // The selection stamp (plans/0335, 0319 B2): the sidecar the
+      // materialization writes records the standing mode's selection when
+      // the caller resolved it — and omits the field when it did not (the
+      // pre-0335 floor, byte-shaped like the old sidecar).
+      const sidecar = JSON.parse(await Bun.file(join(dir, ".opencode/auto/provenance.json")).text())
+      expect(sidecar.selection).toBeUndefined()
+      // The writer digests the mode's resolved text itself (the cleanroom
+      // mode file landed above) — the selection names the mode; the
+      // identity is the landed text's.
+      await materializeIntentBundle(dir, bundle, { mode: "cleanroom" })
+      const stamped = JSON.parse(await Bun.file(join(dir, ".opencode/auto/provenance.json")).text())
+      expect(stamped.selection.mode).toBe("cleanroom")
+      expect(stamped.selection.modeIdentity).toMatch(/^[0-9a-f]{64}$/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

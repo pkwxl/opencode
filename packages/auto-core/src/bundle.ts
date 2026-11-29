@@ -20,13 +20,13 @@
 import { readFileSync } from "node:fs"
 import { chmod, mkdir, readdir, rename, rmdir } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
-import { PROVENANCE_FILE, compareProvenance, parseProvenanceStamp, provenanceStampOf, renderProvenanceStamp, type ProvenanceComparison } from "./provenance"
+import { PROVENANCE_FILE, compareProvenance, layerIdentity, parseProvenanceStamp, provenanceStampOf, renderProvenanceStamp, type ProvenanceComparison, type SelectionStamp } from "./provenance"
 import { parseAssuranceTable } from "./assurance"
 import { parseIntentFile } from "./intent/load"
 import { guaranteesProblem } from "./intent/guarantees"
 import { testLanesProblem } from "./intent/test-lanes"
 import type { ParallelLevel } from "./intent/types"
-import { parseModeFile } from "./mode"
+import { parseModeFile, resolvedModeText } from "./mode"
 import { parsePhaseTypeFile } from "./phases/custom"
 import { BUILTIN_PHASE_TYPES, PRESET_FORM, phasesProblem, resolvePhases, type PhaseTypeEntry } from "./phases/registry"
 import { ANALYSIS_DOC, ASSURANCE_DOC } from "./docpaths"
@@ -251,7 +251,18 @@ export function parseIntentBundle(files: IntentBundleFiles): IntentBundle {
 // later tell current from stale from person-edited against the running
 // binary's bundle. Re-running init rewrites it with the same digests.
 let writeSeq = 0
-export async function materializeIntentBundle(dir: string, bundle: IntentBundle): Promise<string[]> {
+
+// materializeIntentBundle lands the bundle's files and, beside them, the
+// provenance sidecar — now carrying the selection stamp (plans/0335, 0319
+// B2) when the caller names the standing mode: the one writer of the
+// sidecar's selection record (init/amend both reach it through this one
+// function). The mode's identity digests HERE — after the bundle's own
+// files have landed and before the sidecar writes — because a
+// bundle-supplied mode resolves to its landed overlay file, which does not
+// exist before this function runs; the caller naming the mode alone keeps
+// the "at selection" state exactly what the materialized tree now governs
+// with.
+export async function materializeIntentBundle(dir: string, bundle: IntentBundle, selection?: { mode: string }): Promise<string[]> {
   const written: string[] = []
   const workdir = join(dir, ".auto")
   const write = async (rel: string, text: string) => {
@@ -282,7 +293,13 @@ export async function materializeIntentBundle(dir: string, bundle: IntentBundle)
       if (await Bun.file(join(dir, rel)).exists()) continue
       await write(rel, text)
     }
-    await write(PROVENANCE_FILE, renderProvenanceStamp(provenanceStampOf(bundle.name, bundleFileMap(bundle))))
+    let selectionStamp: SelectionStamp | undefined
+    if (selection !== undefined) {
+      const modeText = resolvedModeText(dir, selection.mode)
+      if (modeText === undefined) throw new Error(`the selected mode "${selection.mode}" resolved to no mode file`)
+      selectionStamp = { mode: selection.mode, modeIdentity: layerIdentity(modeText) }
+    }
+    await write(PROVENANCE_FILE, renderProvenanceStamp(provenanceStampOf(bundle.name, bundleFileMap(bundle), selectionStamp)))
   } finally {
     // Never leave the driver workdir's directory behind (the lock's own
     // discipline): the rmdir rides only over an empty .auto, so an in-flight

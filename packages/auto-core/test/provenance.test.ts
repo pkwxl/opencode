@@ -20,6 +20,7 @@ import {
   parseProvenanceStamp,
   provenanceStampOf,
   renderProvenanceStamp,
+  selectionDriftRows,
   sha256Text,
 } from "../src/provenance"
 
@@ -51,8 +52,7 @@ function diskOf(dir: string, stampFiles: Record<string, unknown>): Record<string
   return disk
 }
 
-describe("the stamp (plans/0100 D1)", () => {
-  test("materialization writes the sidecar beside the files: bundle name, per-file sha256 and heading lines", async () => {
+describe("the stamp (plans/0100 D1)", () => {  test("materialization writes the sidecar beside the files: bundle name, per-file sha256 and heading lines", async () => {
     const { dir } = await materialized()
     try {
       const stamp = readStamp(dir)
@@ -347,6 +347,58 @@ describe("layer identities (plans/0334)", () => {
   test("compositionIdentity is anchored per layer — the layer name enters the digest", () => {
     // The same identity bytes under two layer names compose differently.
     expect(compositionIdentity([["intent", "x"]])).not.toBe(compositionIdentity([["mode", "x"]]))
+  })
+})
+
+// The selection stamp (plans/0319 Stage B2, plans/0335): the sidecar records
+// the built-ins the project selected by name, with each one's identity at
+// the selection — a later binary names which one changed.
+describe("the selection stamp (plans/0335)", () => {
+  const files = { ".opencode/auto/intents/cleanroom.md": "pack text", ".opencode/auto/modes/cleanroom.md": "mode text" }
+  const selection = { mode: "migrate", modeIdentity: layerIdentity("migrate resolved text") }
+
+  test("additive: a stamp with the selection round-trips; the pre-0335 shape parses unchanged", () => {
+    const withSelection = parseProvenanceStamp(renderProvenanceStamp(provenanceStampOf("cleanroom", files, selection)))
+    expect(withSelection?.selection).toEqual(selection)
+    // The floor: an old sidecar carries no selection and parses identically.
+    const without = parseProvenanceStamp(renderProvenanceStamp(provenanceStampOf("cleanroom", files)))
+    expect(without?.selection).toBeUndefined()
+    expect(without?.bundleDigest).toBe(withSelection?.bundleDigest)
+  })
+
+  test("a malformed selection fails the whole parse (the unstamped floor, never a half stamp)", () => {
+    const stamp = JSON.parse(renderProvenanceStamp(provenanceStampOf("cleanroom", files, selection)))
+    expect(parseProvenanceStamp(JSON.stringify({ ...stamp, selection: { mode: "" } }))).toBeUndefined()
+    expect(parseProvenanceStamp(JSON.stringify({ ...stamp, selection: { mode: "fix" } }))).toBeUndefined()
+    expect(parseProvenanceStamp(JSON.stringify({ ...stamp, selection: "fix" }))).toBeUndefined()
+  })
+
+  test("selectionDriftRows names the bundle and the mode, each by its selection name", () => {
+    const stamp = provenanceStampOf("cleanroom", files, selection)!
+    // Unchanged content: both rows false.
+    const quiet = selectionDriftRows(stamp, { bundleFiles: files, modeText: "migrate resolved text" })
+    expect(quiet).toEqual([
+      { name: 'intent bundle "cleanroom"', changed: false },
+      { name: 'mode "migrate"', changed: false },
+    ])
+    // A changed mode text flips only the mode row.
+    const modeDrift = selectionDriftRows(stamp, { bundleFiles: files, modeText: "migrate text, edited" })
+    expect(modeDrift.find((row) => row.name === 'mode "migrate"')?.changed).toBe(true)
+    expect(modeDrift.find((row) => row.name === 'intent bundle "cleanroom"')?.changed).toBe(false)
+    // A changed bundle file flips only the bundle row.
+    const bundleDrift = selectionDriftRows(stamp, { bundleFiles: { ...files, ".opencode/auto/intents/cleanroom.md": "pack text, edited" }, modeText: "migrate resolved text" })
+    expect(bundleDrift.find((row) => row.name === 'intent bundle "cleanroom"')?.changed).toBe(true)
+    expect(bundleDrift.find((row) => row.name === 'mode "migrate"')?.changed).toBe(false)
+  })
+
+  test("the unresolvable selections contribute no row — the quiet floor, never a guess", () => {
+    const stamp = provenanceStampOf("cleanroom", files, selection)!
+    expect(selectionDriftRows(stamp, {})).toEqual([])
+    // A pre-0335 stamp with a resolvable mode text names no mode row.
+    const old = provenanceStampOf("cleanroom", files)!
+    expect(selectionDriftRows(old, { bundleFiles: files, modeText: "migrate resolved text" })).toEqual([
+      { name: 'intent bundle "cleanroom"', changed: false },
+    ])
   })
 })
 
