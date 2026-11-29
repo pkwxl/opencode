@@ -20,7 +20,7 @@
 import { readFileSync } from "node:fs"
 import { chmod, mkdir, readdir, rename, rmdir } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
-import { PROVENANCE_FILE, compareProvenance, layerIdentity, parseProvenanceStamp, provenanceStampOf, renderProvenanceStamp, type ProvenanceComparison, type SelectionStamp } from "./provenance"
+import { PROVENANCE_FILE, compareProvenance, layerIdentity, parseProvenanceStamp, provenanceStampOf, renderProvenanceStamp, selectionDriftRows, type ProvenanceComparison, type SelectionDriftRow, type SelectionStamp } from "./provenance"
 import { parseAssuranceTable } from "./assurance"
 import { parseIntentFile } from "./intent/load"
 import { guaranteesProblem } from "./intent/guarantees"
@@ -351,6 +351,23 @@ export async function provenanceComparison(dir: string): Promise<ProvenanceCompa
     if (onDisk !== undefined) disk[path] = onDisk
   }
   return compareProvenance(stamp, disk, binary)
+}
+
+// The selection drift's read side (plans/0319 Stage B3, plans/0336): the
+// sidecar's selection compared against the running binary's own built-ins —
+// the rows name which one changed since it was selected. Empty on every
+// floor: no sidecar, an unparsable one, a bundle the binary no longer
+// resolves, or a pre-0335 stamp with no selection. Detection state only
+// (P8) — status renders the changed rows, sync remains the upgrade act.
+export async function selectionDrift(dir: string): Promise<SelectionDriftRow[]> {
+  const text = await Bun.file(join(dir, PROVENANCE_FILE)).text().catch(() => undefined)
+  if (text === undefined) return []
+  const stamp = parseProvenanceStamp(text)
+  if (stamp === undefined) return []
+  const files = await resolveIntentBundle(stamp.bundle)
+  const binary = files !== undefined ? bundleFileMap(parseIntentBundle(files)) : undefined
+  const modeText = stamp.selection !== undefined ? resolvedModeText(dir, stamp.selection.mode) : undefined
+  return selectionDriftRows(stamp, { ...(binary !== undefined ? { bundleFiles: binary } : {}), ...(modeText !== undefined ? { modeText } : {}) })
 }
 
 // The built-in bundles (the load.ts pattern: a shipped bundle = one directory

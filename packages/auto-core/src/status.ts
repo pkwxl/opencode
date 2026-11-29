@@ -15,7 +15,7 @@ import { join } from "node:path"
 import { currentPhase, currentRound, phaseGateProblems, phaseGates, phaseIndexPath, phaseLabel, phaseSurveyDoc, readPhases } from "./phases"
 import { phasesLine } from "./banner"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
-import { provenanceComparison } from "./bundle"
+import { provenanceComparison, selectionDrift } from "./bundle"
 import { awaitingFormulation } from "./formulate"
 import { CONFIG_FILE, loadProjectConfig } from "./config"
 import { provenanceFindings } from "./provenance"
@@ -46,6 +46,14 @@ export async function renderStatus(dir: string): Promise<string[]> {
   {
     const comparison = await provenanceComparison(dir)
     if (comparison !== undefined) for (const finding of provenanceFindings(comparison)) provenance.push(`⚠ ${finding.path}: ${finding.problem}`)
+    // The selection-drift rows (plans/0319 Stage B3, plans/0336): the
+    // built-ins the project selected by name, each named when the running
+    // binary's content changed since the selection — the stage gate's
+    // "status names a built-in that changed". One line per changed row,
+    // the remedy sync's own.
+    for (const row of await selectionDrift(dir)) {
+      if (row.changed) provenance.push(`⚠ ${row.name} changed since it was selected — the running binary's content differs from the selection stamp; sync fast-forwards the unedited files (person-edited files stay untouched)`)
+    }
   }
   // (The wall's agent-dependence row — plans/0190 D1's rendering — left with
   // the config's agent key: under pull the tool knows no agent to warn about,

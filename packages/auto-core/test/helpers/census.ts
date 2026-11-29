@@ -18,6 +18,7 @@ import { PromptGuaranteeError, resolvedVerifyPlan, verifyPlanCharterText } from 
 import { packSubsection } from "../../src/intent/load"
 import { DEFAULT_INTENT, INTENT_SECTIONS, type IntentPack, type IntentSection } from "../../src/intent/types"
 import { loadModes, type ModeSpec } from "../../src/mode"
+import { compositionIdentity, layerIdentity, type IdentityLayer } from "../../src/provenance"
 import { loadPhaseTypes } from "../../src/phases/custom"
 import { BUILTIN_PHASE_TYPES, type PhaseTypeEntry } from "../../src/phases/registry"
 import { type PromptFacts } from "../../src/prompt"
@@ -95,6 +96,15 @@ export type Combo = {
   // The layer sections a render can bind, by content: text → ids.
   index: Map<string, string[]>
   sources: string[]
+  // The carried identities (plans/0319 Stage B3, plans/0336): the
+  // composition identity over the resolved (layer, identity) pairs the
+  // combination binds — the section set `index` holds, ordered by section
+  // id (the order supplied by the census, never canonicalized away) — and
+  // the per-layer digests beneath it. The inventory pins them: a wording
+  // change in any bound section moves the identity rows (the ratchet
+  // reading them sees the content change as such), a pure re-composition
+  // moves only the structure rows.
+  identity: { composition: string; layers: Record<string, string> }
 }
 
 export async function combo(name: string): Promise<Combo> {
@@ -142,7 +152,29 @@ export async function combo(name: string): Promise<Combo> {
     add(`phase:type/${entry.type}/plan-duties`, entry.planDuties!)
     if (entry.decomposeDuties !== undefined) add(`phase:type/${entry.type}/decompose-duties`, entry.decomposeDuties)
   }
-  return { pack: name, ...(dir !== undefined ? { dir } : {}), facts, modes, types, stamped, index, sources: [...index.values()].flat().sort() }
+  // The carried identities: per layer, a digest over the layer's bound
+  // sections' (id, content identity) pairs in id order; the composition
+  // over the ordered (layer, layer digest) pairs (0334's rule — the pairs
+  // one artifact actually bound, the census the supplier of the order).
+  const layerPairs = new Map<IdentityLayer, [string, string][]>()
+  for (const [text, ids] of index) {
+    const identity = layerIdentity(text)
+    for (const id of ids) {
+      const layer = id.split(":")[0]! as IdentityLayer
+      layerPairs.set(layer, [...(layerPairs.get(layer) ?? []), [id, identity]])
+    }
+  }
+  const layers: Record<string, string> = {}
+  for (const [layer, pairs] of [...layerPairs.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    // The layer's own digest: over its sections' (id, content identity)
+    // pairs in id order — a section is not a layer, so this is the raw
+    // digest, compositionIdentity reserved for the (layer, identity) pairs
+    // at the top.
+    layers[layer] = new Bun.CryptoHasher("sha256").update(pairs.sort(([a], [b]) => a.localeCompare(b)).map(([id, identity]) => `${id}\0${identity}`).join("\n")).digest("hex")
+  }
+  const layerOrder = Object.keys(layers).sort() as IdentityLayer[]
+  const composition = compositionIdentity(layerOrder.map((layer) => [layer, layers[layer]!] as const))
+  return { pack: name, ...(dir !== undefined ? { dir } : {}), facts, modes, types, stamped, index, sources: [...index.values()].flat().sort(), identity: { composition, layers } }
 }
 
 // A layer section's id for one engine call: a registry template by name, an

@@ -4299,6 +4299,40 @@ describe("CLI: sync (auto-core plans/0100 D4/D5)", () => {
       await rm(bare, { recursive: true, force: true })
     }
   })
+
+  // The selection drift's status row and init's consult (plans/0319 Stage
+  // B3, plans/0336): a stamp whose selection predates the running binary's
+  // content names the changed built-in on status; init --intent over the
+  // same project names the change in its output and still materializes.
+  test("a selection stamp predating the binary names the changed built-in on status; init consults before re-materializing", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-drift-"))
+    try {
+      expect((await runCli(["init", dir, "--intent", "faithful"])).code).toBe(0)
+      // Hand-age the selection: the stamp's selection identity predates the
+      // landed bytes (as an older binary would have stamped them).
+      const stampPath = join(dir, STAMP)
+      const stamp = JSON.parse(await Bun.file(stampPath).text())
+      expect(stamp.selection).toBeDefined()
+      stamp.selection = { mode: stamp.selection.mode, modeIdentity: "0".repeat(64) }
+      stamp.bundleDigest = "1".repeat(64)
+      await Bun.write(stampPath, `${JSON.stringify(stamp, null, 2)}\n`)
+      await commitFixture(dir)
+      const status = await runCli(["status", dir])
+      expect(status.out).toContain(`mode "${stamp.selection.mode}" changed since it was selected`)
+      expect(status.out).toContain('intent bundle "faithful" changed since it was selected')
+      // The consult: re-init names the drift, materializes anyway, and the
+      // fresh stamp's identities match the landed bytes again (the drift
+      // rows go quiet on the next status).
+      const reinit = await runCli(["init", dir, "--intent", "faithful"])
+      expect(reinit.code).toBe(0)
+      expect(reinit.out).toContain('the built-in changed since this project selected it')
+      const fresh = JSON.parse(await Bun.file(stampPath).text())
+      expect(fresh.selection.modeIdentity).not.toBe("0".repeat(64))
+      expect((await runCli(["status", dir])).out).not.toContain("changed since it was selected")
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe("CLI: release certifies the destination standing alone (auto-core plans/0103 D2/D3)", () => {

@@ -24,8 +24,9 @@ import { bootstrapRepository, commitIdentityProblem, writeLocalIdentity } from "
 import { ensureInitGitignore } from "./gitignore"
 import { ensurePointer } from "./agents-block"
 import { loadIntents } from "./intent/load"
-import { bundleForIntent, bundleModeNotice, materializeIntentBundle, standingBundleModeRemedy, type IntentBundle } from "./bundle"
+import { bundleFileMap, bundleForIntent, bundleModeNotice, materializeIntentBundle, standingBundleModeRemedy, type IntentBundle } from "./bundle"
 import { BRIEF_FILE, writeBrief } from "./brief"
+import { PROVENANCE_FILE, headingLines, parseProvenanceStamp, provenanceStampOfEntries, sha256Text } from "./provenance"
 import { loadModes } from "./mode"
 import { currentRound, plannedPhaseUnits, readPhases, type PhaseState } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
@@ -296,6 +297,18 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
     // bundle-supplied mode resolves to its landed overlay file, which only
     // exists then. The mode passed the registered check above; a text that
     // still resolves to nothing fails the materialization loudly (P12).
+    // The consult (plans/0319 Stage B3, plans/0336): an existing sidecar
+    // naming the same bundle is read before the re-materialization, and a
+    // selection whose content the incoming bundle changed is named in the
+    // output — the person's informed moment, never a refusal (idempotent
+    // re-init stays; P8's detection, the drift named where it happens).
+    const existing = parseProvenanceStamp(await Bun.file(join(dir, PROVENANCE_FILE)).text().catch(() => ""))
+    if (existing !== undefined && existing.bundle === input.bundle.name) {
+      const incoming = provenanceStampOfEntries(input.bundle.name, Object.fromEntries(Object.entries(bundleFileMap(input.bundle)).map(([path, text]) => [path, { sha256: sha256Text(text), headings: headingLines(text) }])))
+      if (incoming.bundleDigest !== existing.bundleDigest) {
+        line(`ℹ intent bundle "${input.bundle.name}": the built-in changed since this project selected it — materializing the current bytes; person-edited files stay untouched (sync's rules; the selection drift also renders on status)`)
+      }
+    }
     let written!: string[]
     try {
       written = await materializeIntentBundle(dir, input.bundle, { mode: config.mode })

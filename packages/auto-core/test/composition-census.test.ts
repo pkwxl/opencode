@@ -270,6 +270,12 @@ type Key = { type?: string; shape?: string } & Fact
 type Row = Key & { pack: string; [name: string]: unknown }
 type Inventory = {
   combinations: Array<{ pack: string; modes: string[]; types: string[]; stamped: string[] }>
+  // The carried identities (plans/0319 Stage B3, plans/0336): per pack, the
+  // composition identity over its bound (layer, identity) pairs and the
+  // per-layer digests beneath it — the content ratchet beside the
+  // structure rows (a wording change moves these; a re-composition does
+  // not).
+  identities: Record<string, { composition: string; layers: Record<string, string> }>
   sources: Record<string, string[]>
   contexts: Record<string, string[]>
   surfaces: Record<string, Row[]>
@@ -297,6 +303,7 @@ function inventoryText(inv: Inventory): string {
   lines.push(`  "combinations": [`)
   inv.combinations.forEach((c, i) => lines.push(`    ${JSON.stringify(c)}${i < inv.combinations.length - 1 ? "," : ""}`))
   lines.push(`  ],`)
+  block("identities", Object.entries(inv.identities).map(([pack, identity]) => [pack, { composition: identity.composition, layers: Object.fromEntries(Object.entries(identity.layers).sort(([a], [b]) => a.localeCompare(b))) }]))
   block("sources", Object.entries(inv.sources))
   block("contexts", Object.entries(inv.contexts))
   lines.push(`  "surfaces": {`)
@@ -484,6 +491,7 @@ describe("the composition census (plans/0319 Stage A1; plans/0322)", () => {
     const referenced = new Set(Object.values(surfaces).flatMap((rows) => rows.flatMap((row) => ((row.events as EventRow[] | undefined) ?? []).map((event) => event.ctx))))
     const inventory: Inventory = {
       combinations: combos.map((c) => ({ pack: c.pack, modes: Object.keys(c.modes).sort(), types: c.types.map((entry) => entry.type), stamped: c.stamped })),
+      identities: Object.fromEntries(combos.map((c) => [c.pack, c.identity])),
       sources: Object.fromEntries(combos.map((c) => [c.pack, c.sources])),
       contexts: Object.fromEntries([...contexts].filter(([id]) => referenced.has(id)).sort(([a], [b]) => a.localeCompare(b))),
       surfaces,

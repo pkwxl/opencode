@@ -417,14 +417,31 @@ only where a ruling changed the bytes.
 
 - **B1 — layer identities** in `src/provenance.ts`, the digest home that
   already exists; the unit digest gains its reader or is retired.
+  **Enacted by plans/0334** (2026-11-29): `IdentityLayer`,
+  `layerIdentity`, `compositionIdentity` — pure digests over handed-in
+  resolved texts; the unit digest retired (its reader died with the push
+  collect — the write drops, a stored value sheds at the sanitizer).
 - **B2 — selection stamps.** The sidecar records the built-ins a project
   selects by name — written by init/amend, one writer — so a later binary can
   compare and name a changed built-in.
+  **Enacted by plans/0335** (2026-11-29): the additive `selection` field —
+  the standing mode's identity at the materialization, digested by the one
+  writer after the files land; `selectionDriftRows` the pure named-drift
+  comparison.
 - **B3 — the census carries identities** and becomes the ratchet;
   `init --intent` consults the stamp before re-materializing.
+  **Enacted by plans/0336** (2026-11-29): the inventory's `identities`
+  block (0322's scope amended — the census now pins content too), the init
+  consult, and the status drift row.
 
 **Gate:** a project can state which content it runs under, and `status`
 names a built-in that changed since it was selected.
+**Measured 2026-11-29 — the gate passes:** the sidecar states the content
+from the repository alone (bundle name, digest, the mode selection with
+its identity); the aged stamp rendered exactly the two changed-built-in
+rows on `status`, quiet at fresh and after the consult re-materialized;
+the consult named the drift in init's output. Plans/0336 §the stage gate
+carries the counts.
 
 ### Stage C — the record
 
