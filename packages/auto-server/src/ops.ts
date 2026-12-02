@@ -1001,7 +1001,12 @@ async function runClarify(request: OpRequest): Promise<OpOutcome> {
 // receipt of that unit books with the person's provenance, whatever the
 // unit's state. A live lease of a named unit refuses (control changes land
 // at safe boundaries); a live driver (a spawned executor run) holds the
-// coordinator's run lock and the op names the stop.
+// coordinator's run lock and the op names the stop. The head sweep's
+// evidence-gated re-derivations ride the op's own serialize head beside
+// these classes and their lines join the answer — a booked continuation the
+// person's evidence corrected (plans/0289), a landed share over a unit the
+// record reads done, the plain landing included (plans/0338); neither is a
+// request class, so the usage letter below names the forced arm's alone.
 async function runReconcile(request: OpRequest): Promise<OpOutcome> {
   const { project, body } = request
   for (const key of Object.keys(body ?? {})) {

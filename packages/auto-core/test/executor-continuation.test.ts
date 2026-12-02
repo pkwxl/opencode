@@ -151,6 +151,177 @@ test("the person's completion ends the chain over a booked continuation and rele
   }
 })
 
+// The estate's eleventh field record (plans/0337; igb R-02.P01, sittings
+// 22–24) — the person-closed unit's unsatisfiable wait, the shape arm one
+// never reached: a PLAIN landed share (no flag) whose unit the person then
+// completed by hand. Measured on the pre-fix tree. The serial tier (igb's —
+// code units declare no Touches, their shares carry no scope, the landed
+// share holds the serial reservation): the menu answered `claimable: []`,
+// the next unit's targeted claim answered `wait/in-flight "The previous
+// share requires settlement or verification."` (the field's own bytes,
+// three sittings running), the done unit's verify claim answered
+// `wait/not-ready "T-064 is not ready (its status in this phase's index:
+// done)."` — no verify share to any token — and both reconcile arms answered
+// nothing-to-reconcile (a booked landed receipt is neither sweep's class).
+// The doc tier: the same completion fenced the overlapping sibling alone
+// (`wait/in-flight "T-064 reserves an overlapping scope until
+// settlement."`); a non-overlapping sibling granted. The fix (0338, remedy
+// family 1): the completion's evidence ends the chain over ANY landed share
+// — the facet 0289 built, booked by the same head sweep.
+
+// The serial tier's fixture: code units without Touches — the landed share
+// holds the whole lane behind it.
+function serialProject() {
+  const dir = mkdtempSync(join(tmpdir(), "executor-continuation-serial-"))
+  roots.push(dir)
+  git(dir, "init")
+  git(dir, "config", "user.name", "Executor test")
+  git(dir, "config", "user.email", "executor@example.invalid")
+  write(dir, ".gitignore", "/.auto/\n")
+  write(dir, CONFIG_FILE, JSON.stringify({}))
+  write(dir, "docs/R-01/phases.md", "# Phases\n\n- [ ] P01 implement\n")
+  write(dir, "docs/R-01/P01-implement/todo.md", "# Phase\n")
+  write(dir, "docs/T-064/todo.md", "# Task 64\n\nDepends: none\n\n## Scope\n\nDo it.\n")
+  write(dir, "docs/T-065/todo.md", "# Task 65\n\nDepends: T-064\n\n## Scope\n\nNext.\n")
+  write(dir, index, "# Tasks\n\n- [ ] T-064 Task 64\n- [ ] T-065 Task 65\n")
+  git(dir, "add", ".")
+  git(dir, "commit", "-m", "Fixture")
+  return dir
+}
+
+// The person's completion by hand (0274's marks): the index row ticked, the
+// unit's todo renamed done, committed as the person's direct act.
+function completeByHand(dir: string, unit: string) {
+  write(dir, index, readFileSync(join(dir, index), "utf8").replace(`- [ ] ${unit} `, `- [x] ${unit} `))
+  git(dir, "mv", `docs/${unit}/todo.md`, `docs/${unit}/done.md`)
+  git(dir, "add", "--", index)
+  git(dir, ...person, "commit", "-m", `person: complete ${unit} over its landed share`)
+}
+
+test("the person's completion ends the chain over a plain landed share in the serial tier: the next unit's claim grants", async () => {
+  const dir = serialProject()
+  const printed: string[] = []
+  const seen = spyOn(console, "log").mockImplementation((...args: unknown[]) => { printed.push(args.join(" ")) })
+  const peer = { token: "peer", channel: "other" }
+  let coordinator = await openExecutorCoordinator(dir, { now: () => 1 })
+  try {
+    const grant = (await coordinator.claim(worker, "T-064", "execute")) as Grant
+    write(dir, "src/feature.rs", "pub fn feature() {}\n")
+    write(dir, "docs/T-064/handoff.md", "# Handoff\n\nThe implementation stands whole.\n\nStatus: done\n")
+    expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toMatchObject({ kind: "landed" })
+    expect(ledger(dir)[0]!.booking?.receipt).not.toHaveProperty("continuation")
+    // The control: over the open unit the plain landing routes its verify.
+    expect((await coordinator.ready(verifier)).claimable).toMatchObject([{ unit: "T-064", kinds: ["verify"] }])
+    await coordinator.close()
+    // The person completes the unit by hand over the plain landing — the
+    // field's ruled surgery shape.
+    completeByHand(dir, "T-064")
+    coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+    // The menu read — the first wire act — re-derives: the receipt carries
+    // the person-closed facet and the serial reservation releases (the
+    // pre-fix menu: claimable empty, the held row over the done unit).
+    const menu = await coordinator.ready(verifier)
+    expect(menu.claimable).toMatchObject([{ unit: "T-065", kinds: ["execute"] }])
+    expect(printed.join("\n")).toContain("re-derived T-064 exec 1 on T-064")
+    expect(printed.join("\n")).toContain("the landed share's claim ended, the unit closed without a verify share")
+    expect(ledger(dir)[0]!.booking).toMatchObject({ outcome: "ended", receipt: { kind: "landed", closed: "person" } })
+    // No verify share over the person-closed unit, to any token (the pre-fix
+    // answer was the not-ready wait over the done unit; no new arm opens).
+    expect("lease" in (await coordinator.claim(verifier, "T-064", "verify"))).toBe(false)
+    // The next unit's targeted claim grants — the pre-fix answer was
+    // `wait/in-flight "The previous share requires settlement or
+    // verification."`, the wait no act could satisfy.
+    const next = await coordinator.claim(peer, "T-065", "execute") as Grant
+    expect(next.unit).toBe("T-065")
+    // Idempotent: a further act re-derives nothing more.
+    const before = printed.length
+    await coordinator.ready(verifier)
+    expect(printed.length).toBe(before)
+  } finally {
+    seen.mockRestore()
+    await coordinator.close()
+  }
+})
+
+test("the person's completion ends the chain over a plain landed share in the doc tier: the overlapping sibling's fence releases", async () => {
+  const dir = project()
+  let coordinator = await openExecutorCoordinator(dir, { now: () => 1 })
+  try {
+    const grant = (await coordinator.claim(worker, "T-064", "execute")) as Grant
+    write(dir, "docs/T-064/notes.md", "# Notes\n\n<!-- auto: eof -->\n")
+    write(dir, "docs/T-064/handoff.md", "# Handoff\n\nStatus: done\n")
+    expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toMatchObject({ kind: "landed" })
+    await coordinator.close()
+    completeByHand(dir, "T-064")
+    coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+    // The pre-fix menu: claimable empty over the sibling sharing the scope;
+    // its claim answered `wait/in-flight "T-064 reserves an overlapping
+    // scope until settlement."`.
+    const menu = await coordinator.ready(verifier)
+    expect(menu.claimable.map(({ unit }) => unit)).toEqual(["T-065"])
+    expect(ledger(dir)[0]!.booking?.receipt).toMatchObject({ kind: "landed", closed: "person" })
+    expect("lease" in (await coordinator.claim(verifier, "T-064", "verify"))).toBe(false)
+    const sibling = await coordinator.claim({ token: "peer", channel: "other" }, "T-065", "execute") as Grant
+    expect(sibling.unit).toBe("T-065")
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("the floor: a plain landed share over an open unit is never re-derived and the verification follows", async () => {
+  const dir = serialProject()
+  const printed: string[] = []
+  const seen = spyOn(console, "log").mockImplementation((...args: unknown[]) => { printed.push(args.join(" ")) })
+  let coordinator = await openExecutorCoordinator(dir, { now: () => 1 })
+  try {
+    const grant = (await coordinator.claim(worker, "T-064", "execute")) as Grant
+    write(dir, "src/feature.rs", "pub fn feature() {}\n")
+    write(dir, "docs/T-064/handoff.md", "# Handoff\n\nStatus: done\n")
+    expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toMatchObject({ kind: "landed" })
+    await coordinator.close()
+    coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+    const before = readFileSync(join(dir, ".auto/executor-progress.json"), "utf8")
+    // The unit stands open: the completion's file is absent, the sweep
+    // declines without reading the plan — no line prints, the ledger's bytes
+    // stand, and the verify share routes exactly as before (P10).
+    const menu = await coordinator.ready(verifier)
+    expect(menu.claimable).toMatchObject([{ unit: "T-064", kinds: ["verify"] }])
+    expect(printed.join("\n")).not.toContain("re-derived")
+    expect(readFileSync(join(dir, ".auto/executor-progress.json"), "utf8")).toBe(before)
+    const verify = await coordinator.claim(verifier, "T-064", "verify")
+    if (!("lease" in verify) || verify.kind !== "verify") throw new Error(JSON.stringify(verify))
+    write(dir, "docs/T-064/report.md", pass)
+    expect(await coordinator.report(verifier, verify.id, verify.lease, "ended")).toMatchObject({ kind: "landed", verdict: "pass" })
+    expect(readFileSync(join(dir, index), "utf8")).toContain("- [x] T-064")
+  } finally {
+    seen.mockRestore()
+    await coordinator.close()
+  }
+})
+
+test("the op reaches the class through the head sweep: a named person-closed unit answers its re-derivation", async () => {
+  const dir = serialProject()
+  let coordinator = await openExecutorCoordinator(dir, { now: () => 1 })
+  try {
+    const grant = (await coordinator.claim(worker, "T-064", "execute")) as Grant
+    write(dir, "src/feature.rs", "pub fn feature() {}\n")
+    write(dir, "docs/T-064/handoff.md", "# Handoff\n\nStatus: done\n")
+    await coordinator.report(worker, grant.id, grant.lease, "ended")
+    await coordinator.close()
+    completeByHand(dir, "T-064")
+    coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+    // The person's forced arm — the pre-fix op answered "nothing to
+    // reconcile" twice over (the field's measurement); the head sweep now
+    // books the class and the op's answer carries its line.
+    expect(await coordinator.reconcile("T-064")).toEqual({ lines: [expect.stringContaining("re-derived T-064 exec 1 on T-064")] })
+    expect(ledger(dir)[0]!.booking?.receipt).toMatchObject({ kind: "landed", closed: "person" })
+    // Idempotent: the second call finds the corrected receipt.
+    expect(await coordinator.reconcile("T-064")).toEqual({ lines: [expect.stringContaining("nothing to reconcile")] })
+  } finally {
+    await coordinator.close()
+  }
+})
+
 test("the floor: a handoff that still reads continue over an open unit holds the designed continuation", async () => {
   const dir = project()
   const printed: string[] = []

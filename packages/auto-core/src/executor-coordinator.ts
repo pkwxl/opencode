@@ -128,10 +128,11 @@ type VerifyVerdict = "pass" | "fail"
 type ReconciledReceipt = { kind: "reconciled"; by: "person-completion" | "person-reconcile" }
 // `closed: "person"` (0289): the additive facet a landed receipt carries when
 // the person's completion ended the unit's chain over a booked continuation —
-// the share's landing stands in history (unlike the reconciled receipt, which
-// asserts no share); the facet releases the reservation, closes the claim
-// (no verify share over a person-closed unit, P3's parenthetical), and is the
-// sweep's one write (P6 — the minimum the record's reading requires).
+// or over a plain landing (0338) — the share's landing stands in history
+// (unlike the reconciled receipt, which asserts no share); the facet releases
+// the reservation, closes the claim (no verify share over a person-closed
+// unit, P3's parenthetical), and is the sweep's one write (P6 — the minimum
+// the record's reading requires).
 type Receipt = { kind: "landed"; commit: string; verdict?: VerifyVerdict; gapCount?: number; continuation?: true; parked?: string; closeCommit?: string; landingCommit?: string; closed?: "person" } | { kind: "without-landing"; reason: "failed" | "zero-write" } | BlockedReport | ReconciledReceipt
 type CloseIntent = { share: string; sourceShare?: string; tree?: string }
 // A nested repository's booked share evidence (0258): the root's checkout-
@@ -1081,21 +1082,39 @@ export async function openExecutorCoordinator(
   // continue over an open unit holds the designed continuation (the floor,
   // pinned by the standing suite); live leases are never touched (P12);
   // each re-booking logs its finding and provenance (P8).
+  // 0338 (the estate's field record 0337, remedy family 1): arm one's
+  // completion reaches a PLAIN landed share too — no flag, no close commit,
+  // no park — because the person's completion is evidence about the unit,
+  // never about the flag. Measured on igb R-02.P01: a serial unit closed by
+  // hand over its landed execute share held every claim behind preview's
+  // settlement-or-verification wait (the receipt was neither sweep's class —
+  // booked, landed, unflagged) while the done unit served no verify share to
+  // any token: a wait no act could satisfy. The same facet ends that chain
+  // over the landing. The unit's done.md is the completion's own file
+  // (0274's marks; the plan's `done` reads it, `scanUnitStates`), so its
+  // absence declines at no cost — a healthy lane's awaiting shares never
+  // reach the plan read (the byte-identical floor, P10); `unitCompleted`
+  // stays the one predicate that decides, as for both sibling arms.
   async function reconcileContinuations(): Promise<string[]> {
     const lines: string[] = []
     for (const entry of entries) {
       const booking = entry.booking
       const receipt = booking?.receipt
-      if (receipt?.kind !== "landed" || !receipt.continuation || booking?.outcome !== "ended") continue
+      if (receipt?.kind !== "landed" || booking?.outcome !== "ended") continue
       if (lastLanded(entry.grant.unit) !== entry) continue
+      const plain = receipt.continuation === undefined && receipt.closeCommit === undefined && receipt.closed === undefined &&
+        receipt.parked === undefined && entry.grant.kind !== "distill" && entry.grant.kind !== "synthesize"
+      if (!receipt.continuation && !plain) continue
+      if (plain && !(await Bun.file(join(dir, taskStatePaths(entry.grant.unit).complete)).exists())) continue
       if (await unitCompleted(entry.grant.unit, entry.grant.kind)) {
         await book(entry, { ...booking, receipt: { ...receipt, continuation: undefined, closed: "person" } })
-        const line = `ℹ re-derived ${entry.grant.id} on ${entry.grant.unit} — the unit reads done in the durable record (the person's completion); the continuation claim ended, the unit closed without a verify share`
+        const line = `ℹ re-derived ${entry.grant.id} on ${entry.grant.unit} — the unit reads done in the durable record (the person's completion); the ${receipt.continuation ? "continuation claim" : "landed share's claim"} ended, the unit closed without a verify share`
         lines.push(line)
         reconciliationLines.push(line)
         log(line)
         continue
       }
+      if (!receipt.continuation) continue
       const { handoff } = taskDocPaths(entry.grant.unit)
       const text = await gitRead(dir, "show", `HEAD:${handoff}`).catch(() => "")
       if (handoffStatus(text) === "continue") continue
@@ -1817,9 +1836,11 @@ export async function openExecutorCoordinator(
     // rides the coordinator (the completion rename and tick are the apply,
     // the person's transfer). The unit's claim chain ends at the landing.
     // A person-closed landed receipt (0289) joins the closed unit: the sweep
-    // booked the person's completion over the share's continuation — the
-    // chain ended at the landing, nothing pends and no verify follows (P3's
-    // parenthetical: a unit a person closed is done).
+    // booked the person's completion over the share's continuation — or over
+    // its plain landing (0338) — the chain ended at the landing, nothing
+    // pends and no verify follows (P3's parenthetical: a unit a person closed
+    // is done). The wait below therefore stands only over a share whose unit
+    // stands open: a closed one is booked closed by the head sweep first.
     const closedUnit = previous?.kind === "landed" && (previous.closeCommit !== undefined || previous.closed === "person" || last?.grant.kind === "distill" || last?.grant.kind === "synthesize")
     // A reconciled receipt is neither settlement-pending nor verifiable
     // (0287): the landed arm below already refuses it — its booking asserts
@@ -2416,9 +2437,11 @@ export async function openExecutorCoordinator(
     // residual). The continuation re-derivation (0289) rides the same head
     // sweep, evidence-gated alone — no forced arm (the person's channels
     // are the handoff amendment and the unit's completion, both document
-    // acts), so a named unit whose continuation still stands answers with
-    // the teaching, never a flat nothing. The lines carry each booking's
-    // finding (P8).
+    // acts; the completion's reach includes the plain landed share, 0338 —
+    // a named unit of that class books through this head sweep, its line
+    // the op's answer), so a named unit whose continuation still stands
+    // answers with the teaching, never a flat nothing. The lines carry each
+    // booking's finding (P8).
     reconcile: (unit?: string) => serialize(async () => {
       const at = now()
       if (unit !== undefined) {

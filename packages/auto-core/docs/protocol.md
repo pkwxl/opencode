@@ -90,7 +90,11 @@ release
   corrects it: an amended (committed) Status line or the unit's completion
   strips the flag at the next wire act's sweep (plans/0289), the verify
   share following the corrected receipt; a completion-closed landing carries
-  `closed: "person"` and never verifies (a person-closed unit is done).
+  `closed: "person"` and never verifies (a person-closed unit is done). The
+  completion is evidence about the unit, never about the flag: any landed
+  share whose unit the record reads done is re-booked with the same facet at
+  the next wire act's sweep (plans/0338) — the landing stands in history, the
+  chain ends over it, the next unit's claim grants.
 - **heartbeat** — renew the listed leases and read the menu. The renewal
   window derives from the lease's own budget, capped at twice it
   (plans/0260) — the coordinator's ledger holds that clock; verify and
@@ -264,8 +268,11 @@ booked `without-landing` receipt books whatever the unit's state); the
 same sweep re-derives a booked continuation whose evidence the
 person corrected — the handoff's Status line amended, or the unit completed
 (plans/0289; evidence-gated alone, the operation naming a unit whose
-continuation still stands answering with the two document channels); the
-menu's `pending` list names the awaiting gate and its document.
+continuation still stands answering with the two document channels) — and
+ends the chain over any landed share whose unit the person completed, the
+plain landing included (plans/0338; evidence-gated the same way — a named
+unit of that class books through the sweep, its line the operation's
+answer); the menu's `pending` list names the awaiting gate and its document.
 
 A pending settlement keeps its coordinator run active. When this prevents
 a project write operation, the daemon’s HTTP 409 response identifies the
