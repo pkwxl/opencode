@@ -22,7 +22,11 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { CONFIG_FILE } from "../src/config"
 import { openExecutorCoordinator } from "../src/executor-coordinator"
+import * as executorSteps from "../src/executor-steps"
+import { HANDOVER_SECTIONS } from "../src/document/roles"
 import { STEER_CHAIN_BOUND } from "../src/task-handoff"
+import * as taskStore from "../src/tasks"
+import { renderTaskTodo } from "../src/tasks"
 
 const roots: string[] = []
 afterEach(() => {
@@ -318,6 +322,464 @@ test("the op reaches the class through the head sweep: a named person-closed uni
     // Idempotent: the second call finds the corrected receipt.
     expect(await coordinator.reconcile("T-064")).toEqual({ lines: [expect.stringContaining("nothing to reconcile")] })
   } finally {
+    await coordinator.close()
+  }
+})
+
+// 0341 — 0338's named cross-phase residual, measured on the committed tree
+// before the change: `unitCompleted` read the CURRENT phase's plan, so a
+// unit of a phase the boundary had already left read open forever. The
+// trigger is lawful and needs no executor act: the person completes a
+// phase's last unit by hand over its plain landing and advances the boundary
+// (the transfer apply reads documents, never the ledger; the open round's
+// close distills no handover at all). Measured per wire act, the ledger never
+// written: the serial tier stood fenced whole — the next phase's targeted
+// claim answered `wait/in-flight "The previous share requires settlement or
+// verification."`, the untargeted claim, `next` and the menu's held row
+// `wait/not-ready "T-064 is not a task in this phase's index."` (actor
+// person — the unit the person had just completed), the formulation floor
+// of the new phase included, both reconcile arms nothing-to-reconcile; the
+// doc tier fenced the overlapping sibling ("T-064 reserves an overlapping
+// scope until settlement.") and, behind a phase holding only its
+// formulation floor, everything ("The current workspace tier must settle
+// before other work starts."); the dead-letter arm (a class the residual did
+// not name) left a dead lease or a booked without-landing receipt of the
+// earlier phase holding the serial reservation under "T-064 is held by the
+// ledger's continuation claim — … the unit's completion releases it" — the
+// completion already made — the forced arm by name the only exit; and the
+// distill arm read the current ROUND's index by the bare P<nn> id, a dead
+// distill lease of a closed round fencing the new round the same way. Every
+// such entry also cost one plan read per wire act (`busy()` included),
+// since nothing booked it. The controls beside each shape — the entry
+// removed, or the boundary not advanced — granted: the former read nothing,
+// the latter booked at the first wire act.
+// The ruling: the record is read where the unit lives — the unit's own
+// phase (the `Phase:` back-reference its state document carries), the
+// boundary's own round — never at the current boundary.
+
+const PHASES = "docs/R-01/phases.md"
+const P1 = "docs/R-01/P01-implement"
+const P2 = "docs/R-01/P02-implement"
+const HANDOVER = ["# Handover", "", ...HANDOVER_SECTIONS.map((section) => `${section}\n\nDistilled content.\n`)].join("\n")
+const newcomer = { token: "peer", channel: "other" }
+
+// A unit document carrying the mandatory `Phase:` back-reference (every
+// planned task's todo passes the collect only with it; every
+// driver-constructed one carries it through renderTaskTodo).
+function unitDoc(id: string, phase: string, extra = "") {
+  return [`# ${id}: Task ${id.slice(2)}`, `Phase: ${phase}`, "Depends: none", ...(extra ? [extra] : []), "", "## Goal", "", "Do it.", "", "## Scope", "", "Do it.", "", "## Acceptance", "", "Done.", ""].join("\n")
+}
+
+// Two implement phases in R-01; P01 holds one unit, its last. The open
+// round's shape (`open`, plans/0243 B): the single implicit phase, the
+// round's kind record in the index.
+function twoPhaseProject(unit: string, open = false) {
+  const dir = mkdtempSync(join(tmpdir(), "executor-continuation-cross-"))
+  roots.push(dir)
+  git(dir, "init")
+  git(dir, "config", "user.name", "Executor test")
+  git(dir, "config", "user.email", "executor@example.invalid")
+  write(dir, ".gitignore", "/.auto/\n")
+  write(dir, CONFIG_FILE, JSON.stringify({}))
+  write(dir, PHASES, open ? "# Phases\n\nKind: open\n\n- [ ] P01 implement\n" : "# Phases\n\n- [ ] P01 implement\n- [ ] P02 implement\n")
+  write(dir, `${P1}/todo.md`, "# Phase\n")
+  if (!open) write(dir, `${P2}/todo.md`, "# Phase\n")
+  write(dir, index, `# Tasks\n\n- [ ] ${unit} Task ${unit.slice(3)}\n`)
+  write(dir, `docs/${unit}/todo.md`, unitDoc(unit, "R-01.P01"))
+  git(dir, "add", ".")
+  git(dir, "commit", "-m", "Fixture")
+  return dir
+}
+
+// A plain landed share over P01's unit (no flag, no close commit, no park).
+async function landPlain(dir: string, unit: string, files: Record<string, string>) {
+  const coordinator = await openExecutorCoordinator(dir, { now: () => 1 })
+  try {
+    const grant = (await coordinator.claim(worker, unit, "execute")) as Grant
+    for (const [path, text] of Object.entries(files)) write(dir, path, text)
+    expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toMatchObject({ kind: "landed" })
+    expect(ledger(dir)[0]!.booking?.receipt).not.toHaveProperty("continuation")
+  } finally {
+    await coordinator.close()
+  }
+}
+
+// The boundary advance's durable result, committed as the person's act: P01
+// complete (its handover standing), P02 the current phase.
+function advance(dir: string, p2index: string, units: Record<string, string>) {
+  write(dir, PHASES, "# Phases\n\n- [x] P01 implement\n- [ ] P02 implement\n")
+  git(dir, "mv", `${P1}/todo.md`, `${P1}/done.md`)
+  write(dir, `${P1}/handover.md`, HANDOVER)
+  write(dir, `${P2}/tasks.md`, p2index)
+  for (const [path, text] of Object.entries(units)) write(dir, path, text)
+  git(dir, "add", ".")
+  git(dir, ...person, "commit", "-m", "person: the boundary advance")
+}
+
+const nextUnit = { "docs/T-070/todo.md": unitDoc("T-070", "R-01.P02") }
+
+test("the cross-phase flavor, serial tier: the completion of a phase's last unit ends its chain after the advance — the next phase's claim grants", async () => {
+  const dir = twoPhaseProject("T-064")
+  await landPlain(dir, "T-064", { "src/feature.rs": "pub fn feature() {}\n", "docs/T-064/handoff.md": "# Handoff\n\nStatus: done\n" })
+  // No wire act between the completion and the advance.
+  completeByHand(dir, "T-064")
+  advance(dir, "# Tasks\n\n- [ ] T-070 Task 70\n", nextUnit)
+  const printed: string[] = []
+  const seen = spyOn(console, "log").mockImplementation((...args: unknown[]) => { printed.push(args.join(" ")) })
+  const coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    // The menu read — the first wire act — reads the record where the unit
+    // lives and re-books (the pre-fix menu: claimable empty, the held row
+    // `wait/not-ready "T-064 is not a task in this phase's index."`).
+    const menu = await coordinator.ready(verifier)
+    expect(menu.claimable).toMatchObject([{ unit: "T-070", kinds: ["execute"] }])
+    expect(menu.pending).toEqual([])
+    expect(printed.join("\n")).toContain("re-derived T-064 exec 1 on T-064")
+    expect(ledger(dir)[0]!.booking).toMatchObject({ outcome: "ended", receipt: { kind: "landed", closed: "person" } })
+    // No verify share over the person-closed unit, to any token.
+    expect("lease" in (await coordinator.claim(verifier, "T-064", "verify"))).toBe(false)
+    // The next phase's targeted claim grants — the pre-fix answer was
+    // `wait/in-flight "The previous share requires settlement or
+    // verification."`, the wait no act could satisfy.
+    const next = await coordinator.claim(newcomer, "T-070", "execute") as Grant
+    expect(next.unit).toBe("T-070")
+    // Idempotent: the operation's first call carries the line the menu's
+    // sweep buffered; a further act re-derives nothing more.
+    const before = printed.length
+    expect(await coordinator.reconcile("T-064")).toEqual({ lines: [expect.stringContaining("re-derived T-064 exec 1 on T-064")] })
+    expect(await coordinator.reconcile("T-064")).toEqual({ lines: [expect.stringContaining("nothing to reconcile")] })
+    expect(printed.length).toBe(before)
+  } finally {
+    seen.mockRestore()
+    await coordinator.close()
+  }
+})
+
+test("the cross-round flavor: the open round's close over its last unit's plain landing — the new round's claim grants", async () => {
+  const dir = twoPhaseProject("T-064", true)
+  await landPlain(dir, "T-064", { "src/feature.rs": "pub fn feature() {}\n", "docs/T-064/handoff.md": "# Handoff\n\nStatus: done\n" })
+  completeByHand(dir, "T-064")
+  // The open round's close (no handover distills), then R-02 established —
+  // no wire act between.
+  write(dir, PHASES, "# Phases\n\nKind: open\n\n- [x] P01 implement\n")
+  git(dir, "mv", `${P1}/todo.md`, `${P1}/done.md`)
+  write(dir, "docs/R-02/phases.md", "# Phases\n\n- [ ] P01 implement\n")
+  write(dir, "docs/R-02/P01-implement/todo.md", "# Phase\n")
+  write(dir, "docs/R-02/P01-implement/tasks.md", "# Tasks\n\n- [ ] T-070 Task 70\n")
+  write(dir, "docs/T-070/todo.md", unitDoc("T-070", "R-02.P01"))
+  git(dir, "add", ".")
+  git(dir, ...person, "commit", "-m", "person: the round closed and R-02 established")
+  // The pre-fix answers were the same-phase flavor's, byte-identically.
+  const coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    const menu = await coordinator.ready(verifier)
+    expect(menu.claimable).toMatchObject([{ unit: "T-070", kinds: ["execute"] }])
+    expect(ledger(dir)[0]!.booking?.receipt).toMatchObject({ kind: "landed", closed: "person" })
+    const next = await coordinator.claim(newcomer, "T-070", "execute") as Grant
+    expect(next.unit).toBe("T-070")
+  } finally {
+    await coordinator.close()
+  }
+})
+
+const NOTES = "docs/T-064/notes.md"
+const overlap = { "docs/T-070/todo.md": unitDoc("T-070", "R-01.P02", "Touches: docs/T-064/notes.md"), "docs/T-071/todo.md": unitDoc("T-071", "R-01.P02", "Touches: docs/T-071/notes.md") }
+const OVERLAP_INDEX = "# Tasks\n\n- [ ] T-070 Task 70\n- [ ] T-071 Task 71\n"
+
+async function docCrossProject() {
+  const dir = mkdtempSync(join(tmpdir(), "executor-continuation-cross-doc-"))
+  roots.push(dir)
+  git(dir, "init")
+  git(dir, "config", "user.name", "Executor test")
+  git(dir, "config", "user.email", "executor@example.invalid")
+  write(dir, ".gitignore", "/.auto/\n")
+  write(dir, CONFIG_FILE, JSON.stringify({}))
+  write(dir, PHASES, "# Phases\n\n- [ ] P01 implement\n- [ ] P02 implement\n")
+  write(dir, `${P1}/todo.md`, "# Phase\n")
+  write(dir, `${P2}/todo.md`, "# Phase\n")
+  write(dir, index, "# Tasks\n\n- [ ] T-064 Task 64\n")
+  write(dir, "docs/T-064/todo.md", unitDoc("T-064", "R-01.P01", `Touches: ${NOTES}`))
+  git(dir, "add", ".")
+  git(dir, "commit", "-m", "Fixture")
+  await landPlain(dir, "T-064", { [NOTES]: "# Notes\n\n<!-- auto: eof -->\n", "docs/T-064/handoff.md": "# Handoff\n\nStatus: done\n" })
+  completeByHand(dir, "T-064")
+  return dir
+}
+
+test("the cross-phase flavor, doc tier: the overlapping sibling's fence releases; the disjoint sibling grants as before", async () => {
+  const dir = await docCrossProject()
+  advance(dir, OVERLAP_INDEX, overlap)
+  const coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    // The pre-fix menu listed the disjoint sibling alone, and the
+    // overlapping sibling's claim answered `wait/in-flight "T-064 reserves
+    // an overlapping scope until settlement."`.
+    const menu = await coordinator.ready(verifier)
+    expect(menu.claimable.map(({ unit }) => unit)).toEqual(["T-070", "T-071"])
+    expect(ledger(dir)[0]!.booking?.receipt).toMatchObject({ kind: "landed", closed: "person" })
+    expect("lease" in (await coordinator.claim(verifier, "T-064", "verify"))).toBe(false)
+    const sibling = await coordinator.claim(newcomer, "T-070", "execute") as Grant
+    expect(sibling.unit).toBe("T-070")
+    const disjoint = await coordinator.claim({ token: "other", channel: "elsewhere" }, "T-071", "execute") as Grant
+    expect(disjoint.unit).toBe("T-071")
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("the cross-phase flavor, doc tier: the new phase's planning resumes behind an earlier phase's reservation", async () => {
+  const dir = await docCrossProject()
+  // The advance's own result: the next phase holds only its formulation
+  // floor (the construction-and-review stop).
+  advance(dir, "# Tasks\n\n- [ ] T-066 Formulate R-01.P02\n", {
+    "docs/T-066/todo.md": renderTaskTodo({
+      id: "T-066", title: "Formulate R-01.P02", phase: "R-01.P02", formulate: "R-01.P02", decompose: "whole", depends: "none",
+      goal: "Plan the phase.", scope: "The phase's scope.", acceptance: "The plan passes review.",
+    }),
+  })
+  // The pre-fix answers: the untargeted claim `wait/in-flight "The current
+  // workspace tier must settle before other work starts."`, the targeted
+  // formulate ask `wait/not-ready "T-066 is not ready in the current
+  // workspace tier."`, the menu claimable empty over that held row.
+  const coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    const menu = await coordinator.ready(verifier)
+    expect(menu.claimable).toMatchObject([{ unit: "T-066", kinds: ["formulate"] }])
+    expect(ledger(dir)[0]!.booking?.receipt).toMatchObject({ kind: "landed", closed: "person" })
+    const formulation = await coordinator.claim(newcomer, "T-066", "formulate") as Grant
+    if (formulation.kind !== "formulate") throw new Error(JSON.stringify(formulation))
+    expect(formulation.phase).toBe("R-01.P02")
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("the cross-phase flavor with a later entry: the stale entry books beside it, and a booked entry costs a later act no plan read", async () => {
+  const dir = await docCrossProject()
+  advance(dir, OVERLAP_INDEX, overlap)
+  // The disjoint sibling is claimable behind the stale reservation — its
+  // share lands plain: a later entry now stands in the ledger.
+  let coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  const later = (await coordinator.claim(newcomer, "T-071", "execute")) as Grant
+  expect(later.unit).toBe("T-071")
+  write(dir, "docs/T-071/notes.md", "# Notes\n\n<!-- auto: eof -->\n")
+  write(dir, "docs/T-071/handoff.md", "# Handoff\n\nStatus: done\n")
+  expect(await coordinator.report(newcomer, later.id, later.lease, "ended")).toMatchObject({ kind: "landed" })
+  await coordinator.close()
+  // The pre-fix menu listed the later entry's verify alone; the untargeted
+  // claim answered the overlap wait; every act paid the stale entry one
+  // plan read, the ledger never written.
+  coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    const menu = await coordinator.ready(verifier)
+    expect(menu.claimable.map(({ unit }) => unit)).toEqual(["T-070", "T-071"])
+    expect(ledger(dir)[0]!.booking?.receipt).toMatchObject({ kind: "landed", closed: "person" })
+    expect(ledger(dir)[1]!.booking?.receipt).toMatchObject({ kind: "landed" })
+    expect(ledger(dir)[1]!.booking?.receipt).not.toHaveProperty("closed")
+  } finally {
+    await coordinator.close()
+  }
+  // The booked entry is neither sweep's class: a wire act over the booked
+  // ledger reads the plans exactly as the same act over the ledger without
+  // it (the pre-fix difference: one read per act, forever).
+  const file = join(dir, ".auto/executor-progress.json")
+  const booked = readFileSync(file, "utf8")
+  const without = JSON.stringify(JSON.parse(booked).filter((entry: { grant: { unit: string } }) => entry.grant.unit !== "T-064"))
+  const originalPark = executorSteps.readExecutorParkPlan
+  const originalPlan = taskStore.loadPlan
+  const planReads = async () => {
+    let reads = 0
+    const park = spyOn(executorSteps, "readExecutorParkPlan").mockImplementation((...args) => { reads++; return originalPark(...args) })
+    const plan = spyOn(taskStore, "loadPlan").mockImplementation((...args) => { reads++; return originalPlan(...args) })
+    try {
+      const open = await openExecutorCoordinator(dir, { now: () => 10_000 })
+      try {
+        const menu = await open.ready(verifier)
+        expect(menu.claimable.map(({ unit }) => unit)).toEqual(["T-070", "T-071"])
+      } finally {
+        await open.close()
+      }
+    } finally {
+      park.mockRestore()
+      plan.mockRestore()
+    }
+    return reads
+  }
+  write(dir, ".auto/executor-progress.json", without)
+  const healthy = await planReads()
+  write(dir, ".auto/executor-progress.json", booked)
+  expect(await planReads()).toBe(healthy)
+  expect(readFileSync(file, "utf8")).toBe(booked)
+})
+
+test("the dead-letter arm, cross-phase: a dead lease of the earlier phase books from the record at the first wire act — the lane resumes", async () => {
+  const dir = twoPhaseProject("T-064")
+  let coordinator = await openExecutorCoordinator(dir, { now: () => 1 })
+  const grant = (await coordinator.claim(worker, "T-064", "execute")) as Grant
+  await coordinator.release(worker, grant.id, grant.lease)
+  await coordinator.close()
+  completeByHand(dir, "T-064")
+  advance(dir, "# Tasks\n\n- [ ] T-070 Task 70\n", nextUnit)
+  // The pre-fix answers: every claim `wait/not-ready "T-064 is held by the
+  // ledger's continuation claim — the person's handoff Status amendment or
+  // the unit's completion releases it, or a takeover share lands over the
+  // unit."` (the completion already made; no takeover routable), the
+  // untargeted operation nothing-to-reconcile.
+  coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    // The operation's own head sweep books; its answer carries the line.
+    expect(await coordinator.reconcile()).toEqual({ lines: [expect.stringContaining("reconciled the dead lease T-064 exec 1 on T-064 — the unit reads done in the durable record (the person's completion)")] })
+    expect(ledger(dir)[0]!.booking).toMatchObject({ outcome: "ended", receipt: { kind: "reconciled", by: "person-completion" } })
+    const next = await coordinator.claim(newcomer, "T-070", "execute") as Grant
+    expect(next.unit).toBe("T-070")
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("the dead-letter arm, cross-phase: a booked without-landing receipt of the earlier phase books the same way", async () => {
+  const dir = twoPhaseProject("T-064")
+  let coordinator = await openExecutorCoordinator(dir, { now: () => 1 })
+  const grant = (await coordinator.claim(worker, "T-064", "execute")) as Grant
+  expect(await coordinator.report(worker, grant.id, grant.lease, "failed")).toMatchObject({ kind: "without-landing", reason: "failed" })
+  await coordinator.close()
+  completeByHand(dir, "T-064")
+  advance(dir, "# Tasks\n\n- [ ] T-070 Task 70\n", nextUnit)
+  coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    expect(await coordinator.reconcile()).toEqual({ lines: [expect.stringContaining("reconciled the booked share T-064 exec 1 on T-064 — the unit reads done in the durable record (the person's completion); the never-landed receipt (failed) stays noted")] })
+    expect(ledger(dir)[0]!.booking).toMatchObject({ outcome: "failed", receipt: { kind: "reconciled", by: "person-completion" } })
+    const next = await coordinator.claim(newcomer, "T-070", "execute") as Grant
+    expect(next.unit).toBe("T-070")
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("the distill arm, cross-round: a dead distill lease of the closed round books from that round's index — the new round's claim grants", async () => {
+  // R-01's boundary: every task of its last phase done, the handover
+  // missing — the distill share claimed, then released unbooked.
+  const dir = mkdtempSync(join(tmpdir(), "executor-continuation-cross-distill-"))
+  roots.push(dir)
+  git(dir, "init")
+  git(dir, "config", "user.name", "Executor test")
+  git(dir, "config", "user.email", "executor@example.invalid")
+  write(dir, ".gitignore", "/.auto/\n")
+  write(dir, CONFIG_FILE, JSON.stringify({}))
+  write(dir, PHASES, "# Phases\n\n- [x] P01 implement\n- [ ] P02 implement\n")
+  write(dir, `${P1}/done.md`, "# Phase\n")
+  write(dir, `${P1}/handover.md`, HANDOVER)
+  write(dir, `${P1}/tasks.md`, "# Tasks\n\n- [x] T-060 Task 60\n")
+  write(dir, "docs/T-060/done.md", unitDoc("T-060", "R-01.P01"))
+  write(dir, `${P2}/todo.md`, "# Phase\n")
+  write(dir, `${P2}/tasks.md`, "# Tasks\n\n- [x] T-070 Task 70\n")
+  write(dir, "docs/T-070/done.md", unitDoc("T-070", "R-01.P02"))
+  git(dir, "add", ".")
+  git(dir, "commit", "-m", "Fixture")
+  let coordinator = await openExecutorCoordinator(dir, { now: () => 1 })
+  const grant = (await coordinator.claim(worker, "R-01.P02", "distill")) as Grant
+  expect(grant.kind).toBe("distill")
+  await coordinator.release(worker, grant.id, grant.lease)
+  await coordinator.close()
+  // No wire act: the person writes the handover, the advance closes the
+  // phase — and the round with it; R-02 established with one open task.
+  write(dir, `${P2}/handover.md`, HANDOVER)
+  git(dir, "mv", `${P2}/todo.md`, `${P2}/done.md`)
+  write(dir, PHASES, "# Phases\n\n- [x] P01 implement\n- [x] P02 implement\n")
+  write(dir, "docs/R-02/phases.md", "# Phases\n\n- [ ] P01 implement\n")
+  write(dir, "docs/R-02/P01-implement/todo.md", "# Phase\n")
+  write(dir, "docs/R-02/P01-implement/tasks.md", "# Tasks\n\n- [ ] T-080 Task 80\n")
+  write(dir, "docs/T-080/todo.md", unitDoc("T-080", "R-02.P01"))
+  git(dir, "add", ".")
+  git(dir, ...person, "commit", "-m", "person: the boundary advance")
+  // The pre-fix arm read R-02's index for the bare id P02: the lease stayed
+  // the serial reservation, every claim answering `wait/not-ready "R-01.P02
+  // is held by the ledger's continuation claim — …"`, the untargeted
+  // operation nothing-to-reconcile.
+  coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    expect(await coordinator.reconcile()).toEqual({ lines: [expect.stringContaining("reconciled the dead lease R-01.P02 distill 1 on R-01.P02 — the unit reads done in the durable record (the person's completion)")] })
+    expect(ledger(dir)[0]!.booking).toMatchObject({ outcome: "ended", receipt: { kind: "reconciled", by: "person-completion" } })
+    const next = await coordinator.claim(newcomer, "T-080", "execute") as Grant
+    expect(next.unit).toBe("T-080")
+  } finally {
+    await coordinator.close()
+  }
+})
+
+test("the floor: a cross-phase entry whose unit stands open is never re-derived — no line, the ledger's bytes stand, nothing grants", async () => {
+  const dir = twoPhaseProject("T-064")
+  await landPlain(dir, "T-064", { "src/feature.rs": "pub fn feature() {}\n", "docs/T-064/handoff.md": "# Handoff\n\nStatus: done\n" })
+  // The boundary moved on with the unit still open (off-protocol, the state
+  // the sweep must decline on): the completion's file is absent.
+  write(dir, PHASES, "# Phases\n\n- [x] P01 implement\n- [ ] P02 implement\n")
+  git(dir, "mv", `${P1}/todo.md`, `${P1}/done.md`)
+  write(dir, `${P1}/handover.md`, HANDOVER)
+  write(dir, `${P2}/tasks.md`, "# Tasks\n\n- [ ] T-070 Task 70\n")
+  write(dir, "docs/T-070/todo.md", unitDoc("T-070", "R-01.P02"))
+  git(dir, "add", ".")
+  git(dir, ...person, "commit", "-m", "person: the boundary advance over open work")
+  const printed: string[] = []
+  const seen = spyOn(console, "log").mockImplementation((...args: unknown[]) => { printed.push(args.join(" ")) })
+  const file = join(dir, ".auto/executor-progress.json")
+  const before = readFileSync(file, "utf8")
+  const coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    expect((await coordinator.ready(verifier)).claimable).toEqual([])
+    expect("lease" in (await coordinator.claim(newcomer, "T-070", "execute"))).toBe(false)
+    expect(await coordinator.reconcile("T-064")).toEqual({ lines: [expect.stringContaining("nothing to reconcile")] })
+    expect(printed.join("\n")).not.toContain("re-derived")
+    expect(readFileSync(file, "utf8")).toBe(before)
+  } finally {
+    seen.mockRestore()
+    await coordinator.close()
+  }
+})
+
+test("the floor: a same-phase unit naming its own phase reads exactly as the standing fixtures do", async () => {
+  const dir = twoPhaseProject("T-064")
+  await landPlain(dir, "T-064", { "src/feature.rs": "pub fn feature() {}\n", "docs/T-064/handoff.md": "# Handoff\n\nStatus: done\n" })
+  completeByHand(dir, "T-064")
+  // The boundary stands: the unit's own phase IS the current one — the
+  // standing 0338 arc over a document carrying the back-reference.
+  write(dir, index, "# Tasks\n\n- [x] T-064 Task 64\n- [ ] T-070 Task 70\n")
+  write(dir, "docs/T-070/todo.md", unitDoc("T-070", "R-01.P01"))
+  git(dir, "add", ".")
+  git(dir, ...person, "commit", "-m", "person: complete T-064")
+  const printed: string[] = []
+  const seen = spyOn(console, "log").mockImplementation((...args: unknown[]) => { printed.push(args.join(" ")) })
+  const coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    const menu = await coordinator.ready(verifier)
+    expect(menu.claimable).toMatchObject([{ unit: "T-070", kinds: ["execute"] }])
+    expect(printed.join("\n")).toContain("re-derived T-064 exec 1 on T-064")
+    expect(ledger(dir)[0]!.booking).toMatchObject({ outcome: "ended", receipt: { kind: "landed", closed: "person" } })
+  } finally {
+    seen.mockRestore()
+    await coordinator.close()
+  }
+})
+
+test("the decline: a completed unit whose document names a phase whose index does not list it books nothing", async () => {
+  const dir = twoPhaseProject("T-064")
+  await landPlain(dir, "T-064", { "src/feature.rs": "pub fn feature() {}\n", "docs/T-064/handoff.md": "# Handoff\n\nStatus: done\n" })
+  // The completion's marks, but the index row is gone (a hand edit off the
+  // grammar): the named phase's plan does not carry the unit, and the
+  // conservative reading declines — the ledger's claim stands as before.
+  git(dir, "mv", "docs/T-064/todo.md", "docs/T-064/done.md")
+  write(dir, index, "# Tasks\n")
+  advance(dir, "# Tasks\n\n- [ ] T-070 Task 70\n", nextUnit)
+  const printed: string[] = []
+  const seen = spyOn(console, "log").mockImplementation((...args: unknown[]) => { printed.push(args.join(" ")) })
+  const file = join(dir, ".auto/executor-progress.json")
+  const before = readFileSync(file, "utf8")
+  const coordinator = await openExecutorCoordinator(dir, { now: () => 10_000 })
+  try {
+    await coordinator.ready(verifier)
+    expect(printed.join("\n")).not.toContain("re-derived")
+    expect(readFileSync(file, "utf8")).toBe(before)
+  } finally {
+    seen.mockRestore()
     await coordinator.close()
   }
 })

@@ -38,7 +38,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 
 - Executor leases (serial, documentation-scoped same-tree, separate code worktrees) → `src/executor-coordinator.ts` + `src/executor-steps.ts` + `src/executor-worktree.ts` (0246; 0248–0255)
 - Grant kinds — `formulate` (0276), `distill` (0277 — produces the handover; `transfer` applies it), `audit` (0278 — a FAIL finding is the person's, never an auto-repair input), `synthesize` (0281) → `src/executor-steps.ts` + `src/executor-coordinator.ts`
-- Lease sweeps at every wire act's head — dead-letter reconciliation (0287; 0292) and continuation re-derivation (0289; 0291; 0338); the daemon's `reconcile` operation the person's forced arm → `src/executor-coordinator.ts`
+- Lease sweeps at every wire act's head — dead-letter reconciliation (0287; 0292) and continuation re-derivation (0289; 0291; 0338; 0341); the daemon's `reconcile` operation the person's forced arm → `src/executor-coordinator.ts` + `src/phases.ts` (`parseQualifiedPhase`)
 - Stop addressing (`actor` on every wait/blocked answer; the menu's `waiting` rows) → `src/executor-steps.ts` + `src/tasks.ts` (`parkedWaiting`) + `docs/protocol.md` (0308)
 - Interrupted formulation and pending report recovery; the coordinator worker's idle-out behind a pending report → `src/executor-coordinator.ts` + `../auto-server/src/daemon.ts` + `../auto-server/src/executor-worker.ts` + `docs/protocol.md` (0300; 0301; 0340)
 - The person-amendment class in the isolation walk, and the settlement's landing base over the person's commits inside an execute share's report window → `src/executor-coordinator.ts` + `prompts/executor.md` (0274; 0339)

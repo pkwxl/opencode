@@ -29,6 +29,7 @@ import { PHASE_ACCEPTANCE_NAME, roundBriefPath, roundDir, roundDirName } from ".
 import { acceptanceMark, ACCEPTED_MARK, CLARIFIED_MARK, parseResult } from "./document/roles"
 import { briefProposal } from "./brief"
 import {
+  isUnitId,
   nextReady,
   parseIndex,
   parsePhaseDir,
@@ -654,6 +655,18 @@ const ROUND_DIR_RE = /^R-(\d+)$/
 
 // Phase directory name P<nn>-<type> inside a round directory.
 const PHASE_DIR_RE = /^P\d{2,}-[a-z][a-z0-9-]*$/
+
+// The qualified phase id's parse (plans/0341): `R-01.P02` — the runtime key
+// qualifiedPhase formats — back to its round number and local id, judged by
+// the two grammars that format it (ROUND_DIR_RE above, the id shape's own
+// isUnitId); undefined for any other shape, the caller's conservative arm.
+// One home beside the formatter: the executor ledger's completion read
+// (src/executor-coordinator.ts) locates a unit's own phase by it.
+export function parseQualifiedPhase(id: string | undefined): { round: number; id: string } | undefined {
+  const [round, local, extra] = id?.split(".") ?? []
+  const digits = round === undefined ? undefined : ROUND_DIR_RE.exec(round)
+  return !digits || local === undefined || extra !== undefined || !isUnitId("phase", local) ? undefined : { round: Number(digits[1]), id: local }
+}
 
 // Current round (derived, no persisted state): round directories are created
 // at round start, so the current round is the highest R-NN (no +1); a

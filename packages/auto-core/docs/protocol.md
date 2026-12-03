@@ -94,7 +94,10 @@ release
   completion is evidence about the unit, never about the flag: any landed
   share whose unit the record reads done is re-booked with the same facet at
   the next wire act's sweep (plans/0338) — the landing stands in history, the
-  chain ends over it, the next unit's claim grants. The person's direct
+  chain ends over it, the next unit's claim grants. The record is read where
+  the unit lives — its own phase's plan, the phase the unit's document names,
+  wherever the boundary stands (plans/0341) — so a unit of a phase the
+  boundary has already left reads done where it was closed. The person's direct
   commits — plain commits carrying none of the coordinator's stage trailers
   — pass wherever the wire walks history (plans/0274), and inside an execute
   share's report window a booking that never staged lands the share over
@@ -275,7 +278,9 @@ edit itself), the boundary advance the `transfer` operation, and the
 executor ledger's dead-letter reconciliation the `reconcile` operation
 (plans/0287, its booked non-landing class widened plans/0292; the sweep
 itself runs automatically at every wire act, booking dead leases and
-booked `without-landing` receipts whose units the record closed — the
+booked `without-landing` receipts whose units the record closed — read in
+the unit's own phase's plan, or the boundary's own round's index, never at
+the current boundary (plans/0341) — the
 operation is the person's forced arm, naming a unit whose dead lease or
 booked `without-landing` receipt books whatever the unit's state); the
 same sweep re-derives a booked continuation whose evidence the

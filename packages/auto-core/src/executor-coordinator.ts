@@ -10,7 +10,7 @@ import { taskDoc, taskDocPaths, DEMANDS_DOC } from "./docpaths"
 import { readDemandTable, type DemandMalformed, type DemandRow } from "./demands"
 import { namesRowId } from "./assurance"
 import { constraintPitfallResolves, handoffStatus, parkDirective, parseResult, roleOf, validHandover, HANDOVER_SECTIONS } from "./document/roles"
-import { parseIndex, tickedIndex } from "./document/unit"
+import { parseIndex, parseUnitDoc, tickedIndex } from "./document/unit"
 import { parkCheck, STEER_CHAIN_BOUND } from "./task-handoff"
 import { ACTOR_OF_REASON, composeSynthesizedTodo, readExecutorAdmissionBlock, readExecutorParkPlan, readExecutorPreview, readExecutorFollowUp, planPhaseOf, type Actor, type ExecutorPreview, type FixPreview, type VerificationPreview } from "./executor-steps"
 import {
@@ -24,9 +24,9 @@ import { contentAtBase, EMPTY_TREE, git, identityArgs, message, repoRoots, statu
 import { log } from "./log"
 import { docEligible, docScope, scopesDisjoint } from "./lane-scope"
 import { acquireRunLock, liveRunLock } from "./lock"
-import { readPhases } from "./phases"
+import { currentPhase, parseQualifiedPhase, readPhases, type PhaseState, type PhaseUnit } from "./phases"
 import { taskNumber } from "./numbering"
-import { markDone, parkedWaiting, plannedTaskProblems, readyTasks, runtimeParked, setParked, takenTaskIds, taskStatePaths, type Task } from "./tasks"
+import { loadPlan, markDone, parkedWaiting, plannedTaskProblems, readyTasks, runtimeParked, setParked, takenTaskIds, taskStatePaths, type Task } from "./tasks"
 
 export class ExecutorRequestError extends Error {}
 
@@ -972,23 +972,69 @@ export async function openExecutorCoordinator(
     })
   }
 
-  // The dead-letter completion derivation (0287): does the durable record
-  // already read this lease's unit closed? Task-shaped units (execute,
-  // verify, fix, formulate, synthesize, audit — and their fix rounds) key on
-  // the phase's task index, the row's tick (the driver's close-out or the
-  // person's amendment, 0274 — P3's own parenthetical: a unit a person
-  // closed is done). The boundary's unit is phase-shaped (0277, distill) and
-  // keys on the phases index instead: the person advanced the boundary. Both
-  // reads are the standing derivations' own (readExecutorParkPlan,
-  // readPhases) — re-derived from disk every sweep, nothing persisted beside
-  // the booking itself (P6).
+  // The completion derivation (0287; 0338 widened its reach to the plain
+  // landing; 0341 moved its reading): does the durable record already read
+  // this lease's unit closed? Task-shaped units (execute, verify, fix,
+  // formulate, synthesize, audit — and their fix rounds) key on the unit's
+  // plan, the row's done.md (the driver's close-out or the person's
+  // amendment, 0274 — P3's own parenthetical: a unit a person closed is
+  // done). The boundary's unit is phase-shaped (0277, distill) and keys on
+  // the phases index instead: the person advanced the boundary.
+  // The record is read where the unit lives, never at the current boundary
+  // (plans/0341, 0338's named cross-phase residual): the boundary advance
+  // reads documents and never this ledger, so a phase's last unit completed
+  // by hand over its plain landing and then advanced past stays closed in
+  // the phase that planned it while the current phase's plan no longer
+  // lists it. Read at the boundary, the completion never booked — the
+  // landed share held the serial reservation and the scope fence, the next
+  // phase's planning included; a dead lease of the earlier phase held the
+  // lane under a letter naming a completion already made; and every wire
+  // act paid the plan read. A task unit's phase is the one its own state
+  // document names (owningPhase below); a document naming none reads the
+  // current phase's plan, as before. The same reads as before, in the same
+  // order and with the same strictness over the current phase — a phase the
+  // boundary has left is history: its index unreadable declines the
+  // reading (the distill arm's own posture), never failing the wire or the
+  // person's forced arm on it. Re-derived from disk every sweep, nothing
+  // persisted beside the booking itself (P6).
   async function unitCompleted(unit: string, kind: Grant["kind"]): Promise<boolean> {
     if (kind === "distill") {
-      const state = await readPhases(dir).catch(() => undefined)
+      // The boundary's own round: the bare P<nn> id resolves only there.
+      const state = await readPhases(dir, parseQualifiedPhase(unit)?.round).catch(() => undefined)
       return state?.done.has(unit.split(".")[1] ?? unit) === true
     }
-    const plan = await readExecutorParkPlan(dir)
+    const round = await readPhases(dir)
+    const current = round && currentPhase(round)
+    const own = await owningPhase(unit, round ?? undefined)
+    const phase = own ?? current
+    if (!phase) return false
+    const plan = own === undefined || own === current ? await loadPlan(dir, phase) : await loadPlan(dir, phase).catch(() => undefined)
     return plan?.tasks.some((task) => task.id === unit && task.status === "done") === true
+  }
+
+  // The unit's own phase (plans/0341): the phase its state document names —
+  // `Phase: R-NN.P<nn>`, the back-reference every planned task's todo must
+  // carry (newTaskProblems refuses one without it) and every
+  // driver-constructed one does (renderTaskTodo: the formulation floor, the
+  // close-audit unit, task-add), kept through the todo→done rename — resolved
+  // against that round's phase index (readPhases, the standing reader; the
+  // directory's type is the index's alone to say; the current round's index
+  // is passed in, read once). A task id belongs to exactly one phase's index
+  // in a corpus (takenTaskIds refuses a planned id another phase's index
+  // lists or whose done.md stands; taskNumberFloor counts every index and
+  // task directory), so the lookup meets the unit's own row or none.
+  // undefined when the document names no phase, or none the round's index
+  // holds — a hand-written document, a row moved by hand, an unreadable
+  // earlier index: the current phase's plan then reads, exactly as before
+  // the ruling (P12: the reading declines conservative, never a false done).
+  async function owningPhase(unit: string, current: PhaseState | undefined): Promise<PhaseUnit | undefined> {
+    const paths = taskStatePaths(unit)
+    const doc = await Bun.file(join(dir, paths.complete)).text().catch(() => undefined) ??
+      await Bun.file(join(dir, paths.pending)).text().catch(() => undefined)
+    const named = parseQualifiedPhase(doc === undefined ? undefined : parseUnitDoc(doc).fields.phase)
+    if (named === undefined) return undefined
+    const round = current?.round === named.round ? current : await readPhases(dir, named.round).catch(() => undefined)
+    return round?.phases.find(({ id }) => id === named.id)
   }
 
   // The dead-letter sweep (0287, 0285's measured deadlock): a lease that

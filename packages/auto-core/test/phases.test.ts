@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { roundDir } from "../src/docpaths"
+import { qualifiedId } from "../src/document/unit"
 import { validHandover } from "../src/document/roles"
 import { advanceChannel } from "../src/shell"
 import { loadPlan, renderTaskIndex, renderTaskTodo } from "../src/tasks"
@@ -19,11 +20,13 @@ import {
   roundEstablishing,
   roundIsOpen,
   parsePhases,
+  parseQualifiedPhase,
   phaseAcceptanceDoc,
   phaseArtifacts,
   phaseHandoverDoc,
   phaseIndexPath,
   phaseLabel,
+  phaseRef,
   plannedPhaseUnits,
   prevRoundDigest,
   readPhases,
@@ -358,6 +361,28 @@ describe("phase directory paths", () => {
       expect(phaseArtifacts(byType("implement"))).toEqual([])
     }),
   )
+})
+
+describe("parseQualifiedPhase (plans/0341): the runtime key's parse, the formatter's inverse", () => {
+  test("a qualified phase id reads back to its round number and local id — the round directory's grammar, the phase id shape's; every other shape is undefined", async () => {
+    expect(parseQualifiedPhase("R-01.P01")).toEqual({ round: 1, id: "P01" })
+    expect(parseQualifiedPhase("R-100.P03")).toEqual({ round: 100, id: "P03" })
+    // The formatter's own output round-trips.
+    const dir = tempDir()
+    try {
+      const units = await syncPhaseIndex(dir, 12, "adm")
+      const key = qualifiedId(phaseRef(units[1]!))
+      expect(key).toBe("R-12.P02")
+      expect(parseQualifiedPhase(key)).toEqual({ round: 12, id: "P02" })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    // A task id, a bare phase id, a bare round, a trailing segment, a
+    // malformed round or phase, an absent value.
+    for (const shape of ["T-064", "P01", "R-01", "R-01.P01.P02", "R-.P01", "R-01.P1", "R-01.P", "", undefined]) {
+      expect(parseQualifiedPhase(shape)).toBeUndefined()
+    }
+  })
 })
 
 describe("validHandover (validates the handover-distillation session's artifact; the deciding basis for the blocked handover-distillation path)", () => {

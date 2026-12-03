@@ -69,7 +69,10 @@ export const REPO_LANE: readonly string[] = [
   "test/executor-dead-letter.test.ts",
   // The continuation re-derivation suite (plans/0289): the same fixture
   // shape over the landed continuation flag (the person's handoff amendment
-  // and completion, the sweep's re-booking, the fence's release).
+  // and completion, the sweep's re-booking, the fence's release); the
+  // plain-landing flavor (plans/0338) and its cross-phase flavor (plans/0341
+  // — two phases, the boundary advanced past the completed unit, the
+  // dead-letter arm's classes and the distill arm's own round beside it).
   "test/executor-continuation.test.ts",
   "test/executor-distill.test.ts",
   "test/executor-formulate.test.ts",
