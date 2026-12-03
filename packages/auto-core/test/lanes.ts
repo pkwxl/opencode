@@ -73,6 +73,11 @@ export const REPO_LANE: readonly string[] = [
   "test/executor-continuation.test.ts",
   "test/executor-distill.test.ts",
   "test/executor-formulate.test.ts",
+  // The HEAD-move deadlock suite (plans/0339): the same real-git fixture
+  // shape over a booked report whose checkout the person's amendment moved
+  // off the grant-time base (the worktree lane and the serial floor, the
+  // settlement's re-derived base, the refusal's order, the op's teaching).
+  "test/executor-head-move.test.ts",
   // The synthesize grant kind's lifecycle (plans/0281): the same real-git
   // fixture shape (the construction, the reply channel, the settlement).
   "test/executor-synthesize.test.ts",

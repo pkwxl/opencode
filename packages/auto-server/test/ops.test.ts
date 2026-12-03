@@ -1170,6 +1170,47 @@ describe("the lifecycle operations (P1d)", () => {
     })
   })
 
+  // plans/0339 (field record 0337 finding 2): the operation over a booked
+  // report that awaits its settlement — neither sweep's class, the state the
+  // field measured answering "nothing to reconcile" on both arms. The named
+  // unit answers the channel that resumes the settlement; the untargeted
+  // letter stands; the operation books nothing and runs no settlement.
+  test("the reconcile operation names the pending report's channel for its unit (plans/0339)", async () => {
+    await withOps(async (h) => {
+      const dir = await phasedProject("auto-ops-reconcile-pending-", "implement")
+      const plan = join("docs", "R-01", "P01-implement")
+      await mkdir(join(dir, plan), { recursive: true })
+      await Bun.write(join(dir, plan, "tasks.md"), "# Tasks\n\n- [ ] T-001 First\n")
+      await mkdir(join(dir, "docs", "T-001"), { recursive: true })
+      await Bun.write(join(dir, "docs", "T-001", "todo.md"), "# First\n\n## Goal\n\nOpen work.\n")
+      const git = gitOf(dir)
+      await git("add", "-A")
+      await git("-c", "user.name=Person", "-c", "user.email=person@example.invalid", "commit", "-qm", "task fixture")
+      // The booked report: ended, never receipted, its lease dead — the
+      // ledger shape the field's T-068 sat in.
+      const ledger = join(dir, ".auto", "executor-progress.json")
+      await mkdir(join(dir, ".auto"), { recursive: true })
+      const base = (await git("rev-parse", "HEAD")).trim()
+      await Bun.write(ledger, JSON.stringify([{
+        grant: { id: "T-001 exec 1", kind: "execute", unit: "T-001", title: "First", prompt: "", lease: "booked", attempt: 1, workspace: dir, deadline: 1, budget: 60 },
+        holder: { token: "worker", channel: "work" },
+        base,
+        issued: 1,
+        booking: { outcome: "ended" },
+      }]))
+      const name = h.register(dir)
+      const named = await h.call("POST", `/projects/${name}/reconcile`, h.control, { unit: "T-001" })
+      expect(named.status).toBe(200)
+      expect(has(named.body, "T-001's booked report T-001 exec 1 awaits its settlement")).toBe(true)
+      expect(has(named.body, "retry the original report pair (its token's brief re-serves the pair) or any claim")).toBe(true)
+      const untargeted = await h.call("POST", `/projects/${name}/reconcile`, h.control, {})
+      expect(has(untargeted.body, "nothing to reconcile")).toBe(true)
+      const entries = JSON.parse(await Bun.file(ledger).text()) as { booking?: { outcome?: string; receipt?: unknown } }[]
+      expect(entries[0]!.booking).toEqual({ outcome: "ended" })
+      await rm(dir, { recursive: true, force: true })
+    })
+  })
+
   test("the lock rules: the config ops refuse under a planted live holder, the lock-acquiring ops answer 423, and the read-only halves run beside it", async () => {
     await withOps(async (h) => {
       const dir = await fixtureProject("auto-ops-locked-", {})

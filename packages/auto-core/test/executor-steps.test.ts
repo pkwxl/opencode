@@ -1342,23 +1342,30 @@ test("ready lists the document-derived gate items alone (plans/0282)", async () 
 // question authority.
 test("a blocked settlement outside the holder's permitted set names the person-necessary cause plainly (plans/0282)", async () => {
   const dir = executableProject()
+  const base = git(dir, "rev-parse", "HEAD")
   const coordinator = await openExecutorCoordinator(dir)
   try {
     const grant = await coordinator.claim(holder)
     if (grant.kind !== "execute") throw new Error(JSON.stringify(grant))
     write(dir, "src/widget.ts", "export const widget = 1\n")
     // A foreign commit moves HEAD — a cause no permitted write of the
-    // holder can remedy (git ground truth, the coordinator's alone).
+    // holder can remedy (git ground truth, the coordinator's alone). The
+    // commit carries the driver's stage grammar outside the ledger: since
+    // plans/0339 the untrailered foreign commit is the person's amendment
+    // class (the never-staged execute booking lands over it —
+    // test/executor-head-move.test.ts), and the walk's divergence alone
+    // keeps this site's refusal.
     write(dir, "foreign.txt", "person edit\n")
     git(dir, "add", "foreign.txt")
-    git(dir, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Foreign")
+    git(dir, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Foreign share", "-m", "Auto-Task: T-001", "-m", "Auto-Stage: exec")
     const blocked = await coordinator.report(holder, grant.id, grant.lease, "ended")
     // The ask channel is gone: no question item is raised, no store is
     // written — the plain blocked answer naming the person-necessary cause
     // is the whole surface, the round waiting until a person looks.
+    const short = base.slice(0, 7)
     expect(blocked).toEqual({
       kind: "blocked", reason: "isolation", actor: "person",
-      detail: "HEAD moved outside the booked share. Inspect the commit and executor progress before resuming. The cause is outside this lease's permitted writes — a person must inspect the state; retrying cannot fix it.",
+      detail: `HEAD moved outside the booked share since its booked base ${short}. The commits since that base are not all person amendments (a merge, a commit carrying a driver stage trailer the ledger did not book, or a history that does not reach the base). The share commits only onto that base: set the commit(s) since aside without losing them (a branch or stash of your own), return this branch to ${short} with the share's own uncommitted edits left in place, then retry this report, and bring the set-aside commits back after the share settles — person commits belong between shares, never inside a report window. The cause is outside this lease's permitted writes — a person must inspect the state; retrying cannot fix it.`,
     })
     expect(await Bun.file(join(dir, ".auto/executor-questions.json")).exists()).toBe(false)
     // 0287's held row: the booked-but-blocked settlement is the lane's own

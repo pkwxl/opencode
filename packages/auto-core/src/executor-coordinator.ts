@@ -1144,9 +1144,10 @@ export async function openExecutorCoordinator(
   // book (a share outside this ledger, a forged trailer) is terminal
   // divergence, a merge is structure the walk cannot read (a booked landing
   // alone passes as one), and an unreadable history fails the walk. Returns
-  // the amendments passed (short shas; [] over the exactly-booked chain),
-  // undefined on divergence — the callers' blocked answers byte-identical
-  // to the pre-class walk.
+  // the amendments passed (full shas — the log line and the review command
+  // shorten them, the landing-base class below reads their paths; [] over
+  // the exactly-booked chain), undefined on divergence — the callers'
+  // blocked answers byte-identical to the pre-class walk.
   async function settledChain(at: string, base: string, head: string): Promise<string[] | undefined> {
     if (base === head) return []
     const known = new Map<string, boolean>()
@@ -1173,14 +1174,14 @@ export async function openExecutorCoordinator(
         // is driver-family divergence, never the person's act.
         const body = merge ? undefined : await git(at, ["show", "-s", "--format=%B", commit])
         if (body === undefined || body.code !== 0 || driverStage(body.out) !== undefined) return undefined
-        amendments.push(commit.slice(0, 7))
+        amendments.push(commit)
       }
       current = parent
     }
     if (current !== base) return undefined
     if (amendments.length) {
       log(
-        `ℹ the isolation walk passed ${amendments.length} person amendment(s) since ${base.slice(0, 7)} (${amendments.join(", ")}) — ` +
+        `ℹ the isolation walk passed ${amendments.length} person amendment(s) since ${base.slice(0, 7)} (${amendments.map((sha) => sha.slice(0, 7)).join(", ")}) — ` +
           `commit(s) with no driver stage trailer, the person's direct acts; review them: git log --oneline ${base.slice(0, 7)}..${head.slice(0, 7)}`,
       )
     }
@@ -1193,6 +1194,64 @@ export async function openExecutorCoordinator(
   // not be used to move a lease's landing baseline.
   async function knownHead(base: string, head: string): Promise<boolean> {
     return (await settledChain(dir, base, head)) !== undefined
+  }
+
+  // The landing base over person amendments (0339, the estate's field record
+  // 0337 finding 2): a booked report whose checkout HEAD moved off the
+  // grant-time base by the person's direct commits alone. Measured on igb
+  // T-068 — the fence refused a share's first replay, the person's lawful
+  // scope amendment then committed inside the booked window, and from that
+  // instant every act that ran the settlement answered the HEAD guard
+  // (`actor:person`, "retrying cannot fix it") while no sweep and neither
+  // reconcile arm reached the entry: only an estate-side history move
+  // released the lane. 0274 declined this re-basing for "the booking's
+  // commit identity" — a premise true of the STAGED booking alone (tree and
+  // parent booked ahead of the hooked commit): a booking that never staged
+  // holds no commit identity to rewrite. The class the walk passes between
+  // shares already lands inside a same-tree scoped share's window (the doc
+  // tier's base is HEAD, its check the walk — measured on the pre-fix
+  // tree); the exact-base tiers — the worktree lane and the serial floor —
+  // stood off it for a structural reason, never a ruled one.
+  // The class is the measured one, bounded four ways (P12, P21): the
+  // never-staged booking (no `intent`); the execute kind alone (its landing
+  // is judged afterward by the token-distinct verify over the range from
+  // the claim-time base, the person's commits inside it — P3; a kind whose
+  // share IS the judgment, or that is terminal, keeps the refusal); the
+  // walk's class alone (`settledChain`, the one home — a merge, a forged
+  // trailer and a rewritten history stay divergence); and every path the
+  // amendments changed outside the grant's write surface (`permitted`, the
+  // fence's one predicate — the share's commit and the person's commits
+  // touch disjoint paths by construction). Admitted, the base re-derives to
+  // HEAD and the settlement proceeds exactly as over an unmoved HEAD: the
+  // fence judges the holder's own dirt, the share commits onto the person's
+  // commits, and `parent` — booked where it always was, at the staging —
+  // records the truth (P6: nothing persisted at the recognition; P20:
+  // nothing reset, the person's commits and the holder's share both kept).
+  // The entry's own `base` stays the claim-time one: the charter's range.
+  // Refused, the cause returns to the caller's letter, which names the
+  // order the field's recovery measured (the walk's own line already
+  // logged the amendments it passed; a surface refusal logs its finding).
+  async function landingBase(entry: Entry, booking: EndedBooking, checkout: string, head: string, base: string): Promise<{ base: string } | { cause: string }> {
+    if (booking.intent !== undefined) return { cause: "The share's staged tree is booked against that base." }
+    if (entry.grant.kind !== "execute") return { cause: "Only an execute share lands over person amendments." }
+    const amendments = await settledChain(checkout, base, head)
+    if (amendments === undefined) {
+      return { cause: "The commits since that base are not all person amendments (a merge, a commit carrying a driver stage trailer the ledger did not book, or a history that does not reach the base)." }
+    }
+    const surface = new Set<string>()
+    for (const commit of amendments) {
+      const read = await git(checkout, ["diff-tree", "--no-commit-id", "--name-only", "--no-renames", "-r", "-z", commit])
+      if (read.code !== 0) return { cause: "The commits since that base cannot be read." }
+      for (const path of read.out.split("\0").filter(Boolean)) if (permitted(entry, path)) surface.add(path)
+    }
+    if (surface.size) {
+      log(
+        `⚠ the booked share ${entry.grant.id} on ${entry.grant.unit} declined to land over ${amendments.length} person amendment(s) since ${base.slice(0, 7)} — ` +
+          `they touch the share's own write surface (${[...surface].join(", ")}); the refusal names the order`,
+      )
+      return { cause: `The person amendment(s) since that base touch this share's own write surface: ${[...surface].join(", ")}.` }
+    }
+    return { base: head }
   }
 
   function siblingDirt(unit: string, path: string, status: string): boolean {
@@ -1285,7 +1344,7 @@ export async function openExecutorCoordinator(
     if (typeof checkout !== "string") return outsidePerimeter(checkout)
     const { grant } = entry
     const head = await gitRead(checkout, "rev-parse", "HEAD")
-    const base = booking.parent ?? (entry.scope && !entry.worktree ? head : entry.base)
+    let base = booking.parent ?? (entry.scope && !entry.worktree ? head : entry.base)
     // The synthesize settlement (0281): the holder's deliverable is its
     // REPLY at the unit's todo path (the one write surface the fence
     // admits), never a session share — the landing is the construction
@@ -1298,7 +1357,22 @@ export async function openExecutorCoordinator(
           await nestedWitnesses(checkout, grant, booking.intent)) {
         return finishShare(head, booking.intent)
       }
-      return outsidePerimeter(blocked("HEAD moved outside the booked share. Inspect the commit and executor progress before resuming."))
+      // 0339: a never-staged execute booking re-derives its base over the
+      // person's amendments (the class above); everything else keeps the
+      // refusal, the letter naming the cause and the order — the pre-fix
+      // letter ("Inspect the commit and executor progress before resuming")
+      // named no move, and the field had none short of surgery.
+      const landing = await landingBase(entry, booking, checkout, head, base)
+      if ("cause" in landing) {
+        const short = base.slice(0, 7)
+        return outsidePerimeter(blocked(
+          `HEAD moved outside the booked share since its booked base ${short}. ${landing.cause} ` +
+            `The share commits only onto that base: set the commit(s) since aside without losing them (a branch or stash of your own), ` +
+            `return this branch to ${short} with the share's own uncommitted edits left in place, then retry this report, ` +
+            `and bring the set-aside commits back after the share settles — person commits belong between shares, never inside a report window.`,
+        ))
+      }
+      base = landing.base
     }
     if (entry.scope && !entry.worktree && !await knownHead(entry.base, base)) {
       return outsidePerimeter(blocked("HEAD moved outside the executor's settled shares."))
@@ -2440,8 +2514,12 @@ export async function openExecutorCoordinator(
     // acts; the completion's reach includes the plain landed share, 0338 —
     // a named unit of that class books through this head sweep, its line
     // the op's answer), so a named unit whose continuation still stands
-    // answers with the teaching, never a flat nothing. The lines carry each
-    // booking's finding (P8).
+    // answers with the teaching, never a flat nothing. A named unit whose
+    // booked report awaits its settlement answers the same way (0339): the
+    // pending report is the settlement's own — neither sweep's class — so
+    // the op names the channel that resumes it (the original pair's retry
+    // or any claim), never the nothing the field measured twice. The lines
+    // carry each booking's finding (P8).
     reconcile: (unit?: string) => serialize(async () => {
       const at = now()
       if (unit !== undefined) {
@@ -2457,6 +2535,10 @@ export async function openExecutorCoordinator(
       const standing = unit !== undefined ? latest(unit)?.booking?.receipt : undefined
       if (standing?.kind === "landed" && standing.continuation) {
         return { lines: [`ℹ ${unit}'s landed share still continues — its handoff at HEAD reads a continue status and the unit stands open; amend the handoff's Status line (and commit) or complete the unit to correct the continuation`] }
+      }
+      const pending = unit === undefined ? undefined : pendingReport()
+      if (pending !== undefined && pending.grant.unit === unit) {
+        return { lines: [`ℹ ${unit}'s booked report ${pending.grant.id} awaits its settlement — retry the original report pair (its token's brief re-serves the pair) or any claim; the settlement answers the landing or its own refusal`] }
       }
       return { lines: ["ℹ nothing to reconcile: no dead lease stands (every entry is booked, live, or already reconciled)"] }
     }),

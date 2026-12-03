@@ -1006,7 +1006,11 @@ async function runClarify(request: OpRequest): Promise<OpOutcome> {
 // these classes and their lines join the answer — a booked continuation the
 // person's evidence corrected (plans/0289), a landed share over a unit the
 // record reads done, the plain landing included (plans/0338); neither is a
-// request class, so the usage letter below names the forced arm's alone.
+// request class, so the usage letter below names the forced arm's alone. A
+// named unit whose booked report awaits its settlement answers with the
+// channel that resumes it — the original pair's retry or any claim (the
+// settlement runs on the executor routes, never from this op; plans/0339) —
+// in place of the nothing the field measured (plans/0337 finding 2).
 async function runReconcile(request: OpRequest): Promise<OpOutcome> {
   const { project, body } = request
   for (const key of Object.keys(body ?? {})) {

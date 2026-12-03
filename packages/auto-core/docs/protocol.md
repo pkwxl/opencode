@@ -94,7 +94,20 @@ release
   completion is evidence about the unit, never about the flag: any landed
   share whose unit the record reads done is re-booked with the same facet at
   the next wire act's sweep (plans/0338) — the landing stands in history, the
-  chain ends over it, the next unit's claim grants.
+  chain ends over it, the next unit's claim grants. The person's direct
+  commits — plain commits carrying none of the coordinator's stage trailers
+  — pass wherever the wire walks history (plans/0274), and inside an execute
+  share's report window a booking that never staged lands the share over
+  them (plans/0339): provided every path they changed lies outside the
+  grant's write surface, the next act that runs the settlement — the
+  original pair's retry or any claim — commits the share onto the person's
+  commits, nothing reset and nothing else persisted. A staged booking, any
+  other kind's window, a commit touching the share's own write surface, a
+  merge, or a commit in the driver's grammar the ledger did not book keeps
+  the refusal, its letter naming the booked base and the order that releases
+  it: set the commits aside without losing them, return the branch to the
+  base with the share's own edits in place, retry, and bring the commits
+  back after the share settles — person commits belong between shares.
 - **heartbeat** — renew the listed leases and read the menu. The renewal
   window derives from the lease's own budget, capped at twice it
   (plans/0260) — the coordinator's ledger holds that clock; verify and
@@ -272,7 +285,10 @@ continuation still stands answering with the two document channels) — and
 ends the chain over any landed share whose unit the person completed, the
 plain landing included (plans/0338; evidence-gated the same way — a named
 unit of that class books through the sweep, its line the operation's
-answer); the menu's `pending` list names the awaiting gate and its document.
+answer); a named unit whose booked report awaits its settlement answers with
+the channel that resumes it — the original pair's retry or any claim, the
+pending report being the settlement's own and never a sweep's (plans/0339);
+the menu's `pending` list names the awaiting gate and its document.
 
 A pending settlement keeps its coordinator run active. When this prevents
 a project write operation, the daemon’s HTTP 409 response identifies the
