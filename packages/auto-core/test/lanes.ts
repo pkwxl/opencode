@@ -78,6 +78,11 @@ export const REPO_LANE: readonly string[] = [
   // off the grant-time base (the worktree lane and the serial floor, the
   // settlement's re-derived base, the refusal's order, the op's teaching).
   "test/executor-head-move.test.ts",
+  // The worker's idle-out predicate (plans/0340): the same real-git fixture
+  // shape over a booked report awaiting its settlement (the live leases
+  // alone keeping the worker alive, the floors, the exit's lossless
+  // re-derivation).
+  "test/executor-idle.test.ts",
   // The synthesize grant kind's lifecycle (plans/0281): the same real-git
   // fixture shape (the construction, the reply channel, the settlement).
   "test/executor-synthesize.test.ts",

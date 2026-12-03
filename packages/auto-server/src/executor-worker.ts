@@ -173,6 +173,11 @@ export async function runExecutorWorker(request: Record<string, unknown>): Promi
         if (socket.readyState === WebSocket.OPEN) socket.send(encodeFrame({ type: "ping" }))
       }, 15_000)
       let idle: ReturnType<typeof setTimeout>
+      // The idle read (plans/0340): `busy()` is true while a lease is live
+      // alone — a booked report awaiting its settlement is no attach, its
+      // booking the ledger's — so the worker ends behind one an idle window
+      // after its last act and a later executor act spawns a fresh run.
+      // Every request inside the window is an attach, polling included.
       const refresh = () => {
         clearTimeout(idle)
         idle = setTimeout(async () => {

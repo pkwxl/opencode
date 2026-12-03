@@ -206,6 +206,17 @@ class SpawnError extends Error {
   }
 }
 
+// The coordinator worker's idle-out (plans/0340), taught beside every
+// refusal a live run answers: the worker ends by itself one idle window
+// (src/executor-worker.ts IDLE_MS — the number below is its prose, held to
+// it by test/docs-truth.test.ts) after its last executor request when it
+// holds no live lease, so the terminal state these refusals name arrives
+// without a stop. A booked report awaiting its settlement no longer keeps
+// the run alive (0300's flavor 3, 0337's finding 3); polling does, every
+// poll being a request inside the window. The kill stays the route for a
+// coordinator that holds a lease, or for sooner.
+const IDLE_OUT = "a coordinator with no live lease ends by itself 30 seconds after its last executor request (let any polling stand down)"
+
 export type RunView = Omit<RunRecord, "proc" | "watcher"> & { live: boolean }
 
 const TAIL_LIMIT = 8192
@@ -645,7 +656,7 @@ export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle>
       const live = [...runs.values()].find((run) => run.directory === project.directory && !TERMINAL_STATES.includes(run.state as TerminalState))
       if (live) {
         return json(409, {
-          error: `project "${project.name}" has a live run (${live.id}, state ${live.state}) — stop it first: DELETE /runs/${live.id} (the kill ladder), then retry the delete`,
+          error: `project "${project.name}" has a live run (${live.id}, state ${live.state}) — ${IDLE_OUT}; to stop it sooner, DELETE /runs/${live.id} (the kill ladder); then retry the delete`,
           run: live.id,
         })
       }
@@ -836,7 +847,7 @@ export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle>
           return json(409, {
             error: `a run is already active on ${project.name}: run ${live.id} is ${live.state}`,
             run: { id: live.id, state: live.state },
-            retry: `To stop the active coordinator, DELETE /runs/${live.id} with control scope. Once GET /runs/${live.id} (read scope) shows a terminal state, retry the operation. Read-only fix dryrun can run beside the coordinator.`,
+            retry: `To free the directory without a stop, ${IDLE_OUT}; to stop the run sooner, DELETE /runs/${live.id} with control scope. Once GET /runs/${live.id} (read scope) shows a terminal state, retry the operation. Read-only fix dryrun can run beside the coordinator.`,
           })
         }
         opInFlight.add(project.directory)

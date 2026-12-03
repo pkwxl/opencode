@@ -40,7 +40,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Grant kinds — `formulate` (0276), `distill` (0277 — produces the handover; `transfer` applies it), `audit` (0278 — a FAIL finding is the person's, never an auto-repair input), `synthesize` (0281) → `src/executor-steps.ts` + `src/executor-coordinator.ts`
 - Lease sweeps at every wire act's head — dead-letter reconciliation (0287; 0292) and continuation re-derivation (0289; 0291; 0338); the daemon's `reconcile` operation the person's forced arm → `src/executor-coordinator.ts`
 - Stop addressing (`actor` on every wait/blocked answer; the menu's `waiting` rows) → `src/executor-steps.ts` + `src/tasks.ts` (`parkedWaiting`) + `docs/protocol.md` (0308)
-- Interrupted formulation and pending report recovery → `src/executor-coordinator.ts` + `../auto-server/src/daemon.ts` + `docs/protocol.md` (0300; 0301)
+- Interrupted formulation and pending report recovery; the coordinator worker's idle-out behind a pending report → `src/executor-coordinator.ts` + `../auto-server/src/daemon.ts` + `../auto-server/src/executor-worker.ts` + `docs/protocol.md` (0300; 0301; 0340)
 - The person-amendment class in the isolation walk, and the settlement's landing base over the person's commits inside an execute share's report window → `src/executor-coordinator.ts` + `prompts/executor.md` (0274; 0339)
 - Synthesis reply grammar and consumed-reply recovery → `src/formulate-synthesis.ts` + `src/executor-coordinator.ts` + `templates/prompts/formulate-synthesize.md` (0299; 0302)
 - Formulation synthesis and the obligation ledger → `src/formulate-synthesis.ts` + `src/executor-steps.ts` + `src/executor-coordinator.ts` + `src/formulate.ts` + `templates/prompts/formulate-synthesize.md` (0097; 0281; 0313; 0323)

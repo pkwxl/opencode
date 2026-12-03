@@ -378,6 +378,106 @@ test("formulation can stop before output and a successor can recover a pending s
   }
 }, 20_000)
 
+// plans/0340 (field record 0337 finding 3 — remedy family 3; 0300's finding
+// 3): the coordinator worker behind a pending report. Measured on the
+// pre-fix tree: the worker's idle read counted the booked report, so the run
+// never idled out — no lease, no request, `live` for as long as the report
+// pended — and the person's reconcile operation was refused 409 beside it,
+// the stop (DELETE /runs/<id>) the only route to the terminal state its own
+// remedy named. The ruling: a booked report is no attach; the worker idles
+// out one idle window after its last act, the run completes by itself and
+// the operation answers the report's channel (plans/0339's letter) without
+// a stop. The window is the worker's one real clock (src/executor-worker.ts
+// IDLE_MS) — no seam exists and none is built — so this pin waits it.
+test("the worker idles out behind a pending report: the run completes by itself and the reconcile operation answers the report's channel without a stop", async () => {
+  const directory = await fixtureProject("auto-executor-idle-")
+  const git = gitOf(directory)
+  await Bun.write(join(directory, "docs", TASK, "todo.md"), `# ${TASK}: the widget\n\nTouches: src/widget.ts\n\n## Scope\n\nBuild the widget.\n`)
+  await git("add", "-A")
+  await git("commit", "-qm", "declare write scope")
+  const dataDir = await mkdtemp(join(tmpdir(), "auto-executor-data-"))
+  const store = new DaemonStore(dataDir)
+  const project = store.register(directory)
+  const worker = store.issueToken("executor", "worker").token
+  const reader = store.issueToken("read", "reader").token
+  const control = store.issueToken("control", "operator").token
+  const ledger = join(directory, ".auto/executor-progress.json")
+  let daemon: DaemonHandle | undefined
+  try {
+    daemon = await startDaemon({ dataDir, port: 0 })
+    const executor = async (operation: string, body: Record<string, unknown>) => {
+      const response = await fetch(`${daemon!.url}/projects/${encodeURIComponent(project.name)}/executor/${operation}`, {
+        method: "POST", headers: { authorization: `Bearer ${worker}` }, body: JSON.stringify({ channel: "lane", ...body }),
+      })
+      const result = await response.json()
+      expect(response.status, JSON.stringify(result)).toBe(200)
+      return result
+    }
+    type Run = { id: string; state: string; code: number | null; live: boolean }
+    const run = async (id: string) => (await (await fetch(`${daemon!.url}/runs/${id}`, { headers: { authorization: `Bearer ${reader}` } })).json()) as Run
+    const runs = async () => ((await (await fetch(`${daemon!.url}/runs`, { headers: { authorization: `Bearer ${reader}` } })).json()) as { runs: Run[] }).runs
+    const reconcile = () => fetch(`${daemon!.url}/projects/${encodeURIComponent(project.name)}/reconcile`, {
+      method: "POST", headers: { authorization: `Bearer ${control}` }, body: JSON.stringify({ unit: TASK }),
+    })
+
+    // The field's ledger shape: a share reported, its settlement refused by
+    // the landing fence — booked `ended`, no receipt, the lease dead.
+    await executor("ready", {})
+    const [{ id: runId }] = await runs()
+    const head = (await git("rev-parse", "HEAD")).trim()
+    const claimed = (await executor("claim", { task: TASK })).step
+    await Bun.write(join(directory, "src/widget.ts"), "export const widget = true\n")
+    await Bun.write(join(directory, "src/outside.ts"), "export const outside = true\n")
+    expect((await executor("report", { step: claimed.id, lease: claimed.lease, outcome: "ended" })).step).toMatchObject({ kind: "blocked", code: "isolation" })
+    expect(JSON.parse(await Bun.file(ledger).text())).toMatchObject([{ grant: { unit: TASK }, booking: { outcome: "ended" } }])
+    const booked = await Bun.file(ledger).text()
+
+    // Inside the idle window the run is live and the operation is refused
+    // with both routes (P8) — the idle-out this ruling enacts beside the
+    // stop 0301 taught — the floor beside the ruling.
+    const refused = await reconcile()
+    expect(refused.status).toBe(409)
+    const refusal = await refused.json()
+    expect(refusal).toMatchObject({ run: { id: runId, state: "running" } })
+    expect(refusal.retry).toContain("ends by itself 30 seconds after its last executor request (let any polling stand down)")
+    expect(refusal.retry).toContain(`DELETE /runs/${runId}`)
+    expect((await run(runId)).live).toBe(true)
+
+    // Nothing else acts: one idle window later the run has completed by
+    // itself — the pre-fix tree never reached this (the wait below timed
+    // out with the worker `running`, no lease and no request standing).
+    const deadline = Date.now() + 45_000
+    while ((await run(runId)).live) {
+      if (Date.now() > deadline) throw new Error("The worker never idled out behind the pending report")
+      await Bun.sleep(200)
+    }
+    expect(await run(runId)).toMatchObject({ state: "completed", code: 0, live: false })
+    expect(liveRunLock(directory)).toBeUndefined()
+
+    // The person's forced arm runs with no stop: the operation answers the
+    // report's channel (plans/0339), books nothing and lands nothing.
+    const answered = await reconcile()
+    expect(answered.status).toBe(200)
+    const body = JSON.stringify(await answered.json())
+    expect(body).toContain(`${TASK}'s booked report ${TASK} exec 1 awaits its settlement`)
+    expect(body).toContain("retry the original report pair (its token's brief re-serves the pair) or any claim")
+    expect(await Bun.file(ledger).text()).toBe(booked)
+    expect((await git("rev-parse", "HEAD")).trim()).toBe(head)
+
+    // A later executor act re-attaches a fresh worker (a new run) and the
+    // booked pair re-serves to its holder (0301) — the exit lost nothing.
+    expect((await executor("brief", { task: TASK, kind: "execute" })).step).toMatchObject({ kind: "execute", id: claimed.id, lease: claimed.lease })
+    const live = (await runs()).filter((entry) => entry.live)
+    expect(live).toHaveLength(1)
+    expect(live[0]!.id).not.toBe(runId)
+    expect(await Bun.file(ledger).text()).toBe(booked)
+  } finally {
+    await daemon?.stop()
+    await rm(dataDir, { recursive: true, force: true })
+    await rm(directory, { recursive: true, force: true })
+  }
+}, 90_000)
+
 // 0277 (0256 stage 2's second convergence kind, the transfer advance's
 // session work): the distill grant kind's wire pins — the menu's row and
 // catalog entry, the claim's leased brief carrying the handover document

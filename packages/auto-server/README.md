@@ -172,7 +172,12 @@ credential on stdout.
 Issue a token with `token issue --scopes executor` to use the worker routes
 for a registered, standalone Git project. The first request starts a
 per-project coordinator through the same worker launcher as a normal run,
-including `serve --launch` when configured.
+including `serve --launch` when configured. A booked report never keeps
+the coordinator alive: a coordinator with no live lease
+ends by itself 30 seconds after its last executor request (every poll is a
+request that keeps it), and the next request after that starts a fresh one
+— the booking is re-derived from the ledger by whichever coordinator
+serves the next act (plans/0340).
 
 Send JSON with POST to `/projects/<project>/executor/<operation>`. Every
 request can include a `channel` string. Omitting it selects that token's
@@ -210,8 +215,12 @@ proceed. A successor using the same token and channel can use `brief` for
 the original task and kind to recover a pending report’s exact step and
 lease. Address the reported finding and retry the original report. If an
 operator needs a project write operation while settlement is pending, the
-409 response gives the coordinator’s stop route. Stop it with a control
-token and retry the operation once the run is terminal.
+coordinator need not be stopped: with no live lease it ends by itself 30
+seconds after its last executor request (let any polling stand down), the
+run completes and the operation runs — a named unit's booked report answers
+with its retry channel (plans/0339, plans/0340). While the run is live the
+409 response names the stop route too: `DELETE /runs/<id>` with a control
+token, then retry the operation once the run is terminal (plans/0301).
 
 Verification requires a different token from the execute or fix
 producer and a fresh agent context. A same-token claim over its own booked
@@ -372,8 +381,9 @@ bundle (400, teaching the omission); a bundle that fails its parse answers
 existing project still revises the `intent` key only.
 
 `DELETE /projects/<project>` (the same `projects` scope) removes a registry
-entry: it refuses 409 beside a live coordinator or run (the stop taught —
-`DELETE /runs/<id>`, the run id named) and beside a run lock held by a
+entry: it refuses 409 beside a live coordinator or run (the idle-out taught
+beside the stop — `DELETE /runs/<id>`, the run id named) and beside a run
+lock held by a
 driver the daemon does not know (the shared condition the CLI's
 `unregister` command also meets); past both, the entry is removed — the
 directory itself is never touched.

@@ -290,10 +290,17 @@ the channel that resumes it — the original pair's retry or any claim, the
 pending report being the settlement's own and never a sweep's (plans/0339);
 the menu's `pending` list names the awaiting gate and its document.
 
-A pending settlement keeps its coordinator run active. When this prevents
-a project write operation, the daemon’s HTTP 409 response identifies the
-run to stop with `DELETE /runs/<id>` (control scope). The operator can
-retry the operation once that run reaches a terminal state.
+A pending settlement does not keep its coordinator run active (plans/0340 —
+until it, it did: 0300's finding 3, 0337's finding 3): the worker stays
+while a lease is live or a request stands inside its idle window, and a
+coordinator with no live lease
+ends by itself 30 seconds after its last executor request — a booked report
+is the ledger's, re-derived by whichever coordinator serves the next act,
+its pair re-served by `brief`. While a run is live and blocks a project
+write operation, the daemon’s HTTP 409 response names both routes: let the
+coordinator end (stand any polling down — every poll is a request that
+keeps it), or stop it with `DELETE /runs/<id>` (control scope). The
+operator retries the operation once the run reaches a terminal state.
 
 The step vocabulary a claim can answer beside the grants: `wait` (with
 `reason`: `lease-held`, `in-flight`, `gate`, `not-ready` and a

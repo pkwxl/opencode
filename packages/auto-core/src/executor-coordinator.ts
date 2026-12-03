@@ -2542,7 +2542,19 @@ export async function openExecutorCoordinator(
       }
       return { lines: ["ℹ nothing to reconcile: no dead lease stands (every entry is booked, live, or already reconciled)"] }
     }),
-    busy: () => serialize(async () => entries.some((entry) => live(entry, now())) || pendingReport() !== undefined),
+    // The worker's idle read (../auto-server/src/executor-worker.ts, one
+    // idle window after its last act): true while any lease is live. The
+    // ruled condition is 0246 D5's — a channel attached (a live lease, or a
+    // request inside the idle window — 0248 D8) or a step in flight — and a
+    // booked report awaiting its settlement is none of these (plans/0340):
+    // its lease died at the booking, its request completed with the
+    // settlement's own answer, and the settlement runs inside the report's
+    // or a claim's request, never in the background. The booking is the
+    // ledger's — the next coordinator re-derives it from disk and `brief`
+    // re-serves the pair — so counting it kept the worker alive for nothing
+    // (the field: 16+ minutes past the last act, 0300) while the daemon's
+    // operation refusal beside a live run fenced the person's forced arm.
+    busy: () => serialize(async () => entries.some((entry) => live(entry, now()))),
     async close() {
       closed = true
       await tail

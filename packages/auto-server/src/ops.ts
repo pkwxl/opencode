@@ -1001,7 +1001,11 @@ async function runClarify(request: OpRequest): Promise<OpOutcome> {
 // receipt of that unit books with the person's provenance, whatever the
 // unit's state. A live lease of a named unit refuses (control changes land
 // at safe boundaries); a live driver (a spawned executor run) holds the
-// coordinator's run lock and the op names the stop. The head sweep's
+// coordinator's run lock and the daemon's refusal names the stop and the
+// idle-out — the worker ends by itself one idle window after its last act
+// when it holds no live lease, a pending report no longer keeping it alive
+// (plans/0340), so the operation reaches this state without a stop. The head
+// sweep's
 // evidence-gated re-derivations ride the op's own serialize head beside
 // these classes and their lines join the answer — a booked continuation the
 // person's evidence corrected (plans/0289), a landed share over a unit the
