@@ -130,6 +130,30 @@ describe("manual prompt ratchet", () => {
     expect(coordinator).toContain("const types = executorTypeCatalog()")
   })
 
+  // plans/0343 (the record-seat class): the execute/fix write-surface
+  // sentence and the fence's effective-scope derivation are one ruled
+  // relationship — the manual states a declared unit's scope as its
+  // `Touches` plus its own task directory, and the fence's one predicate
+  // derives exactly that set for a serial-floor entry through docScope, the
+  // rule's one home (0099 D1's own-directory rule, reaching every tier). The
+  // behavioral proof lives in test/executor-catalog.test.ts (the declared
+  // arm over a declaration that does not cover the own directory) and
+  // test/executor-own-records.test.ts (the tiers); the formulation collect
+  // reads the same predicate (0343's complement) — pinned here so neither
+  // side moves alone.
+  test("the own task directory: executor.md's execute/fix sentence and the fence's effective-scope derivation are pinned together (plans/0343)", () => {
+    const executor = text("executor.md")
+    const coordinator = src("executor-coordinator.ts")
+    const laneScope = src("lane-scope.ts")
+    expect(executor).toContain("the scope being the task's declared `Touches` plus its own task directory under `docs/`, where its test plan, log and receipts live whether or not the plan declares them")
+    expect(laneScope).toContain("export function docScope(")
+    expect(coordinator).toContain("const scope = entry.scope ?? (entry.touches === undefined ? undefined : docScope({ id: entry.grant.unit, touches: entry.touches }))")
+    expect(coordinator).toContain("if (permitted({ grant: { kind: \"execute\", unit: id }, touches }, path)) continue")
+    // The park release note's re-merge surface reads the same set (0096 D7's
+    // "the task's scope" — the rule's third reader).
+    expect(src("task-handoff.ts")).toContain("const scope = task.touches?.length ? docScope(task) : undefined")
+  })
+
   // plans/0276 (0256 stage 2's first convergence kind): the formulate grant
   // kind's 0203 both-sides arm — the executor.md item-2 sentences, the
   // fence's family table and the catalog's formulate letter are one ruled

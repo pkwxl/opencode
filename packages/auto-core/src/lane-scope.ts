@@ -41,16 +41,28 @@ export function docEligible(task: Pick<Task, "touches" | "decompose">): boolean 
   return task.touches.every((path) => segments(path)[0] === "docs")
 }
 
-// The effective scope of a doc unit (D1): the declared `Touches` plus its
-// own `docs/T-NNN/` directory, always — the task document, report, gaps,
-// handoff.md and testhands live there whether or not the planner listed the
-// directory (a task that declares only a shared document still writes its
-// own report). Everything the design calls "its scope" — the commit scoping,
-// the guards, the disjointness admission — means this set. The own directory
-// is skipped only when a declaration already covers it (the directory
-// itself, or a parent such as `docs/`) — a declaration that merely lies
-// inside it does not cover the report and gaps the unit still writes there.
-export function docScope(task: Pick<Task, "id" | "touches">): string[] {
+// The effective scope of a declared unit (plans/0099 D1 for doc units;
+// plans/0343 for every unit the landing fence judges): the declared `Touches`
+// plus its own `docs/T-NNN/` directory, always — the task document, report,
+// gaps, handoff.md, testhands and the test plan and log live there whether
+// or not the planner listed the directory (a task that declares only a
+// shared document still writes its own report; a code task that declares
+// its source seats still runs its lanes there). Everything the design calls
+// "its scope" — the commit scoping, the guards, the disjointness admission,
+// the fence's permitted set — means this set. The own directory is skipped
+// only when a declaration already covers it (the directory itself, or a
+// parent such as `docs/`) — a declaration that merely lies inside it does
+// not cover the report and gaps the unit still writes there. This function
+// is the rule's one home: the scoped tiers persist its set as the
+// reservation at the claim (src/executor-coordinator.ts, scopedDecision),
+// the fence derives the same set from a serial-floor entry's claim-time
+// declaration (permitted), and the park release note's re-merge surface
+// reads it (src/task-handoff.ts) — a declared unit's own records land
+// wherever its share does, never on whether the planner listed them. An
+// undeclared unit is outside the rule's reach: the fence reads no scope for
+// it at all (it touches everything by G3's fail-safe and runs on the
+// freeform-only serial floor, 0259's ruled posture).
+export function docScope(task: Pick<Task, "id"> & { touches?: readonly string[] }): string[] {
   const own = `${taskDir(task.id)}/`
   const ownSegments = segments(own)
   const scope = [...(task.touches ?? [])]

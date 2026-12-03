@@ -86,6 +86,13 @@ export const REPO_LANE: readonly string[] = [
   // alone keeping the worker alive, the floors, the exit's lossless
   // re-derivation).
   "test/executor-idle.test.ts",
+  // The record-seat class suite (plans/0343): the same real-git fixture
+  // shape over a declared unit's share carrying its own records (the
+  // declared serial floor's landing, the fix round, the takeover; the
+  // never-set inside the own directory; the undeclared, doc-tier and
+  // lane-tier floors; the admission floor; the park release note's surface;
+  // 0339's moved bound; the formulation collect's declaration check).
+  "test/executor-own-records.test.ts",
   // The staged booking's restoration suite (plans/0342): the same real-git
   // fixture shape over a booked report whose settlement refused after the
   // staging (the pre-commit hook, a death after the hooked commit, the

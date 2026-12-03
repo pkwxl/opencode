@@ -6,10 +6,11 @@ import { join, relative } from "node:path"
 import { auditDueRows } from "./close-audit"
 import { loadProjectConfig } from "./config"
 import { docShapeProblems } from "./doccheck"
-import { taskDoc, taskDocPaths, DEMANDS_DOC } from "./docpaths"
+import { taskDir, taskDoc, taskDocPaths, DEMANDS_DOC } from "./docpaths"
 import { readDemandTable, type DemandMalformed, type DemandRow } from "./demands"
 import { namesRowId } from "./assurance"
 import { constraintPitfallResolves, handoffStatus, parkDirective, parseResult, roleOf, validHandover, HANDOVER_SECTIONS } from "./document/roles"
+import { taskArtifactSpecs } from "./document/spec"
 import { parseIndex, parseUnitDoc, tickedIndex } from "./document/unit"
 import { parkCheck, STEER_CHAIN_BOUND } from "./task-handoff"
 import { ACTOR_OF_REASON, composeSynthesizedTodo, readExecutorAdmissionBlock, readExecutorParkPlan, readExecutorPreview, readExecutorFollowUp, planPhaseOf, type Actor, type ExecutorPreview, type FixPreview, type VerificationPreview } from "./executor-steps"
@@ -395,7 +396,25 @@ export function permitted(entry: {
   if (entry.grant.kind === "verify") return path === docs.report || path === docs.gaps
   if (entry.grant.kind === "formulate" || entry.grant.index !== undefined) return path === docs.handoff
   if (path === docs.handoff) return true
-  const scope = entry.scope ?? entry.touches
+  // The unit's effective scope (plans/0343): the reservation the scoped
+  // tiers persisted at the claim, else — a unit that declared `Touches:` and
+  // runs on the serial floor — the same set derived here from the entry's
+  // claim-time declaration through docScope, the rule's one home (plans/0099
+  // D1's own-directory rule): the declared paths plus the unit's own
+  // docs/T-NNN/ directory. Measured on the igb lane (twelve recoveries): the
+  // declaration named the unit's code seats, the lane protocol's own records
+  // (testplan.md, test-log.md, testhands/) sat under the unit's directory in
+  // neither key, and the fence refused them at landing after the work was
+  // done — the person stashing them out for the share to settle and
+  // restoring them after. The scoped tiers never met it (their reservation
+  // is docScope's already); the serial floor's declared unit did, its entry
+  // carrying the raw declaration. The declaration stays the claim-time one
+  // (re-derived never from the plan mid-lease, 0339's standing decline);
+  // nothing new persists (the entry's `touches` and `scope` as before, P6);
+  // the never-set above still refuses the driver's documents inside the own
+  // directory, and an undeclared unit keeps the freeform-only floor below
+  // byte-identical (0259's ruled posture, P10).
+  const scope = entry.scope ?? (entry.touches === undefined ? undefined : docScope({ id: entry.grant.unit, touches: entry.touches }))
   // The role test yields inside a declared scope (0259): the ruled permitted
   // set is the unit's effective scope plus the per-kind artifact paths
   // (0248 D5), so an in-scope artifact-role document — a unit whose `Touches:`
@@ -671,6 +690,49 @@ async function nestedWitnesses(checkout: string, grant: Grant, intent: NonNullab
   return true
 }
 
+// The planned declarations read against the fence (plans/0343 — the
+// record-seat class's complement): a planned task's `Artifacts:` names the
+// consumables it will land (plans/0096 D6), every one a path the unit's own
+// execute or fix share must carry past the landing fence. A path the fence
+// refuses there is refused after the work is done, and the holder has no
+// move inside its grant — the unit's todo is never-set, so the declaration
+// is the planner's or the person's to change (the field's twelve recoveries
+// stashed the records out by hand). Answered here instead, at the moment
+// the planning session holds the remedy (P20), through the fence's own
+// predicate (P5 — one path table): every `Artifacts:` path of a task this
+// session planned gets the answer its share's landing would give. A
+// mechanical path fact over the declarations of one field block (P7), in
+// the collect's standing voice — the plain blocked answer, replayable, the
+// remedy a write inside the formulation family (0276 D5). The unit's own
+// directory needs no declaration (docScope's rule, 0343's primary ruling),
+// so the lane protocol's records pass by construction; what refuses is a
+// path outside both the declaration and the own directory, a driver-exclusive
+// document no declaration admits, and any process-tree path of a unit that
+// declares nothing (the freeform-only floor, 0259). The declaration's parser
+// is the park's own (taskArtifactSpecs — one home); the reads are one
+// document per planned task, on the refused path and the clean alike.
+async function artifactScopeProblems(dir: string, ids: readonly string[]): Promise<string[]> {
+  const problems: string[] = []
+  for (const id of ids) {
+    const pending = taskStatePaths(id).pending
+    const doc = await Bun.file(join(dir, pending)).text().catch(() => undefined)
+    if (doc === undefined) continue
+    const { touches } = parseUnitDoc(doc)
+    for (const { path } of taskArtifactSpecs(doc)) {
+      if (permitted({ grant: { kind: "execute", unit: id }, touches }, path)) continue
+      const own = `${taskDir(id)}/`
+      problems.push(
+        standingRefusal(path)
+          ? `${pending} declares \`${path}\` in \`Artifacts:\` — a driver-exclusive document no task's share writes; drop it from \`Artifacts:\``
+          : touches === undefined
+            ? `${pending} declares \`${path}\` in \`Artifacts:\` outside the unit's write surface — the landing fence would refuse the share carrying it. A task that declares no \`Touches:\` writes freeform paths and its handoff alone: declare \`${own}\` in \`Touches:\` (a declared unit's own directory is inside its write surface, whatever it lists), or drop the path from \`Artifacts:\``
+            : `${pending} declares \`${path}\` in \`Artifacts:\` outside the unit's write surface — the landing fence would refuse the share carrying it. Add it to \`Touches:\` (a declared unit's write surface is its \`Touches:\` plus its own \`${own}\` directory), or drop it from \`Artifacts:\``,
+      )
+    }
+  }
+  return problems
+}
+
 // The formulate settlement's mechanical collect (0276): every grammar the
 // push path's collect carries (runner's formulation arm) judged here — the
 // unit's own row staying in the index, the first attempt's fixed prefix
@@ -745,11 +807,14 @@ async function formulationProblems(dir: string, grant: Extract<Grant, { kind: "f
     }
   }
   const checked = await plannedTaskProblems(dir, phase, { before: await takenTaskIds(dir, phase), numberStart: (taskNumber(grant.unit) ?? 1) + 1, skip })
+  // plans/0343: the tasks this session planned (never the formulation unit
+  // or the fixed prefix's pre-existing rows — the person's and the driver's).
+  const artifacts = await artifactScopeProblems(dir, checked.ids.filter((id) => !skip.has(id)))
   const ledger = ledgerOf(await Bun.file(join(dir, taskStatePaths(grant.unit).pending)).text().catch(() => ""))
   const coverage = ledger !== undefined
     ? coverageProblems(ledger, await Bun.file(join(dir, taskDoc(grant.unit, "coverage"))).text().catch(() => ""), checked.ids)
     : []
-  return [...problems, ...checked.problems, ...coverage]
+  return [...problems, ...checked.problems, ...artifacts, ...coverage]
 }
 
 // The distill settlement's mechanical collect (0277): the push collect's own

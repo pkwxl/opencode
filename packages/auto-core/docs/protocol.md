@@ -153,8 +153,11 @@ audit
   landed share, `landed` — the prior share's id and its landing commit
   (0276's per-unit context discipline; plans/0294 — the holder reads its
   unit's already-landed state from the grant, not the tree). Writes: the
-  unit's effective scope (`touches`/declared scope) or the freeform floor,
-  plus the handoff document.
+  unit's effective scope — its declared `touches` plus the unit's own
+  `docs/T-NNN/` directory, by construction whether or not the planner
+  declared it (the lane protocol's test plan, log and receipts live there;
+  the same set at every tier, plans/0343) — or, for a unit that declares
+  nothing, the freeform floor; plus the handoff document.
 - **verify** — the independent wrap-up judgment over a landed execute
   share. Requires a different token from the producer. Carries no
   `budget` — the share's clock rides `deadline` (the heartbeat letter,
@@ -169,7 +172,8 @@ audit
   round. A same-token claim over its own booked report answers the terminal
   `settled` naming the booked commit.
 - **fix** — a repair round over a FAIL verdict. Carries the gap context;
-  the settlement retires the consumed gap list. A fix round over a
+  the settlement retires the consumed gap list. Writes: the unit's effective
+  scope as execute's, plus the handoff. A fix round over a
   formulation unit carries the formulation context (`phase`, `index`); over
   a close-audit unit, the audit context (`findings`).
 - **formulate** — the phase's planning session as claimable work. Address:
@@ -180,7 +184,10 @@ audit
   write only the unit's handoff with `Status: continue` and report `ended`.
   The continuation lands and the next formulation share resumes planning.
   A share that changes planning output still passes the full formulation
-  checks, including coverage when its input carries an obligations ledger.
+  checks, including coverage when its input carries an obligations ledger
+  and the planned declarations read against the fence — a planned task
+  whose `Artifacts:` names a path its own share's landing would refuse is
+  answered at the settlement with the remedy (plans/0343).
 - **synthesize** — the formulation construction's re-voicing session.
   The grant addresses the formulation unit by task id and includes
   `phase`, `index`, and the `formulate-synthesize` prompt with its
@@ -229,8 +236,9 @@ qualified phase id for the boundary (distill).
   the same tables the landing fence reads: `never` (the standing refusal
   set as path grammar plus `git: "coordinator-only"` — the coordinator
   alone stages and commits) and `writes` (the per-kind artifact paths, with
-  the scope letter: `unit-effective` + the `undeclared: "freeform"` floor,
-  or `none`).
+  the scope letter: `unit-effective` — the declaration plus the unit's own
+  task directory, the same set at every tier (plans/0343) — plus the
+  `undeclared: "freeform"` floor, or `none`).
 - **`pending`** — the pending person items: `gate` rows (the gate and its
   document), derived from the documents; `demand` rows after them
   (plans/0324 D2) — the project's demands on a home it does not own, read
@@ -262,9 +270,13 @@ The landing fence admits per grant exactly: the standing refusal set
 refused for every kind (the driver workdir `.auto/`/`tmp/`, the config
 directory, every `AGENTS.md`, the unit state documents `todo.md`/`done.md`,
 the index family `phases.md`/`tasks.md`, `subtasks.md`),
-then the per-kind arms stated above. An out-of-scope edit blocks the
-settlement replayable; a never-set cause (every offending path refused for
-every kind) is the person's.
+then the per-kind arms stated above. The scope arm is one set at every
+tier — the reservation the scoped tiers persist and the serial floor's
+declared scope are both the declaration plus the unit's own task directory,
+so a unit's own records land wherever its share does (plans/0343) — and
+the driver-exclusive documents inside that directory stay refused. An
+out-of-scope edit blocks the settlement replayable; a never-set cause
+(every offending path refused for every kind) is the person's.
 
 The settlement is grammars alone (P7): the fence admits the write
 **surface**, the collect judges the **grammar** — the per-kind validations

@@ -2,7 +2,7 @@
 import { join } from "node:path"
 import { checkArtifactSpecs, taskArtifactSpecs } from "./document/spec"
 import { taskChangedPaths } from "./git"
-import { pathsOverlap } from "./lane-scope"
+import { docScope, pathsOverlap } from "./lane-scope"
 import { renderParkRelease, type PromptFacts, type TaskDocs } from "./prompt"
 import { taskStatePaths, type Plan, type Task } from "./tasks"
 
@@ -59,15 +59,21 @@ export async function parkCheck(planDir: string, plan: Plan, task: Task, blocker
 // blocker's id, how it ended (a `Closed:` record names its reason;
 // anything else completed), and
 // the re-merge surface — the blocker's changed paths ∩ this task's
-// `Touches:` (everything it changed when the task declares nothing): the
+// effective scope (everything it changed when the task declares nothing): the
 // files the successor must re-read first, since they moved under a task
-// planned before the blocker existed. The successor judges whether the
-// consumable it waited for exists; it may park again or surface gaps.
+// planned before the blocker existed. The scope is docScope's set (plans/
+// 0343, the rule's one home — the declared `Touches` plus the task's own
+// `docs/T-NNN/`): a blocker that wrote under the parked task's own directory
+// (a declared evidence doc, 0259's shape) moved a file inside its write
+// surface, and the successor re-reads it like a declared one. The successor
+// judges whether the consumable it waited for exists; it may park again or
+// surface gaps.
 export async function parkReleaseNote(facts: PromptFacts, dir: string, plan: Plan, task: Task, docs: TaskDocs): Promise<string> {
   const blocker = task.parked!
   const closed = plan.closed.get(blocker)
   const changed = await taskChangedPaths(dir, blocker)
-  const surface = (task.touches?.length ? changed.filter((path) => task.touches!.some((touch) => pathsOverlap(touch, path))) : changed).slice(0, 15)
+  const scope = task.touches?.length ? docScope(task) : undefined
+  const surface = (scope === undefined ? changed : changed.filter((path) => scope.some((touch) => pathsOverlap(touch, path)))).slice(0, 15)
   return renderParkRelease(facts, {
     blocker,
     ended: closed !== undefined ? `closed without completing (${closed})` : "completed",

@@ -19,6 +19,7 @@ import { roleOf } from "../src/document/roles"
 import { taskStatePaths } from "../src/tasks"
 import { withinScopes } from "../src/git"
 import { driverExclusive, executorTypeCatalog, openExecutorCoordinator, permitted } from "../src/executor-coordinator"
+import { docScope } from "../src/lane-scope"
 
 const projects: string[] = []
 afterEach(() => {
@@ -71,6 +72,9 @@ const PATHS = [
   "README.md",
   "docs/notes/widget.md",
   "docs/T-001/register.md",
+  "docs/T-001/testplan.md",
+  "docs/T-001/test-log.md",
+  "docs/T-001/testhands/build.md",
   "docs/T-001/handoff.md",
   "docs/T-001/report.md",
   "docs/T-001/gaps.md",
@@ -163,6 +167,28 @@ test("the execute and fix letters equal the fence's scope, handoff and freeform 
     // The undeclared arm: roleOf's own freeform floor plus the handoff.
     const undeclared = !neverMatch(path) && (roleOf(path) === "freeform" || path === handoff)
     expect(permitted({ grant: { kind: "execute", unit: "T-001" } }, path), path).toBe(undeclared)
+  }
+  // plans/0343 — the declared arm over a declaration that does not cover
+  // the unit's own directory: the effective scope is docScope's set (the
+  // rule's one home, derived — never a retyped literal), so the unit's own
+  // records land for execute and fix alike while the standing refusal
+  // dominates the own directory (todo.md, done.md, subtasks.md) and a
+  // sibling's directory stays outside it.
+  const code = ["src/widget.ts"]
+  const effective = docScope({ id: "T-001", touches: code })
+  expect(effective).toEqual(["src/widget.ts", "docs/T-001/"])
+  for (const path of PATHS) {
+    const own = !neverMatch(path) && (withinScopes(path, effective) || path === handoff)
+    expect(permitted({ grant: { kind: "execute", unit: "T-001" }, touches: code }, path), path).toBe(own)
+    expect(permitted({ grant: { kind: "fix", unit: "T-001" }, touches: code }, path), path).toBe(own)
+  }
+  for (const seat of ["docs/T-001/testplan.md", "docs/T-001/test-log.md", "docs/T-001/testhands/build.md"]) {
+    expect(permitted({ grant: { kind: "execute", unit: "T-001" }, touches: code }, seat), seat).toBe(true)
+    expect(permitted({ grant: { kind: "execute", unit: "T-001" } }, seat), seat).toBe(false)
+    expect(permitted({ grant: { kind: "execute", unit: "T-001" }, touches: code }, `docs/T-002/${seat.slice("docs/T-001/".length)}`)).toBe(false)
+  }
+  for (const driver of ["docs/T-001/todo.md", "docs/T-001/done.md", "docs/T-001/subtasks.md"]) {
+    expect(permitted({ grant: { kind: "execute", unit: "T-001" }, touches: code }, driver), driver).toBe(false)
   }
   expect(catalog.execute.writes.scope).toBe("unit-effective")
   expect(catalog.fix.writes.scope).toBe("unit-effective")
