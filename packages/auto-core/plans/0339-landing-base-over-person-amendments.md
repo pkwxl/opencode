@@ -296,8 +296,9 @@ daemon build carrying this change, a person commit inside an execute
 share's window lands the share at the next claim or the original pair's
 retry (the line `ℹ the isolation walk passed N person amendment(s) since
 <base> …` in the coordinator's log its record); the refusal's order is what
-every other shape reads. The Touches omission on T-069..T-074 stands in the
-plan's own fix channel, as 0338 recorded.
+every other shape reads. The Touches omission on T-069..T-074 was swept the
+same day, between shares with the daemon stopped (igb `204c5f9` — the plan's
+own fix channel, as 0338 prescribed).
 
 ## Measurement
 
