@@ -1065,8 +1065,10 @@ export async function openExecutorCoordinator(
   // claim reconciled downward, never history rewritten), and the forced arm
   // books it by name for the record-blind shapes. Every other booked
   // receipt is another mechanism's (P12 — a landed share is history, a
-  // pending report the settlement's, a blocked receipt 0287's standing
-  // residual), and a pending settlement is never the sweep's.
+  // pending report the settlement's; a refused settlement books no receipt at
+  // all, the booking standing receiptless — 0342's measurement of 0287's
+  // recorded residual, which named a blocked receipt no site writes), and a
+  // pending settlement is never the sweep's.
   // The sweep's bookings this coordinator session, in order — the reconcile
   // operation drains the buffer so its answer carries every line the sweep
   // booked during the call (the serialize head's included), never a stale
@@ -1310,6 +1312,49 @@ export async function openExecutorCoordinator(
       !(status === "??" && workdirEntry(rel)) && !(entry.scope && !entry.worktree && siblingDirt(entry.grant.unit, rel, status)))
   }
 
+  // A shell word as the refusals render one (plans/0342): bare while it is
+  // plain, single-quoted otherwise.
+  function shellWord(word: string): string {
+    return /^[A-Za-z0-9_.\/-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`
+  }
+
+  // The booked tree's restoration (plans/0342, 0287's blocked-booked residual
+  // measured): a booking that staged wrote its tree (`git write-tree`) and
+  // booked it as `intent` BEFORE the hooked commit, so the tree object outlives
+  // whatever the checkout later loses — the holder's work discarded, a crashed
+  // landing dropped by the taught order. Measured on the committed tree: the
+  // object stands unreachable and whole, and `git restore` over the share's
+  // paths reproduces the share byte-exactly, the retry landing it. The staged
+  // booking's replay refusals said "Restore them before replaying" and named
+  // no move any role could make — the one flavor of the receiptless booking
+  // (a refused settlement books no receipt; it holds its scope and the serial
+  // reservation) with no person-reachable release the wire taught. Each
+  // refusal now renders this clause (P8): the booked tree, the share's paths
+  // (the diff from the booked base to the booked tree, read where the tree
+  // lives — the top repository, or a nested root at its checkout-relative
+  // address `at`) and the command, a literal pathspec per path so nothing
+  // beside the share's own rows is touched (P20). The tree's existence is
+  // read before it is taught (P12): an object the repository no longer holds
+  // is named as lost, never taught; an unreadable base degrades to the tree
+  // alone. One git read on the taught path (the diff succeeds only where
+  // both the base and the tree read — the existence probe rides its failure
+  // alone), none on the healthy path (P10); nothing persisted (P6 — the
+  // booked tree is the evidence the staging already wrote); no arm widens
+  // and no receipt unreserves (the operation's letter over a booked report
+  // is 0339's, unchanged).
+  async function bookedTreeTeaching(checkout: string, at: string, base: string | undefined, tree: string): Promise<string> {
+    const root = at ? join(checkout, at) : checkout
+    const paths = await git(root, ["diff-tree", "--no-commit-id", "--name-only", "--no-renames", "-r", "-z", base || EMPTY_TREE, tree])
+    if (paths.code !== 0) {
+      const kind = await git(root, ["cat-file", "-t", tree])
+      return kind.code === 0 && kind.out.trim() === "tree"
+        ? ` — the booked tree ${tree} holds the share`
+        : ` — the booked tree ${tree.slice(0, 7)} no longer reads in ${at || "this repository"}, so the share cannot be reproduced from it`
+    }
+    const pathspecs = paths.out.split("\0").filter(Boolean).map((path) => `':(literal)${path.replaceAll("'", "'\\''")}'`).join(" ")
+    return ` — the booked tree ${tree} holds the share: git${at ? ` -C ${shellWord(at)}` : ""} restore --source=${tree} --staged --worktree -- ${pathspecs}`
+  }
+
   // The report settlement's own body (0272 renames it settleShare): the
   // blocked causes are classified at their sites — outsidePerimeter where
   // the remedy is a write no grant kind can make, the plain blocked()
@@ -1503,7 +1548,7 @@ export async function openExecutorCoordinator(
     }
     const paths = changes.map(({ rel }) => rel)
     if (booking.retireGaps && !paths.some((path) => path !== gaps)) {
-      return blocked("The booked fix's changes are missing. Restore them before replaying.", "executor")
+      return blocked(`The booked fix's changes are missing. Restore them before replaying${booking.intent ? await bookedTreeTeaching(checkout, "", booking.parent, booking.intent.tree) : ""}.`, "executor")
     }
     let verdict: VerifyVerdict | undefined
     let gapCount: number | undefined
@@ -1550,7 +1595,7 @@ export async function openExecutorCoordinator(
       }
     }
     if (!paths.length) {
-      if (booking.intent) return blocked("The booked share's changes are missing. Restore them before replaying.", "executor")
+      if (booking.intent) return blocked(`The booked share's changes are missing. Restore them before replaying${await bookedTreeTeaching(checkout, "", booking.parent, booking.intent.tree)}.`, "executor")
       return finish({ kind: "without-landing", reason: "zero-write" })
     }
     // The distillation output's collect (0277): grammars alone, ahead of any
@@ -1611,14 +1656,14 @@ export async function openExecutorCoordinator(
       if (root !== checkout) {
         const record = bookedRoots.find((item) => item.root === prefix)
         if (booking.intent && (!record || record.base !== rootBase || record.tree !== rootTree)) {
-          return blocked("The workspace no longer matches the booked share. Restore its contents before replaying.", "executor")
+          return blocked(`The workspace no longer matches the booked share. Restore its contents before replaying${record ? await bookedTreeTeaching(checkout, record.root, record.base, record.tree) : ""}.`, "executor")
         }
       }
       shares.push({ root, prefix, base: rootBase, tree: rootTree, staged })
     }
     const top = shares.find((share) => share.root === checkout)
     if (!top) {
-      if (booking.intent) return blocked("The booked share's changes are missing. Restore them before replaying.", "executor")
+      if (booking.intent) return blocked(`The booked share's changes are missing. Restore them before replaying${await bookedTreeTeaching(checkout, "", booking.parent, booking.intent.tree)}.`, "executor")
       return blocked("The share's landing anchors the target repository's own commit; a settlement that changes only nested repositories cannot witness one. Include a top-repository path such as the unit's handoff.", "executor")
     }
     const tree = top.tree
@@ -1633,11 +1678,11 @@ export async function openExecutorCoordinator(
       const messageText = shareMessage(grant, !!booking.intent?.park)
       const expected = record.base ? `${record.base}\n${record.tree}\n${messageText}` : `${record.tree}\n${messageText}`
       if (head === record.base || witness !== expected) {
-        return blocked("The booked share's changes are missing. Restore them before replaying.", "executor")
+        return blocked(`The booked share's changes are missing. Restore them before replaying${await bookedTreeTeaching(checkout, record.root, record.base, record.tree)}.`, "executor")
       }
     }
     if (booking.intent && (tree !== booking.intent.tree || verdict !== booking.intent.verdict || gapCount !== booking.intent.gapCount || continuation !== booking.intent.continuation || park?.blocker !== booking.intent.park?.blocker || park?.previous !== booking.intent.park?.previous)) {
-      return blocked("The workspace no longer matches the booked share. Restore its contents before replaying.", "executor")
+      return blocked(`The workspace no longer matches the booked share. Restore its contents before replaying${await bookedTreeTeaching(checkout, "", booking.parent, booking.intent.tree)}.`, "executor")
     }
     if (booking.retireGaps) {
       const retired = await git(checkout, ["ls-tree", tree, "--", gaps])
@@ -2552,9 +2597,11 @@ export async function openExecutorCoordinator(
     // with the person's provenance, the person's terminal act for the
     // states the record cannot evidence. A live lease of the named unit
     // refuses (P20: control changes land at safe boundaries); every other
-    // booked receipt is never the sweep's (a landed share history, a
-    // pending report the settlement's, a blocked receipt 0287's standing
-    // residual). The continuation re-derivation (0289) rides the same head
+    // booked state is never the sweep's (a landed share history, a pending
+    // report the settlement's — its refusal books no receipt, and the
+    // receiptless booking is answered by the refusal's own teaching, the
+    // staged booking's booked tree named where the checkout lost it,
+    // 0342). The continuation re-derivation (0289) rides the same head
     // sweep, evidence-gated alone — no forced arm (the person's channels
     // are the handoff amendment and the unit's completion, both document
     // acts; the completion's reach includes the plain landed share, 0338 —

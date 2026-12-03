@@ -110,7 +110,14 @@ release
   the refusal, its letter naming the booked base and the order that releases
   it: set the commits aside without losing them, return the branch to the
   base with the share's own edits in place, retry, and bring the commits
-  back after the share settles — person commits belong between shares.
+  back after the share settles — person commits belong between shares. A
+  refused settlement books no receipt: the report stands booked `ended` until
+  the settlement lands. A booking that staged holds its tree (the staging
+  wrote it before the hooked commit); when the checkout no longer carries
+  the booked tree, the refusal names it, the share's paths and the command
+  that reproduces them — `git restore --source=<tree>` over those paths, then
+  the retry — so a share whose work the checkout lost is restored, never
+  abandoned (plans/0342).
 - **heartbeat** — renew the listed leases and read the menu. The renewal
   window derives from the lease's own budget, capped at twice it
   (plans/0260) — the coordinator's ledger holds that clock; verify and

@@ -86,6 +86,12 @@ export const REPO_LANE: readonly string[] = [
   // alone keeping the worker alive, the floors, the exit's lossless
   // re-derivation).
   "test/executor-idle.test.ts",
+  // The staged booking's restoration suite (plans/0342): the same real-git
+  // fixture shape over a booked report whose settlement refused after the
+  // staging (the pre-commit hook, a death after the hooked commit, the
+  // discarded work; the top repository and a nested root) — the refusals'
+  // booked-tree teaching, the command's restoration, the floors.
+  "test/executor-staged-replay.test.ts",
   // The synthesize grant kind's lifecycle (plans/0281): the same real-git
   // fixture shape (the construction, the reply channel, the settlement).
   "test/executor-synthesize.test.ts",
