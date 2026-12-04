@@ -34,6 +34,8 @@ import {
   routePhase,
   syncPhaseIndex,
 } from "../src/phases"
+import { loadPhaseTypes } from "../src/phases/custom"
+import { phasesProblem } from "../src/phases/registry"
 import { closeSection, renderOpenRoundBrief, roundBriefText } from "../src/round-brief"
 import { withDirFactory } from "./fixtures/dir"
 
@@ -193,6 +195,39 @@ describe("phase index (M3.3): syncPhaseIndex / readPhases / completePhase", () =
       await expect(plannedPhaseUnits(dir, 1, "am")).rejects.toThrow(/already holds work \(notes\.md\)/)
       expect((await readPhases(dir))!.phases.map(phaseLabel)).toEqual(["P01-analysis", "P02-implement", "P03-test"])
       expect(existsSync(join(dir, "docs/R-01/P04-knowledge"))).toBe(false)
+    }),
+  )
+
+  // plans/0346 D4: the field's line — a round's released roadmap line edited
+  // past its release to a value that does not resolve — met the advance as a
+  // bare `invalid phases value` (the estate's console, 2026-12-04). The
+  // throw now carries phasesProblem's reason and names the line's home;
+  // every reader of the sync's check half answers the same text.
+  test(
+    "a phases value that does not resolve refuses with the reason and the line's home — the sync, the planned units and the tail drift alike (plans/0346 D4)",
+    withDir(async (dir) => {
+      await syncPhaseIndex(dir, 1, "am")
+      const teaching =
+        "(a round's phases value comes from its `- R-NN <phases> — <goal>` line under ## Roadmap in docs/analysis.md: " +
+        "the release gate judges a line once, and an edit after the release is caught here, at the advance)"
+      // The estate's own spelling — the letterless custom types spelled as
+      // letters: the known list names them.
+      mkdirSync(join(dir, ".opencode", "auto", "phases"), { recursive: true })
+      for (const type of ["survey", "spec-read", "audit"]) {
+        writeFileSync(join(dir, ".opencode", "auto", "phases", `${type}.md`), `# ${type}\n\n## plan duties\n\nRead the sources.\n\n<!-- auto: eof -->\n`)
+      }
+      const reason = phasesProblem("asmdtvk", loadPhaseTypes(dir))
+      expect(reason).toBe("unknown phase type(s) asmdtvk (known: analysis, design, implement, test, acceptance, knowledge, audit, spec-read, survey)")
+      const message = `invalid phases value "asmdtvk" — ${reason} ${teaching}`
+      await expect(syncPhaseIndex(dir, 1, "asmdtvk")).rejects.toThrow(message)
+      await expect(plannedPhaseUnits(dir, 1, "asmdtvk")).rejects.toThrow(message)
+      // The advance's own path (the unstarted tail's re-derivation).
+      await expect(phaseTailDrift(dir, 1, "asmdtvk")).rejects.toThrow(message)
+      // A preset-form failure carries its own rule the same way.
+      await expect(syncPhaseIndex(dir, 1, "tma")).rejects.toThrow(
+        `invalid phases value "tma" — a letter preset must be a subsequence of admtvk containing m (e.g. m, amt, admtvk); got "tma" ${teaching}`,
+      )
+      expect(await read(dir, "docs/R-01/phases.md")).toContain("- [ ] P01 analysis\n- [ ] P02 implement\n")
     }),
   )
 

@@ -353,8 +353,13 @@ stops for review before the formulate grant.
 
 The operation answers **200** when the advance reaches its review,
 round-open, or roadmap-exhausted stop. It answers **409** for a held gate,
-pending work, missing distillation, or a state error. The daemon log
-carries the detailed advance output. See the standing executor protocol
+pending work, missing distillation, or a state error. A held reply carries
+the advance's own lines (plans/0346): after the operation's one head
+sentence, `lines` continues with the stop lines the advance printed — the
+`⏸` head, its detail and its next lines — and ends with `full record:
+<journal path>`, the file under the data directory holding everything the
+run printed (see the operation status vocabulary below). The same lines
+still reach the daemon's console. See the standing executor protocol
 for the grant and operation contract.
 
 ### Operation status vocabulary
@@ -381,6 +386,31 @@ alone also answer 200 (`code: 0`, the CLI's exit 0: an expected posture is
 not drift) — and it takes no lock, so it runs beside a live run. An apply
 with nothing fixable claims no repair (the honest
 "nothing to fix: the note(s) above are informational" result).
+
+**The operation journal (plans/0346).** An operation runs the core's command
+in the daemon process, and the command prints its own lines through the
+core's log seam. Every operation's reply carries a `record` field — the path
+of the journal file holding exactly those lines, one file per run:
+
+```
+<dataDir>/ops/<project>/<YYYY-MM-DD_HH-MM-SS>-<segment>.log
+```
+
+The stamp is UTC, to the second (the core's own run-log spelling); a
+same-second run of the same segment takes a numeric suffix
+(`…-transfer-2.log`). An operation that printed nothing writes no file and
+carries no `record`. The journal is best-effort, like the core's own
+journals: a write that fails is reported on the daemon's console and never
+fails the operation.
+
+On a refusal or a hold — a non-200 status, or a nonzero `code` — the reply's
+`lines` continue past the operation's own head sentence with the **stop
+tail**: the journal's lines from the first stop head (`⏸`, `⚠` or `✗` at the
+line's start) to the end, or the whole journal when no head stands; a last
+line, `full record: <journal path>`, names the file. The `✓` and `ℹ` records
+printed on the way to the stop stay in the journal alone. The head sentence
+and the `error` field are unchanged and stay first. A served operation's
+`lines` are the operation's own summary alone.
 
 ### Locks and concurrency for operations
 
@@ -486,6 +516,10 @@ A tail attaches at the current run's file **beginning** (the newest file *is*
 the current run's — a per-run log, banner included), so a connecting client
 sees the whole run it came to watch; there is no resume cursor in P1 (the
 poll model is the durable view — a reconnect re-reads from the run's start).
+Each stream releases its request from the server's request timeout
+(`server.timeout(request, 0)`, plans/0346): Bun's default cuts a request at
+10 s, shorter than the 15 s heartbeat, so an idle tail otherwise died with
+one warn on the daemon's console. A stream's lifetime is the client's.
 
 ### The structured driver-events channel (P2b)
 
@@ -641,6 +675,7 @@ is rejected on exactly that ground):
 <dataDir>/projects.json    the whitelist (P1c)
 <dataDir>/tokens.json      the auth tokens, digests only (mode 0600)
 <dataDir>/questions.jsonl  the pending-question journal (mode 0600)
+<dataDir>/ops/<project>/   the operation journal (plans/0346): one plain-text file per operation run
 ```
 
 `questions.jsonl` is an append-only JSON-lines journal (one record per line,

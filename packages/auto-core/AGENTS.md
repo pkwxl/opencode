@@ -50,6 +50,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Historical knowledge digests and the knowledge artifact path check → `src/knowledge.ts` (0303)
 - The protocol's standing spec and the protocol-doc ratchet (the wire at `0.1` preview) → `docs/protocol.md` + `test/protocol-doc.test.ts` + `plans/0280-protocol-spec.md`
 - The daemon pull-only (the in-daemon deterministic ops) → `plans/0282-daemon-pull-only.md`; the project lifecycle over REST → `plans/0284-project-lifecycle.md`
+- The held advance carries its own lines (the op reply's stop lines, the daemon's per-op journal in the data dir, the roadmap line's teaching at the advance and at the wire's head sweep) → `src/log.ts` + `src/phases.ts` + `src/roadmap.ts` (`roadmapLineProblem`) + `src/executor-steps.ts` (the admission read) + `../auto-server/src/op-journal.ts` + `../auto-server/src/daemon.ts` (0346)
 - Worker-side lease renewal and shutdown → `../auto-server/src/executor-hub.ts` + `prompts/executor.md` (0275)
 - The daemon's build identity → `../auto-server/src/version.ts` (0270; 0293)
 - The manual floor (`prompts/executor.md` alone — the runbook a coding-agent session reads to claim grants) → `prompts/executor.md` + `src/install-prompts.ts` + `test/manual-prompts-ratchet.test.ts` (0296; 0298)

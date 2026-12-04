@@ -315,7 +315,11 @@ person's boundaries, never the coordinator's judgment.
 
 The person's gates derive from document state (the admission derivation):
 `project-start` (no round established) and `survey-release` (the survey's
-human gate, `Fork:`/`Clarified:` regions in the survey document). The
+human gate, `Fork:`/`Clarified:` regions in the survey document). The same
+admission answers, as the person's `blocked` `config`, a released roadmap
+line the next advance reads and cannot establish — judged by the
+establishment's own strict check and taught at the wire before any grant,
+while a live lease stands over it (plans/0346). The
 person's acts are document writes and the daemon's deterministic
 operations — the release act is the `clarify` operation (or the document
 edit itself), the boundary advance the `transfer` operation, and the

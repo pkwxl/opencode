@@ -289,6 +289,16 @@ call returns in seconds, and no agent session is ever spawned by the daemon
    (the typed event stream, cursor-based); `GET /projects/<p>/log` (the
    newest run log).
 
+Every operation's reply carries the core's own record (plans/0346). The
+body's `record` field names a journal file under the daemon's data
+directory — `<data-dir>/ops/<project>/<UTC stamp>-<segment>.log` — holding
+exactly the lines the operation printed. On a refusal or a hold, `lines`
+continues past the operation's one head sentence with the **stop lines**:
+the `⏸` head the core printed, its detail and its next step, ending with
+`full record: <that path>`. A held advance is read from the reply itself
+(the gate that held, the pending work, the roadmap line that does not
+resolve); the daemon's console is no longer the only place its cause exists.
+
 ## The exit-code vocabulary
 
 The worker exits with the run's own code; the daemon maps it onto a run

@@ -42,7 +42,10 @@
 // the clean-tree gate answers 409 with `gate: "cleanTree"`); 423 a live run
 // lock; 428 the confirmation gate unanswered (`gate: "confirm"`, the exact
 // question included); 501 a routing fact this version does not serve (the
-// task-add fallback guard).
+// task-add fallback guard). The daemon composes two fields over every body
+// this module answers (plans/0346 D3, src/op-journal.ts): `record`, the
+// journal of the operation's own printed lines under its data directory, and
+// — on a refusal or a hold — those lines' stop tail appended to `lines`.
 import { Readable, Writable } from "node:stream"
 import { join } from "node:path"
 import { checkCleanTree } from "@opencode-ai/auto-core/clean"
@@ -964,10 +967,14 @@ async function runTransferOp(request: OpRequest): Promise<OpOutcome> {
     lock.release()
   }
   // The advance's own lines stream to the daemon's console (the core's log
-  // seam); the op answers the exit vocabulary's meaning — the code is the
-  // advance's own (0 a review/round-open/exhausted stop; 2 a gate, pending
-  // work, a missing distillation or a round-close check held; 1 a state
-  // error, m mode's refusal among them).
+  // seam) — and since plans/0346 D2/D3 they ride the reply too: the daemon
+  // catches them per request (src/op-journal.ts), journals them under its
+  // data directory and, on this refusal, appends the stop lines behind the
+  // head sentence with the full record's path. This module composes none of
+  // that: the op answers the exit vocabulary's meaning alone — the code is
+  // the advance's own (0 a review/round-open/exhausted stop; 2 a gate,
+  // pending work, a missing distillation or a round-close check held; 1 a
+  // state error, m mode's refusal among them), the sentence below its head.
   return code === 0
     ? ok([`✓ the advance completed its apply and stopped (exit 0): the review, round-open or roadmap-exhausted stop`])
     : refused(code === 2 ? 2 : 1, [`⏸ the advance held (exit ${code}): a gate, pending work, a missing distillation, a round-close check, or a state error — the daemon's console carries the advance's own lines`])

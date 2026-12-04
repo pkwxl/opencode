@@ -21,7 +21,7 @@ import { ensurePointer } from "./agents-block"
 import { ACCEPTED_MARK } from "./document/roles"
 import { analysisProblems, renderAnalysisStub, releasedRoundBriefProposal, resolveRoundPhases, roundBriefNearMissNote, type RoundPhasesResolution } from "./analysis"
 import { briefProposal, BRIEF_FILE, BRIEF_PROPOSAL_HEADING, installBriefProposal, projectBriefText } from "./brief"
-import { nextRoundModeText, releasedRoadmapAdvance, roadmapModeNotices, roadmapRounds } from "./roadmap"
+import { nextRoundModeText, releasedRoadmapAdvance, roadmapLineProblem, roadmapModeNotices, roadmapRounds } from "./roadmap"
 import { ANALYSIS_DOC, roundBriefPath, roundDirName } from "./docpaths"
 import { dirtyStopLines, log } from "./log"
 import { loadModes, type ModeSpec } from "./mode"
@@ -54,7 +54,7 @@ import {
   type PhaseUnit,
 } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
-import { phasesProblem, resolvePhases } from "./phases/registry"
+import { resolvePhases } from "./phases/registry"
 import { readPlanInput, planInputPath, type PlanInput } from "./plan-input"
 import { awaitingFormulation } from "./formulate"
 import { changedFiles, commitTree, type GitOps } from "./git"
@@ -857,7 +857,7 @@ export async function establishRoundSetup(
     try {
       const types = loadPhaseTypes(dir)
       if (resolvePhases(phases, types) === null) {
-        return { type: "invalid", problem: `the roadmap of ${ANALYSIS_DOC} plans ${name} with "${phases}", which this project cannot establish: ${phasesProblem(phases, types)}` }
+        return { type: "invalid", problem: roadmapLineProblem(round, phases, types) }
       }
     } catch {
       // a broken custom-type table surfaces through establishRound's own path below

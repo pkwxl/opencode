@@ -64,8 +64,10 @@
 // `.auto/`, `docs/` unit state or an index tick); the daemon's view of a run
 // is its child's output plus what the run leaves on disk. The daemon's OWN
 // writes live in its own data directory: the whitelist, the token digests
-// (src/store.ts) and, since P3c, the question journal
-// (src/question-journal.ts) — never under a target's `.auto/`.
+// (src/store.ts), since P3c the question journal (src/question-journal.ts)
+// and since plans/0346 the operation journal (src/op-journal.ts — the lines
+// the operations' own commands print, one file per run) — never under a
+// target's `.auto/`.
 import { readFileSync } from "node:fs"
 import { createHash, timingSafeEqual } from "node:crypto"
 import { join, resolve } from "node:path"
@@ -73,6 +75,7 @@ import { liveRunLock, lockStatusLine } from "@opencode-ai/auto-core/lock"
 import { readStatusModel, statusEventsResponse, tailResponse, type TailChannel } from "./observe"
 import { environmentBootReport } from "./env-boot"
 import { OP_DEFINITIONS, type OpOutcome } from "./ops"
+import { openOpJournal, opReplyBody, type JournaledOp } from "./op-journal"
 import { DaemonStore, type RegisteredProject, type Scope, StoreError } from "./store"
 import { applyServerProfile } from "./profile"
 import { BRIDGE_TOKEN_ENV, REQUEST_BYTE_LIMIT, requestTooLarge, RequestError, type TransportPayload } from "./request"
@@ -317,6 +320,11 @@ export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle>
   const opInFlight = new Set<string>()
   const liveRunOn = (directory: string): RunRecord | undefined =>
     [...runs.values()].find((run) => run.directory === directory && (run.state === "starting" || run.state === "running"))
+  // The operation journal (plans/0346 D2/D3, src/op-journal.ts): the core
+  // log seam's sink, installed once here, and the per-request scope every
+  // operation's run is wrapped in — its own lines journaled under the data
+  // directory and carried by a held reply.
+  const opJournal = openOpJournal(options.dataDir)
 
   const view = (run: RunRecord): RunView => {
     const { proc: _proc, watcher: _watcher, ...rest } = run
@@ -786,8 +794,16 @@ export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle>
         // reconnect, or ?after=<id> for an explicit resume.
         const header = request.headers.get("last-event-id")
         const after = header !== null && header.trim() !== "" ? Number(header) : Number(url.searchParams.get("after") ?? 0)
+        // plans/0346 D6: a stream outlives the server's request timeout —
+        // Bun's default cuts an idle request at 10 s and the tail's heartbeat
+        // is 15 s (observe.ts TAIL_HEARTBEAT_MS), so every quiet tail died
+        // with one warn on the daemon's console (the estate's). The executor
+        // routes' own call (above): the stream's lifetime is the client's.
+        server.timeout(request, 0)
         return statusEventsResponse(project.directory, Number.isFinite(after) ? after : 0)
       }
+      // The same for the log and events tails.
+      server.timeout(request, 0)
       return tailResponse(project.directory, (segments[2] === "log" ? "log" : "events") as TailChannel)
     }
     // The P1d operation surface: /projects/<project>/<op>, one entry per
@@ -830,12 +846,17 @@ export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle>
         }
       }
       const dispatch = async (): Promise<Response> => {
-        const envelope = (outcome: OpOutcome): Response => json(outcome.status, { project: project.name, directory: project.directory, ...outcome.body })
+        // The operation's own body, the journal's fields composed over it
+        // (plans/0346 D3): the held reply carries the core's stop lines and
+        // the full record's path, a served one the `record` field alone.
+        const envelope = (served: JournaledOp): Response =>
+          json(served.outcome.status, { project: project.name, directory: project.directory, ...opReplyBody(served.outcome, served.record) })
+        const run = (): Promise<OpOutcome> => op.run({ project, body, query: url.searchParams })
         // A write operation owns its directory while it runs: a second write
         // operation on the same project answers 409 while one is in flight
         // (each acquires the run lock around its own span), and any
         // operation answers 409 beside a live coordinator run.
-        if (!op.write(body)) return envelope(await op.run({ project, body, query: url.searchParams }))
+        if (!op.write(body)) return envelope(await opJournal.journaled(project.name, op.segment, run))
         if (opInFlight.has(project.directory)) {
           return json(409, {
             error: `an operation is already in flight on ${project.name}; retry once it finishes (one write operation holds a directory at a time — the run lock arbitrates processes, not requests of this one)`,
@@ -852,7 +873,7 @@ export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle>
         }
         opInFlight.add(project.directory)
         try {
-          return envelope(await op.run({ project, body, query: url.searchParams }))
+          return envelope(await opJournal.journaled(project.name, op.segment, run))
         } finally {
           opInFlight.delete(project.directory)
         }

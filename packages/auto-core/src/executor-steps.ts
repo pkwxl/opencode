@@ -23,14 +23,15 @@ import { docEligible } from "./lane-scope"
 import { resolveRoundMode, type ModeSpec } from "./mode"
 import { DEFAULT_CONTEXT_LIMIT } from "./opts"
 import { taskNumber, taskNumberFloor } from "./numbering"
-import { currentPhase, phaseGateProblems, phaseGates, phaseHandoverDoc, phaseState, phaseSurveyDoc, phaseTitle, readPhases, type PhaseState, type PhaseUnit } from "./phases"
+import { currentPhase, currentRound, phaseGateProblems, phaseGates, phaseHandoverDoc, phaseState, phaseSurveyDoc, phaseTitle, readPhases, type PhaseState, type PhaseUnit } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
-import type { PhaseTypeEntry } from "./phases/registry"
+import { resolvePhases, type PhaseTypeEntry } from "./phases/registry"
 import { planInputPath, readPlanInput } from "./plan-input"
 import { existingTaskList, planDutyText, renderFormulationTodo } from "./prompt-plan"
 import { renderFix, renderPhaseHandover, renderWhole, renderWrapup, type PromptFacts } from "./prompt"
 import { promptFacts } from "./prompt-facts"
 import { peekProgress } from "./resume"
+import { releasedRoadmapRound, roadmapLineProblem } from "./roadmap"
 import { autoSwitches } from "./switches"
 import { TemplateError } from "./template"
 import { declinePlanLoad, loadPlan, next, PlanLoadError, promptViews, readyTasks, strandedParks, taskIndexPath, taskStatePaths, unmetDepends, type Plan, type PlanRefusal, type Task } from "./tasks"
@@ -109,6 +110,12 @@ export type ExecutorSnapshot = {
   // lane kind too (`worktree`): a unit holding a worktree reservation keeps
   // it whatever its declaration becomes.
   route?: { task: string; scoped?: boolean; worktree?: boolean; followUp?: true }
+  // plans/0346 D5: the released roadmap line the next advance reads and
+  // cannot establish — the problem's sentence (`readRoadmapLineProblem`),
+  // present exactly when it stands. The admission block answers it as the
+  // person's `blocked` `config` before any gate or grant; undefined is the
+  // floor.
+  roadmapProblem?: string
   round?: {
     complete: boolean
     open: boolean
@@ -164,10 +171,64 @@ function docLaneOf(state: ExecutorSnapshot, task: Task | undefined): boolean {
   return state.route?.scoped === true && state.route.worktree !== true && task !== undefined && docEligible(task)
 }
 
+// The released roadmap line the next advance reads and cannot establish
+// (plans/0346 D5), judged as the establishment judges it —
+// `resolvePhases(phases, types) === null`, establishRoundSetup's own strict
+// check (plans/0101 D5). The estate's measured shape (2026-12-04): a round's
+// line edited past its release AND past its establishment — the letterless
+// custom types spelled as letters — was validated nowhere; the wire kept
+// granting the round's units (`claimable: [T-001:execute]`, `pending: []`)
+// while every advance's tail re-derivation threw, and the cause sat in a
+// console nobody read for 46 hours. The line judged is the one the NEXT
+// advance reads, and no other — each state's own reader (src/transfer.ts):
+// an established round not yet complete reads its own (rederiveTail, the
+// measured shape); a complete round reads the next round's (roundOpen →
+// establishStop); a directory with no index reads the round `currentRound`
+// names (projectStart); an open round's next advance is its close, which
+// reads none. A later round's line and a spent one are answered at their own
+// advance: a finding blocks at the moment of the act that reads it (P8),
+// never a round's in-flight grants (P20) — the wider scope the brief worded
+// is declined with its trigger (plans/0346, Residuals). m mode never
+// consults the roadmap (resolveRoundPhases' own short-circuit) and neither
+// does this; a custom-type table that does not load is its readers' failure
+// (readPhases, the policy read), as it is the establishment's.
+async function readRoadmapLineProblem(dir: string, config: ProjectConfig, round: PhaseState | undefined): Promise<string | undefined> {
+  if (config.phases === "m") return undefined
+  const next = round === undefined
+    ? await currentRound(dir)
+    : round.done.size === round.phases.length
+      ? round.round + 1
+      : round.open
+        ? undefined
+        : round.round
+  if (next === undefined) return undefined
+  const line = await releasedRoadmapRound(dir, next)
+  if (line === undefined) return undefined
+  let types: PhaseTypeEntry[]
+  try {
+    types = loadPhaseTypes(dir)
+  } catch {
+    return undefined
+  }
+  if (resolvePhases(line.phases, types) !== null) return undefined
+  // The establishment's own problem sentence (src/roadmap.ts, its one home);
+  // the remedy names the repair and its commit — the advance reads a clean
+  // tree.
+  return `${roadmapLineProblem(next, line.phases, types)} — repair the line under ## Roadmap and commit`
+}
+
 function admissionBlock(state: ExecutorSnapshot): Extract<ExecutorPreview, { kind: "blocked" | "human" }> | undefined {
   if (state.tree === "unreadable") {
     return { kind: "blocked", reason: "unreadable", actor: "person", detail: "Git cannot read the workspace. Inspect the repository before resuming." }
   }
+  // plans/0346 D5: before the project-start gate — a released document is no
+  // gate to fill, and the advance the gate would defer to refuses on the
+  // line. The person's `config` answer: the class every declared surface the
+  // person repairs answers here (the policy read, the render gate, the mode
+  // record); `unreadable` names a repository git cannot read. The menu's
+  // held row and a claim carry it through the derivation; a live lease is
+  // answered ahead of this read by the coordinator (P20).
+  if (state.roadmapProblem !== undefined) return { kind: "blocked", reason: "config", actor: "person", detail: state.roadmapProblem }
   if (!state.round) return { kind: "human", gate: "project-start", document: ANALYSIS_DOC }
 
   const current = state.round.current
@@ -557,6 +618,9 @@ async function snapshotStep(dir: string, continuationUnit?: string, checkout = d
   if (tree === "unreadable") return state
 
   const round = await readPhases(dir)
+  // plans/0346 D5: the line the next advance reads, judged before the
+  // round-less early return — an unestablished project's is read too.
+  state.roadmapProblem = await readRoadmapLineProblem(dir, config, round)
   if (!round) return state
   const phase = currentPhase(round)
   if (continuationUnit) {

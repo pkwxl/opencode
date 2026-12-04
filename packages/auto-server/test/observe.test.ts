@@ -399,6 +399,58 @@ describe("observe: the status read model", () => {
   }, 30_000)
 })
 
+// —— the request timeout (plans/0346 D6) ——
+//
+// Bun.serve cuts a request at its default 10 s; the tails heartbeat at 15 s
+// (observe.ts TAIL_HEARTBEAT_MS), so every quiet tail was cancelled
+// server-side and reset client-side, with one warn on the daemon's console
+// (the estate's record, 2026-12-04). Measured on this Bun (1.4.4) before the
+// change: a stream under `idleTimeout: 1` dies at the server's first timer
+// sweep (~4 s), frames flowing or not, and `server.timeout(request, 0)` —
+// the executor routes' own call — is the one release. A timing test at the
+// default waits past 10 s, so the pin reads the call itself: the daemon's
+// server, wrapped at Bun.serve for this test alone, records every
+// `timeout(request, seconds)` its routes make.
+describe("observe: the request timeout (plans/0346 D6)", () => {
+  test("the three SSE routes release their request's timeout; the plain status read keeps it", async () => {
+    const calls: string[] = []
+    const original = Bun.serve
+    const serve = original.bind(Bun)
+    let project: string | undefined
+    try {
+      ;(Bun as { serve: typeof Bun.serve }).serve = ((options: Parameters<typeof Bun.serve>[0]) => {
+        const server = serve(options)
+        const timeout = server.timeout.bind(server)
+        server.timeout = (request: Request, seconds: number) => {
+          calls.push(`${new URL(request.url).pathname} → ${seconds}`)
+          return timeout(request, seconds)
+        }
+        return server
+      }) as typeof Bun.serve
+      await withObserve(async (h) => {
+        const dir = await mkdtemp(join(tmpdir(), "auto-server-timeout-"))
+        try {
+          project = h.register(dir)
+          const tails = await Promise.all(
+            ["log", "events", "status-events"].map((channel) => Tail.open(`${h.daemon.url}/projects/${project}/${channel}`, h.read)),
+          )
+          expect((await h.status(h.read, project)).status).toBe(200)
+          for (const tail of tails) await tail.stop()
+        } finally {
+          await rm(dir, { recursive: true, force: true })
+        }
+      })
+    } finally {
+      Bun.serve = original
+    }
+    // Each stream's own request was released from the timeout before its
+    // response streamed; the status read, a plain disk read, was not touched.
+    expect([...calls].sort()).toEqual(
+      [`/projects/${project}/log → 0`, `/projects/${project}/events → 0`, `/projects/${project}/status-events → 0`].sort(),
+    )
+  }, 30_000)
+})
+
 // —— the SSE log tail ——
 
 describe("observe: the SSE log tail (framing, flush, rotation)", () => {
