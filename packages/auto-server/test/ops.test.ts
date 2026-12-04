@@ -245,7 +245,8 @@ describe("the lifecycle operations (P1d)", () => {
       expect(has(answer.body, `/projects/${name}/transfer`)).toBe(true)
       expect(has(answer.body, "never a project brief")).toBe(true)
       const stored = JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())
-      expect(stored.phases).toBe("am")
+      // the request's "am" is stored as its type ids (plans/0348)
+      expect(stored.phases).toBe("analysis,implement")
       expect(stored.scanExempt).toEqual(["fixtures/"])
       expect(stored.mode).toBe("migrate")
       // plans/0328: the keys with no reader are no request keys — a created
@@ -259,6 +260,28 @@ describe("the lifecycle operations (P1d)", () => {
       expect(await Bun.file(join(dir, "docs", "R-01", "phases.md")).exists()).toBe(false)
       expect(answer.body.project).toBe(name)
       expect(String(answer.body.directory)).toBe(realpathSync(dir))
+      await rm(dir, { recursive: true, force: true })
+    })
+  })
+
+  // plans/0348: the stored phases spelling is the CLI's own rule — a letter
+  // preset is expanded to the comma form of its type ids when persisted (the
+  // letters are human shorthand, the ids the durable protocol, auto-core
+  // plans/0079 §5), "m" the one exception: the no-phase single-run mode's
+  // marker, stored as written (the list `implement` is a phased flow).
+  test("init stores a request's letter preset as the comma form of its type ids; m is stored as written (plans/0348)", async () => {
+    await withOps(async (h) => {
+      const dir = await gitBlank("auto-ops-spelling-")
+      const name = h.register(dir)
+      const storedPhases = async () => JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text()).phases
+      expect((await h.call("POST", `/projects/${name}/init`, h.config, { config: { phases: "admtvk" } })).status).toBe(200)
+      expect(await storedPhases()).toBe("analysis,design,implement,test,acceptance,knowledge")
+      expect((await h.call("POST", `/projects/${name}/init`, h.config, { confirm: true, cleanTree: true, config: { phases: "amt" } })).status).toBe(200)
+      expect(await storedPhases()).toBe("analysis,implement,test")
+      expect((await h.call("POST", `/projects/${name}/init`, h.config, { confirm: true, cleanTree: true, config: { phases: "analysis,implement" } })).status).toBe(200)
+      expect(await storedPhases()).toBe("analysis,implement")
+      expect((await h.call("POST", `/projects/${name}/init`, h.config, { confirm: true, cleanTree: true, config: { phases: "m" } })).status).toBe(200)
+      expect(await storedPhases()).toBe("m")
       await rm(dir, { recursive: true, force: true })
     })
   })
@@ -585,7 +608,7 @@ describe("the lifecycle operations (P1d)", () => {
       const name = h.register(dir)
       const born = await h.call("POST", `/projects/${name}/init`, h.config, { config: { mode: "fix", phases: "am" } })
       expect(born.status).toBe(200)
-      expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())).toEqual({ ...CONFIG_DEFAULTS, mode: "fix", phases: "am" })
+      expect(JSON.parse(await Bun.file(join(dir, CONFIG_FILE)).text())).toEqual({ ...CONFIG_DEFAULTS, mode: "fix", phases: "analysis,implement" })
       // the birth refusal stands on init: an unregistered name is the value
       // check, never a retirement
       const bad = await h.call("POST", `/projects/${name}/init`, h.config, { config: { mode: "not-a-mode" } })

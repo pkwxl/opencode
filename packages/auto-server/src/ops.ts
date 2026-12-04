@@ -77,7 +77,7 @@ import {
   plannedPhaseUnits,
 } from "@opencode-ai/auto-core/phases"
 import { loadPhaseTypes } from "@opencode-ai/auto-core/phases/custom"
-import { phasesProblem, PRESET_FORM } from "@opencode-ai/auto-core/phases/registry"
+import { phasesProblem } from "@opencode-ai/auto-core/phases/registry"
 import { roundDirName } from "@opencode-ai/auto-core/docpaths"
 import type { RegisteredProject, Scope } from "./store"
 import { RequestError } from "./request"
@@ -355,7 +355,12 @@ export function parseConfigKeys(dir: string, raw: unknown): ConfigKeys {
       // parsePhases throws on a broken custom phase type file (target state);
       // null is the request's own invalid value.
       const parsed = parsePhases(value, dir)
-      if (parsed !== null) explicit.phases = PRESET_FORM.test(value) ? value : parsed.map((entry) => entry.type).join(",")
+      // Stored, the value is always the comma string of type ids — a letter
+      // preset is expanded when it is persisted (plans/0348, the CLI's own
+      // rule: the letters are human shorthand, the ids the durable protocol),
+      // "m" the one exception: the no-phase single-run mode's marker, which
+      // the core reads as that literal.
+      if (parsed !== null) explicit.phases = value === "m" ? value : parsed.map((entry) => entry.type).join(",")
       else fail(`config.phases is invalid: ${phasesProblem(value, loadPhaseTypes(dir))}`)
     } else if (value !== undefined) {
       fail(`config.phases takes a letter preset (e.g. m, amt, admtvk) or a comma-separated list of phase type ids (e.g. "analysis,security-review,implement")`)

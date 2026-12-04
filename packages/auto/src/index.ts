@@ -34,7 +34,7 @@ import { loadModes, type ModeSpec } from "@opencode-ai/auto-core/mode"
 import { applyReset, formatResetPlan, planReset } from "@opencode-ai/auto-core/reset"
 import { legacyLayoutProblem, parsePhases } from "@opencode-ai/auto-core/phases"
 import { loadPhaseTypes } from "@opencode-ai/auto-core/phases/custom"
-import { PRESET_FORM, phasesProblem, type PhaseTypeEntry } from "@opencode-ai/auto-core/phases/registry"
+import { phasesProblem, type PhaseTypeEntry } from "@opencode-ai/auto-core/phases/registry"
 import { renderStatus } from "@opencode-ai/auto-core/status"
 import { roundDirName } from "@opencode-ai/auto-core/docpaths"
 import { parseIntentBundle, resolveIntentBundle, type IntentBundle } from "@opencode-ai/auto-core/bundle"
@@ -1834,8 +1834,15 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
   // cannot push the flow state beyond derivation).
   // Two value shapes (M3.6): the letter preset (an admtvk subsequence
   // containing m) or a comma-separated list of phase type ids (custom types
-  // from .opencode/auto/phases/ allowed, implement required); the list shape is
-  // normalized to a space-free comma string in the config.
+  // from .opencode/auto/phases/ allowed, implement required). Stored, the
+  // value is always the space-free comma string of type ids — a preset is
+  // expanded when it is persisted (plans/0348: the letters are human
+  // shorthand, the ids the durable protocol, auto-core plans/0079 §5; one
+  // spelling at rest, the bundle stamp's and the daemon's), "m" the one
+  // exception: it is not a phase list but the no-phase single-run mode's
+  // marker — resolvePhases("m") is the manual mode, the list `implement` a
+  // phased flow with a planning session — and the core reads that literal,
+  // so "m" is stored as "m".
   let phases: string | undefined
   if (flags.has("phases")) {
     if (command === "amend") {
@@ -1854,7 +1861,7 @@ function parseConfigFlags(directory: string): { explicit: Partial<ProjectConfig>
       console.error(`--phases is invalid: ${phasesProblem(raw, loadPhaseTypes(directory))}`)
       process.exit(1)
     }
-    phases = PRESET_FORM.test(raw) ? raw : parsed.map((entry) => entry.type).join(",")
+    phases = raw === "m" ? raw : parsed.map((entry) => entry.type).join(",")
   }
   // --isolate (plans/0074 §5.4, U-L1): branch-isolated nested repositories,
   // one path per repeated flag occurrence; the list replaces the stored one
