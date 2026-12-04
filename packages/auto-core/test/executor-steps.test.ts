@@ -634,7 +634,9 @@ test("the serial coordinator refuses an unconflicting out-of-scope edit and fenc
     if (grant.kind !== "execute") throw new Error(JSON.stringify(grant))
     expect(await coordinator.claim(holder)).toEqual(grant)
     await expect(openExecutorCoordinator(dir)).rejects.toThrow("active driver")
-    expect(await coordinator.report({ ...holder, token: "another" }, grant.id, grant.lease, "ended")).toMatchObject({ kind: "wait", reason: "lease-held" })
+    // plans/0344: under another token over a live lease, the wait is the
+    // holder mismatch's — the family's reason, the executor's address.
+    expect(await coordinator.report({ ...holder, token: "another" }, grant.id, grant.lease, "ended")).toMatchObject({ kind: "wait", reason: "lease-held", actor: "executor" })
     const base = git(dir, "rev-parse", "HEAD")
     write(dir, "src/widget.ts", "export const widget = 1\n")
     write(dir, "src/other.ts", "export const other = 1\n")

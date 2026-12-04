@@ -71,7 +71,10 @@ release
   wait/blocked/terminal notice. A held lease answers the same grant
   (brief refresh) for its holder.
 - **brief** — re-read the live grant's brief for `{ task, kind }`; for a
-  held lease the same grant is re-answered for its holder. If a report is
+  held lease the same grant is re-answered for its holder. Asked under
+  another token or channel than the claiming pair, the live lease answers
+  the holder-mismatch wait, never the grant and never an error (plans/0344,
+  under The addressing of stops). If a report is
   booked and still lacks a receipt, the original token and channel can also
   retrieve that grant to recover its step id and lease for a settlement
   retry. Booking ends lease renewal. The ask
@@ -81,7 +84,11 @@ release
 - **report** — `{ step, lease, outcome: ended|failed, note? }`: the share's
   result. `ended` settles (the coordinator stages, commits, closes out);
   `failed` books the attempt without landing. Ambiguous delivery: retry the
-  same report; a same-token claim resumes settlement first. A late report
+  same report; a same-token claim resumes settlement first. Sent under
+  another token or channel than the claiming pair, a live lease answers the
+  holder-mismatch wait — addressed `executor`, the move the sender's:
+  resend with the pair that claimed the grant (plans/0344, under The
+  addressing of stops). A late report
   over a dead lease whose unit the record already closed is answered with
   the `reconciled` receipt (plans/0287): the lease ended without the share —
   the receipt says so, whatever outcome the report claims. A landed receipt
@@ -122,8 +129,15 @@ release
   window derives from the lease's own budget, capped at twice it
   (plans/0260) — the coordinator's ledger holds that clock; verify and
   fix grants carry no `budget` field on the wire (plans/0294), their
-  shares living on `deadline` and the menu's renewed lease rows.
-- **release** — surrender a live lease without a report.
+  shares living on `deadline` and the menu's renewed lease rows. A listed
+  pair the caller's token and channel do not hold, or that is no longer
+  live (its report booked, released, expired), renews nothing and is
+  named: the returned menu carries one `not-ready` row per refused pair,
+  addressed `executor` — resend under the claiming pair, or stop writing
+  under a dead one (plans/0344). An unknown pair still fails the request.
+- **release** — surrender a live lease without a report. Under another
+  token or channel than the claiming pair, a live lease answers the same
+  holder-mismatch wait as `report`.
 - **report** carries `note`; a holder blocked on a cause outside its
   permitted writes is answered `blocked` naming the person-necessary cause
   in the detail — no escalation channel exists anywhere (plans/0282): the
@@ -249,11 +263,18 @@ qualified phase id for the boundary (distill).
   `homeRound`, `ruling`), and a row that fails the table's grammar listed
   as `malformed` with the parser's message — never hidden, never read as
   no demand; they record and surface and hold nothing: no claim is refused
-  for them, and what a demand routes is the person's; and — when the
+  for them, and what a demand routes is the person's; a `heartbeat`'s
+  refused renewals ride ahead of them, one `executor`-addressed `not-ready`
+  row per pair (the heartbeat route's letter); and — when the
   claimable set is empty — the lane's own held row (plans/0287): the
   derivation's first `wait`/`blocked` answer (`kind`, `reason`, `actor`,
   `detail` — the step vocabulary's own shapes), so an empty `claimable`
-  never sits beside a silent cause (0285's honesty gap). The `not-ready`
+  never sits beside a silent cause (0285's honesty gap). A producer
+  token's menu over its landed share rides the same rule with the
+  settled-holder derivation — `not-ready`, `workflow`: the unit awaits
+  verification by a different token, the evidence booked at the named
+  commit (plans/0344) — while the verifying token reads the verify grant
+  claimable. The `not-ready`
   detail names its cause class (plans/0294): the ledger's continuation pin
   — its remedy the person's document channels — the plan's dependency edge
   naming the units waited on, or the index's own status.
@@ -370,7 +391,15 @@ against the git-mechanical family default; an `isolation` whose workspace
 the holder can restore likewise; the person-act `not-ready` waits — an
 open round with no pending tasks, the ledger's continuation pin, a target
 no index carries — answer `person` against the dependency family's
-default). Each actor's clearing repertoire:
+default). A non-holder's act over a live lease joins them (plans/0344): the
+grant's holder is the token and channel that claimed it, so a `report`,
+`release` or `brief` sent under another pair answers `lease-held`
+addressed `executor` — the move is the sender's, resend with the claiming
+token and channel — and no `retryAfter` rides it; a refused heartbeat
+renewal rides the menu as a `not-ready` row, `executor` likewise. The
+token is never named — the channel is, as the family default names it. A
+lease another channel genuinely holds (a claim on a lane it holds) keeps
+the family default. Each actor's clearing repertoire:
 
 - **workflow** — no one must act: the dependency's completion, the lease
   deadline, the sweep, or the next wire act clears it. `retryAfter` stamps
@@ -378,7 +407,9 @@ default). Each actor's clearing repertoire:
   agent to poll a gate forever — the ruled defect this fixed).
 - **executor** — the lease's own holder: correct its own artifact and
   retry the same report, release the lease, or park the unit. Never a
-  write outside the grant's own surface.
+  write outside the grant's own surface. Or the sender of an act under
+  the wrong token or channel (plans/0344): resend it under the pair that
+  claimed the grant, or stop writing under a lease that is no longer live.
 - **person** — the project's authority: the document writes, the
   `clarify`/`transfer`/`reconcile` operations, config amendment,
   replanning, closing a unit, direct git on the project.

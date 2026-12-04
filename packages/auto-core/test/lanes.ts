@@ -81,6 +81,12 @@ export const REPO_LANE: readonly string[] = [
   // off the grant-time base (the worktree lane and the serial floor, the
   // settlement's re-derived base, the refusal's order, the op's teaching).
   "test/executor-head-move.test.ts",
+  // The holder-mismatch suite (plans/0344): the same real-git fixture shape
+  // over a live lease asked under another token or channel (the report,
+  // release and brief answers, the refused heartbeat renewal's menu row, the
+  // producer token's menu over its landed share, the family default's
+  // floor).
+  "test/executor-holder.test.ts",
   // The worker's idle-out predicate (plans/0340): the same real-git fixture
   // shape over a booked report awaiting its settlement (the live leases
   // alone keeping the worker alive, the floors, the exit's lossless

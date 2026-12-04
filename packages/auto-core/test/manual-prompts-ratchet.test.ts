@@ -154,6 +154,47 @@ describe("manual prompt ratchet", () => {
     expect(src("task-handoff.ts")).toContain("const scope = task.touches?.length ? docScope(task) : undefined")
   })
 
+  // plans/0344 (the holder mismatch, the estate's record of 2026-12-04): the
+  // manual's holder sentence and the coordinator's non-holder answers are one
+  // ruled relationship — a grant's holder is the token and channel that
+  // claimed it, so an act under another pair answers the mismatch
+  // (`executor`, the 0308 field splitting per site: no retryAfter rides it on
+  // the wire), a refused heartbeat renewal rides the menu as a `not-ready`
+  // row, and the producer token's menu carries the settled derivation as its
+  // held row. The behavior lives in test/executor-holder.test.ts (the
+  // answers, the rows, the floors); this arm pins the copy-bearing side to
+  // the producer's anchors beside the 0308 arm's own (the menu row's shape,
+  // the heartbeat's skip condition — both unmoved).
+  test("the holder mismatch: executor.md's sentence and the coordinator's non-holder answers are pinned together (plans/0344)", () => {
+    const executor = text("executor.md")
+    const coordinator = src("executor-coordinator.ts")
+    expect(executor).toContain("The holder of a grant is the token and channel that claimed it: `brief`, `heartbeat`, `report` and `release` go out under that same token and channel")
+    expect(executor).toContain("a hub holding a producer's grant and its verification holds two tokens")
+    expect(executor).toContain("an act sent under another token is answered as a lease held by someone else, not with an error")
+    // The regime sentence's key follows: the mismatch's wait is addressed
+    // executor and carries no retryAfter — 0308's closing clause ("a `wait`
+    // carrying no `retryAfter` is one of these") misfiled every
+    // executor-addressed wait as a person's or an operator's.
+    expect(executor).toContain("the `actor` field decides, never the absence of `retryAfter` (an `executor` wait carries none)")
+    expect(executor).not.toContain("carrying no `retryAfter` is one of these")
+    // The producer's anchors: the mismatch's constructor — the family's
+    // reason, the executor's actor — its three arms (report and release
+    // share the live-or-stale ternary, brief its own), the refused
+    // renewal's row beside the unchanged skip condition, and the settled
+    // derivation riding the menu's held rule.
+    expect(coordinator).toContain('kind: "wait", reason: "lease-held", actor: "executor", deadline: entry.grant.deadline,')
+    expect(coordinator).toContain("function holderMismatchWait(entry: Entry, sender: Holder): LeaseWait {")
+    expect(coordinator).toContain("if (!sameHolder(last.holder, holder)) return holderMismatchWait(last, holder)")
+    expect(coordinator.match(/\? holderMismatchWait\(entry, holder\) : withoutGrant\(await select\(holder, at\)\)/g)).toHaveLength(2)
+    expect(coordinator).toContain("function renewRefusal(sender: Holder, entry: Entry, at: number): MenuPending[] {")
+    expect(coordinator).toContain("return menu(holder, at, [...requested].flatMap((entry) => renewRefusal(holder, entry, at)))")
+    expect(coordinator).toContain('} else if (step.kind === "settled") {')
+    expect(coordinator).toContain("awaits verification by a different token — this token's share ended, its evidence booked at ${step.commit}")
+    // The token is never named: neither surface carries a token value into
+    // its answer (the channel is, as the family default names it).
+    expect(coordinator).toContain('const who = sender.token === entry.holder.token ? "this token" : "a different token"')
+  })
+
   // plans/0276 (0256 stage 2's first convergence kind): the formulate grant
   // kind's 0203 both-sides arm — the executor.md item-2 sentences, the
   // fence's family table and the catalog's formulate letter are one ruled

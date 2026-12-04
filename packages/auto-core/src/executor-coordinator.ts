@@ -2029,6 +2029,50 @@ export async function openExecutorCoordinator(
     return { kind: "wait", reason: "lease-held", actor: "workflow", deadline: entry.grant.deadline, detail: `Lease held by channel ${entry.holder.channel || "default"} until ${new Date(entry.grant.deadline).toISOString()}.` }
   }
 
+  // The holder mismatch's answer (plans/0344, the estate's holder-mismatch
+  // record): a report, release or brief sent under another token or channel
+  // over a LIVE lease. The family default above reads "held by channel <the
+  // sender's own channel>" addressed `workflow` — true of a lane another
+  // channel holds, false of this cause. Measured on the estate: a hub
+  // claimed four verify grants under its verifier token and reported under
+  // its default token; every report read the hub's own channel named as the
+  // holder, waited and retried until the leases lapsed, and the hub
+  // concluded the route was broken — 7.52M child tokens unreported, each
+  // lapsed lease a spent verification attempt. The grant's holder is the
+  // token and channel pair that claimed it (sameHolder), so the move is the
+  // sender's — resend under the claiming pair — and the cause splits per
+  // site, 0308's own doctrine (the field authoritative per answer):
+  // addressed `executor`, no retryAfter (the worker stamps it on
+  // workflow-addressed waits alone), the half that differs named — a
+  // different token, or this token on another channel — and the token never
+  // (the security family's letter). A lease dead at the request keeps the
+  // lane-selection answer: the stale-pair arm is the successor's routing.
+  function holderMismatchWait(entry: Entry, sender: Holder): LeaseWait {
+    const who = sender.token === entry.holder.token ? "this token" : "a different token"
+    return {
+      kind: "wait", reason: "lease-held", actor: "executor", deadline: entry.grant.deadline,
+      detail: `Step ${entry.grant.id} is held by ${who} on channel ${entry.holder.channel || "default"} until ${new Date(entry.grant.deadline).toISOString()}. ` +
+        `A grant's holder is the token and channel that claimed it: send this act with that token and channel (ready's menu.leases lists the pairs your token holds).`,
+    }
+  }
+
+  // A refused renewal's menu row (plans/0344, the same record's heartbeat
+  // half): the renewal below skips a pair the sender does not hold, or that
+  // is no longer live, in silence — the row names the refusal, the cause its
+  // own ledger fact (P7): a live lease under another holder answers the
+  // mismatch's move, a dead one the state that ended it. Addressed
+  // `executor` — the sender's resend or stop; no retryAfter rides a menu
+  // row. The token is never named.
+  function renewRefusal(sender: Holder, entry: Entry, at: number): MenuPending[] {
+    if (live(entry, at) && sameHolder(entry.holder, sender)) return []
+    const channel = entry.holder.channel || "default"
+    const end = new Date(entry.grant.deadline).toISOString()
+    const detail = !live(entry, at)
+      ? `Lease ${entry.grant.id} was not renewed: it is no longer live (${entry.released ? "released" : entry.booking ? "its report is booked" : `it expired at ${end}`}). Stop writing under it; ready's menu.leases lists the pairs this token holds.`
+      : `Lease ${entry.grant.id} was not renewed: it is held by ${sender.token === entry.holder.token ? "this token" : "a different token"} on channel ${channel} until ${end}. Send the heartbeat with that token and channel; ready's menu.leases lists the pairs this token holds.`
+    return [{ kind: "wait", reason: "not-ready", actor: "executor", detail }]
+  }
+
   function lookup(step: string, lease: string): Entry {
     const entry = entries.find(({ grant }) => grant.id === step && grant.lease === lease)
     if (!entry) throw new ExecutorRequestError("The step and lease pair was never issued.")
@@ -2146,7 +2190,10 @@ export async function openExecutorCoordinator(
     return step
   }
 
-  async function menu(holder: Holder, at: number): Promise<Menu> {
+  // The refused renewals (plans/0344) ride ahead of the person items: the
+  // heartbeat request's own answer, read first — every other row the standing
+  // derivation's, unchanged (no rows passed: the byte-identical menu).
+  async function menu(holder: Holder, at: number, refused: readonly MenuPending[] = []): Promise<Menu> {
     const types = executorTypeCatalog()
     // The pending person items (0282's document-derived re-keying): the
     // admission block's own reading of the documents — a human gate names
@@ -2155,6 +2202,7 @@ export async function openExecutorCoordinator(
     const pending: MenuPending[] = admission?.kind === "human"
       ? [{ kind: "gate", gate: admission.gate, document: admission.document }]
       : []
+    pending.unshift(...refused)
     // The demand rows (0324 D2) follow the gate rows on both arms — read
     // beside the admission, never through it: the admission's first-block
     // order would hold the rows behind a standing gate. One row per open or
@@ -2195,6 +2243,17 @@ export async function openExecutorCoordinator(
           ? { kind: "wait", reason: step.reason, actor: step.actor, detail: step.detail }
           : { kind: "blocked", reason: step.reason, actor: step.actor, detail: step.detail }
         held ??= row
+      } else if (step.kind === "settled") {
+        // The settled-holder derivation rides the same rule (plans/0344): a
+        // producer token's menu over its landed share read empty — no grant,
+        // no held row — while a different token's verification stood
+        // outstanding; the menu was silent on why. The row is the settled
+        // terminal's own facts (the unit, the booked commit) as a workflow
+        // wait: nothing is the reader's to do, the verification clears it.
+        held ??= {
+          kind: "wait", reason: "not-ready", actor: "workflow",
+          detail: `${step.unit} awaits verification by a different token — this token's share ended, its evidence booked at ${step.commit}; menu.leases lists the pairs this token holds`,
+        }
       }
     }
     return { claimable, leases, types, waiting, pending: held && !claimable.length ? [...pending, held] : pending }
@@ -2586,7 +2645,9 @@ export async function openExecutorCoordinator(
         return withAnswers(holder, last.grant)
       }
       if (last && (kind === undefined || kind === last.grant.kind) && live(last, now())) {
-        if (!sameHolder(last.holder, holder)) return leaseWait(last)
+        // plans/0344: a live lease asked under another holder is the
+        // mismatch's answer, never the family wait.
+        if (!sameHolder(last.holder, holder)) return holderMismatchWait(last, holder)
         if (last.worktree && !last.worktree.established) {
           return { kind: "wait", reason: "in-flight", actor: "executor", detail: "Retry the claim to complete workspace creation." }
         }
@@ -2612,12 +2673,16 @@ export async function openExecutorCoordinator(
         return deadline > entry.grant.deadline ? { ...entry, grant: { ...entry.grant, deadline } } : entry
       })
       if (renewed.some((entry, i) => entry !== entries[i])) await persist(renewed)
-      return menu(holder, at)
+      // plans/0344: every requested pair the renewal refused — a live lease
+      // under another holder, a pair no longer live — rides the menu as its
+      // own row (renewRefusal). An unknown pair still fails the request at
+      // lookup above, and the holder's own renewed pairs carry none.
+      return menu(holder, at, [...requested].flatMap((entry) => renewRefusal(holder, entry, at)))
     }),
     release: (holder, step, lease) => serialize(async () => {
       const entry = lookup(step, lease)
       const at = now()
-      if (!sameHolder(entry.holder, holder)) return live(entry, at) ? leaseWait(entry) : withoutGrant(await select(holder, at))
+      if (!sameHolder(entry.holder, holder)) return live(entry, at) ? holderMismatchWait(entry, holder) : withoutGrant(await select(holder, at))
       if (entry.released) return withoutGrant(await select(holder, at))
       if (entry.booking || !live(entry, at)) return waitForSuccessor(entry, at) ?? withoutGrant(await select(holder, at))
       await persist(entries.map((item) => item === entry ? { ...item, released: true } : item))
@@ -2627,7 +2692,7 @@ export async function openExecutorCoordinator(
       let entry = lookup(step, lease)
       const at = now()
       if (outcome !== "ended" && outcome !== "failed") throw new Error("Invalid report outcome.")
-      if (!sameHolder(entry.holder, holder)) return live(entry, at) ? leaseWait(entry) : withoutGrant(await select(holder, at))
+      if (!sameHolder(entry.holder, holder)) return live(entry, at) ? holderMismatchWait(entry, holder) : withoutGrant(await select(holder, at))
       if (entry.worktree && !entry.worktree.established) {
         return { kind: "wait", reason: "in-flight", actor: "executor", detail: "Retry the claim to complete workspace creation before reporting." }
       }
