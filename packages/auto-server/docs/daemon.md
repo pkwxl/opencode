@@ -401,7 +401,8 @@ same-second run of the same segment takes a numeric suffix
 (`…-transfer-2.log`). An operation that printed nothing writes no file and
 carries no `record`. The journal is best-effort, like the core's own
 journals: a write that fails is reported on the daemon's console and never
-fails the operation.
+fails the operation — whose reply is then its own body alone, without the
+stop lines and without a `record`.
 
 On a refusal or a hold — a non-200 status, or a nonzero `code` — the reply's
 `lines` continue past the operation's own head sentence with the **stop
@@ -409,8 +410,11 @@ tail**: the journal's lines from the first stop head (`⏸`, `⚠` or `✗` at t
 line's start) to the end, or the whole journal when no head stands; a last
 line, `full record: <journal path>`, names the file. The `✓` and `ℹ` records
 printed on the way to the stop stay in the journal alone. The head sentence
-and the `error` field are unchanged and stay first. A served operation's
-`lines` are the operation's own summary alone.
+stays first and the `error` field carries it; the transfer operation's held
+sentence names what follows — `⏸ the advance held (exit N): a gate, pending
+work, a missing distillation, a round-close check, or a state error — the
+advance's own lines follow; the full record is named last`. A served
+operation's `lines` are the operation's own summary alone.
 
 ### Locks and concurrency for operations
 

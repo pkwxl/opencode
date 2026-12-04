@@ -29,9 +29,10 @@
 //     the stop tail (the buffer from its first stop head on; whole when no
 //     head stands), then a last line naming the full record. A served
 //     operation carries the `record` field alone. The operation's own
-//     sentence — its `error` field and its `lines` — stays first and
-//     unchanged; src/ops.ts never learns of the journal (the daemon composes
-//     the final body).
+//     sentence — its `error` field and its `lines` — stays first; since the
+//     follow-up the transfer operation's held sentence names what follows
+//     (its one home, src/ops.ts), and src/ops.ts never learns of the journal
+//     (the daemon composes the final body).
 //
 // The core's log seam stays generic: it knows a consumer of text, never a
 // daemon, a data directory or an operation (P14 — the one-way seam).
@@ -82,7 +83,9 @@ function writeJournal(dataDir: string, project: string, segment: string, lines: 
 // Runs one operation inside its own log scope and journals the lines it
 // printed — on a reply and on a throw alike (the lines before a death are
 // the record too). A journaling failure is loud on the console and silent to
-// the operation: the reply is the operation's own, with no record field.
+// the operation: the reply is the operation's own, with no record field (a
+// held reply then lacks the lines and the record its head sentence names —
+// plans/0346, Residuals).
 export async function journaled(
   dataDir: string,
   project: string,

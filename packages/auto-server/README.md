@@ -295,9 +295,11 @@ directory — `<data-dir>/ops/<project>/<UTC stamp>-<segment>.log` — holding
 exactly the lines the operation printed. On a refusal or a hold, `lines`
 continues past the operation's one head sentence with the **stop lines**:
 the `⏸` head the core printed, its detail and its next step, ending with
-`full record: <that path>`. A held advance is read from the reply itself
-(the gate that held, the pending work, the roadmap line that does not
-resolve); the daemon's console is no longer the only place its cause exists.
+`full record: <that path>` — the transfer operation's held head sentence
+names both (`… — the advance's own lines follow; the full record is named
+last`). A held advance is read from the reply itself (the gate that held,
+the pending work, the roadmap line that does not resolve); the daemon's
+console is no longer the only place its cause exists.
 
 ## The exit-code vocabulary
 

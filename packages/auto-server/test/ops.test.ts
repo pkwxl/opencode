@@ -1322,7 +1322,7 @@ describe("the operation journal (plans/0346 D2/D3)", () => {
   // The journal file's name — the record path's last segment.
   const base = (record: unknown): string => String(record).split("/").at(-1)!
 
-  test("a held advance carries its own stop lines and the full record behind the unchanged head sentence; the journal under the data dir holds the same lines; a served operation carries the record field alone", async () => {
+  test("a held advance carries its own stop lines and the full record behind its head sentence — which names both; the journal under the data dir holds the same lines; a served operation carries the record field alone", async () => {
     await withOps(async (h) => {
       // The headless phased start: the round dropped, the first advance opens
       // the analysis stub (served, exit 0), the second meets the stub's
@@ -1357,8 +1357,12 @@ describe("the operation journal (plans/0346 D2/D3)", () => {
       const held = await h.call("POST", `/projects/${name}/transfer`, h.control)
       expect(held.status).toBe(409)
       expect(held.body.code).toBe(2)
-      // The head sentence stays first and unchanged — the error field too.
-      expect(String(held.body.error)).toMatch(/^⏸ the advance held \(exit 2\): a gate, pending work, a missing distillation, a round-close check, or a state error — the daemon's console carries the advance's own lines$/)
+      // The head sentence stays first and the `error` field carries it. Since
+      // plans/0346's follow-up it names what follows (it used to send the
+      // reader to the daemon's console alone) — its two claims are the two
+      // assertions below: the advance's own lines follow it, the full
+      // record's line comes last.
+      expect(String(held.body.error)).toMatch(/^⏸ the advance held \(exit 2\): a gate, pending work, a missing distillation, a round-close check, or a state error — the advance's own lines follow; the full record is named last$/)
       const lines = linesOf(held.body)
       expect(lines[0]).toBe(String(held.body.error))
       expect(lines[1]).toMatch(/^⏸ docs\/analysis\.md has problems that hold its release:$/)
@@ -1369,6 +1373,10 @@ describe("the operation journal (plans/0346 D2/D3)", () => {
       // The journal file exists and holds exactly the stop lines the reply
       // carries (the buffer's own head is its first line — the whole record).
       expect(await journalLines(String(held.body.record))).toEqual(lines.slice(1, -1))
+      // The head's two claims, read off the reply itself: a stop line follows
+      // the head, and nothing follows the full record's line.
+      expect(lines[1]?.startsWith("⏸")).toBe(true)
+      expect(lines.filter((line) => line.startsWith("full record: "))).toHaveLength(1)
       // One journal per run, both under the data directory's own tree.
       expect((await readdir(root)).map((entry) => String(entry)).sort()).toEqual(
         [opened.body.record, held.body.record].map((path) => String(path).split("/").at(-1)!).sort(),
