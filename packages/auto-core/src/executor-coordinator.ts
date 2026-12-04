@@ -27,7 +27,7 @@ import { docEligible, docScope, scopesDisjoint } from "./lane-scope"
 import { acquireRunLock, liveRunLock } from "./lock"
 import { currentPhase, parseQualifiedPhase, readPhases, type PhaseState, type PhaseUnit } from "./phases"
 import { taskNumber } from "./numbering"
-import { loadPlan, markDone, parkedWaiting, plannedTaskProblems, readyTasks, runtimeParked, setParked, takenTaskIds, taskStatePaths, type Task } from "./tasks"
+import { declinePlanLoad, loadPlan, markDone, parkedWaiting, plannedTaskProblems, readyTasks, runtimeParked, setParked, takenTaskIds, taskStatePaths, type Task } from "./tasks"
 
 export class ExecutorRequestError extends Error {}
 
@@ -1057,11 +1057,14 @@ export async function openExecutorCoordinator(
   // act paid the plan read. A task unit's phase is the one its own state
   // document names (owningPhase below); a document naming none reads the
   // current phase's plan, as before. The same reads as before, in the same
-  // order and with the same strictness over the current phase — a phase the
-  // boundary has left is history: its index unreadable declines the
-  // reading (the distill arm's own posture), never failing the wire or the
-  // person's forced arm on it. Re-derived from disk every sweep, nothing
-  // persisted beside the booking itself (P6).
+  // order over the current phase — its plan refusing to load declines the
+  // reading since plans/0345 (the act's snapshot answers the refusal; the
+  // strict throw reached the wire as a 500 nobody could act on, the field's
+  // dead lease over a half-written index), any other throw still failing the
+  // wire — a phase the boundary has left is history: its index unreadable
+  // declines the reading (the distill arm's own posture), never failing the
+  // wire or the person's forced arm on it. Re-derived from disk every sweep,
+  // nothing persisted beside the booking itself (P6).
   async function unitCompleted(unit: string, kind: Grant["kind"]): Promise<boolean> {
     if (kind === "distill") {
       // The boundary's own round: the bare P<nn> id resolves only there.
@@ -1073,7 +1076,10 @@ export async function openExecutorCoordinator(
     const own = await owningPhase(unit, round ?? undefined)
     const phase = own ?? current
     if (!phase) return false
-    const plan = own === undefined || own === current ? await loadPlan(dir, phase) : await loadPlan(dir, phase).catch(() => undefined)
+    // The loader's refusal declines conservatively — nothing books over a
+    // record that cannot be read (P12) — and the same act's snapshot answers
+    // it (plans/0345 D1, src/executor-steps.ts `planLoadAnswer`).
+    const plan = own === undefined || own === current ? await loadPlan(dir, phase).catch(declinePlanLoad) : await loadPlan(dir, phase).catch(() => undefined)
     return plan?.tasks.some((task) => task.id === unit && task.status === "done") === true
   }
 
