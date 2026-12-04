@@ -77,7 +77,7 @@ type Grant = Extract<Awaited<ReturnType<Coordinator["claim"]>>, { lease: string 
 type ExecuteGrant = Extract<Grant, { kind: "execute" }>
 
 function ledger(dir: string) {
-  return JSON.parse(readFileSync(join(dir, ".auto/executor-progress.json"), "utf8")) as { grant: { id: string; unit: string }; booking?: { outcome?: string; receipt?: { kind: string; continuation?: true; closed?: string } } }[]
+  return JSON.parse(readFileSync(join(dir, ".auto/executor-progress.json"), "utf8")) as { grant: { id: string; unit: string }; handedBack?: true; booking?: { outcome?: string; receipt?: { kind: string; continuation?: true; closed?: string } } }[]
 }
 
 test("the person's handoff amendment strips the flag at the next wire act and the verification follows", async () => {
@@ -1025,10 +1025,19 @@ test("past the chain bound the next claim blocks for the person (plans/0168 D1)"
       expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toMatchObject({ kind: "landed", continuation: true })
     }
     expect(ledger(dir).filter((entry) => entry.booking?.receipt?.kind === "landed" && entry.booking?.receipt?.continuation)).toHaveLength(STEER_CHAIN_BOUND)
+    // plans/0349 D1: the bound's line names the person's two document
+    // channels (0289's) — the completion, or the Status-line amendment that
+    // strips the flag and lets the verification follow.
     expect(await coordinator.claim(worker, "T-064", "execute")).toEqual({
       kind: "blocked", reason: "attemptsExhausted", actor: "person",
-      detail: "The execution handover chain reached its bound.",
+      detail: "The execution handover chain reached its bound. The person's move: complete the unit (its done.md, committed), or end the continuation — amend the handoff's Status line to done and commit — and the verification follows.",
     })
+    // plans/0349 D1/e: the chain bound is another class from the attempt cap
+    // — the forced arm restores nothing here. It answers the continuation's
+    // standing teaching, and no entry carries the hand-back's facet.
+    expect(await coordinator.reconcile("T-064")).toEqual({ lines: [expect.stringContaining("T-064's landed share still continues — its handoff at HEAD reads a continue status and the unit stands open; amend the handoff's Status line (and commit) or complete the unit to correct the continuation")] })
+    expect(ledger(dir).every((entry) => entry.handedBack === undefined)).toBe(true)
+    expect(await coordinator.claim(newcomer, "T-064", "execute")).toMatchObject({ kind: "blocked", reason: "attemptsExhausted", detail: "The execution handover chain reached its bound. The person's move: complete the unit (its done.md, committed), or end the continuation — amend the handoff's Status line to done and commit — and the verification follows." })
   } finally {
     await coordinator.close()
   }

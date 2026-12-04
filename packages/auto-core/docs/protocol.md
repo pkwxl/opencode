@@ -139,9 +139,11 @@ release
   named: the returned menu carries one `not-ready` row per refused pair,
   addressed `executor` — resend under the claiming pair, or stop writing
   under a dead one (plans/0344). An unknown pair still fails the request.
-- **release** — surrender a live lease without a report. Under another
-  token or channel than the claiming pair, a live lease answers the same
-  holder-mismatch wait as `report`.
+- **release** — surrender a live lease without a report; a release made
+  while the lease is live spends no attempt (a lease that lapses unreported,
+  or a `failed` report, spends one — the attempt cap, under Gates and
+  terminal steps). Under another token or channel than the claiming pair, a
+  live lease answers the same holder-mismatch wait as `report`.
 - **report** carries `note`; a holder blocked on a cause outside its
   permitted writes is answered `blocked` naming the person-necessary cause
   in the detail — no escalation channel exists anywhere (plans/0282): the
@@ -330,7 +332,9 @@ booked `without-landing` receipts whose units the record closed — read in
 the unit's own phase's plan, or the boundary's own round's index, never at
 the current boundary (plans/0341) — the
 operation is the person's forced arm, naming a unit whose dead lease or
-booked `without-landing` receipt books whatever the unit's state); the
+booked `without-landing` receipt books whatever the unit's state, and, the
+unit's step standing at the attempt cap, handing that step back — the
+paragraph after this one, plans/0349); the
 same sweep re-derives a booked continuation whose evidence the
 person corrected — the handoff's Status line amended, or the unit completed
 (plans/0289; evidence-gated alone, the operation naming a unit whose
@@ -342,6 +346,25 @@ answer); a named unit whose booked report awaits its settlement answers with
 the channel that resumes it — the original pair's retry or any claim, the
 pending report being the settlement's own and never a sweep's (plans/0339);
 the menu's `pending` list names the awaiting gate and its document.
+
+The attempt cap (plans/0349). Three spent entries under one step id — a
+lease that lapsed unreported, a `failed` report, a takeover; never a release
+made while the lease was live — answer every claim on that step with the
+person's `blocked attemptsExhausted`, the same stop for every token (the
+producer's own claim reads it in place of `settled`: at the cap no different
+token performs the verification). The line names the person's two moves:
+complete the unit (its `done.md`, committed — it closes without the share),
+or hand the step back with the `reconcile` operation naming the unit. The
+hand-back is the forced arm's second effect: after its booking, the step's
+spent entries carry the ledger's `handedBack` facet and stop counting —
+they stay in the record, history never rewritten; the next claim grants the
+step again under its own id, the grant's `attempt` the ordinal under that
+id (never reset), and a later re-exhaustion is the person's call again. The
+unit-less sweep never restores; a unit the record reads done is declined by
+name (the completion is the cap's other exit); the handover chains' bounds
+(plans/0168 D1) are another class, restored by nothing — their lines name
+the person's document channels, the completion or the handoff's Status-line
+amendment.
 
 A pending settlement does not keep its coordinator run active (plans/0340 —
 until it, it did: 0300's finding 3, 0337's finding 3): the worker stays
@@ -432,7 +455,9 @@ the family default. Each actor's clearing repertoire:
   claimed the grant, or stop writing under a lease that is no longer live.
 - **person** — the project's authority: the document writes, the
   `clarify`/`transfer`/`reconcile` operations, config amendment,
-  replanning, closing a unit, direct git on the project.
+  replanning, closing a unit, direct git on the project. An exhausted step
+  is handed back by the `reconcile` operation naming its unit (the attempt
+  cap, above).
 - **operator** — the daemon's human: stop the run (`DELETE /runs/<id>`),
   restart the daemon, inspect the tool tree. The rare invariant-violation
   and worktree-machinery causes.

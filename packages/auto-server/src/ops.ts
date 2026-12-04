@@ -1016,7 +1016,11 @@ async function runClarify(request: OpRequest): Promise<OpOutcome> {
 // receipts whose units the durable record already reads done; with "unit",
 // the forced arm beside it — every dead lease and booked without-landing
 // receipt of that unit books with the person's provenance, whatever the
-// unit's state. A live lease of a named unit refuses (control changes land
+// unit's state; and since plans/0349 the same named act hands an exhausted
+// step back — a step id of the unit standing at the attempt cap stops
+// counting its spent entries, the step claimable again (the unit-less
+// sweep never restores: the person's act alone). A live lease of a named
+// unit refuses (control changes land
 // at safe boundaries); a live driver (a spawned executor run) holds the
 // coordinator's run lock and the daemon's refusal names the stop and the
 // idle-out — the worker ends by itself one idle window after its last act
@@ -1036,10 +1040,10 @@ async function runReconcile(request: OpRequest): Promise<OpOutcome> {
   const { project, body } = request
   for (const key of Object.keys(body ?? {})) {
     if (key === "unit") continue
-    return bad(`unknown reconcile field "${key}" (the reconcile request takes "unit" — the id of a lane unit whose dead leases and booked without-landing receipts the person reconciles by name; with no unit the sweep books exactly those whose units read done in the durable record)`)
+    return bad(`unknown reconcile field "${key}" (the reconcile request takes "unit" — the id of a lane unit whose dead leases and booked without-landing receipts the person reconciles by name, a step of it standing at the attempt cap handed back to claim again; with no unit the sweep books exactly those whose units read done in the durable record)`)
   }
   if ("unit" in (body ?? {}) && typeof body!.unit !== "string") {
-    return bad("unit takes a string (the unit id whose dead leases the person reconciles by name)")
+    return bad("unit takes a string (the unit id whose dead leases the person reconciles by name, its exhausted step handed back)")
   }
   const unconfigured = await requireConfig(project, "reconcile")
   if (unconfigured) return unconfigured

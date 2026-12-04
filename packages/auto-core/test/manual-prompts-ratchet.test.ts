@@ -195,6 +195,35 @@ describe("manual prompt ratchet", () => {
     expect(coordinator).toContain('const who = sender.token === entry.holder.token ? "this token" : "a different token"')
   })
 
+  // plans/0349 (the attempt cap's exit): the manual's cap sentence and the
+  // coordinator's cap arms are one ruled relationship — a release made while
+  // live spends no attempt, a lapsed lease or a failed report spends one, and
+  // at the cap every line names the person's two moves (the completion, or
+  // the reconcile operation's hand-back). The behavior lives in
+  // test/executor-attempts.test.ts (the census at the cap, the hand-back,
+  // the floors); this arm pins the copy-bearing sides to the remedy's one
+  // home, the count's two readings and the hand-back's single writer.
+  test("the attempt cap's exit: executor.md's sentence and the coordinator's cap arms are pinned together (plans/0349)", () => {
+    const executor = text("executor.md")
+    const coordinator = src("executor-coordinator.ts")
+    expect(executor).toContain("A `release` spends no attempt; a lapsed lease or a `failed` report spends one, and at three per step the claim answers `blocked attemptsExhausted` — the person's move: the person completes the unit, or hands the step back with the `reconcile` operation naming it (plans/0349).")
+    // The remedy's one home and its three cap call sites (preview's,
+    // verification's, fixing's); the chains' bound carries its own.
+    expect(coordinator).toContain('function capRemedy(unit: string, kind: Grant["kind"]): string {')
+    expect(coordinator.match(/\$\{capRemedy\(/g)).toHaveLength(3)
+    expect(coordinator).toContain("or hand the step back with the reconcile operation naming ${unit} — the step is then claimable again.")
+    expect(coordinator).toContain("function chainRemedy(): string {")
+    expect(coordinator.match(/\$\{chainRemedy\(\)\}/g)).toHaveLength(2)
+    // The count's two readings over the one list: the cap excludes the
+    // facet, the grant's attempt is the ordinal under the id.
+    expect(coordinator).toContain("return spentEntries(id).filter((entry) => entry.handedBack !== true).length")
+    expect(coordinator).toContain("attempt: spentEntries(id).length + 1,")
+    // The hand-back rides the forced arm alone, behind no pending report.
+    expect(coordinator).toContain("handed back ${id} on ${unit} — the person's reconcile operation named the unit; ${returned} spent attempt")
+    expect(coordinator).toContain("if (unit !== undefined && awaiting?.grant.unit !== unit) lines.push(...(await handBack(unit)))")
+    expect(coordinator.match(/handedBack: true as const/g)).toHaveLength(1)
+  })
+
   // plans/0276 (0256 stage 2's first convergence kind): the formulate grant
   // kind's 0203 both-sides arm — the executor.md item-2 sentences, the
   // fence's family table and the catalog's formulate letter are one ruled

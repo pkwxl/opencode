@@ -82,4 +82,21 @@ describe("protocol-doc ratchet (core, plans/0280)", () => {
     expect(doc).toContain("single, maintained specification")
     expect(doc).toContain("protocol-doc ratchet")
   })
+
+  // plans/0349 D2/D4: the ledger's hand-back facet is a vocabulary item of
+  // the record (P18 — a script reading .auto/executor-progress.json must
+  // find its meaning in the spec), outside the fenced wire blocks. The pin
+  // holds the doc's cap paragraph to the coordinator's one writer and one
+  // reader, both directions: the facet lands here with the code that
+  // writes it, and the doc's paragraph never names a reading the code
+  // keeps another way.
+  test("the doc names the ledger's handed-back facet beside the coordinator's writer and reader (plans/0349)", () => {
+    expect(doc).toContain("The attempt cap (plans/0349).")
+    expect(doc).toContain("carry the ledger's `handedBack` facet and stop counting")
+    expect(doc).toContain("the grant's `attempt` the ordinal under that")
+    expect(doc).toContain("the `reconcile` operation naming the unit")
+    const coordinator = readFileSync(join(import.meta.dir, "..", "src", "executor-coordinator.ts"), "utf8")
+    expect(coordinator).toContain("handedBack: true as const")
+    expect(coordinator).toContain("entry.handedBack !== true")
+  })
 })

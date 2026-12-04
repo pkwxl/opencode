@@ -61,6 +61,13 @@ export const REPO_LANE: readonly string[] = [
   // (plans/0277) and the audit grant kind's (plans/0278): the fixture tests
   // drive real git repositories (the coordinator's run lock and menu over a
   // project fixture).
+  // The attempt cap's exit (plans/0349): the same real-git fixture shape on
+  // the serial floor, the doc tier and the boundary — the cap's census
+  // (every token's menu and claim before the forced arm and after it, for a
+  // lost-lease cap and a failed-reported cap, the execute, verify, fix and
+  // distill kinds), the forced arm's hand-back over the ledger, and the
+  // floors (the unit the ledger does not know, the completed unit).
+  "test/executor-attempts.test.ts",
   "test/executor-audit.test.ts",
   "test/executor-catalog.test.ts",
   // The dead-letter reconciliation suite (plans/0287): the same real-git

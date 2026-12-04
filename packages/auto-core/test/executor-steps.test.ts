@@ -835,7 +835,13 @@ test("the attempt cap includes expired claims and leaves their workspace intact"
       at = grant.deadline
     }
     write(dir, "src/widget.ts", "unfinished\n")
-    expect(await coordinator.claim(holder)).toMatchObject({ kind: "blocked", reason: "attemptsExhausted" })
+    // plans/0349 D1: the cap's line names the person's two moves — the
+    // completion, or the forced arm's hand-back (the exit itself is
+    // test/executor-attempts.test.ts's).
+    expect(await coordinator.claim(holder)).toEqual({
+      kind: "blocked", reason: "attemptsExhausted", actor: "person",
+      detail: "T-001 has reached the 3-attempt limit. The person's move: complete the unit (its done.md, committed — the unit closes without this share), or hand the step back with the reconcile operation naming T-001 — the step is then claimable again.",
+    })
     expect(readFileSync(join(dir, "src/widget.ts"), "utf8")).toBe("unfinished\n")
   } finally {
     await coordinator.close()

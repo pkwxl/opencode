@@ -155,6 +155,15 @@ type Entry = {
   worktree?: ExecutorWorkspace
   predecessor?: string
   released?: true
+  // plans/0349 D2 — the person's hand-back (the reconcile operation naming
+  // the unit whose step id stands at the attempt cap): the entry stays in
+  // the record, history never rewritten, and stops counting against the
+  // cap. The holder's own `released` above is another act entirely — a
+  // release while live spends no attempt — and is never overloaded (P13:
+  // one field, one meaning). The facet is the hand-back's whole persisted
+  // state (P6 — no counter beside the entries it marks); written by the
+  // forced arm alone, read by `attempts` alone.
+  handedBack?: true
   booking?: Booking
 }
 type LeaseWait = { kind: "wait"; reason: "lease-held"; actor: Actor; detail: string; deadline: number }
@@ -2085,8 +2094,44 @@ export async function openExecutorCoordinator(
     return entry
   }
 
+  // The step id's spent entries: every entry carrying the id its holder did
+  // not release while live (0246 D-f — every takeover books an attempt; a
+  // release spends none). Two readings of the one list (plans/0349 D2), no
+  // counter beside it: the cap counts the entries the person has not handed
+  // back, and the grant's `attempt` is the ordinal under its id — history,
+  // never reset (a handed-back step's next grant reads the fourth attempt
+  // over three entries the record keeps).
+  function spentEntries(id: string): Entry[] {
+    return entries.filter((entry) => entry.grant.id === id && !entry.released)
+  }
+
   function attempts(id: string): number {
-    return entries.filter((entry) => entry.grant.id === id && !entry.released).length
+    return spentEntries(id).filter((entry) => entry.handedBack !== true).length
+  }
+
+  // plans/0349 D1 — the attempt cap's remedy, one clause for every cap arm
+  // (execute, formulate, synthesize, distill and audit at preview's, verify
+  // at verification's, fix at fixing's): the stop is the person's, and the
+  // line names the person's two moves — the completion, which closes the
+  // unit without the share (P3's parenthetical: a unit a person closed is
+  // done), or the forced arm's hand-back (D2 below). The boundary's unit
+  // (distill) completes by the person's boundary advance, not a done.md.
+  function capRemedy(unit: string, kind: Grant["kind"]): string {
+    const complete = kind === "distill"
+      ? "complete the boundary by hand (the handover written and committed, then the transfer operation)"
+      : "complete the unit (its done.md, committed — the unit closes without this share)"
+    return `The person's move: ${complete}, or hand the step back with the reconcile operation naming ${unit} — the step is then claimable again.`
+  }
+
+  // plans/0349 D1 — the handover-chain bounds' remedy (0168 D1's terminal,
+  // the execute chain at preview's and the fix chain at fixing's): another
+  // class from the cap, restored by nothing — the chain is the holder's own
+  // `Status: continue` escalation, and the person's channels are the two it
+  // already had (0289): the unit's completion, or the handoff's Status line
+  // amended to done, which strips the flag at the next wire act and lets the
+  // verification follow.
+  function chainRemedy(): string {
+    return `The person's move: complete the unit (its done.md, committed), or end the continuation — amend the handoff's Status line to done and commit — and the verification follows.`
   }
 
   function verifyID(unit: string): string {
@@ -2160,7 +2205,7 @@ export async function openExecutorCoordinator(
     const step = await readExecutorPreview(dir, resumeUnit, route ? { task: route, scoped } : undefined, checkout)
     if (step.kind !== "execute" && step.kind !== "formulate" && step.kind !== "synthesize" && step.kind !== "distill" && step.kind !== "audit") return step
     if (attempts(stepID(step)) >= MAX_ATTEMPTS) {
-      return { kind: "blocked", reason: "attemptsExhausted", actor: "person", detail: `${step.unit} has reached the ${MAX_ATTEMPTS}-attempt limit.` }
+      return { kind: "blocked", reason: "attemptsExhausted", actor: "person", detail: `${step.unit} has reached the ${MAX_ATTEMPTS}-attempt limit. ${capRemedy(step.unit, step.kind)}` }
     }
     // The admission shape (0258): the target directory must itself be a Git
     // work-tree root — the git-anchored settlement posture (P4). Repositories
@@ -2182,7 +2227,7 @@ export async function openExecutorCoordinator(
       }
       if (entries.filter(({ grant, booking }) => grant.unit === step.unit &&
           booking?.receipt?.kind === "landed" && booking.receipt.continuation).length >= STEER_CHAIN_BOUND) {
-        return { kind: "blocked", reason: "attemptsExhausted", actor: "person", detail: "The execution handover chain reached its bound." }
+        return { kind: "blocked", reason: "attemptsExhausted", actor: "person", detail: `The execution handover chain reached its bound. ${chainRemedy()}` }
       }
     }
     if (continuation?.grant.unit === step.unit && (!continuation.worktree || continuation.worktree.established)) {
@@ -2280,30 +2325,41 @@ export async function openExecutorCoordinator(
     if (last && last !== entry && last.grant.id === entry.grant.id && live(last, at)) return leaseWait(last)
   }
 
-  async function verification(holder: Holder, at: number, last: Entry | null | undefined = entries.at(-1)): Promise<DerivedStep | VerificationPreview> {
-    if (!last) return nextWithoutGrant(at)
+  // plans/0349 D3a: the follow-up derivations take the answer they give when
+  // the unit's own state is not theirs to judge ("the honest answer is the
+  // fresh-claim step") as a parameter — the lane's by default (the standing
+  // `nextWithoutGrant`, byte-identical for every standing caller), the
+  // asking arm's own answer where select reaches a unit the ledger knows
+  // with no candidate to route it (the no-candidate arm below): there the
+  // lane's step would answer about other units, and the flat line pretended
+  // the unit had nothing to say while it stood at the attempt cap.
+  async function verification(
+    holder: Holder, at: number, last: Entry | null | undefined = entries.at(-1),
+    fallback: () => Promise<DerivedStep> = () => nextWithoutGrant(at),
+  ): Promise<DerivedStep | VerificationPreview> {
+    if (!last) return fallback()
     if (live(last, at)) return leaseWait(last)
-    if (last.booking && !last.booking.receipt) return nextWithoutGrant(at)
+    if (last.booking && !last.booking.receipt) return fallback()
     if (last.grant.kind === "verify" && last.booking?.receipt?.kind === "landed") {
       return last.booking.receipt.closeCommit
-        ? nextWithoutGrant(at)
+        ? fallback()
         : { kind: "wait", reason: "in-flight", actor: "workflow", detail: "The verification verdict awaits fix routing." }
     }
-    if (last.grant.kind !== "verify" && last.booking?.receipt?.kind !== "landed") return nextWithoutGrant(at)
+    if (last.grant.kind !== "verify" && last.booking?.receipt?.kind !== "landed") return fallback()
     const producer = entries.findLast((entry) => entry.grant.unit === last.grant.unit && entry.grant.kind !== "verify" && entry.booking?.receipt?.kind === "landed")
     const booking = producer?.booking
     const receipt = booking?.receipt
     // A person-closed producer never verifies (0289): the completion ended the
     // chain — the honest answer is the fresh-claim step, exactly as the
     // distill/synthesize terminal below.
-    if (!producer || receipt?.kind !== "landed" || (receipt.continuation || receipt.parked || receipt.closed === "person")) return nextWithoutGrant(at)
+    if (!producer || receipt?.kind !== "landed" || (receipt.continuation || receipt.parked || receipt.closed === "person")) return fallback()
     // No verify share over a distillation (0277): the distill producer's
     // landed receipt is terminal — the boundary's content judgment is the
     // person's (the advance's stop and the phase gates), the wrap-up brief
     // the verify kind renders is task-shaped and does not exist for the
     // phase unit. The honest answer is the fresh-claim step (the boundary
     // step naming the person's transfer).
-    if (producer.grant.kind === "distill" || producer.grant.kind === "synthesize") return nextWithoutGrant(at)
+    if (producer.grant.kind === "distill" || producer.grant.kind === "synthesize") return fallback()
     if (booking?.outcome !== "ended" || !booking.intent || !producer.holder.token) {
       return { kind: "blocked", reason: "isolation", actor: "person", detail: "The landed share lacks durable producer provenance." }
     }
@@ -2313,6 +2369,16 @@ export async function openExecutorCoordinator(
     const witness = await gitRead(checkout, "show", "-s", "--format=%P%n%T%n%B", receipt.commit)
     if (!(producer.scope && !producer.worktree ? await knownHead(receipt.commit, head) : (await settledChain(checkout, receipt.commit, head)) !== undefined) || witness !== `${booking.parent ?? producer.base}\n${booking.intent.tree}\n${shareMessage(producer.grant)}`) {
       return { kind: "blocked", reason: "isolation", actor: "person", detail: "The recorded execute share no longer matches Git history." }
+    }
+    // plans/0349 D3 — the cap stands before the same-token terminal: at the
+    // cap no different token performs the verification, so the `settled`
+    // detail below promised what the ledger contradicted, and the producer
+    // token's menu (0344's row over this step) read "awaits verification by
+    // a different token" over a unit no token could verify. One derivation
+    // for every token now: the cap's stop, addressed to the person, its
+    // remedy D1's. Below the cap the terminal and the row are byte-identical.
+    if (attempts(verifyID(producer.grant.unit)) >= MAX_ATTEMPTS) {
+      return { kind: "blocked", reason: "attemptsExhausted", actor: "person", detail: `${producer.grant.unit} has reached the ${MAX_ATTEMPTS}-attempt verification limit. ${capRemedy(producer.grant.unit, "verify")}` }
     }
     if (producer.holder.token === holder.token) {
       // The settled-holder terminal (0273, 0264-05's fix). The producer this
@@ -2333,9 +2399,6 @@ export async function openExecutorCoordinator(
         detail: `The report for ${producer.grant.id} was accepted; its evidence is booked at ${receipt.commit}. This token's claim on ${producer.grant.unit} has ended — a different token performs the verification.`,
       }
     }
-    if (attempts(verifyID(producer.grant.unit)) >= MAX_ATTEMPTS) {
-      return { kind: "blocked", reason: "attemptsExhausted", actor: "person", detail: `${producer.grant.unit} has reached the ${MAX_ATTEMPTS}-attempt verification limit.` }
-    }
     // The verify share's charter baseline: the unit's true start — its first
     // landed producer share (execute, formulate, or audit; 0184's adoption
     // letter), falling to the producer's own base where none landed before.
@@ -2348,8 +2411,12 @@ export async function openExecutorCoordinator(
     return readExecutorFollowUp(dir, { kind: "verify", unit: producer.grant.unit, baseline: original?.base ?? producer.base, head }, false, !!producer.scope, checkout, !!producer.worktree)
   }
 
-  async function fixing(at: number, last: Entry | null | undefined = entries.at(-1)): Promise<DerivedStep | FixPreview> {
-    if (!last || live(last, at) || (last.booking && !last.booking.receipt)) return nextWithoutGrant(at)
+  // The fallback parameter is verification's (plans/0349 D3a).
+  async function fixing(
+    at: number, last: Entry | null | undefined = entries.at(-1),
+    fallback: () => Promise<DerivedStep> = () => nextWithoutGrant(at),
+  ): Promise<DerivedStep | FixPreview> {
+    if (!last || live(last, at) || (last.booking && !last.booking.receipt)) return fallback()
     const failures = entries.filter(({ grant, booking }) =>
       grant.unit === last.grant.unit && booking?.receipt?.kind === "landed" && booking.receipt.verdict === "fail"
     )
@@ -2358,7 +2425,7 @@ export async function openExecutorCoordinator(
     const latest = last.booking?.receipt
     if (!failed || receipt?.kind !== "landed" ||
         (last !== failed && !(last.grant.kind === "fix" && (latest?.kind !== "landed" || latest.continuation)))) {
-      return nextWithoutGrant(at)
+      return fallback()
     }
     let best = Infinity
     let noProgress = 0
@@ -2381,9 +2448,16 @@ export async function openExecutorCoordinator(
     const round = failures.length
     const fixChain = entries.filter(({ grant, booking }) => grant.kind === "fix" && grant.unit === unit && grant.round === round &&
       booking?.receipt?.kind === "landed" && booking.receipt.continuation)
-    if (fixChain.length >= STEER_CHAIN_BOUND ||
-        attempts(`${unit} fix ${round}.${fixChain.length + 1}`) >= MAX_ATTEMPTS) {
-      return { kind: "blocked", reason: "attemptsExhausted", actor: "person", detail: `${unit} has reached the fix attempt limit.` }
+    // plans/0349 D1: two causes under one reason, each with its own move —
+    // the chain's bound (0168 D1's terminal, the person's document channels,
+    // restored by nothing) and the attempt cap (the completion or the forced
+    // arm's hand-back). The chain reads first: it is the cause a hand-back
+    // cannot clear.
+    if (fixChain.length >= STEER_CHAIN_BOUND) {
+      return { kind: "blocked", reason: "attemptsExhausted", actor: "person", detail: `The fix handover chain on ${unit} reached its bound. ${chainRemedy()}` }
+    }
+    if (attempts(`${unit} fix ${round}.${fixChain.length + 1}`) >= MAX_ATTEMPTS) {
+      return { kind: "blocked", reason: "attemptsExhausted", actor: "person", detail: `${unit} has reached the fix attempt limit. ${capRemedy(unit, "fix")}` }
     }
     const checkout = await openCheckout(last)
     if (typeof checkout !== "string") return checkout
@@ -2456,6 +2530,16 @@ export async function openExecutorCoordinator(
   ): Promise<Decision> {
     const last = latest(task)
     const reservation = last?.scope && !terminal(last) ? last : undefined
+    // plans/0349 D3a: the unit's history handed to its own derivation. The
+    // reservation alone was handed down — the scoped tiers' standing shape,
+    // byte-identical wherever the unit's latest entry reserves — and a unit
+    // whose follow-up lease the forced arm or the sweep had booked read as a
+    // unit with no history: the reconcile operation's booking released the
+    // reservation and the next targeted verify claim answered the lane's
+    // step about other units. An entry that leaves a follow-up standing is
+    // the unit's own fact whatever its booking; it rides down beside the
+    // reservation (P6 — derived from the ledger at the answer).
+    const history = reservation ?? (last && pendingFollowUp(last) ? last : undefined)
     const neighbors = reserved().filter(({ grant }) => grant.unit !== task)
     if (!route) {
       const held = neighbors.find((entry) => live(entry, at))
@@ -2489,24 +2573,39 @@ export async function openExecutorCoordinator(
     if (!dirt || dirt.some(({ rel }) => !continuing || !permitted(reservation, rel))) {
       return { kind: "blocked", reason: "isolation", actor: "person", detail: "Resolve workspace changes outside the reserved scopes before continuing." }
     }
-    const step = await unitDecision(holder, at, kind, reservation, task, true)
+    const step = await unitDecision(holder, at, kind, history, task, true)
     return step.kind === "execute" || step.kind === "verify" || step.kind === "fix"
       ? { ...step, scope, ...(route.worktree && { worktree: true as const }) } : step
   }
 
-  async function unitDecision(holder: Holder, at: number, kind: Grant["kind"] | undefined, last?: Entry, task?: string, scoped = false): Promise<Decision> {
+  // plans/0349 D3a — the follow-up a unit's latest entry leaves standing:
+  // the routing predicates unitDecision always carried, named once so the
+  // seats that decide whether a unit's own derivation has something to say
+  // read the same fact (P5 — one home; the standing routing byte-identical).
+  // A reconciled follow-up lease leaves its follow-up standing exactly as a
+  // dead one does: the booking ended the lease's claim, never the unit's
+  // need for the share.
+  function pendingFollowUp(last?: Entry): "fix" | "verify" | undefined {
     const result = last?.booking?.receipt
-    // A person-closed receipt (0289) needs neither fix nor verification: the
-    // person's completion ended the unit's chain over the landing.
     const needsFix = (result?.kind === "landed" && result.verdict === "fail" && result.closed !== "person") ||
       (last?.grant.kind === "fix" && (result?.kind !== "landed" || result.continuation))
-    // A landed distill receipt never needs verification (0277 — the boundary's
-    // judgment is the person's, D6's ruling): the unit's chain ended at the
-    // landing. An audit producer's landed receipt does need it (0278, D6's
-    // ruling: the push closeout runs the wrap-up for the unit, the verify
-    // kind is that session converged).
     const needsVerification = (result?.kind === "landed" && !result.closeCommit && !result.continuation && !result.parked && result.closed !== "person" && last?.grant.kind !== "distill" && last?.grant.kind !== "synthesize") ||
       (last?.grant.kind === "verify" && result?.kind !== "landed")
+    return needsFix ? "fix" : needsVerification ? "verify" : undefined
+  }
+
+  // The fallback parameter is verification's (plans/0349 D3a): the answer
+  // when the follow-up derivations find the unit's state not theirs.
+  async function unitDecision(
+    holder: Holder, at: number, kind: Grant["kind"] | undefined, last?: Entry, task?: string, scoped = false,
+    fallback?: () => Promise<DerivedStep>,
+  ): Promise<Decision> {
+    const followUp = pendingFollowUp(last)
+    // A person-closed receipt (0289) needs neither fix nor verification: the
+    // person's completion ended the unit's chain over the landing; a landed
+    // distill receipt never needs verification (0277 — the boundary's
+    // judgment is the person's, D6's ruling), an audit producer's landed
+    // receipt does (0278, D6's ruling) — both inside pendingFollowUp.
     // A formulate ask routes through the fresh-claim preview (0276): the
     // formulate step derives where it stands, and claim's kind guard answers
     // the mismatch — a formulate ask over a phase past its formulation, an
@@ -2514,9 +2613,9 @@ export async function openExecutorCoordinator(
     // (0277): the boundary step derives where it stands the same way. An
     // audit ask joins both (0278): the audit step derives where the standing
     // unit routes it.
-    if (kind === "execute" || kind === "formulate" || kind === "synthesize" || kind === "distill" || kind === "audit" || (kind === undefined && !needsFix && !needsVerification)) return preview(at, last ?? null, task, scoped)
+    if (kind === "execute" || kind === "formulate" || kind === "synthesize" || kind === "distill" || kind === "audit" || (kind === undefined && !followUp)) return preview(at, last ?? null, task, scoped)
 
-    return kind === "fix" || (kind === undefined && needsFix) ? fixing(at, last ?? null) : verification(holder, at, last ?? null)
+    return kind === "fix" || (kind === undefined && followUp === "fix") ? fixing(at, last ?? null, fallback) : verification(holder, at, last ?? null, fallback)
   }
 
   async function select(holder: Holder, at: number, kind?: Grant["kind"], task?: string, candidates?: ScopedTask[]): Promise<Decision> {
@@ -2540,8 +2639,29 @@ export async function openExecutorCoordinator(
       const plan = await readExecutorParkPlan(dir)
       const declaration = plan?.tasks.find(({ id }) => id === task)
       if (declaration && docEligible(declaration)) return scopedDecision(holder, at, kind, task)
-      if (kind === undefined || kind === "execute" || kind === "formulate" || kind === "synthesize" || kind === "distill" || kind === "audit") return preview(at, null, task)
-      return { kind: "wait", reason: "not-ready", actor: "executor", detail: `${task} has no ${kind} step to claim.` }
+      // plans/0349 D3a — a unit the ledger knows derives through its own
+      // history first. The arm's standing answers are the fresh-claim
+      // preview (an untargeted kind or a producer's) and the flat no-step
+      // line (a follow-up's) — right for a unit no entry of stands, and for
+      // one whose latest entry leaves no follow-up standing. Measured on the
+      // committed tree: once the forced arm booked a dead verify lease (its
+      // booking released the unit's reservation) the preview re-granted the
+      // landed unit as fresh work — `claim {task}` under the verifier's
+      // token, or an `execute` ask under any, granted `exec 2` over a unit
+      // awaiting verification (the verification waived, the verifier its
+      // new producer) — and at the cap the verify ask answered the flat
+      // line, an executor-addressed stop with no executor move. The unit's
+      // own derivation answers now wherever a follow-up stands
+      // (pendingFollowUp, the routing's one home): the grant, the producer's
+      // `settled`, the cap's blocked. Its fallback is the arm's standing
+      // answer — the unit the record completed keeps its honest no-step.
+      const fresh = async (): Promise<Decision> => kind === undefined || kind === "execute" || kind === "formulate" || kind === "synthesize" || kind === "distill" || kind === "audit"
+        ? preview(at, null, task)
+        : { kind: "wait", reason: "not-ready", actor: "executor", detail: `${task} has no ${kind} step to claim.` }
+      const own = declaration ? latest(task) : undefined
+      return own && pendingFollowUp(own)
+        ? unitDecision(holder, at, kind, own, task, false, async () => withoutGrant(await fresh()))
+        : fresh()
     }
     if (hasReservations || scopedTasks.length) {
       if (task) return scopedDecision(holder, at, kind, task, route)
@@ -2562,6 +2682,56 @@ export async function openExecutorCoordinator(
       return { kind: "wait", reason: "in-flight", actor: "workflow", detail: "The current workspace tier must settle before other work starts." }
     }
     return unitDecision(holder, at, kind, last)
+  }
+
+  // plans/0349 D2 — the forced arm's hand-back: the person's exit from the
+  // attempt cap that keeps the independent verification available. Measured
+  // on the estate (2026-12-04, twelve ledgers): verify leases lost to the
+  // holder-mismatch class and fix loops of three dead shares a step, every
+  // entry unbooked, unreleased, counting — and the operators reading
+  // `reconcile {unit}` as the remedy. The operation booked the dead leases
+  // and returned no attempt: the unit stayed at the cap, and the only exit
+  // left was the person-class completion, closing the unit without its
+  // verify share (P3's parenthetical). The cap does not distinguish a
+  // lapsed lease from a failed report, and neither does the person's act:
+  // every step id of the named unit standing at the cap, with no live
+  // lease (refused above) and no landed share of its own (an id that landed
+  // is behind the unit — stepID's ordinals count landed shares, so that id
+  // is never derived again) is handed back — its spent entries carry the
+  // `handedBack` facet and stop counting. The person's act alone (P2: the
+  // workflow halted at the person; only the person's act resumes it — the
+  // automatic sweep never restores); idempotent (a second call finds the
+  // count below the cap); each later re-exhaustion the person's call again.
+  // A unit the record reads done is declined by name: the completion is the
+  // cap's other exit, and there is no step to hand back to (P12 — the line
+  // never promises a claim the record refuses).
+  async function handBack(unit: string): Promise<string[]> {
+    const lines: string[] = []
+    const byID = new Map<string, Entry[]>()
+    for (const entry of entries) {
+      if (entry.grant.unit !== unit || entry.released) continue
+      byID.set(entry.grant.id, [...(byID.get(entry.grant.id) ?? []), entry])
+    }
+    for (const [id, spent] of byID) {
+      const returned = attempts(id)
+      if (returned < MAX_ATTEMPTS) continue
+      if (spent.some((entry) => entry.booking?.receipt?.kind === "landed")) continue
+      const kind = spent[0]!.grant.kind
+      if (await unitCompleted(unit, kind)) {
+        const closed = kind === "distill"
+          ? "the phase reads done in the durable record (the person advanced the boundary)"
+          : "the unit reads done in the durable record (the person's completion)"
+        const line = `ℹ ${id} on ${unit} stands at the attempt cap, but ${closed} — the chain ended there; nothing is handed back`
+        lines.push(line)
+        log(line)
+        continue
+      }
+      await persist(entries.map((entry) => spent.includes(entry) ? { ...entry, handedBack: true as const } : entry))
+      const line = `ℹ handed back ${id} on ${unit} — the person's reconcile operation named the unit; ${returned} spent attempts return, the step is claimable again`
+      lines.push(line)
+      log(line)
+    }
+    return lines
   }
 
   return {
@@ -2617,7 +2787,9 @@ export async function openExecutorCoordinator(
       const issued = now()
       const id = stepID(step)
       const grant: Grant = {
-        ...work, id, lease: randomUUID(), attempt: attempts(id) + 1,
+        // The attempt is the ordinal under the step id — the spent entries
+        // the ledger holds for it, handed back or not (plans/0349 D2).
+        ...work, id, lease: randomUUID(), attempt: spentEntries(id).length + 1,
         workspace: workspace ? executorWorkspacePath(dir, workspace) : dir,
         deadline: issued + leaseWindowMs(budget), budget,
       }
@@ -2731,11 +2903,12 @@ export async function openExecutorCoordinator(
     // the record closed). A unit: the forced arm beside it — every dead
     // lease and every booked without-landing receipt of that unit books
     // with the person's provenance, the person's terminal act for the
-    // states the record cannot evidence. A live lease of the named unit
-    // refuses (P20: control changes land at safe boundaries); every other
-    // booked state is never the sweep's (a landed share history, a pending
-    // report the settlement's — its refusal books no receipt, and the
-    // receiptless booking is answered by the refusal's own teaching, the
+    // states the record cannot evidence, and since plans/0349 the same act
+    // hands an exhausted step back (`handBack` below). A live lease of the
+    // named unit refuses (P20: control changes land at safe boundaries);
+    // every other booked state is never the sweep's (a landed share history,
+    // a pending report the settlement's — its refusal books no receipt, and
+    // the receiptless booking is answered by the refusal's own teaching, the
     // staged booking's booked tree named where the checkout lost it,
     // 0342). The continuation re-derivation (0289) rides the same head
     // sweep, evidence-gated alone — no forced arm (the person's channels
@@ -2760,6 +2933,11 @@ export async function openExecutorCoordinator(
       }
       await reconcileDeadLetters(at, unit)
       const lines = reconciliationLines.splice(0)
+      // plans/0349 D2 — the hand-back rides the forced arm alone, after its
+      // booking and behind no pending report (a booked report awaiting its
+      // settlement is the settlement's own matter, answered below).
+      const awaiting = unit === undefined ? undefined : pendingReport()
+      if (unit !== undefined && awaiting?.grant.unit !== unit) lines.push(...(await handBack(unit)))
       if (lines.length) return { lines }
       const standing = unit !== undefined ? latest(unit)?.booking?.receipt : undefined
       if (standing?.kind === "landed" && standing.continuation) {

@@ -1237,6 +1237,51 @@ describe("the lifecycle operations (P1d)", () => {
     })
   })
 
+  // plans/0349 D2 (the attempt cap's exit): the forced arm over a unit whose
+  // step stands at the cap hands the step back — the reply names it, the
+  // ledger's entries carry the facet, a second call restores nothing more,
+  // and the unit-less sweep never restores (the person's act alone).
+  test("the reconcile operation hands an exhausted step back by name — the reply's line, the ledger's facet, the unit-less sweep restoring nothing (plans/0349)", async () => {
+    await withOps(async (h) => {
+      const dir = await phasedProject("auto-ops-reconcile-cap-", "implement")
+      const plan = join("docs", "R-01", "P01-implement")
+      await mkdir(join(dir, plan), { recursive: true })
+      await Bun.write(join(dir, plan, "tasks.md"), "# Tasks\n\n- [ ] T-001 First\n")
+      await mkdir(join(dir, "docs", "T-001"), { recursive: true })
+      await Bun.write(join(dir, "docs", "T-001", "todo.md"), "# First\n\n## Goal\n\nOpen work.\n")
+      const git = gitOf(dir)
+      await git("add", "-A")
+      await git("-c", "user.name=Person", "-c", "user.email=person@example.invalid", "commit", "-qm", "task fixture")
+      // Three dead leases under one step id over the open unit — the
+      // ledger shape the estate's lanes sat in (every entry counting).
+      const ledger = join(dir, ".auto", "executor-progress.json")
+      await mkdir(join(dir, ".auto"), { recursive: true })
+      const base = (await git("rev-parse", "HEAD")).trim()
+      await Bun.write(ledger, JSON.stringify([1, 2, 3].map((attempt) => ({
+        grant: { id: "T-001 exec 1", kind: "execute", unit: "T-001", title: "First", prompt: "", lease: `dead-${attempt}`, attempt, workspace: dir, deadline: 1, budget: 60 },
+        holder: { token: "worker", channel: "work" },
+        base,
+        issued: 1,
+      }))))
+      const name = h.register(dir)
+      const facet = async () => (JSON.parse(await Bun.file(ledger).text()) as { handedBack?: true }[]).map((entry) => entry.handedBack)
+      const swept = await h.call("POST", `/projects/${name}/reconcile`, h.control, {})
+      expect(swept.status).toBe(200)
+      expect(has(swept.body, "nothing to reconcile")).toBe(true)
+      expect(await facet()).toEqual([undefined, undefined, undefined])
+      const forced = await h.call("POST", `/projects/${name}/reconcile`, h.control, { unit: "T-001" })
+      expect(forced.status).toBe(200)
+      expect((forced.body as { lines: string[] }).lines).toHaveLength(4)
+      expect(has(forced.body, "reconciled the dead lease T-001 exec 1 on T-001 — the person's reconcile operation named the unit")).toBe(true)
+      expect((forced.body as { lines: string[] }).lines[3]).toBe("ℹ handed back T-001 exec 1 on T-001 — the person's reconcile operation named the unit; 3 spent attempts return, the step is claimable again")
+      expect(await facet()).toEqual([true, true, true])
+      const again = await h.call("POST", `/projects/${name}/reconcile`, h.control, { unit: "T-001" })
+      expect(has(again.body, "nothing to reconcile")).toBe(true)
+      expect(await facet()).toEqual([true, true, true])
+      await rm(dir, { recursive: true, force: true })
+    })
+  })
+
   test("the lock rules: the config ops refuse under a planted live holder, the lock-acquiring ops answer 423, and the read-only halves run beside it", async () => {
     await withOps(async (h) => {
       const dir = await fixtureProject("auto-ops-locked-", {})
