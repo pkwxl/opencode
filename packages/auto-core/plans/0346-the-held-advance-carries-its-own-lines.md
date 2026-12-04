@@ -5,8 +5,14 @@ the estate's record below was measured that day and its remedy — six
 decisions — fixed in the enacting session's brief; this document states the
 ruling in the corpus's form, the reproduction on the committed tree
 (`0b6f9f8a7`) beneath it (P19), and the places the code's shape moved the
-brief's letter (D3's filter, D5's scope), each with its reason. The tool-side
-answer the maintainer's instruction of 2026-12-03 names (AGENTS.md,
+brief's letter (D3's filter, D5's scope), each with its reason. Amended the
+same day by the launching session, twice on the enacting session's report:
+the brief had pinned the held head sentence unchanged, and its clause sent
+the reader to the console as the lines' only seat — the seat D3 ended; the
+sentence now names what follows. And its ruling that the sentence be true
+in every case, journal written or not: a held reply keeps its lines when the
+journal cannot be written (D3, Decisions). The tool-side answer the
+maintainer's instruction of 2026-12-03 names (AGENTS.md,
 `d4094e2c4`): nothing in the estate's directories was written or read by this
 change — the record is cited, the reproduction is a fixture.
 
@@ -115,13 +121,13 @@ at ruling time:
 | `src/executor-coordinator.ts` — `menu`, `select`, `preview`, `heartbeat` | the held row, the claim's answer, the lease arms | Untouched, consistent: the held row and the claim carry the block by the standing derivation; a live lease is answered ahead of the admission (P20). |
 | `src/transfer.ts` — the advance's `log()` sites | the stop lines | Untouched, consistent: the lines stay `log()` calls; the reply's composition is the daemon's. |
 | `src/phases/registry.ts` — `phasesProblem` | the rule the value broke | Untouched, consistent: the reason's one home. |
-| `../auto-server/src/op-journal.ts` | — | **Added** (D2/D3): the scope, the journal, the reply's composition. |
+| `../auto-server/src/op-journal.ts` | — | **Added** (D2/D3): the scope, the journal, the reply's composition — and the failed-write arm (the launching session's ruling, Decisions). |
 | `../auto-server/src/daemon.ts` — the op dispatch; the observability routes | the reply envelope; the SSE responses | **Changed** (D2/D3's wiring; D6's two calls). |
-| `../auto-server/src/ops.ts` — `runTransferOp`; the status vocabulary | the head sentence; the vocabulary | **Changed in comments alone**: the design comment re-read, the vocabulary's comment names the two composed fields. `OpOutcome` untouched — the daemon composes the final body. |
+| `../auto-server/src/ops.ts` — `runTransferOp`; the status vocabulary | the head sentence; the vocabulary | **Changed**: the held head sentence reworded to name what follows (the follow-up — D3), the design comment re-read, the vocabulary's comment names the two composed fields. `OpOutcome` untouched — the daemon composes the final body. |
 | `../auto-server/src/observe.ts` — the tails, `TAIL_HEARTBEAT_MS` | the streams | Untouched, consistent: the cadence stands; the release is the route's (the executor routes' own placement). |
 | `docs/protocol.md` | the admission derivation's prose | **Changed**: one sentence under Gates and terminal steps; no fenced block moves (P13 — `blocked`, `config` and `person` are standing vocabulary). |
 | `docs/structure.md` | the module index | **Changed**: two clauses (the Logging row, the Roadmap grammar row). |
-| `../auto-server/README.md`, `../auto-server/docs/daemon.md` | the op reply's shape; the data directory | **Changed**: the stop lines and `record`; the journal's location and name; the transfer surface's paragraph (its "The daemon log carries the detailed advance output" named a file the launcher's redirection decides — the record's `daemon.log` was stale while the live output went elsewhere). |
+| `../auto-server/README.md`, `../auto-server/docs/daemon.md` | the op reply's shape; the data directory | **Changed**: the stop lines and `record`; the journal's location and name; the transfer surface's paragraph (its "The daemon log carries the detailed advance output" named a file the launcher's redirection decides — the record's `daemon.log` was stale while the live output went elsewhere); since the follow-up, the reworded held head sentence quoted and the failed-journal reply's shape named. |
 | `packages/auto` — the CLI shell | prints the core's lines itself | Untouched, consistent: no sink installed, byte-identical (P10). |
 | `prompts/executor.md` | the claimant's runbook | Untouched, consistent: the answer is the standing `blocked` `config` shape addressed `person`; the person's acts (repair the line, commit) are the manual's standing ones. |
 | `test/log.test.ts`, `test/phases.test.ts`, `test/executor-roadmap-line.test.ts` (+ `test/lanes.ts`), `test/executor-steps.test.ts`; `../auto-server/test/ops.test.ts`, `test/observe.test.ts` | the pins | **Changed / Added**: see the enactment table. |
@@ -134,7 +140,10 @@ Premises this ruling changes: the op reply's design comment in
 ../auto-server/src/ops.ts — "The advance's own lines stream to the daemon's
 console … the op answers the exit vocabulary's meaning": the streaming and
 the vocabulary stand, the console's exclusivity does not (re-read under
-Decisions); 0067's "`lines`, the CLI's own output" (the status vocabulary's
+Decisions); the enacting brief's own "the head sentence stays first and
+unchanged" — released by the launching session's follow-up: it stays first,
+and names what follows (re-read under Decisions); 0067's "`lines`, the CLI's
+own output" (the status vocabulary's
 letter) — widened by the two composed fields; 0101 D6's tail re-derivation —
 re-read and standing (its refusal's letter changes, its moment and scope
 not); 0101 D5's strict check — re-read and standing (now the sentence's one
@@ -169,7 +178,8 @@ second (the core's own `run-<stamp>.log` spelling), exclusive creation with a
 numeric suffix on a same-second run of the same segment (exercised live by
 the probe) — the lines exactly as printed, one file per run, nothing else.
 A run that printed nothing writes nothing and carries no `record`. A write
-that fails is loud on the daemon's console and silent to the operation.
+that fails is loud on the daemon's console and never reaches the operation's
+outcome — the held reply keeps its lines (D3's failed-write arm).
 Derives P6 (the scope is derived from the call's own context — nothing
 persisted beyond the journal file, no request state, no registry entry),
 P18 (a plain file under the daemon's own data directory, readable without
@@ -181,11 +191,23 @@ P20 (an operation's outcome never turns on its record).
 **D3 — the reply carries the core's stop lines.** After `op.run` returns,
 the daemon composes the final body over the operation's own: a refusal or a
 hold (a non-200 status, or a nonzero `code`) appends to `lines` the **stop
-tail** — the journal's lines from the first stop head (`⏸`, `⚠` or `✗` at a
-line's start; the corpus's own markers) to the end, or the whole journal
-when no head stands — then a last line, `full record: <journal path>`. A
-served operation carries the `record` field alone. The operation's head
-sentence and its `error` field stay first and unchanged; `ops.ts` composes
+tail** — the run's own lines from the first stop head (`⏸`, `⚠` or `✗` at a
+line's start; the corpus's own markers) to the end, or all of them when no
+head stands — then a last line naming the full record, `full record: <journal
+path>`. The tail and that line read the buffer — the daemon's memory of the
+run, never the file — so when the journal could not be written (the launching
+session's ruling: the head sentence true in every case, journal written or
+not) the tail still rides and the last line names the failure instead,
+`full record: not written (<the error's first line>)`, the body carrying no
+`record`. A served operation carries the `record` field alone — and its own
+body alone when the write failed, claiming no lines. The operation's head
+sentence stays first and the `error` field carries it; since the launching
+session's follow-up the transfer operation's held sentence names what
+follows — `⏸ the advance held (exit N): a gate, pending work, a missing
+distillation, a round-close check, or a state error — the advance's own lines
+follow; the full record is named last` (the enacting brief had pinned it
+unchanged; its old clause named the console as the lines' seat, which this
+decision ended); `ops.ts` composes
 none of it (`OpOutcome` untouched — the daemon composes, the cleaner seam:
 one module, `src/op-journal.ts`, owns the scope, the file and the reply).
 The filter, decided by reading what a held advance prints: every hold's
@@ -197,7 +219,9 @@ journal's alone. Unbounded by design — the tail is the stop's own rendering,
 the same lines the CLI prints. Derives P8 (every surfaced line teaches its
 remedy — the stop's own teaching reaches the caller; the fixed sentence
 taught only a console), P12 (a hold is answered by its cause — three
-RED-scan holds and a state error are told apart by their lines), P18 (the
+RED-scan holds and a state error are told apart by their lines; a journal
+that cannot be written renders its fallback — the lines still delivered,
+the failure named in the record's line — never a clean claim), P18 (the
 record outlives the console: a file, a path in the reply), P5 (one home for
 the composition; the sentence's one spelling stays `ops.ts`'s), P2 (the
 person's bracket is reached with its cause — nothing consumed, the stop
@@ -299,9 +323,44 @@ observer's connection is not destroyed under a live run).
   the stop tail inside `lines`. The op's own lines stay the CLI's.
 - **The op reply's design comment is re-read.** "The advance's own lines
   stream to the daemon's console (the core's log seam)": the streaming
-  stands — the console still carries them, the head sentence stays true —
-  and is no longer the whole of it: the lines are caught per request,
-  journaled, and the stop tail rides the held reply. The comment says so.
+  stands — the console still carries them — and is no longer the whole of
+  it: the lines are caught per request, journaled, and the stop tail rides
+  the held reply. The comment says so.
+- **The held head sentence is reworded** (the launching session's
+  follow-up, the same day — the enacting brief's "the head sentence stays
+  first and unchanged" released on the enacting session's seventh residual).
+  `⏸ the advance held (exit N): a gate, pending work, a missing
+  distillation, a round-close check, or a state error — the daemon's console
+  carries the advance's own lines` named the console as the lines' seat and
+  was true only there; the reply now carries them, and the sentence says
+  what follows it: `… — the advance's own lines follow; the full record is
+  named last`. It is prose in its one home (src/ops.ts `runTransferOp`), no
+  protocol vocabulary — no ratchet moves; the success sentence stands (a
+  served reply's `record` names its journal, and it claims no lines). Both
+  claims are the daemon's composition by construction — every held exit of
+  the advance prints at least one line (a scan of src/transfer.ts at this
+  tree; the one indirect exit's helper prints its own `⚠` line), and the
+  record's line is appended last — and failed together in one degraded
+  state, a journal write that could not be made, until the ruling below
+  closed it.
+- **The held reply keeps its lines when the journal cannot be written** (the
+  launching session's ruling, the same day, on the enacting session's
+  proposal: the head sentence is true in every case, journal written or
+  not). The buffer is the reply's source, the file the durable copy —
+  `JournaledOp` carries the run's lines beside the record and the write's
+  error, and `opReplyBody` reads the lines for the tail whatever the file
+  did. The record's line comes last either way — the path, or `not written
+  (<the error's first line>)` — and the `record` field rides only a written
+  journal. A served operation is unaffected: its line claims no lines, its
+  body is its own with or without a `record`. Derives P12 (a degradation
+  renders its fallback — the lines still reach the caller, the failure is
+  named in the record's line, the console stays loud; never a clean claim),
+  P20 (an operation's outcome never turns on its record), P5 (the
+  composition's one home; no second journal location and no retry — a
+  durable write that failed is not a transient fault to wait out), P18 (the
+  record a plain file whenever it can be one). Measured: with the
+  bare-body return restored, the test reads the head alone; with the
+  change, green.
 - **0101 D5 and D6 are re-read and stand.** The establishment's strict
   check and the tail's re-derivation are the two readers of one predicate;
   the sentence they share has one home, and the tail's refusal now teaches
@@ -319,16 +378,17 @@ wire's answer where the advance reads the line, the reply's stop lines where
 the stop is; every line teaching its remedy), P10 (the floors pinned: no
 sink, a resolvable line, an unreleased roadmap, m mode, a spent or later
 line, an open round, the CLI shell — byte-identical), P12 (fail loud: the
-bare value, the fixed sentence, the silent grant and the quiet cut each
-ended), P13 (no vocabulary act — `blocked`, `config`, `person` standing; the
-protocol-doc ratchet green in both packages; the head sentence unchanged),
-P14 (the core's seam generic; the daemon's knowledge in the daemon), P16
+bare value, the fixed sentence, the silent grant, the quiet cut and the
+clean claim over a failed journal each ended), P13 (no vocabulary act — `blocked`, `config`, `person` standing; the
+protocol-doc ratchet green in both packages; the head sentence prose in its
+one home, reworded there alone), P14 (the core's seam generic; the daemon's knowledge in the daemon), P16
 (no project fact in code — the estate's lane names appear in this record
 alone), P18 (a plain file, a path in the reply, readable without the
 daemon), P19 (the field record cited; the reproduction, the red-then-green
 suites and the timeout measured on the committed tree and the runtime
 before any change), P20 (a live lease stands over the wire's refusal; the
-observer's stream is not cut), P21 (built for the measured consumer; the
+observer's stream is not cut; an operation's outcome never turns on its
+record), P21 (built for the measured consumer; the
 wider wire scope, the header, the cap and the timing test declined, each
 with its reason). Amends 0067's `lines` letter as restated above.
 
@@ -337,7 +397,7 @@ with its reason). Amends 0067's `lines` letter as restated above.
 | The change | The test home |
 | --- | --- |
 | D1 `setLogSink`, `deliver` (src/log.ts) | `test/log.test.ts` — the un-stamped text of every printed line, a silenced `vlog` reaching nothing, a throwing sink never throwing into the turn, unset the floor |
-| D2/D3 `src/op-journal.ts`; the dispatch's wiring and `openOpJournal` (../auto-server/src/daemon.ts) | `../auto-server/test/ops.test.ts` — a held advance (exit 2, the analysis gate) carrying its stop lines and `full record:` behind the unchanged head sentence, the journal holding the same lines, a served advance carrying `record` alone; two operations on two projects started together, each journal its own lines alone; the exit-1 arm with D4's teaching in the reply |
+| D2/D3 `src/op-journal.ts`; the dispatch's wiring and `openOpJournal` (../auto-server/src/daemon.ts) | `../auto-server/test/ops.test.ts` — a held advance (exit 2, the analysis gate) carrying its stop lines and `full record:` behind its head sentence — pinned with both its claims, a stop line following it and the record's line last — the journal holding the same lines, a served advance carrying `record` alone; two operations on two projects started together, each journal its own lines alone; a journal path that cannot be written (a file where the directory should be) — the held reply keeps its stop lines, its last line names the failure, no `record`, a served operation unaffected; the exit-1 arm with D4's teaching in the reply |
 | D4 `phaseSync`'s refusal (src/phases.ts) | `test/phases.test.ts` — the message for the estate's spelling (the letterless three named) and a preset-form failure, at the sync, the planned units and the tail drift; `test/executor-roadmap-line.test.ts` — the advance's own output, exit 1, the teaching line |
 | D5 `readRoadmapLineProblem`, the admission arm, the snapshot field (src/executor-steps.ts); `roadmapLineProblem` (src/roadmap.ts); its reader in `establishRoundSetup` (src/plan.ts) | `test/executor-roadmap-line.test.ts` (+ `test/lanes.ts`) — the field's shape (preview, admission, the held row, a claim, the repair); the floors (resolvable, unreleased, m mode); the scope (a later line, a spent line, a complete round's next line, an unestablished project's first, an open round); a live lease's heartbeat renewing |
 | D6 the two `server.timeout(request, 0)` calls (../auto-server/src/daemon.ts) | `../auto-server/test/observe.test.ts` — the three SSE routes release their request's timeout, the status read untouched |
@@ -370,6 +430,12 @@ with its reason). Amends 0067's `lines` letter as restated above.
   head, so never in a reply's tail. Trigger: a reader misled by it.
 - **The 500 path and the daemon's own 409s are not journaled** (no
   operation ran). Trigger: a record.
+- **A held operation that printed nothing answers its own body alone.** The
+  transfer head sentence's first claim would then be unmet — no line follows
+  — and no instance stands: every held exit of the advance prints at least
+  one line (the scan under Decisions); the journal-write half of this
+  residual the launching session's ruling closed (Decisions). Trigger: a
+  transfer held reply with no line after its head.
 
 ## Site-side
 
@@ -422,13 +488,28 @@ this project cannot establish: … — repair the line under ## Roadmap and
 commit" }`; both journals held exactly their reply's lines; the log tail
 opened with no timeout warn.
 
+The follow-up (the held head sentence): the pin moved with the sentence.
+`../auto-server/test/ops.test.ts` reads the reply over the live daemon
+harness and asserts both of the sentence's claims — the head first, a stop
+line following it, one `full record:` line and it last. The probe above ran
+on the enacting commit, with the earlier sentence; its captured shapes
+stand, the head being one line before and after. The suites after the
+follow-up: the counts above, 0 fail; `tsgo --noEmit` clean in the three
+packages.
+
+The ruling's change (the failed-write arm): its test red with the
+pre-change bare-body return restored at the top of `opReplyBody` — the held
+reply's lines read as the head alone — and green with the change. The suites
+after it: the daemon suite 136 across 19, the core suite and the CLI as
+above, 0 fail; `tsgo --noEmit` clean in the three packages.
+
 ## The record
 
 The INDEX row (plans/INDEX.md, after row 0343):
 
 | doc | what it ruled | status | principles | code homes | release |
 | --- | --- | --- | --- | --- | --- |
-| 0346-the-held-advance-carries-its-own-lines | Enacts the estate's record of 2026-12-04 (the 46-hour hold): a person's edit of a round's released roadmap line past its release AND past its establishment — the letterless custom types spelled as letters, `asmdtvk` — was validated nowhere; every advance's unstarted-tail re-derivation threw one bare line (`⏸ phase flow blocked: invalid phases value "asmdtvk"`, exit 1), the daemon's transfer operation answered one fixed sentence naming a console the launcher had sent to a file the runbook misnamed, and the wire kept granting the round's units (`claimable: [T-001:execute]`, `pending: []`) — reproduced on the committed tree (`0b6f9f8a7`) before any change. Six decisions: D1 the core's log seam gains a sink (`setLogSink` — the un-stamped text at the record level; a consumer, never daemon knowledge); D2/D3 every operation's run is wrapped in its own log scope (an `AsyncLocalStorage` keyed by the async context — concurrent operations on different projects never mix lines) and journaled under the data directory (`<data-dir>/ops/<project>/<UTC stamp>-<segment>.log`, plain lines, best-effort), and a refused or held reply carries the core's stop tail — the buffer from its first stop head (`⏸`/`⚠`/`✗`) on, whole when none stands — behind the unchanged head sentence, ending in `full record: <path>`; a served reply carries `record` alone (the daemon composes the body; `ops.ts` learns nothing); D4 the tail re-derivation's refusal teaches — `phasesProblem`'s reason and the line's home (the estate's teaching names the letterless types); D5 the wire's admission answers, as the person's `blocked` `config`, the released roadmap line the NEXT advance reads and cannot establish (the establishment's own strict check; one sentence, `roadmapLineProblem` — an established round not yet complete reads its own line, a complete round the next round's, an unestablished directory the round `currentRound` names, an open round's next advance none) — at the preview, the menu's held row and a claim, before the project-start gate; the brief's "any released line" narrowed to the line the next advance reads (P8's moment, P20's in-flight grants, P21's measured consumer), a live lease standing over it; D6 the two SSE observability routes release the request timeout (`server.timeout(request, 0)` — Bun 1.4.4 measured: a stream under `idleTimeout` 1 or 2 cancelled at the first timer sweep ~4 s, frames flowing or not, against the tails' 15 s heartbeat). Two premises of the brief corrected by measurement: the field's path is the tail re-derivation, not the establishment (whose strict check already teaches); the estate's edit was post-establishment — one met before it is caught by the analysis gate, taught. Measured on the change: a daemon's first journal leads with the core's one-time switches line (the profile records verbose detail, the sink rides the record level). Premises this ruling changes: the op reply's design comment ("The advance's own lines stream to the daemon's console") — the streaming stands, the console's exclusivity does not; 0067's `lines` is "the CLI's own output" widened by the composed fields. Declined: returning lines from `transferDeterministic` (dozens of `log()` sites), a process-global buffer (concurrent operations would mix), a header on the journal, a timing test at the default timeout. Residuals: a later round's or a spent line has no non-blocking wire record before its own advance (trigger: a field record of a later line met late); the malformed (near-miss) roadmap bullet keeps the wire's `project-start`/grant answer (trigger: a record); the stop tail is unbounded (trigger: a reply whose tail floods a reader); a thrown operation's 500 body and the daemon's own 409s carry no `record` (trigger: a record); a daemon's first journal may lead with the core's one-time switches line (trigger: a reader misled by it) | active-authority | P2, P5, P6, P7, P8, P10, P12, P13, P14, P16, P18, P19, P20, P21 | src/log.ts (`setLogSink`), src/phases.ts (`phaseSync`), src/roadmap.ts (`roadmapLineProblem`), src/plan.ts (`establishRoundSetup`, the reader), src/executor-steps.ts (`readRoadmapLineProblem`, `admissionBlock`), ../auto-server/src/op-journal.ts, ../auto-server/src/daemon.ts, ../auto-server/src/ops.ts (comments), test/log.test.ts, test/phases.test.ts, test/executor-roadmap-line.test.ts (+ test/lanes.ts), ../auto-server/test/ops.test.ts, ../auto-server/test/observe.test.ts, ../auto-server/README.md, ../auto-server/docs/daemon.md, docs/protocol.md (prose), docs/structure.md, AGENTS.md, plans/INDEX.md | (open — ships with the next release) |
+| 0346-the-held-advance-carries-its-own-lines | Enacts the estate's record of 2026-12-04 (the 46-hour hold): a person's edit of a round's released roadmap line past its release AND past its establishment — the letterless custom types spelled as letters, `asmdtvk` — was validated nowhere; every advance's unstarted-tail re-derivation threw one bare line (`⏸ phase flow blocked: invalid phases value "asmdtvk"`, exit 1), the daemon's transfer operation answered one fixed sentence naming a console the launcher had sent to a file the runbook misnamed, and the wire kept granting the round's units (`claimable: [T-001:execute]`, `pending: []`) — reproduced on the committed tree (`0b6f9f8a7`) before any change. Six decisions: D1 the core's log seam gains a sink (`setLogSink` — the un-stamped text at the record level; a consumer, never daemon knowledge); D2/D3 every operation's run is wrapped in its own log scope (an `AsyncLocalStorage` keyed by the async context — concurrent operations on different projects never mix lines) and journaled under the data directory (`<data-dir>/ops/<project>/<UTC stamp>-<segment>.log`, plain lines, best-effort), and a refused or held reply carries the core's stop tail — the buffer from its first stop head (`⏸`/`⚠`/`✗`) on, whole when none stands — behind the head sentence, which the launching session's follow-up reworded to name what follows (`… — the advance's own lines follow; the full record is named last`), ending in `full record: <path>` — or, when the journal cannot be written (the launching session's ruling: the head sentence true in every case), the stop lines still riding the buffer and `full record: not written (<the error's first line>)` last, no `record`; a served reply carries `record` alone (the daemon composes the body; `ops.ts` composes none of it); D4 the tail re-derivation's refusal teaches — `phasesProblem`'s reason and the line's home (the estate's teaching names the letterless types); D5 the wire's admission answers, as the person's `blocked` `config`, the released roadmap line the NEXT advance reads and cannot establish (the establishment's own strict check; one sentence, `roadmapLineProblem` — an established round not yet complete reads its own line, a complete round the next round's, an unestablished directory the round `currentRound` names, an open round's next advance none) — at the preview, the menu's held row and a claim, before the project-start gate; the brief's "any released line" narrowed to the line the next advance reads (P8's moment, P20's in-flight grants, P21's measured consumer), a live lease standing over it; D6 the two SSE observability routes release the request timeout (`server.timeout(request, 0)` — Bun 1.4.4 measured: a stream under `idleTimeout` 1 or 2 cancelled at the first timer sweep ~4 s, frames flowing or not, against the tails' 15 s heartbeat). Two premises of the brief corrected by measurement: the field's path is the tail re-derivation, not the establishment (whose strict check already teaches); the estate's edit was post-establishment — one met before it is caught by the analysis gate, taught. Measured on the change: a daemon's first journal leads with the core's one-time switches line (the profile records verbose detail, the sink rides the record level). Premises this ruling changes: the op reply's design comment ("The advance's own lines stream to the daemon's console") — the streaming stands, the console's exclusivity does not; 0067's `lines` is "the CLI's own output" widened by the composed fields. Declined: returning lines from `transferDeterministic` (dozens of `log()` sites), a process-global buffer (concurrent operations would mix), a header on the journal, a timing test at the default timeout. Residuals: a later round's or a spent line has no non-blocking wire record before its own advance (trigger: a field record of a later line met late); the malformed (near-miss) roadmap bullet keeps the wire's `project-start`/grant answer (trigger: a record); the stop tail is unbounded (trigger: a reply whose tail floods a reader); a thrown operation's 500 body and the daemon's own 409s carry no `record` (trigger: a record); a daemon's first journal may lead with the core's one-time switches line (trigger: a reader misled by it); a held operation that printed nothing answers its own body alone — no instance: every held exit of the advance prints a line (trigger: a transfer held reply with no line after its head) | active-authority | P2, P5, P6, P7, P8, P10, P12, P13, P14, P16, P18, P19, P20, P21 | src/log.ts (`setLogSink`), src/phases.ts (`phaseSync`), src/roadmap.ts (`roadmapLineProblem`), src/plan.ts (`establishRoundSetup`, the reader), src/executor-steps.ts (`readRoadmapLineProblem`, `admissionBlock`), ../auto-server/src/op-journal.ts, ../auto-server/src/daemon.ts, ../auto-server/src/ops.ts (the held head sentence, comments), test/log.test.ts, test/phases.test.ts, test/executor-roadmap-line.test.ts (+ test/lanes.ts), ../auto-server/test/ops.test.ts, ../auto-server/test/observe.test.ts, ../auto-server/README.md, ../auto-server/docs/daemon.md, docs/protocol.md (prose), docs/structure.md, AGENTS.md, plans/INDEX.md | (open — ships with the next release) |
 
 The AGENTS.md navigation line (under *Executor protocol and daemon (the pull
 path)*):
