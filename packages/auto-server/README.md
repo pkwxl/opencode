@@ -361,9 +361,12 @@ optional init config:
 The daemon initializes a private staging directory beside the destination
 and publishes it without replacement before adding it to the registry. An
 interrupted request can be retried with the same directory and config (the
-staged creation is idempotent). Existing directories require the operator's
-usual `register` command. Review and commit the generated init files before
-starting work.
+staged creation is idempotent). A letter preset in the request's
+`config.phases` is stored as the comma form of its type ids — the example's
+`"adm"` lands in the project's `config.json` as `"analysis,design,implement"`;
+`"m"` is stored as written (auto-core plans/0348). Existing directories
+require the operator's usual `register` command. Review and commit the
+generated init files before starting work.
 
 `config.intent` naming a bundle the daemon holds selects it (auto-core
 plans/0324 D3) — a built-in (`cleanroom`, `faithful`, `faithful-lean`) or a

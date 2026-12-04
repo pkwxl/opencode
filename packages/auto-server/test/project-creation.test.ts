@@ -175,6 +175,29 @@ linuxTest("a ledger record the pre-0325 daemon booked — config carrying the re
   }
 })
 
+// plans/0348: the creation's init is the daemon's init operation, so a
+// request's letter preset is stored as the comma form of its type ids ("m",
+// the no-phase single-run mode's marker, as written). The retry of the same
+// request stays the same request — a retried preset is idempotent.
+linuxTest("a request naming a letter preset creates a project whose config carries the comma form of its type ids; m is stored as written (plans/0348)", async () => {
+  const { root, store } = fixture()
+  applyServerProfile()
+  const creation = openProjectCreation(store)
+  const configOf = (name: string) => Bun.file(join(root, name, CONFIG_FILE)).json()
+  try {
+    for (const [phases, stored] of [["adm", "analysis,design,implement"], ["m", "m"]] as const) {
+      const request = { directory: join(root, phases), config: { phases } }
+      const result = await creation.request("owner", request)
+      expect(result).toMatchObject({ status: 200, body: { project: { name: phases, directory: join(root, phases) } } })
+      expect(await configOf(phases)).toMatchObject({ mode: "migrate", phases: stored })
+      expect(await creation.request("owner", request)).toEqual(result)
+      expect(await configOf(phases)).toMatchObject({ phases: stored })
+    }
+  } finally {
+    await creation.close()
+  }
+})
+
 linuxTest("creation is always mounted (plans/0284) and the projects grant authorizes the complete request", async () => {
   const { root, path, store } = fixture()
   const { token: reader } = store.issueToken("read", "reader")

@@ -1461,12 +1461,15 @@ describe("CLI: phases / source / brief (phased flow P1)", () => {
     }
   })
 
-  test("init --phases valid values freeze into the config (the summary carrying no phases — init-stamped machinery, plans/0137); the closing line points at the daemon's transfer operation (the phased opener)", async () => {
+  test("init --phases valid values freeze into the config (a preset stored as the comma form of its type ids, m as written — plans/0348; the summary carrying no phases — init-stamped machinery, plans/0137); the closing line points at the daemon's transfer operation (the phased opener)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-"))
     try {
       const init = await runCli(["init", dir, "--phases", "admtvk"])
       expect(init.code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ phases: "admtvk" })
+      // plans/0348: a preset is expanded to the comma form of its type ids
+      // when stored — the letters are human shorthand, the ids the durable
+      // protocol (auto-core plans/0079 §5); config.json carries one spelling.
+      expect(await readConfig(dir)).toMatchObject({ phases: "analysis,design,implement,test,acceptance,knowledge" })
       expect(init.out).not.toContain("· phases")
       // config-only init (plans/0053 D31, the opener re-keyed by plans/0101 D4
       // and plans/0283): the closing line names the rounds' opening act — the
@@ -1480,14 +1483,20 @@ describe("CLI: phases / source / brief (phased flow P1)", () => {
       // An amend without --phases keeps the existing value; an explicit init
       // value changes it
       expect((await runCli(["amend", dir, "--tree-lanes", "off"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ phases: "admtvk" })
+      expect(await readConfig(dir)).toMatchObject({ phases: "analysis,design,implement,test,acceptance,knowledge" })
       await commitFixture(dir)
       expect((await runCli(["init", dir, "--phases", "amt"])).code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ phases: "amt" })
+      expect(await readConfig(dir)).toMatchObject({ phases: "analysis,implement,test" })
       // A bare init without amend is a full overwrite: phases falls back to the
       // default "m" (no completed phases, so the prefix guard does not bind)
       await commitFixture(dir)
       expect((await runCli(["init", dir])).code).toBe(0)
+      expect(await readConfig(dir)).toMatchObject({ phases: "m" })
+      // The one preset never expanded: "m" is the no-phase single-run mode's
+      // marker, not a phase list (the list `implement` is a phased flow) —
+      // given explicitly, it is stored as written
+      await commitFixture(dir)
+      expect((await runCli(["init", dir, "--phases", "m"])).code).toBe(0)
       expect(await readConfig(dir)).toMatchObject({ phases: "m" })
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -1506,7 +1515,9 @@ describe("CLI: phases / source / brief (phased flow P1)", () => {
       // refused (plannedPhaseUnits' read-only check, before any write)
       const bad = await runCli(["init", dir, "--phases", "dmt"])
       expect(bad.code).toBe(1)
-      expect(bad.err).toContain('phases "dmt" would drop the completed phase docs/R-01/P01-analysis/ from docs/R-01/phases.md')
+      // the refusal names the value the guard judged — the one init would
+      // have stored, a preset expanded to its type ids (plans/0348)
+      expect(bad.err).toContain('phases "design,implement,test" would drop the completed phase docs/R-01/P01-analysis/ from docs/R-01/phases.md')
       expect(bad.err).toContain("once the current round is complete, any value applies to the next round")
       // amend's --phases is retired (plans/0137): the refusal names the
       // line channel, whatever the value — the guard stays init's alone
@@ -1521,7 +1532,7 @@ describe("CLI: phases / source / brief (phased flow P1)", () => {
       await commitFixture(dir)
       const ok = await runCli(["init", dir, "--phases", "admt"])
       expect(ok.code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ phases: "admt" })
+      expect(await readConfig(dir)).toMatchObject({ phases: "analysis,design,implement,test" })
       expect(await Bun.file(join(dir, "docs/R-01/phases.md")).text()).toContain("- [x] P01 analysis\n- [ ] P02 design\n- [ ] P03 implement\n")
       // An overwrite init (round established) ends with the plain transfer
       // pointer (the phased opener), no longer claiming to establish R-01
@@ -1533,18 +1544,18 @@ describe("CLI: phases / source / brief (phased flow P1)", () => {
       const bare = await runCli(["init", dir])
       expect(bare.code).toBe(1)
       expect(bare.err).toContain('phases "m" would drop the completed phase docs/R-01/P01-analysis/')
-      expect(await readConfig(dir)).toMatchObject({ phases: "admt" })
+      expect(await readConfig(dir)).toMatchObject({ phases: "analysis,design,implement,test" })
       // Once this round completes the guard opens up: any valid value applies
       // to the next round plan establishes (D32)
       await completeLetters(dir, ["d", "m"])
       await commitFixture(dir)
       const fresh = await runCli(["init", dir, "--phases", "amt"])
       expect(fresh.code).toBe(0)
-      expect(await readConfig(dir)).toMatchObject({ phases: "amt" })
+      expect(await readConfig(dir)).toMatchObject({ phases: "analysis,implement,test" })
       const relaxed = await runCli(["amend", dir, "--phases", "admtvk"])
       expect(relaxed.code).toBe(1)
       expect(relaxed.err).toContain("--phases is retired on amend")
-      expect(await readConfig(dir)).toMatchObject({ phases: "amt" })
+      expect(await readConfig(dir)).toMatchObject({ phases: "analysis,implement,test" })
       // The completed round's index stays as-is (never rewritten)
       expect(await Bun.file(join(dir, "docs/R-01/phases.md")).text()).toContain("- [x] P01 analysis\n- [x] P02 design\n- [x] P03 implement\n")
       // With an invalid phase index, any amend reports an environment error
@@ -2232,7 +2243,7 @@ describe("CLI: phased flow P2 (round directories / empty templates / phase lines
       expect((await runCli(["init", dir, "--phases", "am"])).code).toBe(0)
       expect(await Bun.file(join(dir, "docs/R-01/phases.md")).text()).toContain("- [ ] P01 implement\n")
       expect(await Bun.file(join(dir, "docs/R-01/P01-implement/todo.md")).exists()).toBe(true)
-      expect(JSON.parse(await Bun.file(join(dir, ".opencode/auto/config.json")).text())).toMatchObject({ phases: "am" })
+      expect(JSON.parse(await Bun.file(join(dir, ".opencode/auto/config.json")).text())).toMatchObject({ phases: "analysis,implement" })
       // A phase directory that already lists tasks is not silently dropped
       // (the prefix guard's plannedPhaseUnits check)
       await Bun.write(join(dir, "docs/R-01/P01-implement/tasks.md"), "# Tasks\n\n- [ ] T-001 real task\n")
@@ -2241,7 +2252,7 @@ describe("CLI: phased flow P2 (round directories / empty templates / phase lines
       expect(refused.err).toContain("already holds work (tasks.md)")
       expect(await Bun.file(join(dir, "docs/R-01/P01-implement/tasks.md")).text()).toContain("real task")
       // refused before any write (plans/0052 D7): config.json keeps the old phases
-      expect(JSON.parse(await Bun.file(join(dir, ".opencode/auto/config.json")).text())).toMatchObject({ phases: "am" })
+      expect(JSON.parse(await Bun.file(join(dir, ".opencode/auto/config.json")).text())).toMatchObject({ phases: "analysis,implement" })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -2927,8 +2938,9 @@ describe("CLI: amend (plans/0052 D25)", () => {
       expect(amended.out).toContain("refreshed: AGENTS.md opencode-auto block")
       const config = await readConfig(dir)
       // the phases key is init-stamped machinery (plans/0137): amend never
-      // touches it — the value stays what init froze
-      expect(config).toMatchObject({ phases: "am" })
+      // touches it — the value stays what init froze (the preset am, stored
+      // as its type ids — plans/0348)
+      expect(config).toMatchObject({ phases: "analysis,implement" })
       expect(config).not.toHaveProperty("parallel")
       expect(config).not.toHaveProperty("scanExempt")
       expect(config).not.toHaveProperty("treeLanes")
@@ -3185,13 +3197,15 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
     try {
       expect((await runCli(["init", dir, "--phases", "mt"])).code).toBe(0)
       const config = await Bun.file(join(dir, ".opencode/auto/config.json")).text()
-      // Divergence: the line establishes "mtv", the config key holds "mt".
+      // Divergence: the line establishes "mtv", the config key holds "mt"
+      // (stored as its type ids — plans/0348; the comparison resolves both
+      // spellings, so the note surfaces the divergence alone).
       await Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", "- R-01 mtv — port the core", "", "Clarified: yes", ""].join("\n"))
       const dry = await runCli(["fix", dir, "--dryrun"])
       expect(dry.code).toBe(0)
       expect(dry.out).toContain("config-layer notes in")
       expect(dry.out).not.toContain("config-layer findings in")
-      expect(dry.out).toContain(`  info: .opencode/auto/config.json: phases (config "mt"): R-01's line establishes "mtv" under the released roadmap of docs/analysis.md — nothing to repair (reshape the round by moving its line)`)
+      expect(dry.out).toContain(`  info: .opencode/auto/config.json: phases (config "implement,test"): R-01's line establishes "mtv" under the released roadmap of docs/analysis.md — nothing to repair (reshape the round by moving its line)`)
       expect(dry.out).toContain("dryrun: nothing was changed; the note(s) above are informational — nothing to repair")
       expect(dry.err).not.toContain("need a person")
       // nothing was written
@@ -3203,7 +3217,9 @@ describe("CLI: fix (plans/0052 D10/D11)", () => {
       expect(fix.err).not.toContain("need a person")
       expect(await Bun.file(join(dir, ".opencode/auto/config.json")).text()).toBe(config)
       // Agreement: the line establishes exactly what init stamped — the
-      // designed state, fully green, no note anywhere.
+      // designed state, fully green, no note anywhere. (One value in its two
+      // spellings: the line's preset and the config's comma form resolve
+      // equal through the registry, plans/0348.)
       await Bun.write(join(dir, "docs/analysis.md"), ["# Project analysis", "", "- R-01 mt — port the core", "", "Clarified: yes", ""].join("\n"))
       const agree = await runCli(["fix", dir, "--dryrun"])
       expect(agree.code).toBe(0)
