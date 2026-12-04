@@ -50,6 +50,7 @@ import { loadPhaseTypes } from "./phases/custom"
 import {
   OPEN_KIND,
   phaseType,
+  phasesProblem,
   resolvePhases,
   unitArtifactSpecs,
   type PhaseGate,
@@ -384,7 +385,20 @@ export async function phaseTailDrift(dir: string, round: number, phases: string)
 // and the length of their shared prefix.
 async function phaseSync(dir: string, round: number, phases: string, types: readonly PhaseTypeEntry[] = loadPhaseTypes(dir)): Promise<{ units: PhaseUnit[]; existing: PhaseState | undefined; keep: number }> {
   const desired = resolvePhases(phases, types)
-  if (!desired) throw new Error(`invalid phases value "${phases}"`)
+  // The refusal teaches (plans/0346 D4): the reason (phasesProblem — the
+  // rule the value broke, the known types named) and where a round's value
+  // comes from. In practice an unresolvable value reaches this check from
+  // the roadmap alone — the config key is strict-validated at its load and
+  // at the request — and a released line is judged once, at its release:
+  // the estate's edit past the release (2026-12-04) met the advance as the
+  // bare `invalid phases value` and named neither the rule nor the line.
+  if (!desired) {
+    throw new Error(
+      `invalid phases value "${phases}" — ${phasesProblem(phases, types)} ` +
+        "(a round's phases value comes from its `- R-NN <phases> — <goal>` line under ## Roadmap in docs/analysis.md: " +
+        "the release gate judges a line once, and an edit after the release is caught here, at the advance)",
+    )
+  }
   const name = roundDirName(round)
   const units = desired.map((entry, i) => makeUnit(name, phaseId(i + 1), entry))
   const existing = await readPhases(dir, round)

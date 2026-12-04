@@ -93,6 +93,12 @@ export const REPO_LANE: readonly string[] = [
   // lane-tier floors; the admission floor; the park release note's surface;
   // 0339's moved bound; the formulation collect's declaration check).
   "test/executor-own-records.test.ts",
+  // The released roadmap line's suite (plans/0346): the same real-git fixture
+  // shape over a released analysis whose round line does not resolve (the
+  // advance's teaching refusal, the wire's admission answer at the preview,
+  // the held row and a claim, the scope and the floors, the live lease
+  // standing over it).
+  "test/executor-roadmap-line.test.ts",
   // The staged booking's restoration suite (plans/0342): the same real-git
   // fixture shape over a booked report whose settlement refused after the
   // staging (the pre-commit hook, a death after the hooked commit, the

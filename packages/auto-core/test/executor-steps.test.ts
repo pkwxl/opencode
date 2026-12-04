@@ -148,7 +148,8 @@ test("a record naming a mode the project cannot load answers blocked config at e
   const dir = recordedProject("gone-since")
   const refusal = { kind: "blocked", reason: "config", actor: "person", detail: UNLOADABLE_RECORD } as const
   expect(await readExecutorPreview(dir)).toEqual(refusal)
-  // The admission read answers its gate arm alone — the record is not its.
+  // The admission read answers its gate arms — and, plans/0346 D5, a released
+  // roadmap line the next advance cannot establish — the record is not its.
   expect(await readExecutorAdmissionBlock(dir)).toBeUndefined()
   expect(await readExecutorFollowUp(dir, { kind: "fix", unit: "T-001", round: 1, head: "e4f5a6b" }, false)).toEqual(refusal)
   expect(await readExecutorFollowUp(dir, { kind: "verify", unit: "T-001", baseline: "a1b2c3d", head: "e4f5a6b" })).toEqual(refusal)

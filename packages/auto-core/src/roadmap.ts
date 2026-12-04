@@ -34,7 +34,7 @@ import { ANALYSIS_DOC, roundDirName } from "./docpaths"
 import { resolveRoundMode } from "./mode"
 import { clarifiedMark, type PhaseState } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
-import { OPEN_KIND, resolvePhases } from "./phases/registry"
+import { OPEN_KIND, phasesProblem, resolvePhases, type PhaseTypeEntry } from "./phases/registry"
 
 // One planned round of the roadmap: `- R-01 adm — <goal>`. The phases value
 // is the phases grammar (the config key's own) — a letter preset or a comma-separated
@@ -126,6 +126,16 @@ export function roadmapNearMisses(text: string, round?: number): string[] {
     const head = line.trim()
     return [head.length > 64 ? `${head.slice(0, 64)}…` : head]
   })
+}
+
+// The problem sentence of a released line whose phases value does not
+// resolve (plans/0101 D5's letter; one home since plans/0346 D5, which gave
+// it a second reader): the round, the value and the rule it broke
+// (phasesProblem — the known types named). The establishment appends its
+// remedy (src/plan.ts establishRoundSetup), the wire's admission its own
+// (src/executor-steps.ts); a reader composes, never re-spells.
+export function roadmapLineProblem(round: number, value: string, types: readonly PhaseTypeEntry[]): string {
+  return `the roadmap of ${ANALYSIS_DOC} plans ${roundDirName(round)} with "${value}", which this project cannot establish: ${phasesProblem(value, types)}`
 }
 
 export async function releasedRoadmapAdvance(dir: string, round: number): Promise<

@@ -51,6 +51,8 @@ type Harness = {
   read: string
   control: string
   config: string
+  // The daemon's data directory (plans/0346: the operation journal's root).
+  dataDir: string
   register: (dir: string) => string
   call: (method: string, path: string, token?: string, body?: unknown) => Promise<Answer>
 }
@@ -76,7 +78,8 @@ async function withOps(fn: (h: Harness) => Promise<void>): Promise<void> {
       read,
       control,
       config,
-      register: (dir: string) => store.register(dir).name,
+      dataDir,
+      register: (dir) => store.register(dir).name,
       call,
     })
   } finally {
@@ -1303,4 +1306,145 @@ describe("the write boundary of the operations (constitutional)", () => {
     await walk(src)
     expect(offenders.join("\n")).toBe("")
   })
+})
+
+// plans/0346 D2/D3: the operation journal and the held reply's own lines. The
+// estate's field record (2026-12-04): one fixed sentence answered a 46-hour
+// hold whose cause existed only in the daemon's console. The core's log seam
+// gained a sink (D1); the daemon catches every operation's printed lines per
+// request, journals them under its data directory and — on a refusal or a
+// hold — appends the stop lines behind the operation's head sentence with
+// the full record's path.
+describe("the operation journal (plans/0346 D2/D3)", () => {
+  // The stamp is the core's own run-log spelling (UTC, to the second).
+  const JOURNAL = /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-transfer(-\d+)?\.log$/
+  const journalLines = async (path: string): Promise<string[]> => (await Bun.file(path).text()).trimEnd().split("\n")
+  // The journal file's name — the record path's last segment.
+  const base = (record: unknown): string => String(record).split("/").at(-1)!
+
+  test("a held advance carries its own stop lines and the full record behind the unchanged head sentence; the journal under the data dir holds the same lines; a served operation carries the record field alone", async () => {
+    await withOps(async (h) => {
+      // The headless phased start: the round dropped, the first advance opens
+      // the analysis stub (served, exit 0), the second meets the stub's
+      // grammar problems (held, exit 2 — the gate the stub's own lines name).
+      const dir = await phasedProject("auto-ops-journal-", "am")
+      await rm(join(dir, "docs"), { recursive: true, force: true })
+      const git = gitOf(dir)
+      await git("add", "-A")
+      await git("commit", "-qm", "drop the round")
+      const name = h.register(dir)
+      const root = join(h.dataDir, "ops", name)
+
+      const opened = await h.call("POST", `/projects/${name}/transfer`, h.control)
+      expect(opened.status).toBe(200)
+      expect(opened.body.code).toBe(0)
+      // The served shape: the operation's own sentence alone, and the record.
+      expect(opened.body.lines).toEqual(["✓ the advance completed its apply and stopped (exit 0): the review, round-open or roadmap-exhausted stop"])
+      expect(opened.body.record).toBe(join(root, base(opened.body.record)))
+      expect(base(opened.body.record)).toMatch(JOURNAL)
+      // The journal carries what the advance printed — the analysis-opened
+      // lines the reply's one sentence only summarized. (The daemon's first
+      // operation may lead with the core's one-time switches line: the
+      // profile records verbose detail, and the sink rides the record level.)
+      const openedLines = await journalLines(String(opened.body.record))
+      expect(openedLines.slice(-3)).toEqual([
+        expect.stringMatching(/^✓ the project analysis is open: docs\/analysis\.md written \(a stub with section hints\)$/),
+        expect.stringMatching(/^next: work with your coding agent on docs\/analysis\.md /),
+        expect.stringMatching(/^then release it: the clarify operation \(POST \/projects\/<p>\/clarify\) /),
+      ])
+      expect(openedLines.slice(0, -3).every((line) => line.startsWith("⚙ experimental switches"))).toBe(true)
+
+      const held = await h.call("POST", `/projects/${name}/transfer`, h.control)
+      expect(held.status).toBe(409)
+      expect(held.body.code).toBe(2)
+      // The head sentence stays first and unchanged — the error field too.
+      expect(String(held.body.error)).toMatch(/^⏸ the advance held \(exit 2\): a gate, pending work, a missing distillation, a round-close check, or a state error — the daemon's console carries the advance's own lines$/)
+      const lines = linesOf(held.body)
+      expect(lines[0]).toBe(String(held.body.error))
+      expect(lines[1]).toMatch(/^⏸ docs\/analysis\.md has problems that hold its release:$/)
+      expect(lines.some((line) => line.includes("fix them with your agent"))).toBe(true)
+      expect(lines.at(-1)).toBe(`full record: ${held.body.record}`)
+      expect(held.body.record).toBe(join(root, base(held.body.record)))
+      expect(String(held.body.record)).not.toBe(opened.body.record)
+      // The journal file exists and holds exactly the stop lines the reply
+      // carries (the buffer's own head is its first line — the whole record).
+      expect(await journalLines(String(held.body.record))).toEqual(lines.slice(1, -1))
+      // One journal per run, both under the data directory's own tree.
+      expect((await readdir(root)).map((entry) => String(entry)).sort()).toEqual(
+        [opened.body.record, held.body.record].map((path) => String(path).split("/").at(-1)!).sort(),
+      )
+      await rm(dir, { recursive: true, force: true })
+    })
+  }, 120_000)
+
+  test("two operations on two projects started together journal only their own lines — the per-request scope never mixes them", async () => {
+    await withOps(async (h) => {
+      // One project answers m mode's refusal (a one-line stop), the other's
+      // advance constructs its formulation floor (the served shape, three
+      // printed lines) — the two journals are told apart by content.
+      const manual = await fixtureProject("auto-ops-journal-m-", {})
+      const manualName = h.register(manual)
+      const phased = await phasedProject("auto-ops-journal-p-", "am")
+      const phasedName = h.register(phased)
+      const [refused, served] = await Promise.all([
+        h.call("POST", `/projects/${manualName}/transfer`, h.control),
+        h.call("POST", `/projects/${phasedName}/transfer`, h.control),
+      ])
+      expect(refused.status).toBe(409)
+      expect(refused.body.code).toBe(1)
+      expect(linesOf(refused.body)).toEqual([
+        expect.stringMatching(/^⏸ the advance held \(exit 1\): /),
+        expect.stringMatching(/^⏸ transfer applies to phased projects: this one runs m mode /),
+        `full record: ${refused.body.record}`,
+      ])
+      expect(served.status).toBe(200)
+      expect(linesOf(served.body)).toHaveLength(1)
+      // Each record sits under its own project's directory and holds that
+      // project's lines alone.
+      const own = async (answer: Answer, project: string, mine: RegExp, theirs: RegExp) => {
+        expect(answer.body.record).toBe(join(h.dataDir, "ops", project, base(answer.body.record)))
+        const files = await readdir(join(h.dataDir, "ops", project))
+        expect(files).toHaveLength(1)
+        expect(files[0]).toBe(base(answer.body.record))
+        const text = (await journalLines(String(answer.body.record))).join("\n")
+        expect(text).toMatch(mine)
+        expect(text).not.toMatch(theirs)
+      }
+      await own(refused, manualName, /^⏸ transfer applies to phased projects/m, /formulation task/)
+      await own(served, phasedName, /formulation task .* constructed/, /transfer applies to phased projects/)
+      for (const d of [manual, phased]) await rm(d, { recursive: true, force: true })
+    })
+  }, 120_000)
+
+  test("the exit-1 arm: a released roadmap line the project cannot establish — the reply carries the advance's own teaching behind the head sentence (plans/0346 D4)", async () => {
+    await withOps(async (h) => {
+      // The field's shape: R-01 established, its released line edited past
+      // the release — the letterless custom types spelled as letters.
+      const dir = await phasedProject("auto-ops-journal-line-", "am")
+      await Bun.write(
+        join(dir, "docs", "analysis.md"),
+        [
+          "# Project analysis", "", "## Analysis", "", "- one widget to migrate.", "",
+          "## Goals", "", "- migrate the widget.", "", "## Project brief", "", "- goal: the widget migrated.", "",
+          "## Roadmap", "", "- R-01 asmdtvk — port the core", "", "Clarified: yes", "",
+        ].join("\n"),
+      )
+      const git = gitOf(dir)
+      await git("add", "-A")
+      await git("commit", "-qm", "the person's edit past the release")
+      const name = h.register(dir)
+      const answer = await h.call("POST", `/projects/${name}/transfer`, h.control)
+      expect(answer.status).toBe(409)
+      expect(answer.body.code).toBe(1)
+      expect(linesOf(answer.body)).toEqual([
+        expect.stringMatching(/^⏸ the advance held \(exit 1\): /),
+        '⏸ phase flow blocked: invalid phases value "asmdtvk" — unknown phase type(s) asmdtvk (known: analysis, design, implement, test, acceptance, knowledge) ' +
+          "(a round's phases value comes from its `- R-NN <phases> — <goal>` line under ## Roadmap in docs/analysis.md: " +
+          "the release gate judges a line once, and an edit after the release is caught here, at the advance)",
+        `full record: ${answer.body.record}`,
+      ])
+      expect(await journalLines(String(answer.body.record))).toEqual([linesOf(answer.body)[1]])
+      await rm(dir, { recursive: true, force: true })
+    })
+  }, 120_000)
 })

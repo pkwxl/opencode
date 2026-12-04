@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { log, setAuditLog, setInteractive, setLogFile, setVerbose, vlog } from "../src/log"
+import { log, setAuditLog, setInteractive, setLogFile, setLogSink, setVerbose, vlog } from "../src/log"
 import { formatCacheHit, formatDuration, formatTokens, formatUsageLine } from "../src/log"
 
 describe("log", () => {
@@ -15,7 +15,50 @@ describe("log", () => {
   afterEach(async () => {
     setVerbose(false)
     setAuditLog(false)
+    setLogSink(undefined)
     await rm(dir, { recursive: true, force: true })
+  })
+
+  // plans/0346 D1: the seam a host running the core in-process reaches the
+  // commands' own lines through — the un-stamped text of every printed
+  // line, at the record level; a vlog the switches silence never reaches it;
+  // unset (the floor), nothing changes.
+  test("the sink receives the un-stamped text of every printed line — a silenced vlog reaches nothing, a throwing sink never throws into the turn, unset is the floor (plans/0346 D1)", async () => {
+    const seen: string[] = []
+    setLogSink((text) => {
+      seen.push(text)
+      throw new Error("a host's consumer that throws")
+    })
+    setVerbose(true)
+    const path = setLogFile(dir)
+    const lines: string[] = []
+    const original = console.log
+    console.log = (...args: unknown[]) => lines.push(args.join(" "))
+    try {
+      log("status line")
+      vlog("detail line")
+    } finally {
+      console.log = original
+    }
+    // The terminal and the file are untouched by the sink (the turn survived
+    // its throw): under --verbose both lines reach the terminal with
+    // timestamps, while the sink's text carries none.
+    expect(lines).toMatchObject([
+      expect.stringMatching(/^\[\d{2}:\d{2}:\d{2}\] status line$/),
+      expect.stringMatching(/^\[\d{2}:\d{2}:\d{2}\] detail line$/),
+    ])
+    expect(await Bun.file(path).text()).toMatch(/^\[\d{2}:\d{2}:\d{2}\] status line\n\[\d{2}:\d{2}:\d{2}\] detail line\n$/)
+    expect(seen).toEqual(["status line", "detail line"])
+    // A silenced vlog records nothing and delivers nothing.
+    setVerbose(false)
+    vlog("silent detail")
+    expect(seen).toEqual(["status line", "detail line"])
+    // Unset: the floor — the lines still print and record, nothing is
+    // delivered.
+    setLogSink(undefined)
+    log("after unset")
+    expect(seen).toEqual(["status line", "detail line"])
+    expect(await Bun.file(path).text()).toContain("status line\n")
   })
 
   test("setLogFile creates the file under .auto/logs/, log output lands on disk synchronously", async () => {

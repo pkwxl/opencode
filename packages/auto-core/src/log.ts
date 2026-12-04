@@ -46,6 +46,31 @@ export function setInput(input: Interface | undefined) {
   rl = input
 }
 
+// The log sink (plans/0346 D1): an optional consumer of every line log and
+// vlog print — the un-stamped text, one call per printed line, whatever the
+// verbose and audit switches and the log file do with it. The seam a host
+// that runs the core in-process reaches the commands' own lines through:
+// before it, a line existed only on the host's console. The seam knows a
+// consumer of text and nothing of its host. Process-global like the switches
+// above; undefined (the floor) prints and records exactly as before.
+let sink: ((text: string) => void) | undefined
+
+export function setLogSink(consumer: ((text: string) => void) | undefined) {
+  sink = consumer
+}
+
+// A sink that throws is silenced — the file write's own rule below: the log
+// side never throws into a turn, and the consumer is the host's, never a
+// core failure.
+function deliver(text: string) {
+  if (sink === undefined) return
+  try {
+    sink(text)
+  } catch {
+    // silenced by design
+  }
+}
+
 // Every run creates a new log file under the target directory's
 // .auto/logs/; from then on everything log prints to the terminal is also
 // written to that file synchronously. Returns the log file path.
@@ -65,6 +90,7 @@ export function log(...args: unknown[]) {
   if (rl) process.stdout.write("\r\x1b[0K")
   console.log(stamp(text, foreground))
   record(text)
+  deliver(text)
   // Redraw the cleared input prompt and the typed content.
   if (rl) rl.prompt(true)
 }
@@ -72,12 +98,14 @@ export function log(...args: unknown[]) {
 // Verbose detail (session pieces, context usage, changed files and the
 // like): recorded when verbose or audit; the terminal shows it only under
 // --verbose (foreground); under --interactive and audit (verbose off) it
-// goes into the log file only.
+// goes into the log file only. The sink rides the record level — a line
+// the file records, the consumer receives.
 export function vlog(...args: unknown[]) {
   if (!verbose && !audit) return
   const text = format(args)
   if (foreground) console.log(stamp(text, true))
   record(text)
+  deliver(text)
 }
 
 function format(args: unknown[]): string {
