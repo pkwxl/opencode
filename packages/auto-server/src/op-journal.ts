@@ -22,13 +22,17 @@
 //     (the stamp is auto-core's own `run-<stamp>.log` spelling; a same-second
 //     run of the same segment takes a numeric suffix). Best-effort, as the
 //     core's journals are (P18 — plain files): a write that fails is reported
-//     on the daemon's console and never fails the operation. A run that
-//     printed nothing writes nothing;
+//     on the daemon's console and never fails the operation — and the held
+//     reply keeps its lines (the reply bullet: they ride the buffer, never
+//     the file). A run that printed nothing writes nothing;
 //   - the reply — a refusal or a hold (a non-200 status, or a nonzero `code`)
 //     carries the core's stop lines after the operation's own head sentence:
 //     the stop tail (the buffer from its first stop head on; whole when no
-//     head stands), then a last line naming the full record. A served
-//     operation carries the `record` field alone. The operation's own
+//     head stands), then a last line naming the full record — its path, or
+//     the write's failure when the journal could not be written (the body
+//     then carries no `record`; P12 — a degradation renders its fallback,
+//     and the head sentence is true in every case). A served operation
+//     carries the `record` field alone. The operation's own
 //     sentence — its `error` field and its `lines` — stays first; since the
 //     follow-up the transfer operation's held sentence names what follows
 //     (its one home, src/ops.ts), and src/ops.ts never learns of the journal
@@ -53,7 +57,15 @@ export function catchLogLine(text: string): void {
 
 export type OpRecord = { path: string; lines: string[] }
 
-export type JournaledOp = { outcome: OpOutcome; record: OpRecord | undefined }
+// One operation as the daemon served it: its outcome; the lines it printed,
+// held in memory whatever the journal write did; the record when the journal
+// was written; the write's error (its first line) when it was not.
+export type JournaledOp = {
+  outcome: OpOutcome
+  lines: string[]
+  record: OpRecord | undefined
+  failure: string | undefined
+}
 
 // The stamp of the core's own run logs (auto-core src/log.ts setLogFile):
 // UTC, to the second — one spelling for both records.
@@ -80,12 +92,16 @@ function writeJournal(dataDir: string, project: string, segment: string, lines: 
   }
 }
 
+// The write failure as the record's line carries it: the error's first line
+// (a filesystem error's detail can run past one).
+const firstLine = (error: unknown): string =>
+  (error instanceof Error ? error.message : String(error)).split("\n")[0]?.trim() || "the error carried no text"
+
 // Runs one operation inside its own log scope and journals the lines it
 // printed — on a reply and on a throw alike (the lines before a death are
-// the record too). A journaling failure is loud on the console and silent to
-// the operation: the reply is the operation's own, with no record field (a
-// held reply then lacks the lines and the record its head sentence names —
-// plans/0346, Residuals).
+// the record too). A journaling failure is loud on the console and never
+// reaches the operation's outcome: the lines stay in the result (the held
+// reply keeps them, opReplyBody) and the failure rides beside them.
 export async function journaled(
   dataDir: string,
   project: string,
@@ -94,16 +110,18 @@ export async function journaled(
 ): Promise<JournaledOp> {
   const entries: string[] = []
   let record: OpRecord | undefined
+  let failure: string | undefined
   const outcome = await scope.run(entries, run).finally(() => {
     const lines = linesOf(entries)
     if (!lines.length) return
     try {
       record = writeJournal(dataDir, project, segment, lines)
     } catch (error) {
+      failure = firstLine(error)
       console.error(`the ${segment} operation's journal for ${project} could not be written under ${dataDir}/ops:`, error)
     }
   })
-  return { outcome, record }
+  return { outcome, lines: linesOf(entries), record, failure }
 }
 
 // A stop head — the corpus's own markers (auto-core src/log.ts, the round
@@ -121,17 +139,27 @@ export function stopTail(lines: readonly string[]): string[] {
   return at === -1 ? [...lines] : lines.slice(at)
 }
 
-// The final reply body over an operation's own: the held shape carries the
-// stop tail and the full-record line after the operation's `lines`; the
-// served shape carries the `record` field alone. An operation that printed
-// nothing (no record) answers exactly its own body.
-export function opReplyBody(outcome: OpOutcome, record: OpRecord | undefined): Record<string, unknown> {
-  if (record === undefined) return { ...outcome.body }
+// The final reply body over an operation's own. The held shape carries the
+// stop tail and the full-record line after the operation's `lines` — both
+// read from the run's own lines, so a journal that could not be written
+// takes nothing from the reply: the tail still rides, the record's line
+// names the failure instead of a path, and the body carries no `record`
+// (P12 — a degradation renders its fallback, never a clean claim; the held
+// head sentence is true in every case, journal written or not). The served
+// shape carries the `record` field alone. An operation that printed nothing
+// answers exactly its own body.
+export function opReplyBody(served: JournaledOp): Record<string, unknown> {
+  const { outcome, lines, record, failure } = served
+  if (!lines.length) return { ...outcome.body }
   const held = outcome.status !== 200 || (typeof outcome.body.code === "number" && outcome.body.code !== 0)
-  const stop = held ? stopTail(record.lines) : []
-  if (!stop.length) return { ...outcome.body, record: record.path }
-  const own = Array.isArray(outcome.body.lines) ? (outcome.body.lines as string[]) : []
-  return { ...outcome.body, lines: [...own, ...stop, `full record: ${record.path}`], record: record.path }
+  const body: Record<string, unknown> = { ...outcome.body }
+  if (held) {
+    const own = Array.isArray(outcome.body.lines) ? (outcome.body.lines as string[]) : []
+    const fullRecord = record === undefined ? `full record: not written (${failure ?? "the error carried no text"})` : `full record: ${record.path}`
+    body.lines = [...own, ...stopTail(lines), fullRecord]
+  }
+  if (record !== undefined) body.record = record.path
+  return body
 }
 
 // The daemon's one handle (called once per start): installs the core log

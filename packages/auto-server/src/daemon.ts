@@ -848,9 +848,10 @@ export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle>
       const dispatch = async (): Promise<Response> => {
         // The operation's own body, the journal's fields composed over it
         // (plans/0346 D3): the held reply carries the core's stop lines and
-        // the full record's path, a served one the `record` field alone.
+        // the full record's line — the path, or the write's failure — a
+        // served one the `record` field alone.
         const envelope = (served: JournaledOp): Response =>
-          json(served.outcome.status, { project: project.name, directory: project.directory, ...opReplyBody(served.outcome, served.record) })
+          json(served.outcome.status, { project: project.name, directory: project.directory, ...opReplyBody(served) })
         const run = (): Promise<OpOutcome> => op.run({ project, body, query: url.searchParams })
         // A write operation owns its directory while it runs: a second write
         // operation on the same project answers 409 while one is in flight

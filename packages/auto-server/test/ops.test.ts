@@ -1424,6 +1424,50 @@ describe("the operation journal (plans/0346 D2/D3)", () => {
     })
   }, 120_000)
 
+  test("a journal that cannot be written: the held reply still carries its stop lines, its last line names the failure and the body carries no record; a served operation is unaffected (plans/0346, the follow-up's ruling)", async () => {
+    await withOps(async (h) => {
+      // A file where each project's journal directory should be: the write
+      // fails before any line lands (the runtime answers EEXIST at the
+      // mkdir). One project's transfer is held (m mode's one-line refusal),
+      // the other's is served (its formulation floor constructed).
+      const manual = await fixtureProject("auto-ops-journal-m-", {})
+      const manualName = h.register(manual)
+      const phased = await phasedProject("auto-ops-journal-p-", "am")
+      const phasedName = h.register(phased)
+      await mkdir(join(h.dataDir, "ops"), { recursive: true })
+      const planted = "a file where the journal directory should be\n"
+      for (const name of [manualName, phasedName]) await Bun.write(join(h.dataDir, "ops", name), planted)
+
+      const held = await h.call("POST", `/projects/${manualName}/transfer`, h.control)
+      expect(held.status).toBe(409)
+      expect(held.body.code).toBe(1)
+      // The degradation renders its fallback (P12): the head sentence stays
+      // true — the advance's own line follows it — and the record's line,
+      // last, names the failure instead of a path; nothing claims a record.
+      const lines = linesOf(held.body)
+      expect(lines.slice(0, -1)).toEqual([
+        expect.stringMatching(/^⏸ the advance held \(exit 1\): .* — the advance's own lines follow; the full record is named last$/),
+        expect.stringMatching(/^⏸ transfer applies to phased projects: this one runs m mode /),
+      ])
+      const last = String(lines.at(-1))
+      expect(last).toMatch(/^full record: not written \(EEXIST: file already exists, mkdir '.*'\)$/)
+      expect(last).toContain(join(h.dataDir, "ops", manualName))
+      expect("record" in held.body).toBe(false)
+      // Nothing was journaled: the planted file stands as planted.
+      expect(readFileSync(join(h.dataDir, "ops", manualName), "utf8")).toBe(planted)
+
+      // A served operation whose journal cannot be written is unaffected:
+      // its own sentence alone, no record, no appended line.
+      const served = await h.call("POST", `/projects/${phasedName}/transfer`, h.control)
+      expect(served.status).toBe(200)
+      expect(linesOf(served.body)).toHaveLength(1)
+      expect("record" in served.body).toBe(false)
+      expect(readFileSync(join(h.dataDir, "ops", phasedName), "utf8")).toBe(planted)
+
+      for (const d of [manual, phased]) await rm(d, { recursive: true, force: true })
+    })
+  }, 120_000)
+
   test("the exit-1 arm: a released roadmap line the project cannot establish — the reply carries the advance's own teaching behind the head sentence (plans/0346 D4)", async () => {
     await withOps(async (h) => {
       // The field's shape: R-01 established, its released line edited past

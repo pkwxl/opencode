@@ -965,15 +965,16 @@ async function runTransferOp(request: OpRequest): Promise<OpOutcome> {
   // seam) — and since plans/0346 D2/D3 they ride the reply too: the daemon
   // catches them per request (src/op-journal.ts), journals them under its
   // data directory and, on this refusal, appends the stop lines behind the
-  // head sentence with the full record's path. This module composes none of
-  // that: the op answers the exit vocabulary's meaning alone — the code is
-  // the advance's own (0 a review/round-open/exhausted stop; 2 a gate,
-  // pending work, a missing distillation or a round-close check held; 1 a
-  // state error, m mode's refusal among them), the sentence below its head —
-  // and since plans/0346's follow-up that sentence names what the daemon
-  // appends (every held exit of the advance prints at least one line, so the
-  // lines do follow; the record's line is the reply's last), where it used
-  // to send the reader to the console alone.
+  // head sentence with the full record's line last — its path, or the
+  // write's failure when the journal could not be written. This module
+  // composes none of that: the op answers the exit vocabulary's meaning
+  // alone — the code is the advance's own (0 a review/round-open/exhausted
+  // stop; 2 a gate, pending work, a missing distillation or a round-close
+  // check held; 1 a state error, m mode's refusal among them), the sentence
+  // below its head — and since plans/0346's follow-up that sentence names
+  // what the daemon appends (every held exit of the advance prints at least
+  // one line, so the lines do follow; the record's line is the reply's
+  // last), where it used to send the reader to the console alone.
   return code === 0
     ? ok([`✓ the advance completed its apply and stopped (exit 0): the review, round-open or roadmap-exhausted stop`])
     : refused(code === 2 ? 2 : 1, [`⏸ the advance held (exit ${code}): a gate, pending work, a missing distillation, a round-close check, or a state error — the advance's own lines follow; the full record is named last`])
