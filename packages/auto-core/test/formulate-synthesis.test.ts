@@ -3,7 +3,8 @@
 // executor-formulate.test.ts).
 import { describe, expect, test } from "bun:test"
 import { phaseType, phaseTypeOfLetter } from "../src/phases/registry"
-import { LEDGER_FRAME_SOURCE, LEDGER_HEADING, coverageProblems, floorDigest, parseCoverage, ledgerOf, parseLedger, parseSynthesisReply, protocolFrameText, quoteLocates, renderLedger, renderLedgerRow, seededLedgerRows, sessionRowProblems, type LedgerRow, type LedgerSource } from "../src/formulate-synthesis"
+import { promptFacts } from "../src/prompt-facts"
+import { LEDGER_FRAME_SOURCE, LEDGER_HEADING, coverageProblems, floorDigest, parseCoverage, ledgerOf, parseLedger, parseSynthesisReply, protocolFrameText, quoteLocates, renderLedger, renderLedgerRow, seededLedgerRows, sessionRowProblems, synthesizePromptText, type LedgerRow, type LedgerSource } from "../src/formulate-synthesis"
 
 // —— the pure half ——
 
@@ -145,6 +146,45 @@ describe("the constructor reply's strict parse (0097 D3)", () => {
       if (!("problems" in parsed)) throw new Error("expected problems")
       expect(parsed.problems.some((problem) => problem.includes(marker))).toBe(true)
     }
+  })
+})
+
+// plans/0347 D1: the constructor's brief names the path the reply goes to.
+// The push-era template said "You have no tools; answer from the texts
+// alone" — true of the one-shot that replied through a session API, false
+// of a grant holder whose one act is a file write at the granted unit's
+// todo. The path is the caller's fact (the grant's assembly derives it for
+// the granted unit exactly as the fence's synthesize arm does), rendered
+// from one slot into the brief's head and its reply section.
+describe("the constructor's brief names its reply path (plans/0347 D1)", () => {
+  const brief = (replyPath: string): string =>
+    synthesizePromptText(promptFacts(), {
+      charters: "The charter bar the plan must serve (fixed input).",
+      duties: "Complete the implementation work (fixed input).",
+      sources: [{ name: "docs/R-01/round.md", text: "Ship the widget." }],
+      missing: [],
+      entry: phaseType("implement")!,
+      replyPath,
+    })
+
+  test("the head sentence and the reply section name the path; the no-tools letter and the path-less reply line are gone", () => {
+    const text = brief("docs/T-004/todo.md")
+    expect(text).toContain("Your one act is a single file write: your reply — exactly the shape at the end of this brief and nothing else — goes to `docs/T-004/todo.md`, replacing that file's contents. Nothing else is written.")
+    expect(text).toContain("Write to `docs/T-004/todo.md`, replacing its contents, exactly this shape and nothing else — the delimiter lines and the closing Rationale line are DRIVER protocol strings, written verbatim, untranslated:")
+    expect(text).not.toContain("You have no tools")
+    expect(text).not.toContain("Reply with exactly this shape")
+    // No second spelling: every todo path the brief names is the reply path.
+    const todoPaths = [...text.matchAll(/`(docs\/[^`]*\/todo\.md)`/g)].map((match) => match[1])
+    expect(todoPaths).toEqual(["docs/T-004/todo.md", "docs/T-004/todo.md"])
+  })
+
+  test("the path is the caller's fact — the brief renders the write surface the grant names, and the driver-parsed markers ride unchanged", () => {
+    const text = brief("docs/T-015/todo.md")
+    expect(text).toContain("goes to `docs/T-015/todo.md`, replacing that file's contents")
+    expect(text).toContain("Write to `docs/T-015/todo.md`, replacing its contents, exactly this shape")
+    expect(text).toContain("<<<SOURCES-BRIEF\n<the sources brief>\nSOURCES-BRIEF>>>\n<<<LEDGER\n<your rows>\nLEDGER>>>")
+    expect(text).toMatch(/\nRationale: <one line: what the sources collectively demand of this Implementation plan>$/)
+    expect(text).not.toMatch(/\{\{|\}\}/)
   })
 })
 

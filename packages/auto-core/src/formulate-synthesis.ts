@@ -267,13 +267,18 @@ export function synthesisSources(input: SynthesisSourceInputs): { sources: Ledge
   return { sources, missing }
 }
 
-// The constructor's brief text: the identical formulate-synthesize prompt
-// over the resolved charter, the duties, the sources and the seeded rows —
-// one render home the push one-shot and the executor grant both read (the
-// grant's brief IS this text, plans/0281's "identical prompt" letter).
+// The constructor's brief text: the formulate-synthesize prompt over the
+// resolved charter, the duties, the sources, the seeded rows and the reply
+// path — one render home (plans/0281's "identical prompt" letter: the push
+// one-shot it compared against retired with plans/0314; the executor
+// grant's brief IS this text). `replyPath` is the grant's one write
+// surface, the unit's pending todo the fence admits (src/executor-
+// coordinator.ts `permitted`) — the brief names the path the reply goes to
+// (plans/0347 D1: the push-era brief said the holder had no tools, and a
+// holder without an envelope naming the path had nowhere to put its reply).
 export function synthesizePromptText(
   facts: PromptFacts,
-  input: { charters: string; duties: string; sources: readonly LedgerSource[]; missing: readonly string[]; entry: PhaseTypeEntry },
+  input: { charters: string; duties: string; sources: readonly LedgerSource[]; missing: readonly string[]; entry: PhaseTypeEntry; replyPath: string },
 ): string {
   const seeded = seededLedgerRows(input.entry)
   const nextO = seeded.filter((row) => row.kind === "O").length + 1
@@ -285,6 +290,7 @@ export function synthesizePromptText(
     seeded: seeded.length ? seeded.map(renderLedgerRow).join("\n") : "(none)",
     nextId: `O-${String(nextO).padStart(2, "0")}`,
     phaseType: input.entry.name,
+    replyPath: input.replyPath,
   })
 }
 

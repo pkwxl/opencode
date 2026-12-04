@@ -144,9 +144,10 @@ const PROTOCOL_MARKERS: Record<string, string[]> = {
   "plan-verify": ["Consistent:", "{{charter}}", "{{prompt}}"],
   // The formulation synthesis constructor (plans/0097 D3): the driver parses
   // the reply's delimiters and closing Rationale line verbatim, and an
-  // override must still show the charters and the sources — a brief and
-  // ledger synthesized against nothing.
-  "formulate-synthesize": ["SOURCES-BRIEF", "LEDGER", "Rationale:", "{{charters}}", "{{sources}}"],
+  // override must still show the charters, the sources and the reply path —
+  // a brief and ledger synthesized against nothing, a reply written nowhere
+  // (plans/0347 D1: the path is the grant's one write surface).
+  "formulate-synthesize": ["SOURCES-BRIEF", "LEDGER", "Rationale:", "{{charters}}", "{{sources}}", "{{replyPath}}"],
   // Literal copy of document/roles HANDOVER_SECTIONS (template is
   // intent-domain with frozen imports; test/template.test.ts pins the match).
   "phase-handover": ["## Key decisions", "## Constraints and pitfalls", "## Required reading for the next phase", "## Artifact index", "{{handover}}"],

@@ -401,6 +401,28 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
     }
   })
 
+  // plans/0347 D1: the reply path is tier-1. The brief names where the
+  // reply goes (the grant's one write surface), and an override dropping
+  // the slot sends a holder a brief that names no path — the field's
+  // defect: the reply printed, the share landing nothing. The rejection
+  // names exactly the dropped marker, in table order; the accepted overlay
+  // renders the path the grant supplies.
+  test("a formulate-synthesize override dropping the reply-path slot is rejected naming it; one keeping it renders the grant's path (plans/0347 D1)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "auto-tpl-"))
+    try {
+      const overlay = join(dir, ".opencode", "auto", "prompts")
+      mkdirSync(overlay, { recursive: true })
+      writeFileSync(join(overlay, "formulate-synthesize.md"), "custom synthesize voice over {{charters}} and {{sources}}: reply between <<<SOURCES-BRIEF and LEDGER>>>, closing Rationale:")
+      expect(() => usePromptLibrary(dir)).toThrow(/formulate-synthesize\.md is missing required protocol content: \{\{replyPath\}\}/)
+      usePromptLibrary(undefined)
+      writeFileSync(join(overlay, "formulate-synthesize.md"), "custom synthesize voice over {{charters}} and {{sources}}: write the reply to {{replyPath}} between <<<SOURCES-BRIEF and LEDGER>>>, closing Rationale:")
+      usePromptLibrary(dir)
+      expect(renderTemplate("formulate-synthesize", { replyPath: "docs/T-004/todo.md" })).toContain("write the reply to docs/T-004/todo.md between <<<SOURCES-BRIEF")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test("a _partials override merges by section name, non-overridden sections keep the built-in; an overridden section must keep its tier-1 protocol markers", () => {
     const dir = mkdtempSync(join(tmpdir(), "auto-tpl-"))
     try {
