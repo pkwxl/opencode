@@ -21,7 +21,7 @@ import { CONFIG_FILE } from "../src/config"
 import { constructFormulation } from "../src/formulate"
 import { ledgerOf, seededLedgerRows } from "../src/formulate-synthesis"
 import { composeSynthesizedTodo, readExecutorPreview } from "../src/executor-steps"
-import { executorTypeCatalog, openExecutorCoordinator } from "../src/executor-coordinator"
+import { executorTypeCatalog, openExecutorCoordinator, permitted } from "../src/executor-coordinator"
 import { clampSwitches } from "../src/switches"
 import { phaseType } from "../src/phases/registry"
 import { renderTaskIndex } from "../src/tasks"
@@ -153,6 +153,42 @@ test("the standing floor todo under a resolved charter is claimable synthesize w
     expect(await coordinator.claim({ token: "other", channel: "other" })).toMatchObject({ kind: "wait", reason: "lease-held" })
     // The brief refresh replays the same grant.
     expect(await coordinator.brief(WORKER, unit, "synthesize")).toMatchObject({ kind: "synthesize", id: grant.id, lease: grant.lease })
+  } finally {
+    await coordinator.close()
+  }
+})
+
+// plans/0347 D1 (the field record: two synthesize holders stopped to rule
+// where the reply goes — the brief said "You have no tools; answer from the
+// texts alone" and never named the path, and both resolved only because
+// the launcher's envelope happened to name it). The brief names the reply
+// path: the granted unit's pending todo, derived for the grant exactly as
+// the fence's synthesize arm derives its one admitted write — no second
+// spelling — and stated twice, in the brief's head and its reply section.
+test("the brief names its reply path — the fence's one write surface for the granted unit (plans/0347 D1)", async () => {
+  const { dir, unit } = await synthesisProject()
+  const replyPath = `docs/${unit}/todo.md`
+  const preview = await readExecutorPreview(dir)
+  if (preview.kind !== "synthesize") throw new Error(JSON.stringify(preview))
+  expect(preview.prompt).toContain(`goes to \`${replyPath}\`, replacing that file's contents. Nothing else is written.`)
+  expect(preview.prompt).toContain(`Write to \`${replyPath}\`, replacing its contents, exactly this shape and nothing else`)
+  expect(preview.prompt).not.toContain("You have no tools")
+  // Every todo path the brief names is the reply path.
+  const todoPaths = [...preview.prompt.matchAll(/`(docs\/[^`]*\/todo\.md)`/g)].map((match) => match[1])
+  expect([...new Set(todoPaths)]).toEqual([replyPath])
+  // The named path is exactly the one the fence admits for this grant.
+  expect(permitted({ grant: { kind: "synthesize", unit } }, replyPath)).toBe(true)
+  expect(permitted({ grant: { kind: "synthesize", unit } }, `docs/${unit}/handoff.md`)).toBe(false)
+  expect(permitted({ grant: { kind: "synthesize", unit } }, "docs/T-999/todo.md")).toBe(false)
+  // The reply grammar the settlement parses rides the same brief unchanged.
+  expect(preview.prompt).toContain("<<<SOURCES-BRIEF\n<the sources brief>\nSOURCES-BRIEF>>>\n<<<LEDGER\n<your rows>\nLEDGER>>>")
+  expect(preview.prompt).toMatch(/\nRationale: <one line: what the sources collectively demand of this Implementation plan>$/)
+  const coordinator = await openExecutorCoordinator(dir)
+  try {
+    const grant = await coordinator.claim(WORKER)
+    if (grant.kind !== "synthesize") throw new Error(JSON.stringify(grant))
+    expect(grant.prompt).toContain(`goes to \`${replyPath}\`, replacing that file's contents`)
+    expect(grant.prompt).toContain(`Write to \`${replyPath}\`, replacing its contents`)
   } finally {
     await coordinator.close()
   }

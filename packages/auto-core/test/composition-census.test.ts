@@ -41,7 +41,7 @@ import { type PhaseTypeEntry } from "../src/phases/registry"
 import { existingTaskList, planDutyText, renderFormulationTodo } from "../src/prompt-plan"
 import { renderFix, renderParkRelease, renderPhaseHandover, renderWhole, renderWrapup } from "../src/prompt"
 import { usePromptLibrary } from "../src/template"
-import { promptViews } from "../src/tasks"
+import { promptViews, taskStatePaths } from "../src/tasks"
 import { planOf } from "./fixtures/units"
 import { DELTA, DELTA_HEADING, DUE, WITNESSED, combo, contexts, eventRow, hasCharter, leftoverTags, rowKeyId, rowKey, signature, traced, type Combo, type EventRow, type EventSig } from "./helpers/census"
 
@@ -66,6 +66,11 @@ const PLAN = planOf(NOTATION, "/repo")
 const TASK = PLAN.tasks[1]!
 const DOCS = taskDocPaths(TASK.id)
 const VIEWS = promptViews(PLAN, TASK)
+
+// The unit the synthesize grant is claimed by (the phase's standing
+// formulation unit) — its pending todo is the reply path the brief names
+// (plans/0347 D1), a fixed input like the task above.
+const SYNTHESIS_UNIT = "T-004"
 
 // The plan the ledger variant renders over: a verify grant over a
 // formulation unit — the only unit whose todo carries an obligations ledger
@@ -184,10 +189,12 @@ const SURFACES: Record<string, { reaches: (entry: PhaseTypeEntry) => boolean; re
         closedTasks: [{ id: "T-001", title: "A closed task", reason: "superseded (fixed input)" }],
       }),
   },
-  // The synthesize grant (src/executor-steps.ts:247-253 over the assembly
-  // of :632-692): the resolved charter, the duty paragraph under the
-  // phase's name alone, the evidential sources. A pack without a charter
-  // for the phase never derives the grant.
+  // The synthesize grant (src/executor-steps.ts:247-264 over the assembly
+  // of :646-733): the resolved charter, the duty paragraph under the
+  // phase's name alone, the evidential sources, and the reply path — the
+  // granted unit's pending todo, constructed as the grant constructs it
+  // (plans/0347 D1). A pack without a charter for the phase never derives
+  // the grant.
   "formulate-synthesize": {
     reaches: (entry) => entry.hasTasks,
     render: ({ c, entry }) => {
@@ -202,7 +209,14 @@ const SURFACES: Record<string, { reaches: (entry: PhaseTypeEntry) => boolean; re
         handoverDocs: [{ path: "docs/R-01/P01-prior/handover.md", text: "The prior phase's handover (fixed input)." }],
         prevRound: "The prior round's conclusions (fixed input).",
       })
-      return synthesizePromptText(c.facts, { charters, duties: planDutyText(c.facts, entry, { phaseName: entry.name }), sources: sources.sources, missing: sources.missing, entry })
+      return synthesizePromptText(c.facts, {
+        charters,
+        duties: planDutyText(c.facts, entry, { phaseName: entry.name }),
+        sources: sources.sources,
+        missing: sources.missing,
+        entry,
+        replyPath: taskStatePaths(SYNTHESIS_UNIT).pending,
+      })
     },
   },
   // The formulation floor — the pull path's one planning document, the

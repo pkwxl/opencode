@@ -250,12 +250,17 @@ export function deriveExecutorPreview(state: ExecutorSnapshot): ExecutorPreview 
         title: awaiting.title,
         phase: plan.phase,
         index: plan.index,
+        // plans/0347 D1: the brief names the reply path — the grant's one
+        // write surface, derived for the granted unit exactly as the fence's
+        // synthesize arm derives it (src/executor-coordinator.ts `permitted`),
+        // so no holder is left to derive where its reply goes.
         prompt: synthesizePromptText(state.synthesis.facts, {
           charters: state.synthesis.chartersText,
           duties: state.synthesis.duties,
           sources: state.synthesis.sources,
           missing: state.synthesis.missing,
           entry: state.synthesis.entry,
+          replyPath: taskStatePaths(awaiting.id).pending,
         }),
       }
     }

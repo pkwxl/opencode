@@ -41,7 +41,7 @@ import { renderFix, renderPhaseHandover, renderWhole, renderWrapup } from "../sr
 import { promptFacts } from "../src/prompt-facts"
 import { parsePartials, usePromptLibrary } from "../src/template"
 import { parkReleaseNote } from "../src/task-handoff"
-import { loadPlan, promptViews, renderTaskIndex, renderTaskTodo, setParked, taskIndexPath, type PlanPhase } from "../src/tasks"
+import { loadPlan, promptViews, renderTaskIndex, renderTaskTodo, setParked, taskIndexPath, taskStatePaths, type PlanPhase } from "../src/tasks"
 import { DELTA_HEADING, combo, eventSigOf, rowKeyId, rowKey, signature, traced, type EventRow } from "./helpers/census"
 
 const INVENTORY = join(import.meta.dir, "golden", "composition-census.inventory.json")
@@ -419,7 +419,8 @@ describe("the path witnesses: each mirror is the production render", () => {
         return promptOf(step)
       },
       // The derivation's own two calls: the assembly's duty paragraph
-      // (src/executor-steps.ts:691) into the one template call (247-253).
+      // (src/executor-steps.ts:723) into the one template call (256-264) —
+      // the reply path the granted unit's todo is (plans/0347 D1).
       () =>
         synthesizePromptText(assembly.facts, {
           charters: assembly.chartersText,
@@ -427,6 +428,7 @@ describe("the path witnesses: each mirror is the production render", () => {
           sources: assembly.sources,
           missing: assembly.missing,
           entry: assembly.entry,
+          replyPath: taskStatePaths(assembly.unit).pending,
         }),
       "formulation-floor|cleanroom|implement",
     )

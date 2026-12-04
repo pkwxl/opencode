@@ -240,6 +240,9 @@ export const UNIT_LANE: readonly string[] = [
   "test/document-spec.test.ts",
   "test/document-state.test.ts",
   "test/document-unit.test.ts",
+  // The eof-rule's exemption ratchet (plans/0347 D2): the partial rendered
+  // in memory and classified by the role table — no repository, no spawn.
+  "test/eof-rule-ratchet.test.ts",
   "test/formulate.test.ts",
   "test/formulate-synthesis.test.ts",
   // The plan verifier's routing and activation surface (plans/0113): pure

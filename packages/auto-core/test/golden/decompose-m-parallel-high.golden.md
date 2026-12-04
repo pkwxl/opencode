@@ -105,7 +105,13 @@ Constraints:
 Document terminator discipline: every Markdown document you create (or rewrite in full) during this task must end, once finished, with a line
 containing only `<!-- auto: eof -->` as its last line of body text (only blank lines may follow). The DRIVER validates finished artifacts
 against exactly this — a missing terminator counts as unfinished and is sent back for correction; documents that already existed beforehand
-need no retrofit.
+need no retrofit. Exemption is by document kind — the DRIVER never demands the terminator of exactly these kinds: the DRIVER's own files
+(`.auto/`, `.opencode/auto/config.json`, `.opencode/auto/brief.md`), the phase index (`docs/R-NN/phases.md`), the handoff documents
+(`docs/T-NNN/handoff.md`, `docs/R-NN/P<nn>-<type>/handover.md`), the phase acceptance record (`docs/R-NN/P<nn>-<type>/acceptance.md`),
+the round brief (`docs/R-NN/round.md`), the planning input (`docs/R-NN/P<nn>-<type>/plan-input.md`), the round user report
+(`docs/R-NN/report-for-user.md`), the blockage document (`docs/R-NN/blockage-<seq>.md`), the verification gap list (`docs/T-NNN/gaps.md`)
+and the project analysis (`docs/analysis.md`). Nothing else is exempt: a phase's task index (`tasks.md`) and a coverage map
+(`coverage.md`) follow the rule above.
 
 Cross-task reference discipline (this file is the background/navigation source for downstream subtask sessions; a previous task's completion
 narrative flowing in through a reference is misread by a downstream session as a sign that this task is already done):
