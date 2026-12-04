@@ -8,8 +8,9 @@
 // field carried on every wait/blocked arm, and `retryAfter` stamped only on
 // the workflow-addressed waits (a person-act wait carrying one taught the
 // reading agent to poll a gate forever — the ruled defect).
-import { expect, test } from "bun:test"
-import { wireStep } from "../src/executor-worker"
+import { expect, spyOn, test } from "bun:test"
+import { perform, wireStep } from "../src/executor-worker"
+import { PROTOCOL_VERSION, type StepRequest } from "../src/ws-protocol"
 
 type Step = Parameters<typeof wireStep>[0]
 
@@ -61,4 +62,48 @@ test("the addressing pins (plans/0308): actor rides every stop arm, retryAfter s
   // actor — the field generalizing what that arm's detail already taught.
   expect(wireStep({ kind: "human", gate: "survey-release", document: "docs/R-01/survey.md" }))
     .toEqual({ kind: "wait", reason: "gate", actor: "person", detail: expect.stringContaining("A person must attend survey-release in docs/R-01/survey.md") })
+})
+
+// plans/0345 D3 (the field's measurement, 2026-12-04): a coordinator throw
+// reached the wire as a fixed string — no run id, no message — with the
+// trace only in the run's 8 KiB tail under the read scope, where an
+// executor-scoped token is refused; the holder's side read the 500s as
+// coordinator corruption and reloaded the coordinator over a state a
+// completed write cleared by itself. The 500 names its run and the error's
+// first line; the stack still goes to the run tail.
+test("a coordinator throw names its run and the error's first line — the stack stays in the run tail (plans/0345)", async () => {
+  const seen = spyOn(console, "error").mockImplementation(() => {})
+  try {
+    const request: StepRequest = { v: PROTOCOL_VERSION, type: "step-request", id: "req-7", route: "ready", token: "worker", body: {} }
+    const failing = {
+      ready: async () => { throw new Error("task index docs/R-01/P03-design/tasks.md is invalid: docs/T-018/ has neither todo.md nor done.md.\n    at loadPlan (src/tasks.ts:552)\n    at async snapshotStep (src/executor-steps.ts:512)") },
+    } as unknown as Parameters<typeof perform>[0]
+    const reply = await perform(failing, request, "0b6f9f8a7", "run-000003")
+    expect(reply).toMatchObject({ v: PROTOCOL_VERSION, type: "step-done", id: "req-7", status: 500 })
+    expect(reply.body).toEqual({
+      error: "The coordinator could not process the request: task index docs/R-01/P03-design/tasks.md is invalid: docs/T-018/ has neither todo.md nor done.md. (run run-000003; GET /runs/run-000003 carries the full trace — read scope)",
+      run: "run-000003",
+    })
+    // The trace still reaches the run tail — the whole error, stack included.
+    expect(seen).toHaveBeenCalledTimes(1)
+    expect(String((seen.mock.calls[0] as unknown[])[0])).toContain("at async snapshotStep (src/executor-steps.ts:512)")
+    // A thrown non-Error and an empty message still name the run.
+    const bare = { ready: async () => { throw "a bare string" } } as unknown as Parameters<typeof perform>[0]
+    expect((await perform(bare, request, "line", "run-000004")).body).toEqual({
+      error: "The coordinator could not process the request: a bare string (run run-000004; GET /runs/run-000004 carries the full trace — read scope)",
+      run: "run-000004",
+    })
+    const empty = { ready: async () => { throw new Error("") } } as unknown as Parameters<typeof perform>[0]
+    expect((await perform(empty, request, "line", "run-000005")).body).toEqual({
+      error: "The coordinator could not process the request: an error with no message (run run-000005; GET /runs/run-000005 carries the full trace — read scope)",
+      run: "run-000005",
+    })
+    // The request-class refusals keep their 400 and their own message: an
+    // unknown lease pair is the holder's to correct, never a tool fault.
+    const refused = await perform({} as unknown as Parameters<typeof perform>[0], { ...request, route: "claim", body: { kind: "telepath" } }, "line", "run-000006")
+    expect(refused.status).toBe(400)
+    expect(refused.body).toEqual({ error: 'Executor "kind" must be execute, verify, fix, formulate, synthesize, distill, or audit.' })
+  } finally {
+    seen.mockRestore()
+  }
 })

@@ -93,6 +93,12 @@ export const REPO_LANE: readonly string[] = [
   // lane-tier floors; the admission floor; the park release note's surface;
   // 0339's moved bound; the formulation collect's declaration check).
   "test/executor-own-records.test.ts",
+  // The plan-load answer suite (plans/0345): the same real-git fixture shape
+  // over a task index whose listed row has no document — the committed and
+  // the uncommitted flavor, the live formulation lease's write window (the
+  // heartbeat's renewal), the dead lease at the head sweep, the
+  // committed-or-in-flight reading against HEAD.
+  "test/executor-snapshot.test.ts",
   // The staged booking's restoration suite (plans/0342): the same real-git
   // fixture shape over a booked report whose settlement refused after the
   // staging (the pre-commit hook, a death after the hooked commit, the

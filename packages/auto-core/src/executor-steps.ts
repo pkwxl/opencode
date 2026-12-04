@@ -5,7 +5,7 @@ import { roundDeltaBlock } from "./assurance"
 import { projectBriefText } from "./brief"
 import { CONFIG_FILE, loadProjectConfig, type ProjectConfig } from "./config"
 import { closeAuditFindingsDoc } from "./close-audit"
-import { ANALYSIS_DOC, roundBriefPath, taskDocPaths } from "./docpaths"
+import { ANALYSIS_DOC, roundBriefPath, taskDir, taskDocPaths } from "./docpaths"
 import { parseUnitDoc } from "./document/unit"
 import { handoffStatus, validHandover } from "./document/roles"
 import { parkReleaseNote } from "./task-handoff"
@@ -16,7 +16,7 @@ import {
   synthesisSources, synthesizePromptText, type LedgerRow, type LedgerSource,
 } from "./formulate-synthesis"
 import { previewFormulationDocument } from "./formulate-parts"
-import { repoRoots, statusEntriesRead, workdirEntry, workTree } from "./git"
+import { repoRoots, statusEntriesRead, withinScopes, workdirEntry, workTree } from "./git"
 import { guaranteesProblem, resolvedVerifyPlan, verifyPlanCharterText, PromptGuaranteeError } from "./intent/guarantees"
 import { testLanesProblem } from "./intent/test-lanes"
 import { docEligible } from "./lane-scope"
@@ -33,7 +33,7 @@ import { promptFacts } from "./prompt-facts"
 import { peekProgress } from "./resume"
 import { autoSwitches } from "./switches"
 import { TemplateError } from "./template"
-import { loadPlan, next, promptViews, readyTasks, strandedParks, taskIndexPath, taskStatePaths, unmetDepends, type Plan, type Task } from "./tasks"
+import { declinePlanLoad, loadPlan, next, PlanLoadError, promptViews, readyTasks, strandedParks, taskIndexPath, taskStatePaths, unmetDepends, type Plan, type PlanRefusal, type Task } from "./tasks"
 
 // 0308: the stop vocabulary's addressing — every wait/blocked answer names
 // the role whose move clears it (the person's liveness ruling: a role
@@ -72,6 +72,7 @@ export const ACTOR_OF_REASON: Record<WaitReason | BlockReason, Actor> = {
 }
 
 type Blocked = { kind: "blocked"; reason: BlockReason; actor: Actor; detail: string }
+type Wait = Extract<ExecutorPreview, { kind: "wait" }>
 
 // The round's mode refused (plans/0321 A2): a snapshot whose index records a
 // mode the project cannot load answers the reader's problem — the person's
@@ -447,16 +448,18 @@ function policyFacts(dir: string, config: ProjectConfig): PromptFacts | Blocked 
 // render exit's (src/prompt.ts) — a throw there is the synthesize
 // settlement's holder remedy, and here the person's answer. A
 // TemplateError — a tag the engine cannot read, in the project's own text
-// (src/template.ts) — is answered the same way; any other throw still flies
-// (P12: a fault of the tool is not a configuration).
-async function composed<T>(derive: () => T | Promise<T>): Promise<T | Blocked> {
+// (src/template.ts) — is answered the same way; so is the loader's refusal
+// of the current phase's plan (PlanLoadError — the plan-load answer below,
+// plans/0345); any other throw still flies (P12: a fault of the tool is not
+// a configuration).
+async function composed<T>(dir: string, derive: () => T | Promise<T>): Promise<T | Blocked | Wait> {
   try {
     return await derive()
   } catch (error) {
     if (error instanceof PromptGuaranteeError) {
       return {
         kind: "blocked", reason: "config", actor: "person",
-        detail: `${error.message} — the prompt is assembled from the pack's, the selected mode's and the phase type's text and the unit's own documents: a "must" literal is text the composition lacks, a "must-not" literal text it carries (a task body, a done list or a handover can carry it). Restore or move the text the assert anchors on, or correct the assert.`,
+        detail: `${error.message} — the prompt is assembled from the pack's, the selected mode's and the phase type's text and the unit's own documents: a "must" literal is text the composition lacks, a "must-not" literal text it carries (a task body, a done list or a handoff can carry it). Restore or move the text the assert anchors on, or correct the assert.`,
       }
     }
     if (error instanceof TemplateError) {
@@ -465,8 +468,61 @@ async function composed<T>(derive: () => T | Promise<T>): Promise<T | Blocked> {
         detail: `${error.message} — the fault is in text the project declares: an intent pack body, a mode file or a project phase type's duties. Correct the tag or the partial name the message names.`,
       }
     }
+    if (error instanceof PlanLoadError) return planLoadAnswer(dir, error)
     throw error
   }
+}
+
+// The plan-load answer (plans/0345 D1; the field's measurement, 2026-12-04).
+// Every wire act reads the snapshot at its head, and the snapshot's loadPlan
+// threw for a listed row whose docs/T-NNN/ held neither state document — a
+// formulate share's own write window, the holder listing its task rows
+// before their documents. The plain Error flew to the worker as a 500
+// nobody could act on (no run id, no message); the hub read the 500s as
+// coordinator corruption, its renewal loop died with the writer child, and
+// the operator reloaded the coordinator over a state a completed write
+// cleared by itself. The refusal is an answer instead, addressed by what
+// git reads of it (P6: derived from the working tree at the answer, nothing
+// persisted): in flight — the workflow's `wait`, clearing when the writer
+// finishes (P20: in-flight work is waited out, never killed); committed —
+// the person's `blocked`, because HEAD itself holds the invalid state and
+// no reload clears it (the field's persistent flavor: a person-class commit
+// landing a row before its document). The loader's message rides verbatim
+// (one wording of the refusal); the clause beside it names the class — the
+// measured one is a listed row's state documents, the loader's other
+// refusals (an index line, the orphan formulation unit, a unit field) are
+// the plan's.
+async function planLoadAnswer(dir: string, error: PlanLoadError): Promise<Blocked | Wait> {
+  const message = error.message
+  if (!(await planLoadInFlight(dir, error.refusal))) {
+    return {
+      kind: "blocked", reason: "unreadable", actor: "person",
+      detail: error.refusal.state
+        ? `${message} — the index as committed is the person's edit: restore the row's document or remove the row, commit, and re-run`
+        : `${message} — the plan as committed is the person's edit: correct what the message names, commit, and re-run`,
+    }
+  }
+  return {
+    kind: "wait", reason: "in-flight", actor: "workflow",
+    detail: error.refusal.state
+      ? `the phase's task index is being written (${message}): a formulation share lists its task rows before their documents — the answer clears when the holder finishes; nothing to reload`
+      : `the phase's plan is being edited (${message}) — the answer clears when the writer finishes; nothing to reload`,
+  }
+}
+
+// Whether a refusal's invalid state is uncommitted (plans/0345 D1): the
+// paths the refusal read — the index file and the task directories it
+// names — against HEAD through the git seam. Any uncommitted change among
+// them (a modified or untracked index, a row's document written or deleted
+// but not committed) reads in flight; all clean reads committed — the
+// invalid state is HEAD's own. An unreadable status reads committed too,
+// the conservative direction (P12): the person's remedy is never lost to a
+// reading git could not make.
+async function planLoadInFlight(dir: string, refusal: PlanRefusal): Promise<boolean> {
+  const entries = await statusEntriesRead(dir, dir)
+  if (!entries) return false
+  const scopes = [refusal.index, ...refusal.rows.map(taskDir)]
+  return entries.some(({ rel }) => withinScopes(rel, scopes))
 }
 
 // The snapshot read, composed like the two derivations that read it: it
@@ -476,8 +532,8 @@ async function composed<T>(derive: () => T | Promise<T>): Promise<T | Blocked> {
 // The answer lands wherever a wire act reads the snapshot — the menu, a
 // claim, a heartbeat — and the coordinator's lease arm lets a live lease
 // stand over it (P20).
-async function readExecutorSnapshot(dir: string, continuationUnit?: string, checkout = dir): Promise<ExecutorSnapshot | Blocked> {
-  return composed(() => snapshotStep(dir, continuationUnit, checkout))
+async function readExecutorSnapshot(dir: string, continuationUnit?: string, checkout = dir): Promise<ExecutorSnapshot | Blocked | Wait> {
+  return composed(dir, () => snapshotStep(dir, continuationUnit, checkout))
 }
 
 async function snapshotStep(dir: string, continuationUnit?: string, checkout = dir): Promise<ExecutorSnapshot | Blocked> {
@@ -561,7 +617,7 @@ export async function readExecutorPreview(dir: string, continuationUnit?: string
   const state = await readExecutorSnapshot(dir, continuationUnit, checkout)
   if ("kind" in state) return state
   state.route = route
-  return composed(async () => {
+  return composed(dir, async () => {
     const step = deriveExecutorPreview(state)
     const current = state.round?.current
     if (step.kind === "execute" && current) {
@@ -574,10 +630,17 @@ export async function readExecutorPreview(dir: string, continuationUnit?: string
   })
 }
 
+// The park read — the menu's parked waits, the scope candidates', the claim
+// route's, and the settlement's park-directive check. A plan that refuses
+// to load declines to undefined (plans/0345 D1): the same act's admission
+// read carries the answer before every menu-side caller (the admission's
+// step, the menu's held row), so the read never fails the act a second
+// time; the settlement's caller keeps its standing refusal over the
+// missing plan (plans/0345 Residuals). Any other throw still flies.
 export async function readExecutorParkPlan(dir: string) {
   const round = await readPhases(dir)
   const phase = round && currentPhase(round)
-  return phase ? loadPlan(dir, phase) : undefined
+  return phase ? loadPlan(dir, phase).catch(declinePlanLoad) : undefined
 }
 
 // The PlanPhase of a qualified phase id plus its task-index path (0276):
@@ -986,7 +1049,7 @@ export async function readExecutorFollowUp(
 ): Promise<VerificationPreview | FixPreview | FollowUpBlock> {
   const state = await readExecutorSnapshot(dir, continuation ? share.unit : undefined, checkout)
   if ("kind" in state) return state
-  return composed(() => followUpStep(state, share, scoped, worktree))
+  return composed(dir, () => followUpStep(state, share, scoped, worktree))
 }
 
 // The follow-up derivation proper: pure over the snapshot and the route it

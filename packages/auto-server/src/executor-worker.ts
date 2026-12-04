@@ -94,7 +94,11 @@ export function wireStep(step: Step): Record<string, unknown> {
   }
 }
 
-async function perform(coordinator: Coordinator, request: StepRequest, line: string): Promise<StepDone> {
+// Exported for the wire pin (test/executor-wire.test.ts, plans/0345 D3): the
+// one act's performance — the parse, the coordinator call, the reply —
+// detached from the socket loop. `run` is the daemon's run id, carried by
+// the spawn payload's transport: the 500 names it.
+export async function perform(coordinator: Coordinator, request: StepRequest, line: string, run: string): Promise<StepDone> {
   const base = { v: PROTOCOL_VERSION, type: "step-done", id: request.id } as const
   try {
     const { action, holder } = parseExecutorRequest(request.route, request.body, request.token)
@@ -140,7 +144,21 @@ async function perform(coordinator: Coordinator, request: StepRequest, line: str
       return { ...base, status: 400, body: { error: error.message } }
     }
     console.error(error)
-    return { ...base, status: 500, body: { error: "The coordinator could not process the request." } }
+    // plans/0345 D3 (the field's measurement, 2026-12-04): the 500 names its
+    // run and the error's first line. The body was a fixed string — no run
+    // id, no message — and the trace lived only in the run's 8 KiB tail
+    // under the read scope, where an executor-scoped token is refused: the
+    // holder's side could name neither what to reload nor why, and read the
+    // 500s as coordinator corruption. The stack still goes to the run tail
+    // (console.error above); the body carries the first line alone.
+    const first = (error instanceof Error ? error.message : String(error)).split("\n", 1)[0]?.trim()
+    return {
+      ...base, status: 500,
+      body: {
+        error: `The coordinator could not process the request: ${first || "an error with no message"} (run ${run}; GET /runs/${run} carries the full trace — read scope)`,
+        run,
+      },
+    }
   }
 }
 
@@ -203,7 +221,7 @@ export async function runExecutorWorker(request: Record<string, unknown>): Promi
         }
         active++
         lastActivity = Date.now()
-        void perform(coordinator, parsed.frame, line).then((reply) => {
+        void perform(coordinator, parsed.frame, line, transport.run).then((reply) => {
           if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(reply))
         }).catch(console.error).finally(() => {
           active--

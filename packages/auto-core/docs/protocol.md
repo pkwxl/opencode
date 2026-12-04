@@ -38,7 +38,11 @@ versions named.
 
 The reply envelope: every 200 reply body carries
 `{ "protocol": <version>, …payload }`; 400/500 replies carry
-`{ "error": "…" }`. The executor acts' payload shapes: `ready` answers
+`{ "error": "…" }`, a 500 beside it `run` — the coordinator run's id, with
+the error's first line in the message and the full trace in that run's tail
+under the read scope (plans/0345: the body was a fixed string, and the
+holder's side could name neither the run nor the cause). The executor acts'
+payload shapes: `ready` answers
 `{ "build", "menu" }`, every other act `{ "step" }` — the leased grant or
 the wait/blocked/terminal notice under the `step` key (plans/0294: the
 key the site's first parse missed, named).
@@ -334,6 +338,18 @@ The step vocabulary a claim can answer beside the grants: `wait` (with
 `phase-boundary` (the phase awaiting the person's transfer), `settled` (the
 same-token terminal naming the booked commit), and `done` (the round
 complete).
+
+A phase plan that refuses to load is an answer in the same vocabulary
+(plans/0345): every wire act reads the snapshot at its head, and the
+loader's refusal — a listed row whose `docs/T-NNN/` holds neither state
+document, an index line, a unit field — answers as the step instead of a
+thrown error. While the refused paths are uncommitted (the index file or
+the refused rows' directories differ from HEAD) the answer is the
+workflow's `wait` `in-flight`, clearing when the writer finishes; once
+committed, the person's `blocked` `unreadable`, the loader's message its
+remedy. The head sweep's completion read declines over the same refusal —
+nothing books over a record that cannot be read — and a live lease's
+heartbeat renews before the menu reads, so the renewal is never lost to it.
 
 ### The addressing of stops (plans/0308)
 

@@ -378,6 +378,121 @@ test("formulation can stop before output and a successor can recover a pending s
   }
 }, 20_000)
 
+// plans/0345 (the field's measurement, 2026-12-04 — the estate's executor
+// sitting 32): during a live formulate share the holder listed its task
+// rows before their documents; every wire act loads the plan at its head,
+// the loader refused, and the worker answered 500 with a fixed string — no
+// run id, no message. Measured on the committed tree through this wire: the
+// holder's own heartbeat — the act the hub's renewal loop rides — 500'd
+// over the write window (a non-2xx ends that loop and its writer child with
+// it), and every other act with it. The ruling: the refusal is an answer —
+// the workflow's `wait/in-flight` while the invalid state is uncommitted,
+// the person's `blocked/unreadable` once committed — and a live lease's
+// renewal stands over both (D1, D2). The 500's own body is pinned at the
+// serializer (test/executor-wire.test.ts, D3).
+test("a half-written task index answers the wire — the lease's renewal stands over the write window, the in-flight wait and the committed block follow, the document's landing restores the ordinary menu (plans/0345)", async () => {
+  const directory = await fixtureProject("auto-executor-snapshot-e2e-")
+  const git = gitOf(directory)
+  // The phase's standing formulation unit over the fixture's implicit
+  // implement phase (the formulation e2e's fixture shape).
+  await Bun.write(join(directory, "docs", TASK, "todo.md"), [
+    `# ${TASK}: Formulate the Implement tasks`,
+    "Phase: R-01.P01",
+    "Formulate: R-01.P01",
+    "",
+    "## Goal",
+    "",
+    "Formulate the implementation phase's complete task plan from the named sources.",
+    "",
+    "## Scope",
+    "",
+    "The planning input, the project brief and the round brief.",
+    "",
+    "## Acceptance",
+    "",
+    "Every obligation the Scope's inputs name is covered by a planned task.",
+    "",
+    "<!-- auto: eof -->",
+    "",
+  ].join("\n"))
+  const index = join(directory, "docs/R-01/P01-implement/tasks.md")
+  await Bun.write(index, `# Tasks\n\n- [ ] ${TASK} Formulate the Implement tasks\n`)
+  await git("add", "-A")
+  await git("commit", "-qm", "formulation unit stands")
+  const dataDir = await mkdtemp(join(tmpdir(), "auto-executor-data-"))
+  const store = new DaemonStore(dataDir)
+  const project = store.register(directory)
+  const worker = store.issueToken("executor", "worker").token
+  const other = store.issueToken("executor", "other worker").token
+  let daemon: DaemonHandle | undefined
+  try {
+    daemon = await startDaemon({ dataDir, port: 0 })
+    async function call(operation: string, body: unknown, token: string) {
+      const response = await fetch(`${daemon!.url}/projects/${encodeURIComponent(project.name)}/executor/${operation}`, {
+        method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+      })
+      const result = await response.json()
+      expect(response.status, JSON.stringify(result)).toBe(200)
+      expect(result.protocol).toBe(0.1)
+      return result
+    }
+    const loaderMessage = (row: string) =>
+      `task index docs/R-01/P01-implement/tasks.md is invalid: docs/${row}/ has neither todo.md nor done.md. Index lines are \`- [ ] T-NNN <title>\`, each with a directory docs/T-NNN/ holding exactly one of todo.md / done.md; fix it manually and re-run`
+    // The holder claims the formulation share, then writes the field's
+    // window: the next row lands in the index before its document.
+    const claimed = await call("claim", { channel: "solo", task: TASK, kind: "formulate" }, worker)
+    expect(claimed.step.kind).toBe("formulate")
+    const pair = { step: claimed.step.id, lease: claimed.step.lease }
+    await Bun.write(index, (await Bun.file(index).text()) + `- [ ] ${TASK_2} the second widget\n`)
+    // The heartbeat renews and answers (the pre-fix wire: 500) — the
+    // deadline moves, and the lease row still rides the holder's menu.
+    await Bun.sleep(20)
+    const beat = await call("heartbeat", { channel: "solo", leases: [pair] }, worker)
+    expect(beat.menu.leases).toMatchObject([{ ...pair }])
+    expect(beat.menu.leases[0].deadline).toBeGreaterThan(claimed.step.deadline)
+    expect((await call("ready", { channel: "solo" }, worker)).menu.leases).toEqual(beat.menu.leases)
+    // A fresh claimant reads the live serial lease's own answer, as over
+    // any state — the lease's wait precedes the plan's.
+    expect((await call("ready", {}, other)).menu.pending).toMatchObject([{ kind: "wait", reason: "lease-held" }])
+    // The holder finishes the document and surrenders the lease: the plan
+    // loads again.
+    await Bun.write(join(directory, "docs", TASK_2, "todo.md"), TASK_2_DOC)
+    await call("release", { channel: "solo", ...pair }, worker)
+    const settled = await call("ready", {}, other)
+    expect(settled.menu.pending).toEqual([])
+    expect(settled.menu.claimable).toMatchObject([{ unit: TASK, kinds: ["formulate"] }])
+    // With no live lease, the half-written index is the wire's own answer:
+    // the row uncommitted is in flight.
+    await Bun.write(index, (await Bun.file(index).text()) + `- [ ] T-003 the third widget\n`)
+    const inFlight = {
+      kind: "wait", reason: "in-flight", actor: "workflow",
+      detail: `the phase's task index is being written (${loaderMessage("T-003")}): a formulation share lists its task rows before their documents — the answer clears when the holder finishes; nothing to reload`,
+    }
+    expect((await call("ready", {}, other)).menu.pending).toEqual([inFlight])
+    expect((await call("claim", {}, other)).step).toEqual({ ...inFlight, retryAfter: 2 })
+    // The row committed without its document (the persistent flavor — a
+    // person-class commit): the person's step, the wire's blocked shape.
+    await git("add", "--", "docs/R-01/P01-implement/tasks.md")
+    await git("commit", "-qm", "person: an index row landed before its document")
+    const committed = {
+      kind: "blocked", reason: "unreadable", actor: "person",
+      detail: `${loaderMessage("T-003")} — the index as committed is the person's edit: restore the row's document or remove the row, commit, and re-run`,
+    }
+    expect((await call("ready", {}, other)).menu.pending).toEqual([committed])
+    expect((await call("claim", {}, other)).step).toEqual({ kind: "blocked", code: "unreadable", actor: "person", remedy: committed.detail })
+    // The person follows the remedy: the row's document lands, the
+    // ordinary menu stands — the continuation formulate share.
+    await Bun.write(join(directory, "docs", "T-003", "todo.md"), TASK_2_DOC.replace(new RegExp(TASK_2, "g"), "T-003").replace("second", "third"))
+    const restored = await call("ready", {}, other)
+    expect(restored.menu.pending).toEqual([])
+    expect(restored.menu.claimable).toMatchObject([{ unit: TASK, kinds: ["formulate"] }])
+  } finally {
+    await daemon?.stop()
+    await rm(dataDir, { recursive: true, force: true })
+    await rm(directory, { recursive: true, force: true })
+  }
+}, 20_000)
+
 // plans/0340 (field record 0337 finding 3 — remedy family 3; 0300's finding
 // 3): the coordinator worker behind a pending report. Measured on the
 // pre-fix tree: the worker's idle read counted the booked report, so the run

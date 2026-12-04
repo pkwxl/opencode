@@ -512,13 +512,42 @@ function updateTask(dir: string, id: string, change: (entry: Runtime) => Runtime
 
 // —— Loading ——
 
+// The loader's own refusal of a phase's plan (plans/0345 D1): the document
+// grammars loadPlan judges — an index line, a listed row's state documents,
+// the orphan formulation unit, a unit field — as one typed class, beside
+// PromptGuaranteeError and TemplateError. The message is unchanged (every
+// reader that prints or matches it reads the same bytes); the type lets a
+// reader that ANSWERS a wire act convert the refusal and let any other throw
+// fly (P12: a tool fault is not a document problem). `refusal` names what
+// the refusal read — the set the executor's committed-or-in-flight reading
+// compares against HEAD: the index file, the task directories whose state
+// documents or fields it judged (`rows`), and whether the class is a listed
+// row's state documents (`state`: neither todo.md nor done.md, or both).
+export type PlanRefusal = { index: string; rows: readonly string[]; state: boolean }
+export class PlanLoadError extends Error {
+  constructor(message: string, readonly refusal: PlanRefusal) {
+    super(message)
+  }
+}
+
+// The lenient read's arm over the loader's refusal: undefined for the
+// refusal alone, any other throw re-thrown (P12). A reader that declines a
+// plan it cannot load answers the refusal elsewhere in the same act — the
+// executor's snapshot and head sweep (src/executor-steps.ts,
+// src/executor-coordinator.ts).
+export function declinePlanLoad(error: unknown): undefined {
+  if (error instanceof PlanLoadError) return undefined
+  throw error
+}
+
 // Load a phase's plan: the index, each task's document and state file, the
 // runtime state. A missing index is an empty plan (the planning route). Throws
-// with fix-it guidance on an index problem line, a task directory with both or
-// neither of todo.md / done.md, or a dependency problem (unitProblems; a task
-// may name a task of this index or a completed task of any phase). Closures
-// (`Closed:` in a done.md field block) are read for the own tasks and for the
-// external `Depends:` ids, which are done tasks of other phases.
+// (a PlanLoadError) with fix-it guidance on an index problem line, a task
+// directory with both or neither of todo.md / done.md, or a dependency
+// problem (unitProblems; a task may name a task of this index or a completed
+// task of any phase). Closures (`Closed:` in a done.md field block) are read
+// for the own tasks and for the external `Depends:` ids, which are done
+// tasks of other phases.
 export async function loadPlan(dir: string, phase: PlanPhase): Promise<Plan> {
   const index = taskIndexPath(phase)
   const plan: Plan = { dir, phase: qualifiedPhase(phase), index, tasks: [], closed: new Map() }
@@ -540,18 +569,21 @@ export async function loadPlan(dir: string, phase: PlanPhase): Promise<Plan> {
   // reported a clean phase end. Closed phases never trip it (a done unit
   // reads done.md, and the scan reads pending files only).
   const listed = new Set(parsed.entries.map((entry) => entry.id))
+  const orphans: string[] = []
   for await (const file of new Bun.Glob("docs/T-*/todo.md").scan({ cwd: dir, onlyFiles: true })) {
     const id = /^(T-\d+)\/todo\.md$/.exec(file)?.[1]
     if (!id || listed.has(id)) continue
     const fields = parseUnitDoc(await Bun.file(join(dir, file)).text().catch(() => "")).fields
     if (fields.formulate === plan.phase) {
+      orphans.push(id)
       problems.push(`docs/${id}/todo.md carries \`Formulate: ${plan.phase}\` but the index does not list ${id} — the formulation unit is driver-owned state no session may remove; restore its row \`- [ ] ${id} <title>\` at the index head, then re-run`)
     }
   }
   if (problems.length) {
-    throw new Error(
+    throw new PlanLoadError(
       `task index ${index} is invalid: ${problems.join("; ")}. ` +
         `Index lines are \`- [ ] T-NNN <title>\`, each with a directory docs/T-NNN/ holding exactly one of ${UNIT_PENDING} / ${UNIT_COMPLETE}; fix it manually and re-run`,
+      { index, rows: [...scan.illegal.map(({ id }) => id), ...orphans], state: scan.illegal.length > 0 },
     )
   }
   const units = await readUnits(dir)
@@ -594,7 +626,7 @@ export async function loadPlan(dir: string, phase: PlanPhase): Promise<Plan> {
           ]
         : []),
     ].join(". ")
-    throw new Error(`task index ${index} has grammar problems: ${graph.join("; ")}. ${remedy}`)
+    throw new PlanLoadError(`task index ${index} has grammar problems: ${graph.join("; ")}. ${remedy}`, { index, rows: parsed.entries.map((entry) => entry.id), state: false })
   }
   const own = new Set(parsed.entries.map((entry) => entry.id))
   const external = [...new Set(decls.flatMap((decl) => (Array.isArray(decl.depends) ? decl.depends : [])))].filter((id) => !own.has(id))

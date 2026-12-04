@@ -402,6 +402,15 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
       "",
       "   This task's own row stays in the index unchanged: the session adds the planned tasks' lines beside it, never",
       "   removes or rewrites the formulation task's own line — the driver ticks and closes this unit through that row;",
+      // plans/0345 D4 (the field's write-window measurement): the order is
+      // the coordinator's own reading of the plan — every wire act loads it,
+      // and a listed row without its document refuses the load (the
+      // in-flight answer of src/executor-steps.ts `planLoadAnswer` stands
+      // over the window; this line closes the window at its source).
+      "   Write order: every planned task document (docs/T-NNN/todo.md) is written first; the task index's rows are appended",
+      `   last, in one write;${synth !== undefined ? " then the coverage map and the handoff" : " then the handoff"} — the coordinator reads this plan at every wire act, and a listed`,
+      "   row without its document makes the phase unreadable to it until the document exists (unlisted task documents are",
+      "   tolerated, a listed row without one never is);",
       "   The title line, the `Phase:` field line, the three section headings, the index line and the closing terminator are",
       "   parsed by the DRIVER — write them verbatim as above, do not translate or rephrase them;",
       "   Every task document ends with the closing terminator — its last line of body text is exactly <!-- auto: eof -->;",
