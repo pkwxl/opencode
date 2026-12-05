@@ -33,7 +33,7 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fieldBlockProblems, parseUnitDoc } from "../document/unit"
-import { BUILTIN_PHASE_TYPES, OPEN_KIND, PHASE_GATES, PRESET_FORM, TIERS, type PhaseGate, type PhaseTypeEntry, type Tier } from "./registry"
+import { BUILTIN_PHASE_TYPES, OPEN_KIND, PHASE_GATES, PRESET_FORM, TIERS, builtinTypeText, type PhaseGate, type PhaseTypeEntry, type Tier } from "./registry"
 
 export const PHASE_TYPE_DIR = join(".opencode", "auto", "phases")
 
@@ -75,6 +75,23 @@ export function loadPhaseTypes(dir?: string): PhaseTypeEntry[] {
     types.push(parsePhaseTypeFile(file.slice(0, -3), readFileSync(join(dir, PHASE_TYPE_DIR, file), "utf8")))
   }
   return types
+}
+
+// The resolved raw text of one registered phase type's source (plans/0351,
+// 0319 Stage C1's phase stamp; the phases counterpart of mode.ts's
+// resolvedModeText): a project type's file — the very bytes loadPhaseTypes
+// parsed — or a built-in's canonical entry text (the registry declares
+// built-ins; a project file cannot redefine one). Undefined when a project
+// type's file cannot be read back: an unresolvable layer carries no stamp,
+// never a digest of nothing (P12).
+export function resolvedPhaseTypeText(dir: string | undefined, entry: PhaseTypeEntry): string | undefined {
+  if (entry.origin === "builtin") return builtinTypeText(entry)
+  if (dir === undefined) return undefined
+  try {
+    return readFileSync(join(dir, PHASE_TYPE_DIR, `${entry.type}.md`), "utf8")
+  } catch {
+    return undefined
+  }
 }
 
 // Parse one type file; throws with the file path and the offending part.

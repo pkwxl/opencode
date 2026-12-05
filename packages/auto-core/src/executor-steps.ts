@@ -2,7 +2,7 @@
 // must re-evaluate under its run lock before admitting work.
 import { dirname, join } from "node:path"
 import { roundDeltaBlock } from "./assurance"
-import { projectBriefText } from "./brief"
+import { BRIEF_FILE, projectBriefText } from "./brief"
 import { CONFIG_FILE, loadProjectConfig, type ProjectConfig } from "./config"
 import { closeAuditFindingsDoc } from "./close-audit"
 import { ANALYSIS_DOC, roundBriefPath, taskDir, taskDocPaths } from "./docpaths"
@@ -12,6 +12,7 @@ import { parkReleaseNote } from "./task-handoff"
 import { awaitingFormulation, constructFormulation, formulationAcceptance, formulationNumber } from "./formulate"
 import { priorRoundBlock, readFormulationSources } from "./formulate-parts"
 import {
+  PRIOR_ROUND_SOURCE,
   checkSynthesisReply, floorDigest, ledgerOf, ledgerSection, protocolFrameText, renderLedger, seededLedgerRows,
   synthesisSources, synthesizePromptText, type LedgerRow, type LedgerSource,
 } from "./formulate-synthesis"
@@ -22,6 +23,7 @@ import { testLanesProblem } from "./intent/test-lanes"
 import { docEligible } from "./lane-scope"
 import { resolveRoundMode, type ModeSpec } from "./mode"
 import { DEFAULT_CONTEXT_LIMIT } from "./opts"
+import { frameTextsOf, policyRecord, readRoundTexts, registryTexts, type PolicyRecord, type RoundSource } from "./policy-identity"
 import { taskNumber, taskNumberFloor } from "./numbering"
 import { currentPhase, currentRound, phaseGateProblems, phaseGates, phaseHandoverDoc, phaseState, phaseSurveyDoc, phaseTitle, readPhases, type PhaseState, type PhaseUnit } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
@@ -33,7 +35,7 @@ import { promptFacts } from "./prompt-facts"
 import { peekProgress } from "./resume"
 import { releasedRoadmapRound, roadmapLineProblem } from "./roadmap"
 import { autoSwitches } from "./switches"
-import { TemplateError } from "./template"
+import { TemplateError, collectRenders } from "./template"
 import { declinePlanLoad, loadPlan, next, PlanLoadError, promptViews, readyTasks, strandedParks, taskIndexPath, taskStatePaths, unmetDepends, type Plan, type PlanRefusal, type Task } from "./tasks"
 
 // 0308: the stop vocabulary's addressing — every wait/blocked answer names
@@ -758,6 +760,12 @@ export type SynthesisAssembly = {
   // beside. Never recomputed here — the floor assembly itself has not
   // moved; only its Scope is being re-voiced.
   floorFields: { digest?: string; prefix?: string[] }
+  // The record of the content that produced the composition (plans/0351):
+  // the settlement's own derivation, beside the floor's records above — the
+  // synthesized todo is a new document, rendered at the settlement under the
+  // layers the settlement reads, so its stamps are those (the digest stays
+  // the floor's: the idempotence key names the floor this todo stands on).
+  policy: PolicyRecord | undefined
   baseInput: Omit<Parameters<typeof renderFormulationTodo>[1], "synthesis">
 }
 
@@ -855,6 +863,7 @@ export async function readSynthesisAssembly(
       ...(fields["floor-digest"] !== undefined ? { digest: fields["floor-digest"] } : {}),
       ...(prefixIds.length ? { prefix: prefixIds } : {}),
     },
+    policy: base.policy,
     baseInput: base.input,
   }
 }
@@ -873,6 +882,10 @@ export type FormulationBase = {
   // load — the caller's own refusal) and the facts it rendered under.
   todo: { goal: string; scope: string; acceptance: string } | undefined
   facts: PromptFacts | undefined
+  // The record of the content that produced the floor (plans/0319 Stage C1,
+  // plans/0351) — one derivation beside the render it describes, the home
+  // src/policy-identity.ts. Undefined when nothing resolved (no floor).
+  policy: PolicyRecord | undefined
 }
 
 // A render outside the snapshot that cannot name the round's mode (plans/
@@ -909,6 +922,27 @@ export async function readFormulationBaseInput(
   const brief = (await projectBriefText(dir)) || undefined
   const input = (await readPlanInput(dir, phase))?.trim() || undefined
   const block = await priorRoundBlock(dir, state, DEFAULT_CONTEXT_LIMIT)
+  // The round layer's texts (plans/0351): exactly the source documents this
+  // floor binds, named as the synthesize brief names its sources, in the
+  // order the document binds them (the brief, the round brief, the approved
+  // analysis, the planning input, the earlier phases' handovers in index
+  // order, the prior-round digest block). The fixed prefix's rows and the
+  // measured delta are no source document — the rows are other units', the
+  // delta measurement the floor drops. Read here, beside the reads that fed
+  // the render; undefined when the floor binds none or cannot render, and
+  // when a bound document cannot be read back — the tree changed under the
+  // operation (this derivation runs at every wire act): the round layer is
+  // absent and the other stamps land, the home's one rule for every layer,
+  // never a failed act (P12, P20).
+  const roundSources: RoundSource[] = [
+    ...(brief ? [{ id: BRIEF_FILE, path: BRIEF_FILE }] : []),
+    ...(parts.round ? [{ id: roundBriefPath(state.round), path: roundBriefPath(state.round) }] : []),
+    ...(parts.analysis !== undefined ? [{ id: ANALYSIS_DOC, path: ANALYSIS_DOC }] : []),
+    ...(input ? [{ id: planInputPath(phase), path: planInputPath(phase) }] : []),
+    ...parts.handoverDocs.map(({ path }) => ({ id: path, path })),
+    ...(block.prevRound ? [{ id: PRIOR_ROUND_SOURCE, text: block.prevRound }] : []),
+  ]
+  const round = facts === undefined || !roundSources.length ? undefined : readRoundTexts(dir, roundSources)
   const standing = pre.standing ?? (plan === undefined ? undefined : awaitingFormulation(plan.tasks, phase))
   const todoText = standing === undefined ? undefined : await Bun.file(join(dir, taskStatePaths(standing.id).pending)).text().catch(() => undefined)
   const fields = todoText === undefined ? {} : parseUnitDoc(todoText).fields
@@ -928,6 +962,9 @@ export async function readFormulationBaseInput(
       : (await formulationNumber(dir, phase)) + 1
   const delta = await roundDeltaBlock(dir, state.round)
   const charter = facts === undefined ? "" : formulationAcceptance(facts, entry)
+  // The round's mode (plans/0321 A2): the snapshot's resolution when it
+  // passed one, else the index's record, else the standing mode.
+  const mode = config === undefined ? undefined : pre.mode ?? formulationMode(dir, state, config)
   const input1 = {
     phase: entry,
     phaseId: plan?.phase ?? "",
@@ -940,20 +977,35 @@ export async function readFormulationBaseInput(
     ...(input ? { input, inputPath: planInputPath(phase) } : {}),
     handovers: parts.handovers,
     ...(block.prevRound ? { prevRound: block.prevRound } : {}),
-    // The round's mode (plans/0321 A2): the snapshot's resolution when it
-    // passed one, else the index's record, else the standing mode.
-    ...(config === undefined ? {} : { mode: pre.mode ?? formulationMode(dir, state, config) }),
+    ...(config === undefined ? {} : { mode }),
     trimmedPhases: !state.phases.some((unit) => (unit.type === "analysis" || unit.type === "design") && !state.closed.has(unit.id)),
     ...(delta ? { delta } : {}),
     charter,
   }
-  const floor = facts === undefined ? undefined : renderFormulationTodo(facts, { ...input1, delta: undefined })
+  // The floor render, collected (plans/0351): the frame layer's texts are
+  // the library texts THIS render read, and the engine alone knows which —
+  // the bracket wraps the synchronous render alone, its bytes the walk's own.
+  const floor = facts === undefined ? undefined : collectRenders(() => renderFormulationTodo(facts, { ...input1, delta: undefined }))
+  // The record of the content that produced the todo (plans/0319 Stage C1,
+  // plans/0351): every layer resolved through the identity home — the frame
+  // over the texts the render and the capped index form read, the three
+  // registry layers under the names this derivation already resolved, the
+  // round over the documents bound above; a layer that resolved nothing is
+  // absent from it. The stamps are no input to the digest below.
+  const policy = facts === undefined || floor === undefined
+    ? undefined
+    : policyRecord({
+        frame: [...(block.frame ?? []), ...frameTextsOf(floor.events)],
+        ...registryTexts({ dir, pack: facts.pack.name, mode: mode?.name, entry }),
+        ...(round !== undefined ? { round } : {}),
+      })
   return {
     input: input1,
     prefixIds,
-    digest: floor === undefined ? "" : floorDigest(previewFormulationDocument(floor, plan?.phase ?? "", prefixIds.length ? prefixIds : undefined)),
-    todo: floor,
+    digest: floor === undefined ? "" : floorDigest(previewFormulationDocument(floor.out, plan?.phase ?? "", prefixIds.length ? prefixIds : undefined)),
+    todo: floor?.out,
     facts,
+    policy,
   }
 }
 
@@ -981,6 +1033,7 @@ export async function constructPhaseFloor(dir: string, phase: PhaseUnit, opts: {
   return constructFormulation(dir, phase, base.todo, {
     ...(base.digest ? { digest: base.digest, keepMatchingFloor: !opts.resynthesize } : {}),
     ...(base.prefixIds.length ? { prefix: base.prefixIds } : {}),
+    ...(base.policy !== undefined ? { policy: base.policy } : {}),
   })
 }
 
@@ -995,7 +1048,9 @@ export type SynthesizedConstruction = {
   phase: PhaseUnit
   unit: string
   todo: { goal: string; scope: string; acceptance: string }
-  record: { digest?: string; prefix?: string[]; stage: "phase-synthesize" }
+  // The floor's two records carried unchanged, the stage word, and the
+  // settlement's own policy record (plans/0351 — SynthesisAssembly.policy).
+  record: { digest?: string; prefix?: string[]; stage: "phase-synthesize"; policy?: PolicyRecord }
 }
 
 // `unavailable` (plans/0321 A2): the composition cannot render — the round's
@@ -1037,6 +1092,7 @@ export async function composeSynthesizedTodo(
         record: {
           ...(assembly.floorFields.digest !== undefined ? { digest: assembly.floorFields.digest } : {}),
           ...(assembly.floorFields.prefix !== undefined && assembly.floorFields.prefix.length ? { prefix: assembly.floorFields.prefix } : {}),
+          ...(assembly.policy !== undefined ? { policy: assembly.policy } : {}),
           stage: "phase-synthesize",
         },
       },

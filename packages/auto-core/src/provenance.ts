@@ -91,6 +91,18 @@ export function compositionIdentity(pairs: readonly (readonly [IdentityLayer, st
   return sha256Text(pairs.map(([layer, identity]) => `${layer}\0${identity}`).join("\n"))
 }
 
+// The identity of one layer that binds several texts (plans/0319 Stage C1,
+// plans/0351): a sha256 over the ordered (source id, content identity) pairs
+// — a layer's stamp is one value, so a layer of many sources (the frame's
+// partials, the round's documents) composes its sources' identities under
+// their names. Order is supplied by the caller as with the composition
+// identity: the pairs as the artifact bound them. The caller hands in at
+// least one pair — a layer that resolved nothing carries no identity at all
+// (an absent stamp, never a digest of nothing; P12).
+export function boundTextsIdentity(texts: readonly (readonly [id: string, text: string])[]): string {
+  return sha256Text(texts.map(([id, text]) => `${id}\0${layerIdentity(text)}`).join("\n"))
+}
+
 // A text's heading lines, trimmed, in order — the delta vocabulary. Only the
 // two pack-grammar levels count (`## sections`, `### subsections`); deeper
 // headings are body prose.

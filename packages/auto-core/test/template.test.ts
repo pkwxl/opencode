@@ -2,9 +2,10 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { parsePartials, promptTemplateNames, registerPartial, registerTemplate, renderText, renderTemplate, usePromptLibrary } from "../src/template"
+import { collectRenders, observeRenders, parsePartials, promptTemplateNames, registerPartial, registerTemplate, renderText, renderTemplate, resolvedPartialText, usePromptLibrary } from "../src/template"
 import { SUBTASK_TODO_SECTIONS } from "../src/document/spec"
 import tplDryrun from "../templates/prompts/dryrun.md" with { type: "file" }
+import tplPartials from "../templates/prompts/_partials.md" with { type: "file" }
 
 // Restore built-ins only after each case, so overlay state never leaks into other test files.
 afterEach(() => usePromptLibrary(undefined))
@@ -459,6 +460,68 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       usePromptLibrary(dir)
       expect(renderText("{{> digest-rule}}", {})).toBe("Custom reference discipline.")
     } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+// What a composition read (plans/0319 Stage C1, plans/0351): the identity
+// derivations' reads of the engine — the collected events of one synchronous
+// render, and the library's effective text under a name.
+describe("collected renders and the library's effective texts (plans/0351)", () => {
+  test("collectRenders returns the render's own bytes with every event it emitted", () => {
+    const collected = collectRenders(() => renderText("{{> doc-layout}}", {}))
+    expect(collected.out).toBe(renderText("{{> doc-layout}}", {}))
+    expect(collected.events).toHaveLength(1)
+    expect(collected.events[0]).toMatchObject({ kind: "text", text: "{{> doc-layout}}", partials: ["doc-layout"] })
+    // No engine call, no event — and the walk's bytes either way.
+    expect(collectRenders(() => "plain").events).toEqual([])
+    expect(collectRenders(() => "plain").out).toBe("plain")
+  })
+
+  test("the collector composes with an installed observer — both see every event, the earlier observer restored after, a throwing render included", () => {
+    const seen: string[] = []
+    observeRenders((event) => seen.push(event.text))
+    try {
+      const collected = collectRenders(() => [renderText("{{> doc-layout}}", {}), renderTemplate("dryrun", { project: "p", mode: "m" })].join("\n"))
+      expect(collected.events.map((event) => event.kind)).toEqual(["text", "template"])
+      // The census's bracket over a production derivation keeps its events.
+      expect(seen).toEqual(collected.events.map((event) => event.text))
+    } finally {
+      observeRenders(undefined)
+    }
+    expect(seen).toHaveLength(2)
+    // Uninstalled before the bracket: uninstalled after it.
+    expect(collectRenders(() => renderText("x", {})).events).toHaveLength(1)
+    observeRenders((event) => seen.push(event.text))
+    expect(() => collectRenders(() => renderText("{{#if x}}never closed", {}))).toThrow("unclosed")
+    // The throwing render restored the observer: the next render still reaches it.
+    renderText("after", {})
+    expect(seen.at(-1)).toBe("after")
+    observeRenders(undefined)
+  })
+
+  test("resolvedPartialText names the library's effective partial — the built-in, a registration, or the loaded overlay; undefined for a name it lacks", () => {
+    const dir = mkdtempSync(join(tmpdir(), "auto-tpl-"))
+    try {
+      usePromptLibrary(undefined)
+      // The built-in: the file's text as the library loads it (readTemplate
+      // trims the file — the reader of a template has no consumer, so the
+      // test reads the file the way the loader does).
+      const builtins = parsePartials(readFileSync(tplPartials, "utf8").trim())
+      expect(resolvedPartialText("doc-layout")).toBe(builtins["doc-layout"])
+      expect(resolvedPartialText("no-such-partial")).toBeUndefined()
+      // The overlay wins, the loaded library reads through it.
+      const overlay = join(dir, ".opencode", "auto", "prompts")
+      mkdirSync(overlay, { recursive: true })
+      writeFileSync(join(overlay, "dryrun.md"), "OVERLAY dryrun body.\n")
+      writeFileSync(join(overlay, "_partials.md"), "## digest-rule\nOVERLAY digest rule.\n")
+      usePromptLibrary(dir)
+      expect(resolvedPartialText("digest-rule")).toBe("OVERLAY digest rule.")
+      // A section the overlay does not carry keeps its built-in text.
+      expect(resolvedPartialText("doc-layout")).toBe(builtins["doc-layout"])
+    } finally {
+      usePromptLibrary(undefined)
       rmSync(dir, { recursive: true, force: true })
     }
   })

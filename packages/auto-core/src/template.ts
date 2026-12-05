@@ -336,7 +336,10 @@ export function registerPartial(name: string, text: string, markers?: string[]):
 // template, a pack section or a mode text actually read under the context
 // it was handed — the assembly points see the context they pass, never the
 // reads. With no observer installed the walk is exactly what it was (the
-// byte-identical floor, P10); no production caller installs one.
+// byte-identical floor, P10); the census installs one, and since plans/0351
+// an identity derivation collects through `collectRenders` — the same
+// events, composed with any observer already installed (the census's bracket
+// nests inside a production derivation and keeps its events).
 
 // One variable or condition read: supplied = the context carries the key
 // (its value may still be undefined — a slot the caller declared empty).
@@ -365,6 +368,51 @@ let observer: RenderObserver | undefined
 // Install (or, with undefined, uninstall) the render observer.
 export function observeRenders(next: RenderObserver | undefined): void {
   observer = next
+}
+
+// What one SYNCHRONOUS composition read through the engine (plans/0319
+// Stage C1, plans/0351): the composition's render calls, with every event
+// they emitted. The frame layer's identity is of the library texts a render
+// actually reached (src/policy-identity.ts `frameTextsOf`) — the engine
+// alone knows which they were under the context it was handed. The collector
+// composes with an observer already installed: that observer keeps seeing
+// every event (the census's bracket over a production derivation holds), and
+// the bracket restores it whatever the render throws. The rendered bytes are
+// the walk's own, observer or none. Synchronous only — the observer is module
+// state, so a bracket spanning an await would collect another operation's
+// renders into this composition; an async composition brackets each of its
+// render calls.
+export function collectRenders<T>(render: () => T): { out: T; events: RenderEvent[] } {
+  const events: RenderEvent[] = []
+  const prior = observer
+  observeRenders(
+    prior === undefined
+      ? (event) => {
+          events.push(event)
+        }
+      : (event) => {
+          events.push(event)
+          prior(event)
+        },
+  )
+  try {
+    return { out: render(), events }
+  } finally {
+    observeRenders(prior)
+  }
+}
+
+// The library's effective text under one partial name — what a render's
+// `{{> name}}` reads right now: the built-in, a shell registration or the
+// loaded project overlay, whichever loadLibrary left in effect (the
+// resolved content, the same resolution the walk applies). Undefined when
+// the library holds no such partial. The frame identity's read (plans/0351):
+// a partial's event carries its name alone, so the identity home reads the
+// text back in the tick the render read it (a template's event carries its
+// own text — no reader of the library's templates stands, none being asked
+// for, P21).
+export function resolvedPartialText(name: string): string | undefined {
+  return library.partials[name]
 }
 
 export function renderTemplate(name: string, ctx: Ctx): string {

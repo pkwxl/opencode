@@ -32,6 +32,12 @@ export const LEDGER_HEADING = "## Obligations ledger"
 // an evidential source.
 export const LEDGER_FRAME_SOURCE = "phase duties"
 
+// The source name of the prior-round digest block — the joined prior
+// knowledge and the previous round's conclusions, or the capped index form.
+// One name for the synthesize brief's source list and the formulation todo's
+// round stamp (src/executor-steps.ts, plans/0351).
+export const PRIOR_ROUND_SOURCE = "prior-round digest"
+
 export type LedgerRow = {
   kind: "O" | "C"
   n: number
@@ -261,8 +267,8 @@ export function synthesisSources(input: SynthesisSourceInputs): { sources: Ledge
     if (input.planInput) sources.push({ name: input.planInput.path, text: input.planInput.text })
     for (const handover of input.handoverDocs ?? []) sources.push({ name: handover.path, text: handover.text })
     missing.push(...(input.missingHandovers ?? []))
-    if (input.prevRound) sources.push({ name: "prior-round digest", text: input.prevRound })
-    else if (input.prevRoundExpected) missing.push("prior-round digest")
+    if (input.prevRound) sources.push({ name: PRIOR_ROUND_SOURCE, text: input.prevRound })
+    else if (input.prevRoundExpected) missing.push(PRIOR_ROUND_SOURCE)
   }
   return { sources, missing }
 }

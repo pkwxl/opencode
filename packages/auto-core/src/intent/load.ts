@@ -70,6 +70,26 @@ export function resolveIntent(packs: Record<string, IntentPack>, name: string = 
   return pack
 }
 
+// The resolved raw text of one registered pack (plans/0351, 0319 Stage C1's
+// intent stamp; the pack counterpart of mode.ts's resolvedModeText): the
+// target directory's overlay file when the name is overridden there, else
+// the built-in's own text — the same resolution order loadIntents applies,
+// handed to the identity home as the layer's resolved content. Undefined
+// when the name resolves to nothing: an unresolvable layer carries no stamp,
+// never a digest of nothing (P12).
+export function resolvedIntentText(dir: string | undefined, name: string): string | undefined {
+  if (dir !== undefined) {
+    for (const file of overlayMarkdownFiles(dir, "intents", "intent pack")) {
+      if (file.name === name) return file.text
+    }
+  }
+  // The built-in's import is a reference to its file, never the file's text
+  // (the absolute path under `bun run` / `bun test`, an embedded-files path
+  // inside a compiled binary) — the reference loadIntents reads through
+  // above. Read, never returned.
+  return name === DEFAULT_INTENT ? readFileSync(builtinDefault, "utf8") : undefined
+}
+
 // Subsection addressing (generalized in M1.3, plans/0033): any section may be
 // subdivided by `### <key>` subsections (the heading may carry a human-readable
 // suffix after the key, e.g. `### m migration implementation`). Returns the

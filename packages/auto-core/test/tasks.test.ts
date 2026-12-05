@@ -7,6 +7,8 @@ import { mkdir, mkdtemp, rename, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { syncPhaseIndex, type PhaseUnit } from "../src/phases"
+import { POLICY_FIELD_NAMES, policyRecord } from "../src/policy-identity"
+import { layerIdentity } from "../src/provenance"
 import { renderStatus } from "../src/status"
 import {
   begin,
@@ -923,6 +925,63 @@ describe("planning output", () => {
     const fullwidth = await newTaskProblems(dir, phase, "T-013", { before: new Set() })
     expect(fullwidth.problems).toEqual([])
     expect(fullwidth.decl).toEqual({ id: "T-013", depends: "none" })
+  })
+
+  // The per-layer identity stamps (plans/0351, 0319 Stage C1): the
+  // formulation todo's third construction record — rendered after the
+  // digest, refused on a planned task, in the near-miss scan's vocabulary.
+  test("the stamps render after the digest in the order's layers and only when given; every stamp name is the marker guards' and the near-miss scan's to refuse (plans/0351)", async () => {
+    const record = policyRecord({ mode: "mode text", intent: "pack text", unit: "the todo" })!
+    const doc = renderTaskTodo({
+      id: "T-020",
+      title: "a",
+      phase: "R-01.P01",
+      formulate: "R-01.P01",
+      decompose: "whole",
+      depends: "none",
+      prefix: ["T-001"],
+      floorDigest: "0123456789abcdef",
+      policy: record,
+      goal: GOAL,
+      scope: "src/a.ts only",
+      acceptance: "bun test passes",
+    })
+    expect(doc.split("\n").slice(0, 9)).toEqual([
+      "# T-020: a",
+      "Phase: R-01.P01",
+      "Formulate: R-01.P01",
+      "Decompose: whole",
+      "Depends: none",
+      "Prefix: T-001",
+      "Floor-Digest: 0123456789abcdef",
+      `Policy-Intent: ${layerIdentity("pack text")}`,
+      `Policy-Mode: ${layerIdentity("mode text")}`,
+    ])
+    // The unit layer is never a stamp of its own document.
+    expect(doc).not.toContain("Policy-Unit")
+    // The body strips every stamp — the field block's own walk (taskBody).
+    expect(taskBody(doc)).not.toContain("Policy-")
+    // Without a record: no stamp — the pre-0351 document, byte-identical.
+    const plain = renderTaskTodo({ id: "T-020", title: "a", phase: "R-01.P01", decompose: "whole", depends: "none", goal: GOAL, scope: "src/a.ts only", acceptance: "bun test passes" })
+    expect(plain).not.toContain("Policy-")
+    expect(doc.replace(/^Policy-[A-Za-z]+: [0-9a-f]{64}\n/gm, "")).toBe(renderTaskTodo({ id: "T-020", title: "a", phase: "R-01.P01", formulate: "R-01.P01", decompose: "whole", depends: "none", prefix: ["T-001"], floorDigest: "0123456789abcdef", goal: GOAL, scope: "src/a.ts only", acceptance: "bun test passes" }))
+    // The vocabulary moves in one lockstep (P13): each stamp name is refused
+    // inside a planned task's block and named by the near-miss scan outside it.
+    expect(POLICY_FIELD_NAMES).toEqual(["Policy-Frame", "Policy-Intent", "Policy-Mode", "Policy-Phase", "Policy-Round"])
+    for (const [i, field] of POLICY_FIELD_NAMES.entries()) {
+      const inside = `T-03${i}`
+      await mkdir(join(dir, "docs", inside), { recursive: true })
+      await Bun.write(join(dir, "docs", inside, "todo.md"), `# ${inside}: a\nPhase: R-01.P01\n${field}: ${"0".repeat(64)}\n\n## Goal\n\ng\n\n## Scope\n\nsrc/a.ts only\n\n## Acceptance\n\nbun test passes\n\n<!-- auto: eof -->\n`)
+      expect((await newTaskProblems(dir, phase, inside, { before: new Set() })).problems).toContain(
+        `docs/${inside}/todo.md carries a \`${field}:\` field — the driver's record of which content produced the formulation unit (plans/0351); remove the field line`,
+      )
+      const outside = `T-04${i}`
+      await mkdir(join(dir, "docs", outside), { recursive: true })
+      await Bun.write(join(dir, "docs", outside, "todo.md"), `# ${outside}: a\nPhase: R-01.P01\n\n${field} : copied\n\n## Goal\n\ng\n\n## Scope\n\nsrc/a.ts only\n\n## Acceptance\n\nbun test passes\n\n<!-- auto: eof -->\n`)
+      expect((await newTaskProblems(dir, phase, outside, { before: new Set() })).problems).toContain(
+        `docs/${outside}/todo.md line 4 names the field \`${field}:\` outside the field block (a blank line, a comment or a near-miss colon form ended the block early) — keep the field lines contiguous right after the title line`,
+      )
+    }
   })
 
   test("taken ids = other phases' indexes and completed tasks", async () => {

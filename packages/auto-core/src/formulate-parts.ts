@@ -11,7 +11,9 @@ import { analysisText } from "./analysis"
 import { digestIndexEntries, priorKnowledgeDigest, renderDigestIndex } from "./knowledge"
 import { phaseHandoverDoc, phaseTitle, prevRoundDigest, type PhaseState, type PhaseUnit } from "./phases"
 import { roundBriefText } from "./round-brief"
+import { frameTextsOf, type BoundText } from "./policy-identity"
 import { renderTaskTodo } from "./tasks"
+import { collectRenders } from "./template"
 import { estimateTokens } from "./usage"
 
 // The verify-time preview of the formulation document (plans/0095 D4): the
@@ -102,6 +104,10 @@ export type PriorRoundBlock = {
   capped: boolean
   total: number
   cap: number
+  // The frame texts the index form read through the engine (plans/0351):
+  // present exactly when capped — the one render this block makes (the
+  // digest-index template), collected where it happens.
+  frame?: readonly BoundText[]
 }
 
 export async function priorRoundBlock(directory: string, state: PhaseState, contextLimit: number): Promise<PriorRoundBlock> {
@@ -111,6 +117,7 @@ export async function priorRoundBlock(directory: string, state: PhaseState, cont
   let total = 0
   let prior: string | undefined
   let prev: string | undefined
+  let frame: BoundText[] | undefined
   const cap = contextLimit / 4
   if (!state.phases.some((unit) => state.done.has(unit.id) && unit.entry.hasTasks)) {
     prior = (await priorKnowledgeDigest(directory))?.trim() || undefined
@@ -120,9 +127,18 @@ export async function priorRoundBlock(directory: string, state: PhaseState, cont
     const joined = segments.length ? segments.join("\n\n") : undefined
     total = joined === undefined ? 0 : estimateTokens(joined)
     capped = joined !== undefined && total > cap
-    prevRound = capped ? renderDigestIndex(await digestIndexEntries(directory), { total, cap }) : joined
+    if (capped) {
+      // The sync bracket wraps the render alone (collectRenders' rule): the
+      // entries are read first, the engine call collected second.
+      const entries = await digestIndexEntries(directory)
+      const index = collectRenders(() => renderDigestIndex(entries, { total, cap }))
+      prevRound = index.out
+      frame = frameTextsOf(index.events)
+    } else {
+      prevRound = joined
+    }
   }
-  return { prevRound, prevRoundExpected, capped, total, cap }
+  return { prevRound, prevRoundExpected, capped, total, cap, ...(frame !== undefined ? { frame } : {}) }
 }
 
 // The earlier phases' distilled handovers in index order, one block per done

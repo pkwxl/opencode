@@ -2,10 +2,11 @@
 // (parse), the built-in registry, the project overlay with wholesale
 // same-name override, and degenerate resolution (single active pack).
 import { describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { loadIntents, packSubsection, parseIntentFile, resolveIntent, dutiesForPhase, planningInputScaffold } from "../src/intent/load"
+import { loadIntents, packSubsection, parseIntentFile, resolveIntent, dutiesForPhase, planningInputScaffold, resolvedIntentText } from "../src/intent/load"
+import builtinDefault from "../templates/intents/default.md" with { type: "file" }
 import { guaranteesProblem, parseGuaranteeAsserts } from "../src/intent/guarantees"
 import { DEFAULT_INTENT, INTENT_SECTIONS, PARALLEL_LEVELS } from "../src/intent/types"
 
@@ -358,3 +359,27 @@ describe("guarantees parsing (parseGuaranteeAsserts / guaranteesProblem)", () =>
   })
 })
 
+// The resolved raw text of one registered pack (plans/0351, the formulation
+// todo's intent stamp; the pack counterpart of mode.ts's resolvedModeText).
+describe("resolvedIntentText", () => {
+  test("the overlay wins; the built-in default resolves to its file's TEXT — never the import's reference to it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "auto-intent-"))
+    try {
+      mkdirSync(join(dir, ".opencode", "auto", "intents"), { recursive: true })
+      writeFileSync(join(dir, ".opencode", "auto", "intents", "default.md"), packText("default", { quality: "overlay quality." }))
+      writeFileSync(join(dir, ".opencode", "auto", "intents", "verify.md"), packText("verify", { acceptance: "overlay acceptance." }))
+      // The same resolution order loadIntents applies: the overlay file, else the built-in.
+      expect(resolvedIntentText(dir, "default")).toBe(packText("default", { quality: "overlay quality." }))
+      expect(resolvedIntentText(dir, "verify")).toBe(packText("verify", { acceptance: "overlay acceptance." }))
+      // The built-in floor is the text loadIntents parses — the file's bytes
+      // (the import value is a reference to the file, never its text).
+      const builtin = resolvedIntentText(undefined, "default")!
+      expect(builtin).toBe(readFileSync(builtinDefault, "utf8"))
+      expect(builtin.startsWith("# default\n")).toBe(true)
+      // Only the default pack is built in: another name with no overlay resolves to no text.
+      expect(resolvedIntentText(undefined, "verify")).toBeUndefined()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

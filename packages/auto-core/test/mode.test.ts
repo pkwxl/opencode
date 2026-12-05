@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { loadModes, parseModeFile } from "../src/mode"
+import { loadModes, parseModeFile, resolvedModeText } from "../src/mode"
+import builtinMigrate from "../templates/modes/migrate.md" with { type: "file" }
 
 // A valid mode file sample: title matches the file name, both sections present.
 function modeText(name: string, marker = "default"): string {
@@ -137,5 +138,41 @@ describe("target-directory mode extension (.opencode/auto/modes/)", () => {
     // The retired final: three sections (plans/0044 D1) still parse; their bodies are ignored and kept out of ModeSpec
     expect(spec).toEqual({ name: "x", init: "intro.", exec: "note." })
     expect(() => parseModeFile("y", `# y\n\n## init\n\n\n## exec\nnote.\n`)).toThrow(/is missing sections/)
+  })
+})
+
+// The resolved raw text of one registered mode (plans/0335, the selection
+// stamp's input; the formulation todo's mode stamp reads the same text since
+// plans/0351): the layer's resolved content, the identity home's input.
+describe("resolvedModeText", () => {
+  test("the overlay wins; a built-in resolves to its file's TEXT — never the import's reference to it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "auto-mode-"))
+    try {
+      const overlay = join(dir, ".opencode", "auto", "modes")
+      mkdirSync(overlay, { recursive: true })
+      writeFileSync(join(overlay, "optimize.md"), modeText("optimize", "optimized"))
+      writeFileSync(join(overlay, "migrate.md"), modeText("migrate", "custom"))
+      // The same resolution order loadModes applies: the overlay file, else the built-in.
+      expect(resolvedModeText(dir, "optimize")).toBe(modeText("optimize", "optimized"))
+      expect(resolvedModeText(dir, "migrate")).toBe(modeText("migrate", "custom"))
+      expect(resolvedModeText(dir, "debug")).toBe(resolvedModeText(undefined, "debug"))
+      // The built-in floor is the text loadModes parses — the file's bytes,
+      // what a content identity digests (equal to `sha256sum` of the file).
+      // plans/0351's measured defect: this arm returned the import value,
+      // which is a REFERENCE to the file — its absolute path under `bun run`
+      // / `bun test`, an embedded-files path (`/$bunfs/root/<name>-<id>.md`)
+      // inside a compiled binary — so a built-in's identity was the digest
+      // of a path, machine-dependent in development, unmoved by any edit of
+      // the text in the binary.
+      const builtin = resolvedModeText(undefined, "migrate")!
+      expect(builtin).toBe(readFileSync(builtinMigrate, "utf8"))
+      expect(builtin.startsWith("# migrate\n")).toBe(true)
+      expect(builtin).not.toContain("templates/modes")
+      expect(builtin).not.toContain("$bunfs")
+      // A name nothing registers resolves to no text (no stamp, never a digest of nothing).
+      expect(resolvedModeText(dir, "never-registered")).toBeUndefined()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

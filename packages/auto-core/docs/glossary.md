@@ -411,7 +411,7 @@ Write these verbatim, in backticks, and never translate or paraphrase them. Stor
 - Artifact declaration and subtask `todo.md` headings: `Artifacts:`, `## Scope`, `## Artifacts`
 - Task report: `Result: PASS` / `Result: FAIL`
 - Phase handover sections: `## Key decisions`, `## Constraints and pitfalls`, `## Required reading for the next phase`, `## Artifact index`
-- Unit field block: `Phase: R-NN.P<nn>`, `Formulate:` (the formulation unit's marker, `plans/0095`), `Depends:`, `Touches:`, `Closed: <reason>` (written by `closeUnit` only); custom phase type `Gate: acceptance`, `Reasoning: deep` / `Reasoning: simple`
+- Unit field block: `Phase: R-NN.P<nn>`, `Formulate:` (the formulation unit's marker, `plans/0095`), `Depends:`, `Touches:`, `Closed: <reason>` (written by `closeUnit` only), `Policy-Frame:` / `Policy-Intent:` / `Policy-Mode:` / `Policy-Phase:` / `Policy-Round:` (the formulation unit's per-layer identity stamps, written by the construction only — `plans/0351`); custom phase type `Gate: acceptance`, `Reasoning: deep` / `Reasoning: simple`
 - Knowledge-doc terminator `DONE`
 - Language-neutral: `<!-- auto: eof -->`, `- [ ]` / `- [x]`, `AUTO-RESOLVE:`, `AUTO-DECISION:`, `AUTO-FIXME:`, `[DRIVER]`, `Auto-Stage:` / `Auto-Nested:` trailers
 - File and directory names: `todo.md` / `done.md`, `tasks.md`, `phases.md`, `subtasks.md`, `context.md`, `report.md`, `round.md`, `handoff.md` / `testhandoff-<n>.md`, `.auto/*`, `docs/T-NNN/`, `docs/R-NN/`, `S<nn>`

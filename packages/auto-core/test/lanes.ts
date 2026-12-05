@@ -138,6 +138,11 @@ export const REPO_LANE: readonly string[] = [
   "test/executor-synthesize.test.ts",
   "test/executor-steps.test.ts",
   "test/executor-worktree.test.ts",
+  // Policy identity (plans/0319 Stage C1, plans/0351): the formulation todo's
+  // stamps over real git repositories — the construction commits, the
+  // transfer's digest-keep, the coordinator's synthesize settlement; the
+  // home's pure half rides the same file.
+  "test/policy-identity.test.ts",
   // The protocol-doc ratchet (plans/0280): pure doc-and-constant reads, but
   // listed beside the executor family it pins.
   "test/protocol-doc.test.ts",

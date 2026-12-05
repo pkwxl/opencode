@@ -275,6 +275,21 @@ export function planDutiesPartial(entry: PhaseTypeEntry): string {
   return `plan-duties-${entry.dutiesRef}`
 }
 
+// A built-in entry's canonical text (plans/0351, 0319 Stage C1's phase
+// stamp): the entry as the registry declares it — JSON with every object's
+// keys in code-unit order, so two declarations of one entry are one text
+// whatever their literal order, on every locale. This is the content a
+// built-in contributes where a project type contributes its file
+// (src/phases/custom.ts resolvedPhaseTypeText): structure and duty slots
+// both, the direction's layer table for phase — a built-in carries no duty
+// prose of its own (the pack voices it, under the intent stamp).
+export function builtinTypeText(entry: PhaseTypeEntry): string {
+  return JSON.stringify(entry, (_key, value: unknown) => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return value
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+  })
+}
+
 // Whether a phase's type produces code work (plans/0083 D9). An absent
 // entry is the no-phase mode's single implement phase by definition ("m" is
 // implement), and the required builtin type of every phased flow carries the

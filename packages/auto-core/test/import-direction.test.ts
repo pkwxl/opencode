@@ -192,6 +192,16 @@ const CLASSIFIED: Record<string, Domain> = {
   // imports nothing at all (the callers hand the texts in), so its placement
   // is the runtime plane bundle/config-fix occupy.
   provenance: "driver",
+  // Policy identity (plans/0319 Stage C1, plans/0351): the one home of a
+  // composition's per-layer resolution — which resolved text each of the six
+  // layers contributed (the frame over the engine events a render emitted,
+  // the intent/mode/phase texts through the loaders' own resolution order,
+  // the round over the source documents read back by path) — and of the
+  // record of their identities plus the formulation todo's `Policy-<Layer>:`
+  // field grammar. Driver, not the intent domain: it reads the target's round
+  // documents and composes the digest home (provenance) over the provider
+  // loaders.
+  "policy-identity": "driver",
   // The bundle sync command's core (plans/0100 D4/D5): plan/apply/format on
   // the config-fix shape — the write side of the provenance detection, over
   // the same init-time surfaces bundle/config-fix manage.
@@ -519,6 +529,14 @@ const SUBDOMAIN: Record<string, Subdomain> = {
   // init-time plane — no value edges at all today; runtime so the detection
   // sites (preflight, fix, status, sync) reach it without exception.
   provenance: "runtime",
+  // Policy identity (plans/0319 Stage C1, plans/0351): runtime beside
+  // provenance — it reads only the provider loaders (the pack, mode, phase
+  // type and prompt-library texts) over the digest home, and every plane
+  // that writes or derives a record consumes it (the task store's field
+  // grammar in kernel, the executor steps' composition derivation and the
+  // formulation sources in pipeline), so no other placement fits its edge
+  // set.
+  "policy-identity": "runtime",
   // The roadmap grammar of docs/analysis.md (plans/0114 D4, provenance's
   // precedent): the round-line parse and the released readers, split from
   // analysis (pipeline) so the runtime plane reaches them — fix's

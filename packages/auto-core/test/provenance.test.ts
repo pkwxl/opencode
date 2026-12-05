@@ -14,6 +14,7 @@ import {
   PROVENANCE_FILE,
   compareProvenance,
   compositionIdentity,
+  boundTextsIdentity,
   headingLines,
   headingsDelta,
   layerIdentity,
@@ -347,6 +348,23 @@ describe("layer identities (plans/0334)", () => {
   test("compositionIdentity is anchored per layer — the layer name enters the digest", () => {
     // The same identity bytes under two layer names compose differently.
     expect(compositionIdentity([["intent", "x"]])).not.toBe(compositionIdentity([["mode", "x"]]))
+  })
+
+  // The identity of one layer that binds several texts (plans/0319 Stage C1,
+  // plans/0351): the frame's partials, the round's documents.
+  test("boundTextsIdentity digests the ordered (source id, content identity) pairs of one layer", () => {
+    const a = boundTextsIdentity([["partial/a", "text a"], ["partial/b", "text b"]])
+    // Deterministic, and exactly the composition of the sources' identities.
+    expect(a).toBe(boundTextsIdentity([["partial/a", "text a"], ["partial/b", "text b"]]))
+    expect(a).toBe(sha256Text(`partial/a\0${layerIdentity("text a")}\npartial/b\0${layerIdentity("text b")}`))
+    // Order is supplied: the same texts bound in another order are another identity.
+    expect(a).not.toBe(boundTextsIdentity([["partial/b", "text b"], ["partial/a", "text a"]]))
+    // Anchored per source: the same text under another id, and any text's change, moves it.
+    expect(a).not.toBe(boundTextsIdentity([["partial/a", "text a"], ["partial/c", "text b"]]))
+    expect(a).not.toBe(boundTextsIdentity([["partial/a", "text a"], ["partial/b", "text b2"]]))
+    // One text is its layer identity under its name; a source added binds differently.
+    expect(boundTextsIdentity([["partial/a", "text a"]])).not.toBe(layerIdentity("text a"))
+    expect(a).not.toBe(boundTextsIdentity([["partial/a", "text a"], ["partial/b", "text b"], ["partial/c", "text c"]]))
   })
 })
 

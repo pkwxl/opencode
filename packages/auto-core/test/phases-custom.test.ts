@@ -5,8 +5,8 @@ import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { loadPhaseTypes, parsePhaseTypeFile, PHASE_TYPE_DIR, typeNameProblem } from "../src/phases/custom"
-import { BUILTIN_PHASE_TYPES, phasesProblem, resolvePhases } from "../src/phases/registry"
+import { loadPhaseTypes, parsePhaseTypeFile, PHASE_TYPE_DIR, resolvedPhaseTypeText, typeNameProblem } from "../src/phases/custom"
+import { BUILTIN_PHASE_TYPES, builtinTypeText, phasesProblem, resolvePhases } from "../src/phases/registry"
 import { phaseTypeRoleProblems } from "../src/switches"
 
 const FULL = [
@@ -215,5 +215,42 @@ describe("resolvePhases / phasesProblem", () => {
     expect(phasesProblem("review,nope,implement", types)).toContain("unknown phase type(s) nope (known: analysis")
     expect(phasesProblem("review,,implement", types)).toContain("without empty items")
     expect(phasesProblem("review,test", types)).toContain("must contain implement")
+  })
+})
+
+// The resolved raw text of one registered phase type (plans/0351, the
+// formulation todo's phase stamp): a project type's file, or a built-in's
+// canonical entry text.
+describe("resolvedPhaseTypeText / builtinTypeText", () => {
+  test("a project type resolves to its file's bytes — undefined without a directory or once the file is gone", () => {
+    const dir = mkdtempSync(join(tmpdir(), "auto-phase-type-"))
+    try {
+      mkdirSync(join(dir, PHASE_TYPE_DIR), { recursive: true })
+      writeFileSync(join(dir, PHASE_TYPE_DIR, "review.md"), MINIMAL)
+      const [entry] = loadPhaseTypes(dir).filter((type) => type.type === "review")
+      expect(resolvedPhaseTypeText(dir, entry!)).toBe(MINIMAL)
+      expect(resolvedPhaseTypeText(undefined, entry!)).toBeUndefined()
+      rmSync(join(dir, PHASE_TYPE_DIR, "review.md"))
+      // The document the composition rendered cannot be read back: no text, no stamp.
+      expect(resolvedPhaseTypeText(dir, entry!)).toBeUndefined()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("a built-in resolves to its entry's canonical text — deterministic, independent of the literal's key order, moved by any field", () => {
+    const implement = BUILTIN_PHASE_TYPES.find((entry) => entry.type === "implement")!
+    const text = builtinTypeText(implement)
+    expect(text).toBe(builtinTypeText(implement))
+    expect(resolvedPhaseTypeText(undefined, implement)).toBe(text)
+    // Keys sorted at every depth, in code-unit order: a literal declaring the
+    // same entry in another order is the same text.
+    const reordered = { origin: "builtin" as const, codeWork: true, reasoning: "simple" as const, gates: [], hasTasks: true, taskArtifacts: [], phaseArtifacts: [], decomposeTemplate: "decompose-m", dutiesRef: "m", name: "Implementation", letter: "m" as const, type: "implement" }
+    expect(builtinTypeText(reordered)).toBe(text)
+    expect(JSON.parse(text)).toEqual(implement)
+    expect(text.startsWith('{"codeWork":true,"decomposeTemplate":"decompose-m","dutiesRef":"m"')).toBe(true)
+    // Any field of the entry moves its text (structure and duty slots both).
+    expect(builtinTypeText({ ...implement, gates: ["verdict"] })).not.toBe(text)
+    expect(builtinTypeText(BUILTIN_PHASE_TYPES.find((entry) => entry.type === "test")!)).not.toBe(text)
   })
 })

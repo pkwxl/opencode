@@ -35,6 +35,7 @@ import { taskDoc } from "./docpaths"
 import type { UnitBaseline } from "./git"
 import { checkArtifactSpecs, taskTodoSpec } from "./document/spec"
 import { effectiveDone, scanSubtaskStates, subtaskId } from "./document/state"
+import { POLICY_FIELD_LAYERS, POLICY_FIELD_NAMES, policyFieldLines, policyFieldName, type PolicyRecord } from "./policy-identity"
 import { emitStatus } from "./run-status"
 import { log } from "./log"
 import type { PlanView, TaskView } from "./prompt"
@@ -316,12 +317,15 @@ export function taskBody(text: string): string {
 }
 
 // The task document todo.md as a planning session is asked to write it; the
-// driver itself uses it only for tests and fixtures. The two construction
-// records of the formulation todo (plans/0205 D2/D3) ride the same field
-// block: `Prefix:` (the phase's pre-existing rows the todo was constructed
-// beside — the fixed prefix the session plans around) and `Floor-Digest:`
-// (the floor-assembly digest the digest-keep compares, committed with the
-// todo it describes). Both are driver-written markers of the formulation
+// driver itself uses it only for tests and fixtures. The construction
+// records of the formulation todo ride the same field block: `Prefix:` (the
+// phase's pre-existing rows the todo was constructed beside — the fixed
+// prefix the session plans around; plans/0205 D2), `Floor-Digest:` (the
+// floor-assembly digest the digest-keep compares, committed with the todo it
+// describes; plans/0205 D3) and the per-layer identity stamps
+// `Policy-<Layer>:` (which content produced the todo — one per resolved
+// layer, in the order's layers; plans/0351, the grammar's home
+// src/policy-identity.ts). All are driver-written markers of the formulation
 // unit alone; `newTaskProblems` refuses them on a planned task.
 export function renderTaskTodo(input: {
   id: string
@@ -334,6 +338,7 @@ export function renderTaskTodo(input: {
   touches?: string
   prefix?: string[]
   floorDigest?: string
+  policy?: PolicyRecord
   goal?: string
   scope?: string
   acceptance?: string
@@ -348,6 +353,7 @@ export function renderTaskTodo(input: {
     ...(input.touches !== undefined ? [`Touches: ${input.touches}`] : []),
     ...(input.prefix?.length ? [`Prefix: ${input.prefix.join(", ")}`] : []),
     ...(input.floorDigest !== undefined ? [`Floor-Digest: ${input.floorDigest}`] : []),
+    ...(input.policy !== undefined ? policyFieldLines(input.policy) : []),
     "",
     "## Goal",
     "",
@@ -1099,6 +1105,15 @@ export async function newTaskProblems(
   if (fields.closed !== undefined) problems.push(`${paths.pending} carries a \`Closed:\` field — the closure record belongs to a done.md; remove the field line`)
   if (fields.prefix !== undefined) problems.push(`${paths.pending} carries a \`Prefix:\` field — the driver's record of the formulation unit's pre-existing tasks; remove the field line`)
   if (fields["floor-digest"] !== undefined) problems.push(`${paths.pending} carries a \`Floor-Digest:\` field — the driver's record of the formulation unit's floor assembly; remove the field line`)
+  // The per-layer identity stamps (plans/0351, 0319 Stage C1): the third
+  // construction record, the same copying hazard — a session reading its own
+  // todo sees them beside the digest it is already refused.
+  for (const layer of POLICY_FIELD_LAYERS) {
+    const field = policyFieldName(layer)
+    if (fields[field.toLowerCase()] !== undefined) {
+      problems.push(`${paths.pending} carries a \`${field}:\` field — the driver's record of which content produced the formulation unit (plans/0351); remove the field line`)
+    }
+  }
   // The field block's near-miss scan (0228 D2, enacting 0165-152): a blank
   // line, a comment or a near-miss colon form between the title and the body
   // silently ended the block and dropped the declaration — the shapes above
@@ -1111,8 +1126,9 @@ export async function newTaskProblems(
 // The task document's field vocabulary for the near-miss scan (0228 D2):
 // the mandatory `Phase:`, the dependency/execution fields of the unit
 // grammar, the whole-task consumables declaration (0096 D6) and the driver's
-// own markers a session must never carry (0171 D6 / 0205 D2).
-const TASK_FIELD_SCAN = ["Phase", "Depends", "Touches", "Decompose", "Artifacts", "Formulate", "Close-audit", "Closed", "Prefix", "Floor-Digest"] as const
+// own markers a session must never carry (0171 D6 / 0205 D2; the per-layer
+// identity stamps since 0351).
+const TASK_FIELD_SCAN = ["Phase", "Depends", "Touches", "Decompose", "Artifacts", "Formulate", "Close-audit", "Closed", "Prefix", "Floor-Digest", ...POLICY_FIELD_NAMES]
 
 
 // Task ids already taken when a phase is planned: those listed in any other

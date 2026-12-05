@@ -15,6 +15,7 @@ import { resolvedVerifyPlan, verifyPlanCharterText } from "./intent/guarantees"
 import { taskNumber, taskNumberFloor } from "./numbering"
 import { phaseLabel, phaseName, type PhaseUnit } from "./phases"
 import type { PhaseTypeEntry } from "./phases/registry"
+import type { PolicyRecord } from "./policy-identity"
 import type { PromptFacts } from "./prompt"
 import { loadPlan, qualifiedPhase, renderTaskIndex, renderTaskTodo, taskIndexPath, taskStatePaths, unitSynthDigest, type PlanPhase, type Task } from "./tasks"
 import { parseIndex, parseUnitDoc } from "./document/unit"
@@ -98,11 +99,17 @@ export async function formulationNumber(dir: string, phase: PlanPhase): Promise<
 // and the todo alone rewritten (its own commit of the same grammar — the
 // changed-input restart path) only when it differs, and a formulation task
 // already in_progress is never rewritten (the session may have read it).
-// `record` (plans/0205 D2/D3) threads the construction's two committed
+// `record` (plans/0205 D2/D3) threads the construction's committed
 // records into the todo's field block: the floor-assembly digest the
 // digest-keep compares (`Floor-Digest:`) and the pre-existing rows the todo
 // was constructed beside (`Prefix:`) — both omitted when absent, so a
 // construction without them renders the pre-0205 document byte-identically.
+// `policy` (plans/0351) is the third: the per-layer identities of the
+// content that produced the todo (`Policy-<Layer>:`, one per resolved layer
+// — src/policy-identity.ts), written only as the document is: a landed todo
+// the digest-keep preserves keeps the stamps it was written with, and the
+// floor digest excludes them (the preview document renders none), so the
+// idempotence key never circles through its own record.
 // numberStart of the result is the formulation number + 1 — the first number
 // the formulation session's own tasks may take. The record's optional
 // `stage` (plans/0281) names the commit's stage word — the floor default
@@ -119,7 +126,7 @@ export async function constructFormulation(
   dir: string,
   phase: PhaseUnit,
   body: { goal: string; scope: string; acceptance: string },
-  record?: { digest?: string; prefix?: string[]; stage?: string; keepMatchingFloor?: boolean },
+  record?: { digest?: string; prefix?: string[]; stage?: string; keepMatchingFloor?: boolean; policy?: PolicyRecord },
 ): Promise<ConstructedFormulation> {
   const state = await formulationState(dir, phase)
   if (state.type === "foreign") {
@@ -153,6 +160,7 @@ export async function constructFormulation(
     depends: "none",
     ...(record?.prefix?.length ? { prefix: record.prefix } : {}),
     ...(record?.digest !== undefined ? { floorDigest: record.digest } : {}),
+    ...(record?.policy !== undefined ? { policy: record.policy } : {}),
     goal: body.goal,
     scope: body.scope,
     acceptance: body.acceptance,
@@ -165,6 +173,10 @@ export async function constructFormulation(
   // Transfer compares the input floor even when the landed todo carries a
   // different body from executor synthesis. Older todos may use the local
   // record. Keep the original todo digest pinned when reusing those bytes.
+  // The stamps ride the document, never the digest (plans/0351): a todo the
+  // digest-keep preserves keeps the stamps it was written with — a pre-0351
+  // todo gains none, one written under other layers keeps its own (the
+  // record explains the past; keying the keep per layer is Stage E1's).
   if (!fresh && previous !== undefined && record?.keepMatchingFloor && record.digest !== undefined) {
     const previousFloor = parseUnitDoc(previous).fields["floor-digest"] || await unitSynthDigest(dir, id)
     if (previousFloor === record.digest) return { type: "current", id, numberStart: n + 1 }

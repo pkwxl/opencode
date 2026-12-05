@@ -62,7 +62,8 @@ export function loadModes(dir?: string): Record<string, ModeSpec> {
 }
 
 // The resolved raw text of one registered mode (plans/0335, 0319 B2's
-// selection stamp's input): the target directory's overlay file when the
+// selection stamp's input; the formulation todo's mode stamp reads the same
+// text since plans/0351): the target directory's overlay file when the
 // name is overridden there, else the built-in's own text — the same
 // resolution order loadModes applies, handed to the identity home as the
 // layer's resolved content. Undefined when the name resolves to nothing
@@ -70,6 +71,11 @@ export function loadModes(dir?: string): Record<string, ModeSpec> {
 // but resolves to no text is a state error, never a silent digest of
 // nothing).
 export function resolvedModeText(dir: string | undefined, name: string): string | undefined {
+  if (dir !== undefined) {
+    for (const file of overlayMarkdownFiles(dir, "modes", "mode")) {
+      if (file.name === name) return file.text
+    }
+  }
   const builtins: Record<string, string> = {
     migrate: builtinMigrate,
     debug: builtinDebug,
@@ -77,12 +83,15 @@ export function resolvedModeText(dir: string | undefined, name: string): string 
     fork: builtinFork,
     pr: builtinPr,
   }
-  if (dir !== undefined) {
-    for (const file of overlayMarkdownFiles(dir, "modes", "mode")) {
-      if (file.name === name) return file.text
-    }
-  }
-  return builtins[name]
+  const path = builtins[name]
+  // The built-in's import is a reference to its file, never the file's text:
+  // the absolute path under `bun run` / `bun test`, the embedded-files path
+  // (`/$bunfs/root/<name>-<id>.md`) inside a compiled binary — the reference
+  // loadModes reads through above. Read, not returned (plans/0351's
+  // measurement: this arm returned the reference, so a built-in's identity
+  // was the digest of a path — machine-dependent in development, a
+  // build-local name in the binary — and no content change moved it).
+  return path === undefined ? undefined : readFileSync(path, "utf8")
 }
 
 // Parse a mode file's content; throws on an invalid file, naming the missing or
