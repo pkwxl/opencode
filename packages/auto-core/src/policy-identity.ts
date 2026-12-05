@@ -1,16 +1,18 @@
-// Policy identity (plans/0319 Stage C1, plans/0351): the one production home
-// of a composition's per-layer resolution — which resolved text each of the
-// six layers contributed — and of the record of their identities. The prompt
-// specification's identity rule (plans/0319, "Identity is content-derived;
-// ordering is supplied"; the primitives in src/provenance.ts, plans/0334):
-// every layer's RESOLVED content has a content identity, a sha256 over its
-// text; a composition identity digests the ordered (layer, identity) pairs
-// one artifact actually bound. Identity is derived, never authored — no
-// version field enters any content grammar (P5, P6). The digest home stays
-// pure (the resolved texts handed in); the resolution is this module's, one
-// home so no call site resolves a layer for itself (P5) and the later
-// Stage C slices compose what stands here rather than re-deciding it: the
-// commit trailer (C2), the wire's `policy` field (C3), the drift rows (C4).
+// Policy identity (plans/0319 Stage C1, plans/0351; Stage C2, plans/0352):
+// the one production home of a composition's per-layer resolution — which
+// resolved text each of the six layers contributed — and of the record of
+// their identities. The prompt specification's identity rule (plans/0319,
+// "Identity is content-derived; ordering is supplied"; the primitives in
+// src/provenance.ts, plans/0334): every layer's RESOLVED content has a
+// content identity, a sha256 over its text; a composition identity digests
+// the ordered (layer, identity) pairs one artifact actually bound. Identity
+// is derived, never authored — no version field enters any content grammar
+// (P5, P6). The digest home stays pure (the resolved texts handed in); the
+// resolution is this module's, one home so no call site resolves a layer for
+// itself (P5) and the Stage C slices compose what stands here rather than
+// re-deciding it: the todo's field stamps (C1) and the coordinator commit's
+// trailer lines (C2) render one vocabulary from here; the wire's `policy`
+// field (C3) and the drift rows (C4) are the later slices'.
 //
 // What a layer's text is (0319's list, ruled for the record in plans/0351):
 //
@@ -30,9 +32,11 @@
 //           file's bytes by path; a derived text as handed), in binding
 //           order — the layer absent when any bound document cannot be read
 //           back (never a shorter list, never a throw).
-//   unit    the unit's own document, as the composition handed it — never
+//   unit    the unit's own document, as the composition handed it. Never
 //           the formulation todo's own stamp: a document cannot carry its
-//           own digest (plans/0351 — the todo says nothing of `unit`).
+//           own digest (plans/0351 — the todo says nothing of `unit`); a
+//           grant's composition hands the unit's body to its prompt, so the
+//           record a grant's commits carry names it (plans/0352).
 //
 // A layer that resolved nothing carries no identity: absent from the record,
 // never a digest of nothing and never a guess (P12) — one rule for every
@@ -230,7 +234,9 @@ export function readRoundTexts(dir: string, sources: readonly RoundSource[]): Bo
 export const POLICY_FIELD_PREFIX = "Policy-"
 export const POLICY_FIELD_LAYERS: readonly IdentityLayer[] = LAYER_ORDER.filter((layer) => layer !== "unit")
 
-export const policyFieldName = (layer: IdentityLayer): string => `${POLICY_FIELD_PREFIX}${layer.charAt(0).toUpperCase()}${layer.slice(1)}`
+// The layer's word in both carriers' names: the capitalized layer name.
+const layerWord = (layer: IdentityLayer): string => `${layer.charAt(0).toUpperCase()}${layer.slice(1)}`
+export const policyFieldName = (layer: IdentityLayer): string => `${POLICY_FIELD_PREFIX}${layerWord(layer)}`
 
 // The stamps' field names — the near-miss scan's vocabulary beside the
 // marker guards' own (src/tasks.ts TASK_FIELD_SCAN, 0228 D2's home).
@@ -242,5 +248,38 @@ export function policyFieldLines(record: PolicyRecord): string[] {
   return POLICY_FIELD_LAYERS.flatMap((layer) => {
     const identity = record.layers[layer]
     return identity === undefined ? [] : [`${policyFieldName(layer)}: ${identity}`]
+  })
+}
+
+// —— the record's commit grammar: the coordinator's trailer lines ——
+//
+// Per-layer identities on every commit the coordinator makes over a grant —
+// a sibling of the `Auto-Stage` family (plans/0319 Stage C2 "The record
+// carries it"; plans/0352): `Auto-Policy-<Layer>: <hex>`, one line per
+// resolved layer, in the order's layers, each carrying the full identity
+// exactly as the todo's stamp carries it for the same text — one home renders
+// both carriers, so no truncation rule is kept in sync and no second grammar
+// hides inside a value (0351's reasons for one field per layer apply: a
+// person greps a layer by name, `git log --format='%(trailers:key=Auto-Policy-Mode,valueonly)'`).
+// The line is the trailer block's own `Key: value` shape, which the block's
+// reader (src/git.ts trailerBlock) parses beside Auto-Task, Auto-Stage and
+// Auto-Nested. Every layer rides here, the unit's included: a commit is not
+// the unit's document, so it can name it. Additive (P13): a grant without a
+// record renders no line and its commits' messages are byte-identical to
+// before — an entry the ledger holds from before this ruling (a lease in
+// flight across a daemon upgrade, P20), a composition that resolved no layer
+// (P12: never a digest of nothing).
+export const POLICY_TRAILER_PREFIX = "Auto-Policy-"
+export const policyTrailerKey = (layer: IdentityLayer): string => `${POLICY_TRAILER_PREFIX}${layerWord(layer)}`
+
+// The trailer lines of a grant's record — one per resolved layer, in the
+// order's layers; none for no record. Plain lines for the commit message's
+// writer (src/git.ts message): that layer imports nothing from here, so the
+// caller hands it what this home rendered.
+export function policyTrailerLines(record: PolicyRecord | undefined): string[] {
+  if (record === undefined) return []
+  return LAYER_ORDER.flatMap((layer) => {
+    const identity = record.layers[layer]
+    return identity === undefined ? [] : [`${policyTrailerKey(layer)}: ${identity}`]
   })
 }

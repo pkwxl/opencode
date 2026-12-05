@@ -143,6 +143,12 @@ export const REPO_LANE: readonly string[] = [
   // transfer's digest-keep, the coordinator's synthesize settlement; the
   // home's pure half rides the same file.
   "test/policy-identity.test.ts",
+  // The policy trailer (plans/0319 Stage C2, plans/0352): every seat over
+  // real git repositories — the share, the park, the nested roots, the
+  // close-out, the lane landing and the synthesize construction; the replay
+  // after a daemon's death at a checkpoint (a child process per crash); the
+  // determinism children. The grammar's pure half rides the same file.
+  "test/policy-trailer.test.ts",
   // The protocol-doc ratchet (plans/0280): pure doc-and-constant reads, but
   // listed beside the executor family it pins.
   "test/protocol-doc.test.ts",

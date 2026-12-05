@@ -109,7 +109,14 @@ export async function formulationNumber(dir: string, phase: PlanPhase): Promise<
 // — src/policy-identity.ts), written only as the document is: a landed todo
 // the digest-keep preserves keeps the stamps it was written with, and the
 // floor digest excludes them (the preview document renders none), so the
-// idempotence key never circles through its own record.
+// idempotence key never circles through its own record. `commitPolicy`
+// (plans/0352) is the commit's own record, a different composition's: the
+// trailer lines the construction commit carries after its stage — the
+// coordinator's synthesize settlement hands the synthesize GRANT's record
+// (the composition the holder's brief was rendered under) beside the
+// document's stamps (the settlement's derivation). The transfer operation's
+// floor construction passes none (no grant): its message is byte-identical
+// to before.
 // numberStart of the result is the formulation number + 1 — the first number
 // the formulation session's own tasks may take. The record's optional
 // `stage` (plans/0281) names the commit's stage word — the floor default
@@ -126,7 +133,7 @@ export async function constructFormulation(
   dir: string,
   phase: PhaseUnit,
   body: { goal: string; scope: string; acceptance: string },
-  record?: { digest?: string; prefix?: string[]; stage?: string; keepMatchingFloor?: boolean; policy?: PolicyRecord },
+  record?: { digest?: string; prefix?: string[]; stage?: string; keepMatchingFloor?: boolean; policy?: PolicyRecord; commitPolicy?: readonly string[] },
 ): Promise<ConstructedFormulation> {
   const state = await formulationState(dir, phase)
   if (state.type === "foreign") {
@@ -188,7 +195,7 @@ export async function constructFormulation(
   if (fresh) {
     await Bun.write(indexFile, renderTaskIndex(qualifiedPhase(phase), [{ id, title }]))
   }
-  const settled = await commitTree(dir, task, { stage: record?.stage ?? "phase-formulate", subject: `PLAN formulate ${phaseText(phase)}` })
+  const settled = await commitTree(dir, task, { stage: record?.stage ?? "phase-formulate", subject: `PLAN formulate ${phaseText(phase)}`, ...(record?.commitPolicy !== undefined ? { policy: record.commitPolicy } : {}) })
   if (!settled.ok) {
     return {
       type: "failed",

@@ -233,11 +233,14 @@ export async function deleteBranch(dir: string, branch: string): Promise<Worktre
 // textual merge survives — so the merge resolves them onto the main tree's
 // side and concludes; the re-derivation right after sets the true ticks. Any
 // other conflicted path is a real conflict and aborts.
-export function laneLandingMessage(task: { id: string; title: string }): string {
-  return message(commitTitle(`${task.id} landing ${shortTitle(task.title)}`), task, "landing")
+// `task.policy` (plans/0352) is the executor landing's grant record — the
+// trailer lines the coordinator's identity home rendered (an ordinary lane
+// landing carries none, and its message is byte-identical to before).
+export function laneLandingMessage(task: { id: string; title: string; policy?: readonly string[] }): string {
+  return message(commitTitle(`${task.id} landing ${shortTitle(task.title)}`), task, "landing", [], undefined, task.policy)
 }
 
-export async function landBranch(dir: string, branch: string, task: { id: string; title: string }, own: readonly string[] = []): Promise<LandResult> {
+export async function landBranch(dir: string, branch: string, task: { id: string; title: string; policy?: readonly string[] }, own: readonly string[] = []): Promise<LandResult> {
   const subject = laneLandingMessage(task)
   // The identity fallback applies to the merge commit like any other.
   const merged = await git(dir, [...(await identityArgs(dir)), "merge", "--no-ff", "-m", subject, branch])

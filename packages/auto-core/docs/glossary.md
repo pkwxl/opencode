@@ -219,7 +219,7 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 | 统一提交 | unified commit | `src/git.ts`; sessions never commit |
 | 提交边界 | commit boundary | `plans/0021` |
 | 完成判定 | completion condition | "Committing is the completion condition" |
-| driver 提交 | driver commit | Carries the `Auto-Stage:` trailer |
+| driver 提交 | driver commit | Carries the `Auto-Stage:` trailer; one the coordinator makes over an executor grant carries that grant's `Auto-Policy-<Layer>:` lines beside it (`plans/0352`) |
 | 门禁 | gate | |
 | clean 门禁 | clean gate | Requires a clean worktree before a unit starts |
 | 脏区 | dirty area | Uncommitted changes that block the clean gate |
@@ -413,7 +413,7 @@ Write these verbatim, in backticks, and never translate or paraphrase them. Stor
 - Phase handover sections: `## Key decisions`, `## Constraints and pitfalls`, `## Required reading for the next phase`, `## Artifact index`
 - Unit field block: `Phase: R-NN.P<nn>`, `Formulate:` (the formulation unit's marker, `plans/0095`), `Depends:`, `Touches:`, `Closed: <reason>` (written by `closeUnit` only), `Policy-Frame:` / `Policy-Intent:` / `Policy-Mode:` / `Policy-Phase:` / `Policy-Round:` (the formulation unit's per-layer identity stamps, written by the construction only — `plans/0351`); custom phase type `Gate: acceptance`, `Reasoning: deep` / `Reasoning: simple`
 - Knowledge-doc terminator `DONE`
-- Language-neutral: `<!-- auto: eof -->`, `- [ ]` / `- [x]`, `AUTO-RESOLVE:`, `AUTO-DECISION:`, `AUTO-FIXME:`, `[DRIVER]`, `Auto-Stage:` / `Auto-Nested:` trailers
+- Language-neutral: `<!-- auto: eof -->`, `- [ ]` / `- [x]`, `AUTO-RESOLVE:`, `AUTO-DECISION:`, `AUTO-FIXME:`, `[DRIVER]`, `Auto-Stage:` / `Auto-Nested:` / `Auto-Policy-<Layer>:` trailers
 - File and directory names: `todo.md` / `done.md`, `tasks.md`, `phases.md`, `subtasks.md`, `context.md`, `report.md`, `round.md`, `handoff.md` / `testhandoff-<n>.md`, `.auto/*`, `docs/T-NNN/`, `docs/R-NN/`, `S<nn>`
 
 ## Confusable terms

@@ -5,6 +5,7 @@ import { taskChangedPaths } from "./git"
 import { docScope, pathsOverlap } from "./lane-scope"
 import { renderParkRelease, type PromptFacts, type TaskDocs } from "./prompt"
 import { taskStatePaths, type Plan, type Task } from "./tasks"
+import { collectRenders, type RenderEvent } from "./template"
 
 // The steer chain's bounds (plans/0168 D1, finding 0165-018): past the
 // advisory count of one scope's continuations the next session's prompt
@@ -68,17 +69,26 @@ export async function parkCheck(planDir: string, plan: Plan, task: Task, blocker
 // surface, and the successor re-reads it like a declared one. The successor
 // judges whether the consumable it waited for exists; it may park again or
 // surface gaps.
-export async function parkReleaseNote(facts: PromptFacts, dir: string, plan: Plan, task: Task, docs: TaskDocs): Promise<string> {
+// `events` (plans/0352) collects the engine events of the note's render —
+// the frame layer's input for the grant's record: the note is part of the
+// prompt the holder receives, so its library texts belong to the frame. The
+// render is the function's one synchronous engine call, bracketed where it
+// happens (collectRenders' rule — the git read above is awaited first); the
+// caller hands its accumulator, and a caller that passes none gets the note
+// as before.
+export async function parkReleaseNote(facts: PromptFacts, dir: string, plan: Plan, task: Task, docs: TaskDocs, events?: RenderEvent[]): Promise<string> {
   const blocker = task.parked!
   const closed = plan.closed.get(blocker)
   const changed = await taskChangedPaths(dir, blocker)
   const scope = task.touches?.length ? docScope(task) : undefined
   const surface = (scope === undefined ? changed : changed.filter((path) => scope.some((touch) => pathsOverlap(touch, path)))).slice(0, 15)
-  return renderParkRelease(facts, {
+  const note = collectRenders(() => renderParkRelease(facts, {
     blocker,
     ended: closed !== undefined ? `closed without completing (${closed})` : "completed",
     files: surface,
     handoffFile: docs.handoff,
     more: Math.max(0, changed.length - surface.length),
-  })
+  }))
+  events?.push(...note.events)
+  return note.out
 }

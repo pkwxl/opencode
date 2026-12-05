@@ -47,13 +47,24 @@ import { log } from "./log"
 // body (plans/0053 D21): optional multi-line commit body between the subject
 // and the trailers (the close commit lists the units it closed). Absent, the
 // message is byte-identical to the bodyless format every existing commit uses.
-export function message(subject: string, task: { id: string }, stage: string, nested: { rel: string; sha: string }[] = [], body?: string): string {
+// policy (plans/0319 Stage C2, plans/0352): optional trailer lines after
+// `Auto-Stage` and before the Auto-Nested lines — the coordinator's per-layer
+// record of the composition its grant was rendered under (`Auto-Policy-<Layer>:
+// <hex>`, one line per resolved layer, rendered by the identity home
+// src/policy-identity.ts and handed here as plain lines: this is a low layer
+// and imports nothing of the engine). The commit's own record rides its own
+// identity — the task, the stage, the composition — and the nested roots'
+// alignment record closes the block. Absent or empty, the message is
+// byte-identical to the format every commit before this ruling uses (P13:
+// additive; P10: the floor). A commit made without a grant carries none.
+export function message(subject: string, task: { id: string }, stage: string, nested: { rel: string; sha: string }[] = [], body?: string, policy: readonly string[] = []): string {
   return [
     subject,
     "",
     ...(body ? [body.replace(/\s+$/, ""), ""] : []),
     `Auto-Task: ${task.id}`,
     `Auto-Stage: ${stage}`,
+    ...policy,
     ...nested.map((repo) => `Auto-Nested: ${repo.rel} @ ${repo.sha}`),
   ].join("\n")
 }
@@ -109,11 +120,14 @@ export type CommitResult = { ok: boolean; failures: { rel: string; error: string
 // 0132 D2): the wall close's record commit — when the tracked diff is empty
 // (the door was already removed by hand, the targets recovered from the
 // live allows) the commit still lands, carrying the recorded targets in its
-// message; only the root repository honors it.
+// message; only the root repository honors it. policy (plans/0352): the
+// trailer lines `message` writes after the stage — the coordinator's grant
+// record, handed by the one caller that lands over a grant (the synthesize
+// settlement's construction); absent everywhere else, the floor.
 export async function commitTree(
   dir: string,
   task: { id: string; title: string },
-  info: { stage: string; subject: string; body?: string; allowEmpty?: boolean },
+  info: { stage: string; subject: string; body?: string; allowEmpty?: boolean; policy?: readonly string[] },
   paths?: readonly string[],
 ): Promise<CommitResult> {
   // A work tree git refuses to open never idles the commit boundary
@@ -187,7 +201,7 @@ export async function commitTree(
         // message is the record; git would refuse without the flag.
         ...(!changes && info.allowEmpty ? ["--allow-empty"] : []),
         "-m",
-        message(subject, task, info.stage, nested, info.body),
+        message(subject, task, info.stage, nested, info.body, info.policy),
         // The subtree confinement's commit half (plans/0174 D2, 0165-138):
         // a bare `git commit` takes the whole index, and the person's staged
         // work elsewhere in an enclosing repository would ride the driver's
@@ -1415,7 +1429,7 @@ export type GitOps = {
   commitTree(
     dir: string,
     task: { id: string; title: string },
-    info: { stage: string; subject: string; body?: string; allowEmpty?: boolean },
+    info: { stage: string; subject: string; body?: string; allowEmpty?: boolean; policy?: readonly string[] },
     paths?: readonly string[],
   ): Promise<CommitResult>
   beginUnit(dir: string, opts: { dryrun?: boolean }, task: { id: string; title: string }): Promise<UnitGate>

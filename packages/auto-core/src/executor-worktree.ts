@@ -5,7 +5,10 @@ import { addWorktreeAt, deleteBranch, landBranch, laneLandingMessage, removeWork
 
 export type ExecutorWorkspace = { id: string; start: string; established?: true }
 export type ExecutorLanding = { parent: string; share: string; tree: string }
-type Task = { id: string; title: string }
+// The landing's unit and, from plans/0352, the grant record's trailer lines
+// the merge commit carries (plain lines — this leaf imports the message
+// builder, never the identity home that rendered them).
+type Task = { id: string; title: string; policy?: readonly string[] }
 
 const sha = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/

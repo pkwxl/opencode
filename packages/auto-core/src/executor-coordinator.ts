@@ -25,6 +25,7 @@ import { contentAtBase, EMPTY_TREE, git, identityArgs, message, repoRoots, statu
 import { log } from "./log"
 import { docEligible, docScope, scopesDisjoint } from "./lane-scope"
 import { acquireRunLock, liveRunLock } from "./lock"
+import { policyTrailerLines } from "./policy-identity"
 import { currentPhase, parseQualifiedPhase, readPhases, type PhaseState, type PhaseUnit } from "./phases"
 import { taskNumber } from "./numbering"
 import { declinePlanLoad, loadPlan, markDone, parkedWaiting, plannedTaskProblems, readyTasks, runtimeParked, setParked, takenTaskIds, taskStatePaths, type Task } from "./tasks"
@@ -264,8 +265,21 @@ function sameHolder(a: Holder, b: Holder): boolean {
   return a.token === b.token && a.channel === b.channel
 }
 
+// The share commit's message (plans/0352: every root of a share lands under
+// the one message, and it carries the grant's record — the per-layer
+// identities of the composition the grant's prompt was rendered under — as
+// `Auto-Policy-<Layer>` trailer lines). The lines are rendered from the
+// record the claim persisted on the grant, so every recomposition (the
+// booking's witnesses, the verification's, the nested roots') reproduces the
+// same bytes after a daemon restart, and never from the tree: a composition
+// can move under a live lease, and the commit names the one the holder was
+// briefed under. A grant without a record — an entry the ledger holds from
+// before the ruling (a lease in flight across a daemon upgrade), a
+// composition that resolved no layer — renders no line and its message is
+// byte-identical to the one before.
 function shareMessage(grant: Grant, parked = false): string {
-  if (parked) return message(`${grant.unit} park ${grant.title}`, { id: grant.unit }, "park", [], `Executor lease ${grant.lease}`)
+  const policy = policyTrailerLines(grant.policy)
+  if (parked) return message(`${grant.unit} park ${grant.title}`, { id: grant.unit }, "park", [], `Executor lease ${grant.lease}`, policy)
   // 0278: the audit share's stage word `close-audit` is the push family's
   // own — the construction commits' and the baselines commit's own word
   // (close-audit.ts's three commit sites), the only close-audit-specific
@@ -274,7 +288,7 @@ function shareMessage(grant: Grant, parked = false): string {
   // word is the one reused so the landed share's provenance stays
   // distinguishable from an ordinary execute share's — the FAIL finding's
   // reader reads the audit's commits by their stage.
-  return message(grant.id, { id: grant.unit }, executorStageOf(grant.kind), [], `Executor lease ${grant.lease}`)
+  return message(grant.id, { id: grant.unit }, executorStageOf(grant.kind), [], `Executor lease ${grant.lease}`, policy)
 }
 
 // The share stage word per grant kind (0280's ratchet table): one exported
@@ -1599,7 +1613,11 @@ export async function openExecutorCoordinator(
           checkpoint?.("landing-booked")
         }
         try {
-          landingCommit = await landExecutorWorkspace(dir, worktree, { id: grant.unit, title: grant.title }, booking.landing!)
+          // The merge carries the grant's record too (plans/0352): the
+          // landing is a commit the coordinator makes over the grant, and
+          // its proof below compares the whole message against the one this
+          // call renders from the persisted grant.
+          landingCommit = await landExecutorWorkspace(dir, worktree, { id: grant.unit, title: grant.title, policy: policyTrailerLines(grant.policy) }, booking.landing!)
         } catch (error) {
           return outsidePerimeter(workspaceBlock(error))
         }
@@ -2103,7 +2121,15 @@ export async function openExecutorCoordinator(
       return blocked(`the synthesis reply is invalid: ${composed.problems.join("; ")}. The submitted reply was consumed and ${todo} was restored. Write the complete corrected reply at ${todo}, then retry the original report.`, "executor")
     }
     const construction = composed.construction
-    const landedDoc = await constructFormulation(checkout, construction.phase, construction.todo, construction.record)
+    // The construction commit carries the synthesize grant's record
+    // (plans/0352) — the composition the holder's brief was rendered under,
+    // beside the document's own `Policy-<Layer>` stamps the construction
+    // writes: two compositions, two records, one commit (the stamps are the
+    // settlement's derivation — plans/0351; the trailer is the grant's).
+    const landedDoc = await constructFormulation(checkout, construction.phase, construction.todo, {
+      ...construction.record,
+      ...(grant.policy !== undefined ? { commitPolicy: policyTrailerLines(grant.policy) } : {}),
+    })
     if (landedDoc.type === "dirty" || landedDoc.type === "unreadable") {
       return blocked(`the construction's entry gate refused: ${landedDoc.files.join(", ")}`)
     }
@@ -2126,7 +2152,9 @@ export async function openExecutorCoordinator(
     const { pending, complete } = taskStatePaths(unit)
     const { gaps } = taskDocPaths(unit)
     const paths = new Set([pending, complete, index])
-    const commitMessage = message(`${unit} done`, { id: unit }, "done", [], `Executor close ${grant.lease}`)
+    // The close-out's message carries the verify grant's record (plans/0352)
+    // — recomputed from the persisted entry for both witnesses below.
+    const commitMessage = message(`${unit} done`, { id: unit }, "done", [], `Executor close ${grant.lease}`, policyTrailerLines(grant.policy))
     const finish = async (closeCommit: string): Promise<Receipt> => {
       if (entry.worktree && intent.sourceShare) {
         try {

@@ -23,7 +23,7 @@ import { testLanesProblem } from "./intent/test-lanes"
 import { docEligible } from "./lane-scope"
 import { resolveRoundMode, type ModeSpec } from "./mode"
 import { DEFAULT_CONTEXT_LIMIT } from "./opts"
-import { frameTextsOf, policyRecord, readRoundTexts, registryTexts, type PolicyRecord, type RoundSource } from "./policy-identity"
+import { frameTextsOf, policyRecord, readRoundTexts, registryTexts, type BoundText, type PolicyRecord, type RoundSource } from "./policy-identity"
 import { taskNumber, taskNumberFloor } from "./numbering"
 import { currentPhase, currentRound, phaseGateProblems, phaseGates, phaseHandoverDoc, phaseState, phaseSurveyDoc, phaseTitle, readPhases, type PhaseState, type PhaseUnit } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
@@ -35,7 +35,7 @@ import { promptFacts } from "./prompt-facts"
 import { peekProgress } from "./resume"
 import { releasedRoadmapRound, roadmapLineProblem } from "./roadmap"
 import { autoSwitches } from "./switches"
-import { TemplateError, collectRenders } from "./template"
+import { TemplateError, collectRenders, type RenderEvent } from "./template"
 import { declinePlanLoad, loadPlan, next, PlanLoadError, promptViews, readyTasks, strandedParks, taskIndexPath, taskStatePaths, unmetDepends, type Plan, type PlanRefusal, type Task } from "./tasks"
 
 // 0308: the stop vocabulary's addressing — every wait/blocked answer names
@@ -84,17 +84,35 @@ type Wait = Extract<ExecutorPreview, { kind: "wait" }>
 const modeRefusal = (current: { modeProblem?: string }): Blocked | undefined =>
   current.modeProblem !== undefined ? { kind: "blocked", reason: "config", actor: "person", detail: current.modeProblem } : undefined
 
+// The record of the composition a grant's prompt was rendered under (plans/
+// 0319 Stage C2, plans/0352): the per-layer identities one home resolved
+// (src/policy-identity.ts `grantPolicy` below) at the derivation, attached to
+// every grant kind whichever route derived it. It rides the grant into the
+// ledger entry at the claim and is read from the persisted entry by every
+// commit the coordinator makes over the grant — the `Auto-Policy-<Layer>`
+// trailer lines — never re-derived at a settlement. Absent when no layer
+// resolved (P12: never a record of nothing) and on every entry the ledger
+// holds from before the ruling. The core's alone: the daemon's wire
+// serializer builds each kind's fields by name and carries none of it — the
+// wire field is Stage C3's lockstep.
+type PolicyStamp = { policy?: PolicyRecord }
+
 export type ExecutorPreview =
   | Blocked
   | { kind: "human"; gate: "project-start" | "survey-release"; document: string; detail?: string }
   | { kind: "wait"; reason: "not-ready" | "in-flight"; actor: Actor; detail: string }
-  | { kind: "execute"; unit: string; title: string; touches?: readonly string[]; landed?: { id: string; commit: string }; prompt: string }
-  | { kind: "formulate"; unit: string; title: string; phase: string; index: string; prompt: string }
-  | { kind: "synthesize"; unit: string; title: string; phase: string; index: string; prompt: string }
-  | { kind: "distill"; unit: string; title: string; handover: string; prompt: string }
-  | { kind: "audit"; unit: string; title: string; findings: string; round: number; prompt: string }
+  | ({ kind: "execute"; unit: string; title: string; touches?: readonly string[]; landed?: { id: string; commit: string }; prompt: string } & PolicyStamp)
+  | ({ kind: "formulate"; unit: string; title: string; phase: string; index: string; prompt: string } & PolicyStamp)
+  | ({ kind: "synthesize"; unit: string; title: string; phase: string; index: string; prompt: string } & PolicyStamp)
+  | ({ kind: "distill"; unit: string; title: string; handover: string; prompt: string } & PolicyStamp)
+  | ({ kind: "audit"; unit: string; title: string; findings: string; round: number; prompt: string } & PolicyStamp)
   | { kind: "phase-boundary"; phase: string; problems: readonly string[] }
   | { kind: "done" }
+
+// The step kinds a claim turns into a lease — the grants. The record's
+// derivation (`grantPolicy` below) is keyed by them.
+type GrantStep = Extract<ExecutorPreview, { kind: "execute" | "formulate" | "synthesize" | "distill" | "audit" }> | VerificationPreview | FixPreview
+type GrantKind = GrantStep["kind"]
 
 export type ExecutorSnapshot = {
   // The project's loaded config; a stored retired value never reaches the
@@ -684,20 +702,105 @@ export async function readExecutorAdmissionBlock(dir: string) {
   return "kind" in state ? state : admissionBlock(state)
 }
 
+// —— the grant's record (plans/0319 Stage C2, plans/0352) ——
+//
+// A grant's composition is its prompt, and the record of it — the per-layer
+// identities of the content the prompt was rendered under — is derived
+// here, once, at the derivation a claim is granted from, through the one
+// identity home (no call site resolves a layer for itself: `frameTextsOf`,
+// `registryTexts` and `readRoundTexts` do the work). It rides the grant into
+// the ledger entry at the claim; every commit the coordinator makes over the
+// grant (the share, the park, the close-out, the lane landing, the
+// synthesize construction) carries it as `Auto-Policy-<Layer>` trailer lines
+// recomputed from the persisted entry — never re-derived at a settlement:
+// the tree may move under a live lease, and the commit names the composition
+// the holder was actually briefed under. The frame is the library texts the
+// prompt's own render read — the engine events, collected where the render
+// happens (`collectRenders` brackets the synchronous call alone); for the
+// follow-up kinds that is the wrap-up's or the fix render alone, the execute
+// step they render ahead of their own being the flag's refusal carrier,
+// discarded; for a parked unit's execute grant the park-release note's
+// render joins it (the note is part of the prompt the holder receives); for
+// the synthesize grant the assembly's renders ahead of the template join it
+// (the duty paragraph's, the capped digest's index form — collected where
+// they happen, as the floor's own does).
+//
+// What each kind binds beside the frame, measured on the committed tree
+// (plans/0352's table): every kind renders under the pack and under the
+// phase type's entry; the whole-task, wrap-up and fix renders read the
+// round's mode (their context carries the mode's init and exec sections —
+// the synthesize and the phase-handover renders carry no mode text); the
+// task kinds hand the prompt the unit's document (the body its task block
+// is); the synthesize brief binds the round's source documents and carries
+// neither the unit's document nor the mode; the distill brief binds neither
+// (its unit is the phase, phase-shaped — no task document exists). The
+// table is pinned against the prompts themselves by test/policy-trailer.
+// test.ts: the record names a layer exactly when the prompt carries its
+// text.
+const GRANT_BINDS: Record<GrantKind, { mode?: true; unit?: true; round?: true }> = {
+  execute: { mode: true, unit: true },
+  verify: { mode: true, unit: true },
+  fix: { mode: true, unit: true },
+  formulate: { mode: true, unit: true },
+  audit: { mode: true, unit: true },
+  synthesize: { round: true },
+  distill: {},
+}
+
+// The record of one grant step's composition. The registry layers resolve
+// under the names the snapshot already resolved through (the facts' pack
+// name, the round mode's name, the current phase's entry — the same
+// resolution the renders read), read back through the loaders' own order
+// from `dir`, the tree the snapshot read: a worktree grant's prompt is
+// rendered from the target directory, never from the lane's checkout. The
+// unit is the body the plan loaded, as the render handed it — never a second
+// read of the document. The round layer is the synthesize brief's sources,
+// named as the brief names them (the ids the floor's round stamp takes —
+// plans/0351): a file-backed document read back by path, the digest block
+// the derived text the assembly holds; absent whole when one cannot be read
+// back (the home's rule). Undefined when nothing resolved.
+function grantPolicy(dir: string, state: ExecutorSnapshot, step: GrantStep, events: readonly RenderEvent[]): PolicyRecord | undefined {
+  const current = state.round?.current
+  if (current === undefined) return undefined
+  const binds = GRANT_BINDS[step.kind]
+  const unit = binds.unit === true ? current.plan.tasks.find(({ id }) => id === step.unit)?.body : undefined
+  const round: RoundSource[] = binds.round === true && state.synthesis !== undefined
+    ? state.synthesis.sources.map(({ name, text }) => (name === PRIOR_ROUND_SOURCE ? { id: name, text } : { id: name, path: name }))
+    : []
+  return policyRecord({
+    frame: [...(step.kind === "synthesize" ? state.synthesis?.frame ?? [] : []), ...frameTextsOf(events)],
+    ...registryTexts({ dir, pack: current.facts.pack.name, mode: binds.mode === true ? current.mode?.name : undefined, entry: current.phase.entry }),
+    ...(unit !== undefined ? { unit } : {}),
+    ...(round.length ? { round: readRoundTexts(dir, round) } : {}),
+  })
+}
+
+// A grant step with its record attached — the step itself when no layer
+// resolved (an absent record, never a record of nothing).
+function withGrantPolicy<T extends GrantStep>(dir: string, state: ExecutorSnapshot, step: T, events: readonly RenderEvent[]): T {
+  const policy = grantPolicy(dir, state, step, events)
+  return policy === undefined ? step : { ...step, policy }
+}
+
 export async function readExecutorPreview(dir: string, continuationUnit?: string, route?: ExecutorSnapshot["route"], checkout?: string): Promise<ExecutorPreview> {
   const state = await readExecutorSnapshot(dir, continuationUnit, checkout)
   if ("kind" in state) return state
   state.route = route
   return composed(dir, async () => {
-    const step = deriveExecutorPreview(state)
+    // The pure derivation brackets whole (plans/0352): it is synchronous and
+    // a grant step's renders are its prompt's alone — the snapshot's own
+    // renders (the synthesize assembly's floor) happened before it.
+    const { out: step, events } = collectRenders(() => deriveExecutorPreview(state))
     const current = state.round?.current
-    if (step.kind === "execute" && current) {
+    if (step.kind !== "execute" && step.kind !== "formulate" && step.kind !== "synthesize" && step.kind !== "distill" && step.kind !== "audit") return step
+    if (current === undefined) return step
+    if (step.kind === "execute") {
       const task = current.plan.tasks.find(({ id }) => id === step.unit)
       if (task?.parked !== undefined) {
-        step.prompt += await parkReleaseNote(current.facts, dir, current.plan, task, taskDocPaths(task.id))
+        step.prompt += await parkReleaseNote(current.facts, dir, current.plan, task, taskDocPaths(task.id), events)
       }
     }
-    return step
+    return withGrantPolicy(dir, state, step, events)
   })
 }
 
@@ -766,6 +869,14 @@ export type SynthesisAssembly = {
   // layers the settlement reads, so its stamps are those (the digest stays
   // the floor's: the idempotence key names the floor this todo stands on).
   policy: PolicyRecord | undefined
+  // The frame texts of the assembly's renders that reach the synthesize
+  // prompt ahead of its template (plans/0352), in render order: the capped
+  // prior-round digest's index form, then the duty paragraph's (the pack's
+  // duty text or the core partial it falls back to) — collected where each
+  // render happens, the grant's record joins them to the template render's
+  // own. The floor's render is not among them: the brief keeps only its
+  // input.
+  frame?: readonly BoundText[]
   baseInput: Omit<Parameters<typeof renderFormulationTodo>[1], "synthesis">
 }
 
@@ -848,6 +959,18 @@ export async function readSynthesisAssembly(
       : (await formulationNumber(dir, phase)) + 1
   const charter = formulationAcceptance(facts, entry)
   const base = await readFormulationBaseInput(dir, { phase, plan, config, facts, ...(pre.mode !== undefined ? { mode: pre.mode } : {}) })
+  // The duty paragraph's render, collected where it happens (plans/0352):
+  // the paragraph reaches the synthesize prompt, so the library text it
+  // read (a pack's duty section's partial, or the core's fallback) belongs
+  // to the grant's frame — beside the capped digest's index form the block
+  // above already collected. The list joins them in the assembly's RENDER
+  // order, the block before the duty paragraph: 0351's read order and the
+  // floor's own composition order in readFormulationBaseInput. It is not
+  // the order the brief displays them in — the template shows the duties
+  // before the sources, the digest block the last source — the frame names
+  // what the composition read, in the order it rendered it.
+  const duties = collectRenders(() => planDutyText(facts, entry, { phaseName: entry.name }))
+  const frame = [...(block.frame ?? []), ...frameTextsOf(duties.events)]
   return {
     phase,
     unit: awaiting.id,
@@ -855,7 +978,7 @@ export async function readSynthesisAssembly(
     entry,
     charter,
     chartersText,
-    duties: planDutyText(facts, entry, { phaseName: entry.name }),
+    duties: duties.out,
     sources: assembled.sources,
     missing: assembled.missing,
     seeded: seededLedgerRows(entry),
@@ -864,6 +987,7 @@ export async function readSynthesisAssembly(
       ...(prefixIds.length ? { prefix: prefixIds } : {}),
     },
     policy: base.policy,
+    ...(frame.length ? { frame } : {}),
     baseInput: base.input,
   }
 }
@@ -1103,7 +1227,7 @@ export async function composeSynthesizedTodo(
   }
 }
 
-export type VerificationPreview = {
+export type VerificationPreview = PolicyStamp & {
   kind: "verify"
   unit: string
   title: string
@@ -1113,7 +1237,7 @@ export type VerificationPreview = {
   prompt: string
 }
 
-export type FixPreview = {
+export type FixPreview = PolicyStamp & {
   kind: "fix"
   unit: string
   title: string
@@ -1174,12 +1298,23 @@ export async function readExecutorFollowUp(
 ): Promise<VerificationPreview | FixPreview | FollowUpBlock> {
   const state = await readExecutorSnapshot(dir, continuation ? share.unit : undefined, checkout)
   if ("kind" in state) return state
-  return composed(dir, () => followUpStep(state, share, scoped, worktree))
+  return composed(dir, () => {
+    const followed = followUpStep(state, share, scoped, worktree)
+    // A grant's answer rides with its own render's events (plans/0352): the
+    // record is derived here, where the directory is, off the events the
+    // pure derivation collected at its render.
+    return "events" in followed ? withGrantPolicy(dir, state, followed.step, followed.events) : followed
+  })
 }
 
 // The follow-up derivation proper: pure over the snapshot and the route it
-// sets.
-function followUpStep(state: ExecutorSnapshot, share: FollowUp, scoped: boolean, worktree: boolean): VerificationPreview | FixPreview | FollowUpBlock {
+// sets. A grant's answer rides beside the engine events of its own render
+// (plans/0352) — the execute step the follow-up renders ahead of its prompt
+// is the flag's refusal carrier and is discarded, so the events of the
+// wrap-up's or the fix render alone are the grant's frame, collected where
+// that render happens.
+function followUpStep(state: ExecutorSnapshot, share: FollowUp, scoped: boolean, worktree: boolean):
+  FollowUpBlock | { step: VerificationPreview | FixPreview; events: RenderEvent[] } {
   // The follow-up flag (0276): the landed share's verification or fix round
   // claims the unit through deriveExecutorPreview's ordinary task render —
   // over the phase's formulation unit too, whose standing todo would
@@ -1207,41 +1342,43 @@ function followUpStep(state: ExecutorSnapshot, share: FollowUp, scoped: boolean,
     return { kind: "wait", reason: "not-ready", actor: "workflow", detail: `${share.unit} is outside the current phase route.` }
   }
   const views = promptViews(current.plan, task)
-  if (share.kind === "fix") {
-    return {
-      ...share,
-      title: task.title,
-      touches: task.touches,
-      ...(task.formulate === current.plan.phase ? { phase: current.plan.phase, index: current.plan.index } : {}),
-      // 0278: the audit context rides the fix grant over the standing
-      // close-audit unit — the fence's family arm admits the findings
-      // document for the repair (the marker field the derivation reads).
-      ...(task.closeAudit !== undefined ? { findings: closeAuditFindingsDoc(task.id) } : {}),
-      prompt: renderFix(current.facts, views.plan, views.task, taskDocPaths(task.id), {
-        mode: current.mode,
-        phase: current.phase,
-        continuation: state.continuationHandoff,
-      }),
-    }
-  }
-  return {
-    ...share,
-    title: task.title,
-    index: current.plan.index,
-    prompt: renderWrapup(current.facts, views.plan, views.task, taskDocPaths(task.id), {
-      mode: current.mode,
-      phase: current.phase,
-      commitRange: `${share.baseline}..${share.head}`,
-      docLane: docLaneOf(state, task),
-      // The per-row framing's input (plans/0097 D8; fed under the executor
-      // by plans/0319 Stage A2, as the push wrap-up fed it): a formulation
-      // unit whose todo carries an obligations ledger — the synthesized todo
-      // a landed synthesis composed — is judged row by row; a floor
-      // formulation and every other unit keep the holistic judgment
-      // word-for-word (the P10 floor). The proxy-answer list the push
-      // wrap-up fed beside it has no producer here — the driver that
-      // observed a session's questions spawns none.
-      ...(task.formulate !== undefined ? { ledger: ledgerSection(task.body) } : {}),
-    }),
-  }
+  // The follow-up's own render — the grant's prompt — collected alone: the
+  // bracket wraps this synchronous call and no other (collectRenders' rule).
+  const rendered = collectRenders(() => share.kind === "fix"
+    ? {
+        ...share,
+        title: task.title,
+        touches: task.touches,
+        ...(task.formulate === current.plan.phase ? { phase: current.plan.phase, index: current.plan.index } : {}),
+        // 0278: the audit context rides the fix grant over the standing
+        // close-audit unit — the fence's family arm admits the findings
+        // document for the repair (the marker field the derivation reads).
+        ...(task.closeAudit !== undefined ? { findings: closeAuditFindingsDoc(task.id) } : {}),
+        prompt: renderFix(current.facts, views.plan, views.task, taskDocPaths(task.id), {
+          mode: current.mode,
+          phase: current.phase,
+          continuation: state.continuationHandoff,
+        }),
+      }
+    : {
+        ...share,
+        title: task.title,
+        index: current.plan.index,
+        prompt: renderWrapup(current.facts, views.plan, views.task, taskDocPaths(task.id), {
+          mode: current.mode,
+          phase: current.phase,
+          commitRange: `${share.baseline}..${share.head}`,
+          docLane: docLaneOf(state, task),
+          // The per-row framing's input (plans/0097 D8; fed under the executor
+          // by plans/0319 Stage A2, as the push wrap-up fed it): a formulation
+          // unit whose todo carries an obligations ledger — the synthesized todo
+          // a landed synthesis composed — is judged row by row; a floor
+          // formulation and every other unit keep the holistic judgment
+          // word-for-word (the P10 floor). The proxy-answer list the push
+          // wrap-up fed beside it has no producer here — the driver that
+          // observed a session's questions spawns none.
+          ...(task.formulate !== undefined ? { ledger: ledgerSection(task.body) } : {}),
+        }),
+      })
+  return { step: rendered.out, events: rendered.events }
 }
