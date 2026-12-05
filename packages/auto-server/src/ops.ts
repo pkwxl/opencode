@@ -1036,6 +1036,12 @@ async function runClarify(request: OpRequest): Promise<OpOutcome> {
 // channel that resumes it — the original pair's retry or any claim (the
 // settlement runs on the executor routes, never from this op; plans/0339) —
 // in place of the nothing the field measured (plans/0337 finding 2).
+// Over a unit the record reads done the named unit's never-staged booked
+// report is the refused report's exit (plans/0350): the head sweep books it
+// before the op's own body when the landing guard refuses the share, and
+// otherwise the op runs that settlement itself — it lands what can land, or
+// refuses and books — so the operation answers with the booking on every
+// tier, its line riding the answer beside the sibling sweeps'.
 async function runReconcile(request: OpRequest): Promise<OpOutcome> {
   const { project, body } = request
   for (const key of Object.keys(body ?? {})) {

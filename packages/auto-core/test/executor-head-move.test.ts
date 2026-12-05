@@ -124,11 +124,16 @@ function amendPlan(dir: string, unit: string, touches: string) {
 // The refusal's letter, every refusal of the guard sharing one order (P8):
 // the cause clause names why the settlement will not land over the moved
 // HEAD, the tail the order that does release it — the field's recovery.
-function refusal(base: string, cause: string): { kind: "blocked"; reason: "isolation"; actor: "person"; detail: string } {
+// plans/0350 D3: a booking that never staged carries the person's second
+// exit after the order — the completion books the report without landing at
+// the next wire act; a staged booking (the one call that passes the empty
+// exit) keeps the order as its only release.
+const completion = " Or the person completes the unit (T-001's done.md, committed) — a booked report over a completed unit books without landing at the next wire act."
+function refusal(base: string, cause: string, exit: string = completion): { kind: "blocked"; reason: "isolation"; actor: "person"; detail: string } {
   const short = base.slice(0, 7)
   return {
     kind: "blocked", reason: "isolation", actor: "person",
-    detail: `HEAD moved outside the booked share since its booked base ${short}. ${cause} The share commits only onto that base: set the commit(s) since aside without losing them (a branch or stash of your own), return this branch to ${short} with the share's own uncommitted edits left in place, then retry this report, and bring the set-aside commits back after the share settles — person commits belong between shares, never inside a report window. The cause is outside this lease's permitted writes — a person must inspect the state; retrying cannot fix it.`,
+    detail: `HEAD moved outside the booked share since its booked base ${short}. ${cause} The share commits only onto that base: set the commit(s) since aside without losing them (a branch or stash of your own), return this branch to ${short} with the share's own uncommitted edits left in place, then retry this report, and bring the set-aside commits back after the share settles — person commits belong between shares, never inside a report window.${exit} The cause is outside this lease's permitted writes — a person must inspect the state; retrying cannot fix it.`,
   }
 }
 const causes = {
@@ -255,7 +260,9 @@ test("the lane tier, the lease dead: a successor's claim resumes the settlement 
     // both arms — the measured blindness).
     expect(await coordinator.reconcile()).toEqual({ lines: [expect.stringContaining("nothing to reconcile")] })
     expect(await coordinator.reconcile("T-001")).toEqual({
-      lines: ["ℹ T-001's booked report T-001 exec 1 awaits its settlement — retry the original report pair (its token's brief re-serves the pair) or any claim; the settlement answers the landing or its own refusal"],
+      // plans/0350 D3: the never-staged report's channel carries the
+      // person's other exit beside it.
+      lines: ["ℹ T-001's booked report T-001 exec 1 awaits its settlement — retry the original report pair (its token's brief re-serves the pair) or any claim; the settlement answers the landing or its own refusal; the person's other exit is the unit's completion — a booked report over a completed unit books without landing at the next wire act (plans/0350)"],
     })
     expect(bytes(dir)).toBe(before)
     // The original holder's brief still re-serves the pair (0301).
@@ -470,7 +477,7 @@ test("the boundary: a staged booking keeps its booked parent — refused, and th
     write(dir, "docs/T-001/todo.md", "# Implement part 1\n\nDepends: none\n\n## Scope\n\nImplement the declared file, the scope amended.\n")
     git(dir, ...person, "commit", "-m", "person: amend the unit's scope text", "--", "docs/T-001/todo.md")
     const amendment = git(dir, "rev-parse", "HEAD")
-    expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toEqual(refusal(base, causes.staged))
+    expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toEqual(refusal(base, causes.staged, ""))
     expect(bytes(dir)).toBe(booked)
     const tree = ledger(dir)[0]!.booking!.intent!.tree
     expect(printed.join("\n")).not.toContain("person amendment(s)")

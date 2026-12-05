@@ -224,6 +224,37 @@ describe("manual prompt ratchet", () => {
     expect(coordinator.match(/handedBack: true as const/g)).toHaveLength(1)
   })
 
+  // plans/0350 (the refused report's exit): the manual's FAIL-share sentence
+  // and its report sentence are one ruled relationship with the
+  // coordinator's stale-report retirement and the completion's booking — a
+  // FAIL verdict leaves an earlier tracked report to the settlement and
+  // removes an untracked one itself; a refused report stays booked, retrying
+  // the original pair; a person's commit inside the window refuses the
+  // settlement, and the person's completion books the report without
+  // landing. The behavior lives in test/executor-fail-share.test.ts (the
+  // retirement's flavors, the booking's census, the chain's end); this arm
+  // pins the copy-bearing sides to the retirement's one booking site, the
+  // letter's one home and the booking's single writer.
+  test("the refused report's exit: executor.md's sentences and the coordinator's retirement and booking are pinned together (plans/0350)", () => {
+    const executor = text("executor.md")
+    const coordinator = src("executor-coordinator.ts")
+    expect(executor).toContain("an earlier report git already tracks in the unit directory is left as it stands, the settlement retiring it with the gap list's landing, and an untracked one is your own uncommitted write — remove it yourself, the settlement never deletes a file git holds no history for (plans/0350)")
+    expect(executor).toContain("A refused report stays booked: retry the original pair once its finding is addressed. Person commits belong between shares — a commit inside a report window refuses the settlement, the refusal naming the order — and once the person completes the unit, the booked report books without landing at the next wire act (plans/0350).")
+    // The retirement: booked before the removal; the stale report's letter,
+    // one home for both refusal sites; the untracked report never the
+    // driver's to delete.
+    expect(coordinator).toContain("booking = { ...booking, retireReport: true }")
+    expect(coordinator).toContain("function staleReportLetter(report: string, tracked: boolean): string {")
+    expect(coordinator.match(/staleReportLetter\(report, staleTracked === true\)/g)).toHaveLength(2)
+    expect(coordinator).toContain("the settlement never deletes a file it holds no history for")
+    // The completion's booking: one writer, reached from the settlement's
+    // refusal and the head sweep; the guard's letter carries the person's
+    // second exit for a never-staged booking alone.
+    expect(coordinator).toContain("async function completeBookedReport(")
+    expect(coordinator).toContain('const receipt: ReconciledReceipt = { kind: "reconciled", by: "person-completion" }')
+    expect(coordinator).toContain('(booking.intent === undefined ? completionRemedy(entry.grant.unit, entry.grant.kind) : "")')
+  })
+
   // plans/0276 (0256 stage 2's first convergence kind): the formulate grant
   // kind's 0203 both-sides arm — the executor.md item-2 sentences, the
   // fence's family table and the catalog's formulate letter are one ruled

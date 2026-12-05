@@ -123,7 +123,14 @@ release
   base with the share's own edits in place, retry, and bring the commits
   back after the share settles — person commits belong between shares. A
   refused settlement books no receipt: the report stands booked `ended` until
-  the settlement lands. A booking that staged holds its tree (the staging
+  the settlement lands — or the person completes the unit, the refused
+  report's exit (plans/0350, the paragraph after the attempt cap): a booked
+  report that never staged, over a unit the record reads done, books the
+  `reconciled` receipt (`by: "person-completion"`, the holder's note kept and
+  the refusal's cause appended) at the next wire act when the landing guard
+  refuses it, and at the settlement's own refusal otherwise; the share's
+  uncommitted edits are then the person's to commit, restore or discard. A
+  booking that staged holds its tree (the staging
   wrote it before the hooked commit); when the checkout no longer carries
   the booked tree, the refusal names it, the share's paths and the command
   that reproduces them — `git restore --source=<tree>` over those paths, then
@@ -186,7 +193,15 @@ audit
   with its machine-read `Result: PASS` line (the last `Result:` line
   governs) before the `<!-- auto: eof -->` terminator — or a countable
   FAIL `gaps.md`, written alone (the report absent) with its
-  `Result: FAIL` line and one `### Gap` heading per gap. A PASS
+  `Result: FAIL` line and one `### Gap` heading per gap. A report an earlier
+  verdict left tracked in the unit directory (a hand-reopened unit's second
+  verification, a person-class adoption) is retired by the settlement as a
+  driver effect beside the gap list's landing — the booking's `retireReport`
+  facet, booked before the removal, so one verdict artifact stands after the
+  landing; a share whose own change set is that report's removal settles the
+  same way, a share that modified the tracked report is refused with the
+  restore, and an untracked report is the holder's to remove — never the
+  coordinator's to delete (plans/0350). A PASS
   close-out ticks the index row and renames `todo.md` → `done.md`
   (driver-exclusive shapes, the coordinator's alone). A FAIL opens a fix
   round. A same-token claim over its own booked report answers the terminal
@@ -342,9 +357,15 @@ continuation still stands answering with the two document channels) — and
 ends the chain over any landed share whose unit the person completed, the
 plain landing included (plans/0338; evidence-gated the same way — a named
 unit of that class books through the sweep, its line the operation's
-answer); a named unit whose booked report awaits its settlement answers with
-the channel that resumes it — the original pair's retry or any claim, the
-pending report being the settlement's own and never a sweep's (plans/0339);
+answer); a never-staged booked report over a unit the record reads done books
+the same receipt at the next wire act when the landing guard refuses it —
+the one exception to the pending report being the settlement's own and never
+a sweep's (plans/0339; plans/0350), a sweep writing the ledger alone and so
+booking only what provably cannot land; a named unit whose booked report
+awaits its settlement answers with the channel that resumes it — the original
+pair's retry or any claim — while the unit stands open, and over a completed
+unit the operation runs that settlement itself, so the op answers with the
+booking on every tier (plans/0350);
 the menu's `pending` list names the awaiting gate and its document.
 
 The attempt cap (plans/0349). Three spent entries under one step id — a
@@ -365,6 +386,37 @@ name (the completion is the cap's other exit); the handover chains' bounds
 (plans/0168 D1) are another class, restored by nothing — their lines name
 the person's document channels, the completion or the handoff's Status-line
 amendment.
+
+The refused report's exit (plans/0350). A FAIL verification share lands over
+a stale tracked `report.md`: the settlement retires the report as a driver
+effect, booked before the removal as the booking's `retireReport` facet (the
+fix arm's `retireGaps` shape), and the gap list is the unit's one standing
+verdict artifact after the landing — measured on the estate (the settlement
+refused the gap list beside an adopted report, then the report's own
+deletion, and no move of the verifier's could land it) and on the committed
+tree for a hand-reopened unit's second verification alike. A
+report the share modified is the holder's uncommitted work and is refused
+with the restore; an untracked report has no history to return to and is the
+holder's to remove. A refused report stays booked; over a unit the person
+then completed it books the `reconciled` receipt with the provenance
+`person-completion` — never landed, nothing of it staged or committed, the
+holder's first note kept and the refusal's cause appended in the booking's
+note. The class is the never-staged booking alone (no `intent`, and so no
+`landing` or `close`): the one shape of which that assertion holds by
+construction, with no walk and no guess. Three seats write it through one
+booking: the head sweep, at every wire act, when the landing guard refuses
+the share (the guard's own question, asked without running the settlement —
+nothing that could still land is pre-empted); the settlement's own refusal,
+wherever a claim, the original pair's retry or the operation runs it; and
+the `reconcile` operation naming the unit, which runs that settlement over a
+completed unit. The receipt ends the ledger's claim as 0287's does — the
+reservation releases, the unit's follow-up stands no longer, and the lane's
+next unit is claimable on the menu and to an untargeted claim; the share's
+uncommitted edits, if any stand, are the person's, and the clean-tree gate
+names them at the next claim. A booked report that staged is never this
+class's: a share that landed books its landed receipt through the settlement's
+witness arms before any refusal, and the crashed landing above a person's
+commit keeps the order it always kept (plans/0339's standing residual).
 
 A pending settlement does not keep its coordinator run active (plans/0340 —
 until it, it did: 0300's finding 3, 0337's finding 3): the worker stays
@@ -457,7 +509,8 @@ the family default. Each actor's clearing repertoire:
   `clarify`/`transfer`/`reconcile` operations, config amendment,
   replanning, closing a unit, direct git on the project. An exhausted step
   is handed back by the `reconcile` operation naming its unit (the attempt
-  cap, above).
+  cap, above); completing a unit also ends a refused report booked over it
+  (the refused report's exit, above).
 - **operator** — the daemon's human: stop the run (`DELETE /runs/<id>`),
   restart the daemon, inspect the tool tree. The rare invariant-violation
   and worktree-machinery causes.

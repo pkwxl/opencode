@@ -82,6 +82,15 @@ export const REPO_LANE: readonly string[] = [
   // dead-letter arm's classes and the distill arm's own round beside it).
   "test/executor-continuation.test.ts",
   "test/executor-distill.test.ts",
+  // The refused report's exit (plans/0350): the same real-git fixture shape
+  // on the serial floor and the doc tier — the FAIL share's retirement of a
+  // stale tracked report (every flavor, the letters, the floors), the
+  // completion's booking of a never-staged booked report (the census over
+  // the completed unit, every wire act alone over one restored ledger; the
+  // settlement's own refusal; the operation's settlement; the chain's end
+  // routing), the staged and landed shapes never the class's (a real death
+  // inside the settlement among them), and the floors.
+  "test/executor-fail-share.test.ts",
   "test/executor-formulate.test.ts",
   // The HEAD-move deadlock suite (plans/0339): the same real-git fixture
   // shape over a booked report whose checkout the person's amendment moved

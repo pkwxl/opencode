@@ -434,7 +434,7 @@ test("one home, the third reader: the park release note's re-merge surface names
 // the order releases it. A commit outside the surface lands the share over
 // it exactly as 0339 pinned (the control).
 test("0339's bound follows the predicate: an in-window commit under the own directory is inside the write surface — refused with the order; outside it, the share lands over the commit as before", async () => {
-  const order = (short: string) => `The share commits only onto that base: set the commit(s) since aside without losing them (a branch or stash of your own), return this branch to ${short} with the share's own uncommitted edits left in place, then retry this report, and bring the set-aside commits back after the share settles — person commits belong between shares, never inside a report window. The cause is outside this lease's permitted writes — a person must inspect the state; retrying cannot fix it.`
+  const order = (short: string) => `The share commits only onto that base: set the commit(s) since aside without losing them (a branch or stash of your own), return this branch to ${short} with the share's own uncommitted edits left in place, then retry this report, and bring the set-aside commits back after the share settles — person commits belong between shares, never inside a report window. Or the person completes the unit (T-001's done.md, committed) — a booked report over a completed unit books without landing at the next wire act. The cause is outside this lease's permitted writes — a person must inspect the state; retrying cannot fix it.`
   // The control: a commit outside the surface — 0339's class, untouched.
   {
     const dir = declaredProject()

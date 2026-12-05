@@ -1282,6 +1282,56 @@ describe("the lifecycle operations (P1d)", () => {
     })
   })
 
+  // plans/0350 D2 (the refused report's exit): the operation naming a unit
+  // whose never-staged booked report stands over a unit the record reads
+  // done — the ledger shape the field measured answering the retry channel
+  // alone (the report left booked, the lane behind it). The head sweep books
+  // the report at the op's own head, the landing guard refusing it; the
+  // reply carries the booking's line, the ledger the reconciled receipt with
+  // the person's provenance and the guard's cause kept beside the holder's
+  // note; a second call books nothing more.
+  test("the reconcile operation books a refused report over a completed unit — the reply's line, the ledger's receipt and note, the second call booking nothing (plans/0350)", async () => {
+    await withOps(async (h) => {
+      const dir = await phasedProject("auto-ops-reconcile-refused-", "implement")
+      const plan = join("docs", "R-01", "P01-implement")
+      await mkdir(join(dir, plan), { recursive: true })
+      await Bun.write(join(dir, plan, "tasks.md"), "# Tasks\n\n- [ ] T-001 First\n")
+      await mkdir(join(dir, "docs", "T-001"), { recursive: true })
+      await Bun.write(join(dir, "docs", "T-001", "todo.md"), "# First\n\n## Goal\n\nOpen work.\n")
+      const git = gitOf(dir)
+      await git("add", "-A")
+      await git("-c", "user.name=Person", "-c", "user.email=person@example.invalid", "commit", "-qm", "task fixture")
+      const base = (await git("rev-parse", "HEAD")).trim()
+      // The booked report: ended, never staged, never receipted — its
+      // settlement refused over a window the person's completion then moved.
+      const ledger = join(dir, ".auto", "executor-progress.json")
+      await mkdir(join(dir, ".auto"), { recursive: true })
+      await Bun.write(ledger, JSON.stringify([{
+        grant: { id: "T-001 verify 1", kind: "verify", unit: "T-001", title: "First", prompt: "", lease: "booked", attempt: 1, workspace: dir, deadline: 1, budget: 60 },
+        holder: { token: "worker", channel: "work" },
+        base,
+        issued: 1,
+        booking: { outcome: "ended", note: "judged FAIL" },
+      }]))
+      // The person's completion above the booked base.
+      await git("mv", "docs/T-001/todo.md", "docs/T-001/done.md")
+      await Bun.write(join(dir, plan, "tasks.md"), "# Tasks\n\n- [x] T-001 First\n")
+      await git("add", "-A")
+      await git("-c", "user.name=Person", "-c", "user.email=person@example.invalid", "commit", "-qm", "person: T-001 completed")
+      const name = h.register(dir)
+      const named = await h.call("POST", `/projects/${name}/reconcile`, h.control, { unit: "T-001" })
+      expect(named.status).toBe(200)
+      expect(has(named.body, "reconciled the booked report T-001 verify 1 on T-001 — the unit reads done in the durable record (the person's completion); the report never landed and books without landing.")).toBe(true)
+      expect(has(named.body, "awaits its settlement")).toBe(false)
+      const entries = JSON.parse(await Bun.file(ledger).text()) as { booking?: { note?: string; receipt?: unknown } }[]
+      expect(entries[0]!.booking!.receipt).toEqual({ kind: "reconciled", by: "person-completion" })
+      expect(entries[0]!.booking!.note).toBe(`judged FAIL (reconciled: the unit reads done in the durable record (the person's completion); the report never landed — nothing of it was staged or committed; the settlement refused: HEAD moved outside the booked share since its booked base ${base.slice(0, 7)}. Only an execute share lands over person amendments.)`)
+      const again = await h.call("POST", `/projects/${name}/reconcile`, h.control, { unit: "T-001" })
+      expect(has(again.body, "reconciled the booked report")).toBe(false)
+      await rm(dir, { recursive: true, force: true })
+    })
+  })
+
   test("the lock rules: the config ops refuse under a planted live holder, the lock-acquiring ops answer 423, and the read-only halves run beside it", async () => {
     await withOps(async (h) => {
       const dir = await fixtureProject("auto-ops-locked-", {})

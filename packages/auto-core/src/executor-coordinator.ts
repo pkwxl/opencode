@@ -141,7 +141,16 @@ type CloseIntent = { share: string; sourceShare?: string; tree?: string }
 // witness a multi-root settlement replays against, beside the top
 // repository's own booked tree.
 type NestedEvidence = { root: string; base: string; tree: string }
-type EndedBooking = { parent?: string; outcome: "ended"; note?: string; retireGaps?: true; intent?: { tree: string; verdict?: VerifyVerdict; gapCount?: number; continuation?: true; park?: { blocker: string; previous?: string }; nested?: NestedEvidence[] }; landing?: ExecutorLanding; close?: CloseIntent; receipt?: Receipt }
+// plans/0350 D1 — `retireReport` is the verify FAIL arm's own driver effect,
+// the fix arm's `retireGaps` symmetrical: a `report.md` an earlier verdict
+// landed (or a person-class commit adopted) and git tracks at the booked base
+// is removed beside the gap list's landing, booked before the mutation —
+// one verdict artifact stands after the landing (the spec's verify rule,
+// docs/protocol.md). Read by the settlement's
+// verify arm and its post-staging proof alone; the fence needs no facet (the
+// report is the kind's own artifact path). A vocabulary item of the record
+// (P18) — docs/protocol.md names it in the same change.
+type EndedBooking = { parent?: string; outcome: "ended"; note?: string; retireGaps?: true; retireReport?: true; intent?: { tree: string; verdict?: VerifyVerdict; gapCount?: number; continuation?: true; park?: { blocker: string; previous?: string }; nested?: NestedEvidence[] }; landing?: ExecutorLanding; close?: CloseIntent; receipt?: Receipt }
 type Booking =
   | EndedBooking
   | { outcome: "failed"; note?: string; receipt: Receipt }
@@ -623,6 +632,19 @@ function sameDocument(left: string | undefined, right: string): boolean {
   return left !== undefined && left.replaceAll("\r\n", "\n") === right.replaceAll("\r\n", "\n")
 }
 
+// plans/0350 D1 — the stale report's letter beside a FAIL share the
+// retirement did not take (the settlement's verify arm, both refusal sites
+// that can still reach one): an untracked report has no history to return
+// to, so its removal is the holder's own — never the driver's deletion
+// (P20); a tracked one the share MODIFIED is the holder's uncommitted work,
+// restored by its author, and the settlement then retires it with the gap
+// list's landing.
+function staleReportLetter(report: string, tracked: boolean): string {
+  return tracked
+    ? `${report} is tracked here from an earlier verdict and this share changed it — a FAIL share leaves the report to the settlement: restore it (git checkout -- ${report}) and write the gap list alone, then retry; the settlement retires the stale report beside the gap list's landing`
+    : `${report} is present beside the gap list and git tracks none of it — a FAIL share writes the gap list alone: remove the untracked report yourself (rm ${report}) before retrying; the settlement never deletes a file it holds no history for`
+}
+
 async function gitRead(dir: string, ...args: string[]): Promise<string> {
   const result = await git(dir, args)
   if (result.code !== 0) throw new Error(result.err.trim() || `git ${args[0]} failed`)
@@ -942,16 +964,19 @@ export async function openExecutorCoordinator(
   function serialize<T>(act: () => Promise<T>): Promise<T> {
     if (closed) return Promise.reject(new Error("The executor coordinator is closed."))
     // The dead-letter sweep rides every serialized operation's head (0287),
-    // the continuation re-derivation beside it (0289): one home, serialized
-    // against every derivation — the pin self-clears at the next wire act of
-    // any kind (a claim, a menu read, a heartbeat), so no derivation sees a
-    // reconcileable dead letter or a correctable continuation. Idempotent and
-    // free when none stands (every entry booked or live, no flag whose
-    // evidence flipped — a healthy history's loops skip whole, the
-    // byte-identical floor, P10).
+    // the continuation re-derivation beside it (0289), and the completed
+    // unit's booked report (plans/0350): one home, serialized against every
+    // derivation — the pin self-clears at the next wire act of any kind (a
+    // claim, a menu read, a heartbeat), so no derivation sees a reconcileable
+    // dead letter, a correctable continuation or a report the person's
+    // completion already ended. Idempotent and free when none stands (every
+    // entry booked or live, no flag whose evidence flipped, no receiptless
+    // booking over a completed unit — a healthy history's loops skip whole,
+    // the byte-identical floor, P10).
     const run = tail.then(async () => {
       await reconcileDeadLetters(now())
       await reconcileContinuations()
+      await reconcileCompletedReports()
       return act()
     })
     tail = run.catch(() => undefined)
@@ -1148,7 +1173,10 @@ export async function openExecutorCoordinator(
   // pending report the settlement's; a refused settlement books no receipt at
   // all, the booking standing receiptless — 0342's measurement of 0287's
   // recorded residual, which named a blocked receipt no site writes), and a
-  // pending settlement is never the sweep's.
+  // pending settlement is never the sweep's — the one exception beside it
+  // since plans/0350: a never-staged booked report over a unit the record
+  // reads done (`reconcileCompletedReports`), whose landing the guard
+  // refuses.
   // The sweep's bookings this coordinator session, in order — the reconcile
   // operation drains the buffer so its answer carries every line the sweep
   // booked during the call (the serialize head's included), never a stale
@@ -1251,6 +1279,97 @@ export async function openExecutorCoordinator(
       lines.push(line)
       reconciliationLines.push(line)
       log(line)
+    }
+    return lines
+  }
+
+  // The completed unit's booked report (plans/0350 D2): the person's
+  // completion is a real exit for a refused report. Measured on the estate
+  // (one lane's unit, sitting 33) and on the committed tree: a report
+  // booked `ended` and refused at the landing guard — HEAD moved by the
+  // person's own commit inside the window, a non-execute kind — left the
+  // booking receiptless, and after the person completed the unit every
+  // wire act answered the same refusal or the settlement wait, the lane's
+  // next units behind it; the person's forced arm named a retry that
+  // could not succeed. The class is
+  // the one shape of which "nothing of this share is in history" holds by
+  // construction, no walk and no guess (P12): a booking that never staged —
+  // no `intent`, and so no `landing` or `close`, both of which book beside
+  // one. A staged booking may have landed behind the person's commit and is
+  // never this sweep's (0339's and 0342's standing residuals: the head
+  // witness books a landed share whose commit is HEAD; the crashed landing
+  // above a person commit keeps the order). Landing-checked twice over: the
+  // gate itself, and the guard — a sweep writes the ledger alone, never the
+  // tree or history, so it books only what the settlement provably cannot
+  // land (`landingGuard`, the settlement's own question), and leaves a
+  // booking the guard admits to the settlement (a claim, the pair's retry,
+  // the reconcile operation): nothing is pre-empted that could still land
+  // (P20 — 0339's execute class, the doc tier's landing, the zero-write
+  // floor). The record's read is the completion arm's own (`unitCompleted`,
+  // 0287's predicate) behind its completion file's existence (the no-cost
+  // decline `reconcileContinuations` uses — a healthy pending report never
+  // reaches the plan read); the boundary's unit reads its phases index
+  // alone. The booking is the reconciled receipt (0287's kind — the ledger's
+  // claim ended; it asserts no share, and here that is the truth), the
+  // provenance the person's completion; the holder's first accepted note
+  // stands (0249 D1), the cause appended as the without-landing re-booking
+  // appends its reason (0292). Each booking logs its finding (P8), and the
+  // line names the leftover: the share's uncommitted edits are the person's
+  // now — the cleanTree gate names them at the next claim.
+  function neverStagedPending(entry: Entry): EndedBooking | undefined {
+    const booking = entry.booking
+    if (booking?.outcome !== "ended" || booking.receipt || booking.intent !== undefined) return undefined
+    return booking
+  }
+
+  async function recordReadsDone(entry: Entry): Promise<boolean> {
+    if (entry.grant.kind !== "distill" && !await Bun.file(join(dir, taskStatePaths(entry.grant.unit).complete)).exists()) return false
+    return unitCompleted(entry.grant.unit, entry.grant.kind)
+  }
+
+  async function completedOnRecord(entry: Entry | undefined): Promise<{ entry: Entry; booking: EndedBooking } | undefined> {
+    if (entry === undefined) return undefined
+    const booking = neverStagedPending(entry)
+    if (booking === undefined || !await recordReadsDone(entry)) return undefined
+    return { entry, booking }
+  }
+
+  // The booking's one writer: `settle`'s refusal (the cause the refusal's
+  // own), this sweep (the guard's), the reconcile operation (through the
+  // settlement it runs).
+  async function completeBookedReport(entry: Entry, booking: EndedBooking, cause: string): Promise<{ receipt: ReconciledReceipt; line: string }> {
+    const receipt: ReconciledReceipt = { kind: "reconciled", by: "person-completion" }
+    const reason = `reconciled: the unit reads done in the durable record (the person's completion); the report never landed — nothing of it was staged or committed; the settlement refused: ${cause}`
+    await book(entry, { outcome: "ended", note: booking.note ? `${booking.note} (${reason})` : reason, receipt })
+    const line = `ℹ reconciled the booked report ${entry.grant.id} on ${entry.grant.unit} — the unit reads done in the durable record (the person's completion); the report never landed and books without landing. The share's uncommitted edits, if any stand in the tree, are the person's to commit, restore or discard — the next claim names them`
+    reconciliationLines.push(line)
+    log(line)
+    return { receipt, line }
+  }
+
+  // The guard's question asked without the settlement: the refusal the
+  // settlement would meet at HEAD, or undefined where it may proceed. The
+  // lane checkout is read where it stands (never opened or repaired here —
+  // a checkout git cannot read declines to the settlement's own answer).
+  async function guardRefusal(entry: Entry, booking: EndedBooking): Promise<string | undefined> {
+    const checkout = entry.worktree?.established ? executorWorkspacePath(dir, entry.worktree) : dir
+    const read = await git(checkout, ["rev-parse", "HEAD"])
+    if (read.code !== 0) return undefined
+    const head = read.out.trim()
+    const base = booking.parent ?? (entry.scope && !entry.worktree ? head : entry.base)
+    const guard = await landingGuard(entry, booking, checkout, head, base)
+    if ("base" in guard) return undefined
+    return guard.cause === OUTSIDE_SETTLED_SHARES ? guard.cause : `HEAD moved outside the booked share since its booked base ${base.slice(0, 7)}. ${guard.cause}`
+  }
+
+  async function reconcileCompletedReports(): Promise<string[]> {
+    const lines: string[] = []
+    for (const entry of entries) {
+      const booking = await completedOnRecord(entry)
+      if (booking === undefined) continue
+      const refusal = await guardRefusal(entry, booking.booking)
+      if (refusal === undefined) continue
+      lines.push((await completeBookedReport(entry, booking.booking, refusal)).line)
     }
     return lines
   }
@@ -1380,6 +1499,25 @@ export async function openExecutorCoordinator(
       return { cause: `The person amendment(s) since that base touch this share's own write surface: ${[...surface].join(", ")}.` }
     }
     return { base: head }
+  }
+
+  // The landing guard's one home (plans/0350): what a booked report meets at
+  // HEAD before its tree is judged — the never-staged re-derivation and its
+  // refusals above, then the same-tree scoped tiers' walk. `settleShare`
+  // asks it first and renders the refusal's letter; the head sweep's
+  // completed-report class (`reconcileCompletedReports` below) asks the same
+  // question to learn whether a settlement can land at all — one home, two
+  // readers, never a second table (P5). The cause is the refusal's own; the
+  // two letters differ in shape and stay the callers' to render.
+  const OUTSIDE_SETTLED_SHARES = "HEAD moved outside the executor's settled shares."
+  async function landingGuard(entry: Entry, booking: EndedBooking, checkout: string, head: string, base: string): Promise<{ base: string } | { cause: string }> {
+    if (head !== base) {
+      const landing = await landingBase(entry, booking, checkout, head, base)
+      if ("cause" in landing) return landing
+      base = landing.base
+    }
+    if (entry.scope && !entry.worktree && !await knownHead(entry.base, base)) return { cause: OUTSIDE_SETTLED_SHARES }
+    return { base }
   }
 
   function siblingDirt(unit: string, path: string, status: string): boolean {
@@ -1528,26 +1666,33 @@ export async function openExecutorCoordinator(
           await nestedWitnesses(checkout, grant, booking.intent)) {
         return finishShare(head, booking.intent)
       }
-      // 0339: a never-staged execute booking re-derives its base over the
-      // person's amendments (the class above); everything else keeps the
-      // refusal, the letter naming the cause and the order — the pre-fix
-      // letter ("Inspect the commit and executor progress before resuming")
-      // named no move, and the field had none short of surgery.
-      const landing = await landingBase(entry, booking, checkout, head, base)
-      if ("cause" in landing) {
-        const short = base.slice(0, 7)
-        return outsidePerimeter(blocked(
-          `HEAD moved outside the booked share since its booked base ${short}. ${landing.cause} ` +
+    }
+    // 0339: a never-staged execute booking re-derives its base over the
+    // person's amendments; everything else keeps the refusal, the letter
+    // naming the cause and the order — the pre-fix letter ("Inspect the
+    // commit and executor progress before resuming") named no move, and the
+    // field had none short of surgery. plans/0350: the guard itself is one
+    // home (`landingGuard`) — this settlement and the head sweep's
+    // completed-report class read it alike.
+    const guard = await landingGuard(entry, booking, checkout, head, base)
+    if ("cause" in guard) {
+      const short = base.slice(0, 7)
+      // plans/0350 D3 — a booking that never staged carries the person's
+      // second exit beside the order: the estate's operators read the order
+      // as the only move, and following it led back to the fence (the
+      // measured wedge). The completion books that class without landing at
+      // the next wire act; a staged booking keeps the order as its release.
+      return outsidePerimeter(guard.cause === OUTSIDE_SETTLED_SHARES
+        ? blocked(guard.cause)
+        : blocked(
+          `HEAD moved outside the booked share since its booked base ${short}. ${guard.cause} ` +
             `The share commits only onto that base: set the commit(s) since aside without losing them (a branch or stash of your own), ` +
             `return this branch to ${short} with the share's own uncommitted edits left in place, then retry this report, ` +
-            `and bring the set-aside commits back after the share settles — person commits belong between shares, never inside a report window.`,
+            `and bring the set-aside commits back after the share settles — person commits belong between shares, never inside a report window.` +
+            (booking.intent === undefined ? completionRemedy(entry.grant.unit, entry.grant.kind) : ""),
         ))
-      }
-      base = landing.base
     }
-    if (entry.scope && !entry.worktree && !await knownHead(entry.base, base)) {
-      return outsidePerimeter(blocked("HEAD moved outside the executor's settled shares."))
-    }
+    base = guard.base
 
     const roots = await repoRoots(checkout)
     // A lane worktree lands as one commit on the main tree, so a repository
@@ -1626,6 +1771,46 @@ export async function openExecutorCoordinator(
       if (!status) return outsidePerimeter({ kind: "blocked", reason: "commitFailed", actor: "person", detail: "Git status is unreadable after retiring the gap list." })
       changes = [...reportedChanges(entry, status), ...await ignoredArtifactRows(checkout, grant, status)]
     }
+    // plans/0350 D1 — the stale report's retirement, the verify FAIL arm's
+    // own driver effect and the fix arm's symmetry above: a `report.md` an
+    // earlier verdict landed (a hand-reopened unit's second verification)
+    // or a person-class commit adopted between sittings (the estate's
+    // record) stays tracked in the unit directory, and the FAIL arm
+    // demanding it absent made the share unsettleable — the verifier's own
+    // two moves both refused (the gap list beside the report, then the
+    // report's deletion inside the share). Measured on the committed tree
+    // and on the estate. The report is git's to return (P18 — history holds
+    // it), so its removal is the coordinator's effect, booked before the
+    // mutation (`retireReport`, the `retireGaps` shape) and staged with
+    // the gap list: one verdict artifact stands after the landing (the
+    // spec's verify rule, docs/protocol.md). Admitted rows: the report
+    // unmodified, or a pure deletion — the holder's own removal is the
+    // retirement already done, the smaller rule. A report the share
+    // MODIFIED is the holder's uncommitted work on a tracked path, never
+    // the driver's to discard (P20): refused below with the letter naming
+    // the restore. An untracked report has no history to return to and is
+    // never deleted here — the letter names the holder's own removal. A
+    // FAIL share without any report enters none of this (the existence
+    // probe gates the ls-tree).
+    const verifyDocs = taskDocPaths(grant.unit)
+    let staleTracked: boolean | undefined
+    if (grant.kind === "verify" && changes.some(({ rel }) => rel === verifyDocs.gaps)) {
+      const reportRow = changes.find(({ rel }) => rel === verifyDocs.report)?.status
+      if (reportRow !== undefined || await Bun.file(join(checkout, verifyDocs.report)).exists()) {
+        const tracked = await git(checkout, ["ls-tree", base, "--", verifyDocs.report])
+        staleTracked = tracked.code === 0 && !!tracked.out
+      }
+      if (staleTracked && (reportRow === undefined || reportRow.trim() === "D")) {
+        if (!booking.retireReport) {
+          booking = { ...booking, retireReport: true }
+          entry = await book(entry, booking)
+        }
+        await rm(join(checkout, verifyDocs.report), { force: true })
+        status = await workspaceStatus(checkout, roots)
+        if (!status) return outsidePerimeter({ kind: "blocked", reason: "commitFailed", actor: "person", detail: "Git status is unreadable after retiring the stale report." })
+        changes = [...reportedChanges(entry, status), ...await ignoredArtifactRows(checkout, grant, status)]
+      }
+    }
     const paths = changes.map(({ rel }) => rel)
     if (booking.retireGaps && !paths.some((path) => path !== gaps)) {
       return blocked(`The booked fix's changes are missing. Restore them before replaying${booking.intent ? await bookedTreeTeaching(checkout, "", booking.parent, booking.intent.tree) : ""}.`, "executor")
@@ -1638,11 +1823,17 @@ export async function openExecutorCoordinator(
         Bun.file(join(checkout, report)).text().catch(() => ""),
         Bun.file(join(checkout, gaps)).text().catch(() => ""),
       ])
-      if (paths.length === 1 && paths[0] === report &&
+      // plans/0350 D1 — the retired report's own deletion row rides beside
+      // the gap list and is judged as none of the share's artifacts: the
+      // settlement still lands exactly one verdict artifact.
+      const reportRow = changes.find(({ rel }) => rel === report)?.status
+      const retired = booking.retireReport === true && (reportRow === undefined || reportRow.trim() === "D")
+      const settled = retired ? paths.filter((path) => path !== report) : paths
+      if (settled.length === 1 && settled[0] === report &&
           parseResult(reportText)?.type === "pass" && docShapeProblems(reportText, report).length === 0) {
         verdict = "pass"
         artifact = { path: report, text: reportText }
-      } else if (paths.length === 1 && paths[0] === gaps && !reportText.trim() &&
+      } else if (settled.length === 1 && settled[0] === gaps && !reportText.trim() &&
           parseResult(gapText)?.type === "fail" && /^### Gap\b/m.test(gapText)) {
         verdict = "fail"
         artifact = { path: gaps, text: gapText }
@@ -1651,19 +1842,24 @@ export async function openExecutorCoordinator(
         // 0298 (0297's remedy family 2): the refusal names its failing arm —
         // the formulate collect's naming standard, every detail the holder's
         // own remedy. The judgment itself is unchanged.
+        // plans/0350 D1/D3 — a stale report the retirement did not take
+        // (untracked, or tracked and modified by the share) is named with
+        // its move: never "writes the gap list alone" alone.
+        const stale = paths.includes(report) && paths.includes(gaps) ? staleReportLetter(report, staleTracked === true) : undefined
         const problems: string[] = []
-        const single = paths.length === 1 ? paths[0]! : undefined
-        if (!paths.length) {
+        const single = settled.length === 1 ? settled[0]! : undefined
+        if (!settled.length) {
           problems.push("the share changed nothing — write the report (PASS) or the gap list (FAIL)")
         } else if (single !== report && single !== gaps) {
           problems.push(`the share changed ${paths.join(", ")} — exactly one artifact settles, the report (PASS) or the gap list (FAIL), never both`)
+          if (stale !== undefined) problems.push(stale)
         } else if (single === report) {
           if (parseResult(reportText)?.type !== "pass") {
             problems.push(`${report} carries no \`Result: PASS\` line — the machine-read verdict is a line \`Result: PASS\`, the last \`Result:\` line governing`)
           }
           problems.push(...docShapeProblems(reportText, report))
         } else {
-          if (reportText.trim()) problems.push(`${report} is present beside the gap list — a FAIL share writes the gap list alone`)
+          if (reportText.trim()) problems.push(staleReportLetter(report, staleTracked === true))
           if (parseResult(gapText)?.type !== "fail") {
             problems.push(`${gaps} carries no \`Result: FAIL\` line — the machine-read verdict is a line \`Result: FAIL <one-sentence reason>\``)
           }
@@ -1769,6 +1965,16 @@ export async function openExecutorCoordinator(
       const work = shares.some((share) => share.staged.some((path) => share.root !== checkout || path !== gaps))
       if (retired.code !== 0 || retired.out || !work) {
         return blocked("The staged fix must include work and retire the previous gap list.", "executor")
+      }
+    }
+    // plans/0350 D1 — the retirement proved the way the fix proves its own:
+    // the staged tree carries no report once the FAIL verdict retires it (the
+    // facet's reader beside the arm; the gap list is the unit's one standing
+    // verdict artifact after the landing).
+    if (booking.retireReport && verdict === "fail") {
+      const retired = await git(checkout, ["ls-tree", tree, "--", verifyDocs.report])
+      if (retired.code !== 0 || retired.out) {
+        return blocked("The staged verification must retire the stale report beside the gap list.", "executor")
       }
     }
     if (artifact) {
@@ -2028,9 +2234,20 @@ export async function openExecutorCoordinator(
   // still names the person-necessary causes in the detail — the teaching
   // stays, the channel does not.
   async function settle(entry: Entry, booking: EndedBooking): Promise<Receipt> {
-    void entry
     const receipt = await settleShare(entry, booking)
-    if (receipt.kind !== "blocked" || !("escalated" in receipt && receipt.escalated === true)) return receipt
+    if (receipt.kind !== "blocked") return receipt
+    // plans/0350 D2 — the person's completion is a real exit for a refused
+    // report (`reconcileCompletedReports`'s class, at the seat that holds the
+    // refusal's own words): the settlement ran first — a share that landed
+    // booked its landed receipt through the witness arms above, and a staged
+    // booking is never this arm's — and a refusal over a unit the record
+    // reads done books the never-staged report without landing. The entry is
+    // re-read from the ledger: the settlement may have re-booked it on the
+    // way (a retirement facet), and the caller's object is the stale one.
+    const current = entries.find((item) => item.grant.lease === entry.grant.lease)
+    const completed = await completedOnRecord(current)
+    if (completed !== undefined) return (await completeBookedReport(completed.entry, completed.booking, receipt.detail)).receipt
+    if (!("escalated" in receipt && receipt.escalated === true)) return receipt
     const { escalated: _, ...report } = receipt
     return { ...report, detail: `${report.detail} The cause is outside this lease's permitted writes — a person must inspect the state; retrying cannot fix it.` }
   }
@@ -2123,6 +2340,18 @@ export async function openExecutorCoordinator(
     return `The person's move: ${complete}, or hand the step back with the reconcile operation naming ${unit} — the step is then claimable again.`
   }
 
+  // plans/0350 D3 — the completion clause of the landing guard's letter, for
+  // a booking that never staged alone: the person's completion books that
+  // class without landing (D2), so the order is one of two moves, never the
+  // only one the field read it to be. A staged booking keeps the order as its
+  // release — the completion is not its exit (0339's standing residual).
+  function completionRemedy(unit: string, kind: Grant["kind"]): string {
+    const complete = kind === "distill"
+      ? "completes the boundary by hand (the handover written and committed, then the transfer operation)"
+      : `completes the unit (${unit}'s done.md, committed)`
+    return ` Or the person ${complete} — a booked report over a completed unit books without landing at the next wire act.`
+  }
+
   // plans/0349 D1 — the handover-chain bounds' remedy (0168 D1's terminal,
   // the execute chain at preview's and the fix chain at fixing's): another
   // class from the cap, restored by nothing — the chain is the holder's own
@@ -2183,7 +2412,18 @@ export async function openExecutorCoordinator(
     // attempt on the same phase unit. An audit entry joins them (0278): the
     // audit session is an ordinary whole-task session, its handed-over
     // continuation resuming as the next audit attempt on the same unit.
-    if (last && last.grant.kind !== "execute" && last.grant.kind !== "formulate" && last.grant.kind !== "synthesize" && last.grant.kind !== "distill" && last.grant.kind !== "audit" && !closedUnit) {
+    // plans/0350 D2 — a follow-up lease the record's completion reconciled
+    // (0287's sweep, this ruling's booking over a refused report — the
+    // `person-completion` provenance) is the chain's end, not its middle:
+    // over a unit the record reads done the wait below named no unit and
+    // no move while nothing cleared it (measured on the committed tree for
+    // both producers of the state — menus empty, every untargeted claim
+    // the wait, the next unit reachable by name alone). The provenance is
+    // `pendingFollowUp`'s own key: one predicate at both seats. The forced
+    // arm's `person-reconcile` keeps its follow-up standing as ruled
+    // (plans/0349).
+    if (last && last.grant.kind !== "execute" && last.grant.kind !== "formulate" && last.grant.kind !== "synthesize" && last.grant.kind !== "distill" && last.grant.kind !== "audit" && !closedUnit &&
+        !(previous?.kind === "reconciled" && previous.by === "person-completion")) {
       return { kind: "wait", reason: "in-flight", actor: "workflow", detail: "The execute share has advanced to verification." }
     }
     // A reconciled entry is never a continuation (0287): its claim ended —
@@ -2587,10 +2827,18 @@ export async function openExecutorCoordinator(
   // need for the share.
   function pendingFollowUp(last?: Entry): "fix" | "verify" | undefined {
     const result = last?.booking?.receipt
-    const needsFix = (result?.kind === "landed" && result.verdict === "fail" && result.closed !== "person") ||
-      (last?.grant.kind === "fix" && (result?.kind !== "landed" || result.continuation))
-    const needsVerification = (result?.kind === "landed" && !result.closeCommit && !result.continuation && !result.parked && result.closed !== "person" && last?.grant.kind !== "distill" && last?.grant.kind !== "synthesize") ||
-      (last?.grant.kind === "verify" && result?.kind !== "landed")
+    // plans/0350 D2 — the exception to the letter above: a follow-up lease
+    // the record's completion reconciled (`person-completion` — 0287's
+    // automatic arm, this ruling's booking over a refused report) leaves its
+    // follow-up standing no longer: the unit's need for the share ended with
+    // the unit (0338 — the completion is evidence about the unit). The
+    // forced arm's `person-reconcile` books regardless of completion and
+    // leaves it standing as ruled.
+    const ended = result?.kind === "reconciled" && result.by === "person-completion"
+    const needsFix = !ended && ((result?.kind === "landed" && result.verdict === "fail" && result.closed !== "person") ||
+      (last?.grant.kind === "fix" && (result?.kind !== "landed" || result.continuation)))
+    const needsVerification = !ended && ((result?.kind === "landed" && !result.closeCommit && !result.continuation && !result.parked && result.closed !== "person" && last?.grant.kind !== "distill" && last?.grant.kind !== "synthesize") ||
+      (last?.grant.kind === "verify" && result?.kind !== "landed"))
     return needsFix ? "fix" : needsVerification ? "verify" : undefined
   }
 
@@ -2932,6 +3180,20 @@ export async function openExecutorCoordinator(
         }
       }
       await reconcileDeadLetters(at, unit)
+      // plans/0350 D2 — the completion class the head sweep leaves to the
+      // settlement (the landing guard admits the booking, so it may still
+      // land): the person's own act on the named unit runs that settlement —
+      // it lands what can land, zero-writes, or refuses, and a refusal of the
+      // never-staged booking books without landing (`settle`'s own arm). The
+      // two sibling sweeps read again beside it: a zero-write receipt over
+      // the completed unit books (0292), a landed one closes (0338) — their
+      // lines ride this answer together with the booking's.
+      const completed = unit === undefined ? undefined : await completedOnRecord(pendingReport())
+      if (completed !== undefined && completed.entry.grant.unit === unit) {
+        await settle(completed.entry, completed.booking)
+        await reconcileDeadLetters(at, unit)
+        await reconcileContinuations()
+      }
       const lines = reconciliationLines.splice(0)
       // plans/0349 D2 — the hand-back rides the forced arm alone, after its
       // booking and behind no pending report (a booked report awaiting its
@@ -2945,7 +3207,11 @@ export async function openExecutorCoordinator(
       }
       const pending = unit === undefined ? undefined : pendingReport()
       if (pending !== undefined && pending.grant.unit === unit) {
-        return { lines: [`ℹ ${unit}'s booked report ${pending.grant.id} awaits its settlement — retry the original report pair (its token's brief re-serves the pair) or any claim; the settlement answers the landing or its own refusal`] }
+        // plans/0350 D3 — a never-staged report over a unit that stands
+        // open carries the person's other exit beside the channel (over a
+        // completed unit the settlement above booked it); a staged report
+        // keeps the channel alone — the completion is not its exit.
+        return { lines: [`ℹ ${unit}'s booked report ${pending.grant.id} awaits its settlement — retry the original report pair (its token's brief re-serves the pair) or any claim; the settlement answers the landing or its own refusal${neverStagedPending(pending) !== undefined ? "; the person's other exit is the unit's completion — a booked report over a completed unit books without landing at the next wire act (plans/0350)" : ""}`] }
       }
       return { lines: ["ℹ nothing to reconcile: no dead lease stands (every entry is booked, live, or already reconciled)"] }
     }),
@@ -2955,10 +3221,13 @@ export async function openExecutorCoordinator(
     // request inside the idle window — 0248 D8) or a step in flight — and a
     // booked report awaiting its settlement is none of these (plans/0340):
     // its lease died at the booking, its request completed with the
-    // settlement's own answer, and the settlement runs inside the report's
-    // or a claim's request, never in the background. The booking is the
-    // ledger's — the next coordinator re-derives it from disk and `brief`
-    // re-serves the pair — so counting it kept the worker alive for nothing
+    // settlement's own answer, and the settlement runs inside the report's,
+    // a claim's or the reconcile operation's request, never in the
+    // background (plans/0350's completed-report sweep books at this head as
+    // its siblings do — the ledger alone, never a settlement). The booking
+    // is the ledger's — the next coordinator re-derives it from disk and
+    // `brief` re-serves the pair — so counting it kept the worker alive for
+    // nothing
     // (the field: 16+ minutes past the last act, 0300) while the daemon's
     // operation refusal beside a live run fenced the person's forced arm.
     busy: () => serialize(async () => entries.some((entry) => live(entry, now()))),

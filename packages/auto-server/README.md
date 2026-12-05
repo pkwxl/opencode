@@ -149,7 +149,7 @@ the tool spawns no agent session, ever.)
 
 | kind  | routes |
 | ----- | ------ |
-| REST  | `GET /health` (liveness, plus the identity witness — the daemon's own `line` beside a fresh `checkout` read, their divergence the restart-owed staleness window, plans/0293); `GET /runs`, `GET /runs/<id>`, `DELETE /runs/<id>` (kill); `GET /projects`; the operations under `/projects/<p>/…` — `init`, `amend`, `fix`, `reset` (the config scope), `close`, `tasks`, `plan`, `transfer`, `clarify`, `reconcile` (the deterministic boundary operations — the protocol does nothing via push, plans/0282; `reconcile` the executor ledger's dead-letter reconciliation, plans/0287 (its booked non-landing class widened plans/0292), the booked-continuation re-derivation riding the same sweep, plans/0289, its completion arm reaching the plain landed share, plans/0338; a named unit's booked report awaiting settlement answers with its retry channel, plans/0339; a named unit's step standing at the attempt cap is handed back — its spent entries stop counting, the step claimable again, plans/0349) |
+| REST  | `GET /health` (liveness, plus the identity witness — the daemon's own `line` beside a fresh `checkout` read, their divergence the restart-owed staleness window, plans/0293); `GET /runs`, `GET /runs/<id>`, `DELETE /runs/<id>` (kill); `GET /projects`; the operations under `/projects/<p>/…` — `init`, `amend`, `fix`, `reset` (the config scope), `close`, `tasks`, `plan`, `transfer`, `clarify`, `reconcile` (the deterministic boundary operations — the protocol does nothing via push, plans/0282; `reconcile` the executor ledger's dead-letter reconciliation, plans/0287 (its booked non-landing class widened plans/0292), the booked-continuation re-derivation riding the same sweep, plans/0289, its completion arm reaching the plain landed share, plans/0338; a named unit's booked report awaiting settlement answers with its retry channel, plans/0339, and over a unit the record reads done the never-staged booked report books without landing — the refused report's exit, plans/0350; a named unit's step standing at the attempt cap is handed back — its spent entries stop counting, the step claimable again, plans/0349) |
 | WS    | the executor coordinator's bridge socket (the per-run secret the spawn carried) — the daemon serves coding agents only, never a web client (plans/0282) |
 
 Every route but `/health` requires `Authorization: Bearer <token>`:
@@ -218,7 +218,9 @@ operator needs a project write operation while settlement is pending, the
 coordinator need not be stopped: with no live lease it ends by itself 30
 seconds after its last executor request (let any polling stand down), the
 run completes and the operation runs — a named unit's booked report answers
-with its retry channel (plans/0339, plans/0340). While the run is live the
+with its retry channel (plans/0339, plans/0340), and once the person has
+completed the unit the booked report books without landing instead
+(plans/0350). While the run is live the
 409 response names the stop route too: `DELETE /runs/<id>` with a control
 token, then retry the operation once the run is terminal (plans/0301).
 

@@ -99,4 +99,29 @@ describe("protocol-doc ratchet (core, plans/0280)", () => {
     expect(coordinator).toContain("handedBack: true as const")
     expect(coordinator).toContain("entry.handedBack !== true")
   })
+
+  // plans/0350 D1/D2: the booking's stale-report retirement facet is a
+  // vocabulary item of the record (P18) like the hand-back's, and the refused
+  // report's exit a rule of the ledger's reconciliation — both named in the
+  // spec's prose beside the coordinator's one writer and its readers, both
+  // directions: the facet lands here with the code that books it, and the
+  // doc's paragraph never names a reading the code keeps another way.
+  test("the doc names the stale report's retirement facet and the refused report's exit beside the coordinator's writer and readers (plans/0350)", () => {
+    expect(doc).toContain("The refused report's exit (plans/0350).")
+    expect(doc).toContain("the booking's `retireReport` facet")
+    expect(doc).toContain("booked before the removal")
+    expect(doc).toContain("the `reconciled` receipt with the provenance\n`person-completion`")
+    expect(doc).toContain("The class is the never-staged booking alone")
+    const coordinator = readFileSync(join(import.meta.dir, "..", "src", "executor-coordinator.ts"), "utf8")
+    // The facet: one booking site (ahead of the removal), the verify arm and
+    // the post-staging proof its readers.
+    expect(coordinator).toContain("retireReport?: true")
+    expect(coordinator.match(/booking = \{ \.\.\.booking, retireReport: true \}/g)).toHaveLength(1)
+    expect(coordinator.match(/booking\.retireReport/g)).toHaveLength(3)
+    // The booking: one writer, the provenance literal, the sweep at the head
+    // of every serialized act beside its two siblings.
+    expect(coordinator).toContain('const receipt: ReconciledReceipt = { kind: "reconciled", by: "person-completion" }')
+    expect(coordinator).toContain("await reconcileCompletedReports()")
+    expect(coordinator.match(/completeBookedReport\(/g)).toHaveLength(3)
+  })
 })
