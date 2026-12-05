@@ -11,8 +11,10 @@
 // resolution is this module's, one home so no call site resolves a layer for
 // itself (P5) and the Stage C slices compose what stands here rather than
 // re-deciding it: the todo's field stamps (C1) and the coordinator commit's
-// trailer lines (C2) render one vocabulary from here; the wire's `policy`
-// field (C3) and the drift rows (C4) are the later slices'.
+// trailer lines (C2) render one vocabulary from here, and the wire's
+// `policy` field (C3, plans/0353) carries this module's record itself — the
+// coordinator's menu rows and the daemon's serializer pass the grant's own
+// object through untouched; the drift rows (C4) are the later slice's.
 //
 // What a layer's text is (0319's list, ruled for the record in plans/0351):
 //

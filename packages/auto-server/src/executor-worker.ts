@@ -1,4 +1,5 @@
 import { EXECUTOR_PROTOCOL, ExecutorRequestError, openExecutorCoordinator } from "@opencode-ai/auto-core/executor-coordinator"
+import type { PolicyRecord } from "@opencode-ai/auto-core/policy-identity"
 import { parseExecutorRequest } from "./executor-request"
 import { BRIDGE_TOKEN_ENV, parseTransport, RequestError } from "./request"
 import { buildFingerprint, resolvedLine } from "./version"
@@ -6,6 +7,18 @@ import { encodeFrame, parseFrame, PROTOCOL_VERSION, type StepDone, type StepRequ
 
 type Coordinator = Awaited<ReturnType<typeof openExecutorCoordinator>>
 type Step = Awaited<ReturnType<Coordinator["claim"]>>
+
+// plans/0353 (0319 Stage C3): the grant's policy record rides every kind's
+// wire step — the per-layer identities of the composition the grant's prompt
+// was rendered under, the execution-time composition's one home beside the
+// share's commit (`Auto-Policy-<Layer>`). The coordinator's own object,
+// passed through untouched: a projection would be a second shape to keep in
+// sync with the record's. An own property present exactly when the grant
+// carries one, the key itself absent otherwise — never a null. An entry the
+// ledger holds from before the record (a lease in flight across a daemon
+// built before plans/0352) rides the pre-ruling wire, byte for byte.
+const policyOf = (step: { policy?: PolicyRecord }): { policy?: PolicyRecord } =>
+  step.policy === undefined ? {} : { policy: step.policy }
 
 // Exported for the wire serialization pin (test/executor-wire.test.ts,
 // plans/0294): the per-kind serializer alone, detached from the coordinator.
@@ -17,7 +30,7 @@ export function wireStep(step: Step): Record<string, unknown> {
       // 0294 (0290 F4d): the landed context rides the wire over a unit
       // with a landed share — the prior share's id and commit; absent on
       // a fresh unit (the key itself absent, never a null).
-      return { kind: step.kind, id, unit, title, prompt, budget, lease, deadline, attempt, workspace, answerCursor, ...(step.landed ? { landed: step.landed } : {}) }
+      return { kind: step.kind, id, unit, title, prompt, budget, lease, deadline, attempt, workspace, answerCursor, ...policyOf(step), ...(step.landed ? { landed: step.landed } : {}) }
     }
     // 0276 (0256 stage 2's first convergence kind): the formulation grant —
     // a fresh unit claim like execute, carrying the phase's identity (the
@@ -27,7 +40,7 @@ export function wireStep(step: Step): Record<string, unknown> {
     case "formulate": {
       if (!("lease" in step)) throw new Error("Executor returned an unleased formulate step.")
       const { id, unit, title, phase, index, prompt, budget, lease, deadline, attempt, workspace, answerCursor } = step
-      return { kind: step.kind, id, unit, title, phase, index, prompt, budget, lease, deadline, attempt, workspace, answerCursor }
+      return { kind: step.kind, id, unit, title, phase, index, prompt, budget, lease, deadline, attempt, workspace, answerCursor, ...policyOf(step) }
     }
     // 0277 (0256 stage 2's second convergence kind, the transfer advance's
     // session work): the distillation grant — a fresh unit claim like
@@ -37,7 +50,7 @@ export function wireStep(step: Step): Record<string, unknown> {
     case "distill": {
       if (!("lease" in step)) throw new Error("Executor returned an unleased distill step.")
       const { id, unit, title, handover, prompt, budget, lease, deadline, attempt, workspace, answerCursor } = step
-      return { kind: step.kind, id, unit, title, handover, prompt, budget, lease, deadline, attempt, workspace, answerCursor }
+      return { kind: step.kind, id, unit, title, handover, prompt, budget, lease, deadline, attempt, workspace, answerCursor, ...policyOf(step) }
     }
     // 0278 (0256 stage 2's third and final convergence kind): the audit
     // grant — a fresh unit claim like execute over the round's standing
@@ -48,7 +61,7 @@ export function wireStep(step: Step): Record<string, unknown> {
     case "audit": {
       if (!("lease" in step)) throw new Error("Executor returned an unleased audit step.")
       const { id, unit, title, findings, round, prompt, budget, lease, deadline, attempt, workspace, answerCursor } = step
-      return { kind: step.kind, id, unit, title, findings, round, prompt, budget, lease, deadline, attempt, workspace, answerCursor }
+      return { kind: step.kind, id, unit, title, findings, round, prompt, budget, lease, deadline, attempt, workspace, answerCursor, ...policyOf(step) }
     }
     // 0281 (0279's construction-determinized letter): the synthesize grant —
     // a fresh unit claim like formulate, carrying the phase's identity (the
@@ -58,14 +71,14 @@ export function wireStep(step: Step): Record<string, unknown> {
     case "synthesize": {
       if (!("lease" in step)) throw new Error("Executor returned an unleased synthesize step.")
       const { id, unit, title, phase, index, prompt, budget, lease, deadline, attempt, workspace, answerCursor } = step
-      return { kind: step.kind, id, unit, title, phase, index, prompt, budget, lease, deadline, attempt, workspace, answerCursor }
+      return { kind: step.kind, id, unit, title, phase, index, prompt, budget, lease, deadline, attempt, workspace, answerCursor, ...policyOf(step) }
     }
     case "verify":
     case "fix": {
       if (!("lease" in step)) throw new Error("Executor returned an unleased follow-up step.")
       const { id, unit, prompt, lease, deadline, attempt, workspace, answerCursor } = step
       return {
-        kind: step.kind, id, unit, prompt, lease, deadline, attempt, workspace, answerCursor,
+        kind: step.kind, id, unit, prompt, lease, deadline, attempt, workspace, answerCursor, ...policyOf(step),
         ...(step.kind === "verify" ? { baseline: step.baseline, head: step.head } : { round: step.id.slice(step.id.lastIndexOf(" ") + 1) }),
       }
     }

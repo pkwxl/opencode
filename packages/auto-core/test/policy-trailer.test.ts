@@ -11,7 +11,8 @@
 // construction), the replay after a daemon restart, the entries the ledger
 // holds from before the ruling, a tree moving under a live lease, a record
 // resolving no layer, determinism across fresh processes, and the record as
-// the grant's own property (the wire's absence pin is the daemon's suite).
+// the grant's own property (the wire's pin is the daemon's suite and the
+// menu's rows test/policy-wire.test.ts's — plans/0353).
 import { afterEach, describe, expect, test } from "bun:test"
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -973,13 +974,12 @@ describe("determinism and the wire", () => {
     expect(JSON.parse([...records][0]!)).toEqual(here.policy)
   })
 
-  // The wire's own absence pin (the daemon's `wireStep` over a claimed
-  // grant naming no `policy`) lives in auto-server's serialization suite,
-  // which the core neither imports nor reads — the package boundary; the
-  // proof on this side is the record being the grant's own property and
-  // nothing else moving, and the serializer's per-kind destructuring is
-  // read, not run, here. Stage C3's lockstep carries the field and lands
-  // that pin inverted.
+  // The wire's own pin — the record carried on every kind, the key absent
+  // without one (plans/0353 inverted 0352's absence pin) — lives in
+  // auto-server's serialization suite, which the core neither imports nor
+  // reads: the package boundary. The proof on this side is the record being
+  // the grant's own property and nothing else moving; the menu's rows
+  // carrying it is test/policy-wire.test.ts's.
   test("the record is the core's own — JSON-safe on the grant, an own property, in the ledger; the bytes it adds to the brief's size measure", async () => {
     const dir = taskProject()
     const coordinator = await openExecutorCoordinator(dir)

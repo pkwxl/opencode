@@ -160,3 +160,44 @@ test("a successor checks authority and recovers a live grant only after orphan c
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+// plans/0353: the hub reads a menu row's unit and kinds, a lease row's pair
+// and deadline, a grant's id, lease, kind, prompt and workspace — a `policy`
+// record on any of them is served exactly as its absence is: the requests
+// the hub sends are the pre-record ones, byte for byte (P10).
+test("a menu row, a lease row and a grant carrying a policy record are served as ones without it (plans/0353)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "executor-hub-"))
+  const policy = { layers: { frame: "a".repeat(64), unit: "e".repeat(64) } }
+  const calls: { route: string; body: unknown }[] = []
+  const server = Bun.serve({
+    hostname: "127.0.0.1", port: 0,
+    async fetch(req) {
+      const route = new URL(req.url).pathname.split("/").at(-1)!
+      calls.push({ route, body: route === "session" ? undefined : await req.json() })
+      if (route === "session") return Response.json({ scopes: ["executor"] })
+      if (route === "ready") return Response.json({ protocol: 0.1, menu: { claimable: [{ unit: "T-001", kinds: ["execute"], policy }], leases: [] } })
+      if (route === "claim") return Response.json({ protocol: 0.1, step: { ...grant(), policy } })
+      if (route === "heartbeat") return Response.json({ protocol: 0.1, menu: { claimable: [], leases: [{ ...pair, kind: "execute", deadline: Date.now() + 400, policy }] } })
+      return Response.json({ protocol: 0.1, step: { kind: "done" } })
+    },
+  })
+  try {
+    const connection = join(dir, "connection.json")
+    await Bun.write(connection, JSON.stringify({ url: server.url.href, token: "test" }))
+    await runExecutorHub([connection, "project", "lane", "execute", "sh", "-c", 'test "$(cat)" = "leased brief" && sleep 0.55'])
+    // The renewal fires while the child runs — once at least, each request
+    // the pair alone; the settlement closes the turn.
+    const routes = calls.map((call) => call.route)
+    expect(routes.slice(0, 3)).toEqual(["session", "ready", "claim"])
+    expect(routes.at(-1)).toBe("report")
+    const beats = calls.slice(3, -1)
+    expect(beats.length).toBeGreaterThan(0)
+    for (const beat of beats) expect(beat.body).toEqual({ channel: "lane", leases: [pair] })
+    expect(calls[1]!.body).toEqual({ channel: "lane" })
+    expect(calls[2]!.body).toEqual({ channel: "lane", role: "worker", task: "T-001", kind: "execute" })
+    expect(calls.at(-1)!.body).toEqual({ channel: "lane", ...pair, outcome: "ended" })
+  } finally {
+    await server.stop(true)
+    await rm(dir, { recursive: true, force: true })
+  }
+})

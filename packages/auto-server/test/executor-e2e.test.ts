@@ -950,3 +950,113 @@ test("the project lifecycle's removal: 409 beside a live coordinator with the st
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+// plans/0353 (0319 Stage C3): the policy record on the real wire. The menu's
+// claimable row and the grant answering its claim carry one record; the
+// holder's lease row and the `brief` re-answer carry the claimed record; and
+// the landed share's commit carries the same identities as its
+// `Auto-Policy-<Layer>` trailers — the wire's record and the commit name one
+// composition (plans/0319's disposition row: "commit trailers and
+// `ready.build` carrying no content identity — the trailer and the wire
+// field"). The keys are read through the daemon's own HTTP surface, the
+// daemon re-serializing the worker's reply (the pretty-printed body).
+test("the policy record rides the real route: the menu's row, the grant, the lease row and the landed share's trailers are one record (plans/0353)", async () => {
+  const directory = await fixtureProject("auto-executor-policy-")
+  const git = gitOf(directory)
+  await Bun.write(join(directory, "docs", TASK, "todo.md"), `# ${TASK}: the widget\n\nTouches: src/widget.ts\n\n## Scope\n\nBuild the widget.\n`)
+  await git("add", "-A")
+  await git("commit", "-qm", "declare write scope")
+  const dataDir = await mkdtemp(join(tmpdir(), "auto-executor-data-"))
+  const store = new DaemonStore(dataDir)
+  const project = store.register(directory)
+  const worker = store.issueToken("executor", "worker").token
+  const verifier = store.issueToken("executor", "verifier").token
+  let daemon: DaemonHandle | undefined
+  try {
+    daemon = await startDaemon({ dataDir, port: 0 })
+    const call = async (operation: string, body: unknown, token = worker) => {
+      const response = await fetch(`${daemon!.url}/projects/${encodeURIComponent(project.name)}/executor/${operation}`, {
+        method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+      })
+      const result = await response.json()
+      expect(response.status, JSON.stringify(result)).toBe(200)
+      expect(result.protocol).toBe(0.1)
+      return result as { menu: any; step: any }
+    }
+    const HEX64 = /^[0-9a-f]{64}$/
+    // The record's shape as the spec states it: `layers` alone, each value a
+    // full sha256, the keys the order's layers.
+    const shape = (policy: unknown): string[] => {
+      expect(policy).toBeDefined()
+      expect(Object.keys(policy!)).toEqual(["layers"])
+      for (const identity of Object.values((policy as { layers: Record<string, unknown> }).layers)) expect(identity).toMatch(HEX64)
+      return Object.keys((policy as { layers: Record<string, unknown> }).layers)
+    }
+    // The menu's row names the record the claim of it grants.
+    const ready = await call("ready", {})
+    expect(ready.menu.claimable).toHaveLength(1)
+    const row = ready.menu.claimable[0]
+    expect(Object.keys(row)).toEqual(["unit", "title", "kinds", "touches", "policy"])
+    expect(row.unit).toBe(TASK)
+    expect(row.kinds).toEqual(["execute"])
+    expect(shape(row.policy)).toEqual(["frame", "intent", "mode", "phase", "unit"])
+    const { step } = await call("claim", { task: TASK, kind: "execute" })
+    expect(step.policy).toEqual(row.policy)
+    // The holder's lease row, the renewal and the brief re-answer carry the
+    // claimed record.
+    const held = await call("ready", {})
+    expect(held.menu.claimable).toEqual([])
+    expect(held.menu.leases).toHaveLength(1)
+    expect(Object.keys(held.menu.leases[0])).toEqual(["step", "lease", "kind", "deadline", "attempt", "policy"])
+    expect(held.menu.leases[0].policy).toEqual(step.policy)
+    const pair = { step: step.id, lease: step.lease }
+    expect((await call("heartbeat", { leases: [pair] })).menu.leases[0].policy).toEqual(step.policy)
+    expect((await call("brief", { task: TASK, kind: "execute" })).step.policy).toEqual(step.policy)
+    // A different token reads no lease: the lease arm is per holder, and
+    // the pending row carries no record (a notice).
+    const other = await call("ready", {}, verifier)
+    expect(other.menu.leases).toEqual([])
+    expect(JSON.stringify(other.menu.pending)).not.toContain("policy")
+    // The share lands; its commit carries the same identities, one
+    // `Auto-Policy-<Layer>` line per layer of the wire's record.
+    await Bun.write(join(directory, "src/widget.ts"), "export const widget = true\n")
+    await call("report", { ...pair, outcome: "ended", note: "Widget implemented." })
+    const share = (await git("rev-parse", "HEAD")).trim()
+    const message = await git("show", "-s", "--format=%B", share)
+    const lines = message.split("\n").filter((line) => line.startsWith("Auto-Policy-"))
+    expect(lines).toHaveLength(5)
+    for (const [layer, identity] of Object.entries(step.policy.layers)) {
+      expect(lines).toContain(`Auto-Policy-${layer.charAt(0).toUpperCase()}${layer.slice(1)}: ${identity}`)
+    }
+    // The next grant — the verification, another token's — carries its own
+    // record: the wrap-up's frame, not the whole-task's.
+    const verifyRow = (await call("ready", {}, verifier)).menu.claimable[0]
+    expect(verifyRow.kinds).toEqual(["verify"])
+    const verify = (await call("claim", { task: TASK, kind: "verify" }, verifier)).step
+    expect(verify.policy).toEqual(verifyRow.policy)
+    expect(verify.policy.layers.frame).not.toBe(step.policy.layers.frame)
+    expect(verify.policy.layers.unit).toBe(step.policy.layers.unit)
+    expect((await git("rev-parse", "HEAD")).trim()).toBe(share)
+    // The floor, on the real route: an entry the ledger holds from before
+    // the record — the daemon stopped, the record written away by hand, a
+    // fresh daemon over it — rides with no `policy` key at all, on the
+    // re-answered grant and on the lease row (never a null).
+    await daemon!.stop()
+    const progress = join(directory, ".auto/executor-progress.json")
+    const entries = JSON.parse(await Bun.file(progress).text()) as { grant: Record<string, unknown> }[]
+    delete entries.at(-1)!.grant.policy
+    await Bun.write(progress, JSON.stringify(entries))
+    daemon = await startDaemon({ dataDir, port: 0 })
+    const resumed = (await call("brief", { task: TASK, kind: "verify" }, verifier)).step
+    expect(resumed).toMatchObject({ kind: "verify", id: verify.id, lease: verify.lease })
+    expect(Object.hasOwn(resumed, "policy")).toBe(false)
+    const floor = await call("ready", {}, verifier)
+    expect(floor.menu.leases).toHaveLength(1)
+    expect(Object.keys(floor.menu.leases[0])).toEqual(["step", "lease", "kind", "deadline", "attempt"])
+    expect(JSON.stringify(floor)).not.toContain("policy")
+  } finally {
+    await daemon?.stop()
+    await rm(dataDir, { recursive: true, force: true })
+    await rm(directory, { recursive: true, force: true })
+  }
+}, 20_000)

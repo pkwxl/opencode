@@ -226,7 +226,10 @@ test("a heartbeat under another token renews nothing and names the refused pair;
     expect((await coordinator.ready(verifier)).leases).toMatchObject([{ step: grant.id, deadline: grant.deadline }])
     tick(10_000)
     const renewed = await coordinator.heartbeat(verifier, [pair])
-    expect(renewed.leases).toEqual([{ ...pair, kind: "verify", deadline: grant.deadline + 20_000, attempt: 1 }])
+    // plans/0353: the lease row carries the claimed record too (its content
+    // the policy suites' pin) — the keys stay exact here.
+    expect(renewed.leases).toMatchObject([{ ...pair, kind: "verify", deadline: grant.deadline + 20_000, attempt: 1 }])
+    expect(Object.keys(renewed.leases[0]!)).toEqual(["step", "lease", "kind", "deadline", "attempt", "policy"])
     expect(renewed.pending).toEqual([])
     await expect(coordinator.heartbeat(hub, [{ step: grant.id, lease: "never-issued" }])).rejects.toThrow("never issued")
   } finally {

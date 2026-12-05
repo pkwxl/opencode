@@ -100,7 +100,10 @@ test("the person's handoff amendment strips the flag at the next wire act and th
     // The menu read — the first wire act — re-derives: the flag strips, the
     // menu letters verify (the pre-fix letter was execute).
     const menu = await coordinator.ready(verifier)
-    expect(menu.claimable).toEqual([{ unit: "T-064", title: "Task 64", kinds: ["verify"] }])
+    // plans/0353: the row carries the claim's record too (its content the
+    // policy suites' pin) — the keys stay exact here.
+    expect(menu.claimable).toMatchObject([{ unit: "T-064", title: "Task 64", kinds: ["verify"] }])
+    expect(Object.keys(menu.claimable[0]!)).toEqual(["unit", "title", "kinds", "policy"])
     expect(printed.join("\n")).toContain("re-derived T-064 exec 1 on T-064")
     expect(printed.join("\n")).toContain("the amended handoff no longer reads a continue status")
     expect(ledger(dir)[0]!.booking?.receipt).not.toHaveProperty("continuation")
@@ -929,7 +932,8 @@ test("the shadow: a released dead tail no longer hides the flag from the person'
     // The verify share follows at the next wire act — the field's stranded
     // share, reachable through the corrected chain.
     const after = await coordinator.ready(verifier)
-    expect(after.claimable).toEqual([{ unit: "T-064", title: "Task 64", kinds: ["verify"] }])
+    expect(after.claimable).toMatchObject([{ unit: "T-064", title: "Task 64", kinds: ["verify"] }]) // plans/0353: beside `policy`
+    expect(Object.keys(after.claimable[0]!)).toEqual(["unit", "title", "kinds", "policy"])
     const verify = await coordinator.claim(verifier, "T-064", "verify")
     if (!("lease" in verify) || verify.kind !== "verify") throw new Error(JSON.stringify(verify))
     write(dir, "docs/T-064/report.md", pass)
@@ -1003,7 +1007,8 @@ test("the shield: a later landed entry holds the floor and the older flag stays 
     expect(printed.join("\n")).not.toContain("re-derived T-064 exec 1 on T-064")
     expect(ledger(dir)[0]!.booking?.receipt).toHaveProperty("continuation")
     expect(ledger(dir)[1]!.booking?.receipt).not.toHaveProperty("continuation")
-    expect(menu.claimable).toEqual([{ unit: "T-064", title: "Task 64", kinds: ["verify"] }])
+    expect(menu.claimable).toMatchObject([{ unit: "T-064", title: "Task 64", kinds: ["verify"] }]) // plans/0353: beside `policy`
+    expect(Object.keys(menu.claimable[0]!)).toEqual(["unit", "title", "kinds", "policy"])
   } finally {
     seen.mockRestore()
     await coordinator.close()

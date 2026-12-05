@@ -6,9 +6,9 @@ executor routes. Every future protocol change amends this document in the
 same change; numbered plans record rulings and history, never the spec. The
 doc is enforced by the protocol-doc ratchet (`test/protocol-doc.test.ts` in
 this package and in `auto-server`): the enumerated vocabularies below —
-routes, grant kinds, stage words, scopes, the tombstone list — are pinned
-against the code's constants, both directions, so the spec cannot drift
-from the implementation.
+routes, grant kinds, the record's layers, stage words, scopes, the
+tombstone list — are pinned against the code's constants, both directions,
+so the spec cannot drift from the implementation.
 
 The daemon's own HTTP surface (runs, observability, the operations, the
 whitelist, token issue) is documented in the server package's
@@ -45,7 +45,9 @@ holder's side could name neither the run nor the cause). The executor acts'
 payload shapes: `ready` answers
 `{ "build", "menu" }`, every other act `{ "step" }` — the leased grant or
 the wait/blocked/terminal notice under the `step` key (plans/0294: the
-key the site's first parse missed, named).
+key the site's first parse missed, named). A leased grant carries its
+`policy` record under `step`, and the menu's rows carry theirs — the field
+defined once under The policy record (plans/0353).
 
 ## Routes
 
@@ -64,18 +66,22 @@ release
 
 - **ready** — the dispatch menu: `claimable` units with their claimable
   kinds, the caller's live `leases`, the `types` restriction catalog, the
-  `pending` person items. The envelope carries `build` beside `protocol` —
+  `pending` person items — every `claimable` and `leases` row carrying its
+  `policy` record (under The policy record). The envelope carries `build`
+  beside `protocol` —
   the bridge's own line: a stamped build names its commit, a source-mode
   bridge names the tool tree's own commit plus dirt at its spawn (`dev`
   only when git cannot name the tree), the daemon's `/health` `line` the
   comparison home (plans/0270, its source-mode line widened plans/0293).
   Idempotent; safe to poll.
 - **claim** — take the next step (untargeted), or a targeted
-  `{ task, kind }`. Answers under `step`: a leased grant, or a
-  wait/blocked/terminal notice. A held lease answers the same grant
-  (brief refresh) for its holder.
+  `{ task, kind }`. Answers under `step`: a leased grant carrying its
+  `policy` record (under The policy record), or a wait/blocked/terminal
+  notice. A held lease answers the same grant (brief refresh) for its
+  holder.
 - **brief** — re-read the live grant's brief for `{ task, kind }`; for a
-  held lease the same grant is re-answered for its holder. Asked under
+  held lease the same grant — its claimed `policy` included, never a fresh
+  derivation's — is re-answered for its holder. Asked under
   another token or channel than the claiming pair, the live lease answers
   the holder-mismatch wait, never the grant and never an error (plans/0344,
   under The addressing of stops). If a report is
@@ -136,8 +142,9 @@ release
   that reproduces them — `git restore --source=<tree>` over those paths, then
   the retry — so a share whose work the checkout lost is restored, never
   abandoned (plans/0342).
-- **heartbeat** — renew the listed leases and read the menu. The renewal
-  window derives from the lease's own budget, capped at twice it
+- **heartbeat** — renew the listed leases and read the menu, its `leases`
+  rows carrying each lease's claimed `policy` (under The policy record). The
+  renewal window derives from the lease's own budget, capped at twice it
   (plans/0260) — the coordinator's ledger holds that clock; verify and
   fix grants carry no `budget` field on the wire (plans/0294), their
   shares living on `deadline` and the menu's renewed lease rows. A listed
@@ -263,9 +270,60 @@ Claim addresses are the durable records' own shapes: task ids for
 task-shaped units (execute/verify/fix/formulate/audit producers), the
 qualified phase id for the boundary (distill).
 
+Every grant carries the record of the composition its `prompt` was rendered
+under, and so does every row of the menu — the execution-time composition
+exists nowhere else (plans/0319 Stage C3; plans/0353). The field is defined
+once, in the section after this one, and named at each surface that carries
+it.
+
+## The policy record
+
+The record of a grant's composition: which content each layer of its `prompt`
+was rendered under. The layers, in the record's order:
+
+```protocol
+layer frame
+layer intent
+layer mode
+layer phase
+layer round
+layer unit
+```
+
+- **`policy`** — `{ "layers": { "<layer>": "<sha256>" } }`: one full sha256
+  over the resolved text of each layer the composition bound, in the order
+  above. A layer that bound nothing is absent from the object; a grant
+  carrying no record has no `policy` key at all — never `null`. On the wire
+  the value is the coordinator's own record, untouched. The frame is the
+  prompt-library text the prompt's render read; intent the resolved pack;
+  mode the resolved mode file; phase the phase type's entry; round the
+  source documents a formulation composition bound; unit the unit's own
+  document. Which layers a kind binds is the derivation's answer, never the
+  reader's to infer (measured per kind in plans/0352).
+- **Where it rides.** Every grant kind, wherever a grant is answered —
+  `claim`, `brief`, a held lease's re-answer — and the menu's two rows: each
+  `claimable` row the record a claim of that row would be granted under,
+  each `leases` row the record claimed at its issuance, read from the ledger
+  and never re-derived (a mode amended inside a report window moves the next
+  grant's record and no live row's). A wait, blocked or terminal notice
+  carries none — no brief is rendered for a notice — and a receipt's
+  evidence is the commit it names, which carries the same identities as
+  `Auto-Policy-<Layer>` trailers (under Share stage words).
+- **What it is for.** The record names which content produced the unit: a
+  reader comparing two records sees which layer's content moved between
+  them. It orders nothing — which record is newer is `build`'s and Git
+  history's to say. Nothing on the wire compares a recorded record with a
+  live composition, and no holder act depends on the field; a grant without
+  the key was recorded before the record existed (a ledger entry from before
+  plans/0352, a daemon built before it) and is worked the same.
+
 ## The menu, the catalog, and the fence
 
-`ready`'s menu carries beside `claimable` and `leases`:
+`ready`'s menu lists `claimable` units and the caller's live `leases`; every
+row of both carries the `policy` record of the composition its grant renders
+under (under The policy record) — a claimable row the record a claim of it
+would grant, a lease row the record claimed at its issuance, read from the
+ledger and never re-derived. Beside them the menu carries:
 
 - **`types`** — the restriction catalog, one letter per kind, rendered from
   the same tables the landing fence reads: `never` (the standing refusal
@@ -543,7 +601,11 @@ clarify
 The first seven are the per-kind share words; `park` is the dependency-park
 share; `done` is the verify close-out; `clarify` is the gate release
 commit. Nested-root landings add the lane family's `landing` /
-`landing-sync` / `merge-repair` words on the main tree.
+`landing-sync` / `merge-repair` words on the main tree. A commit the
+coordinator makes over a grant carries beside its stage word that grant's
+`Auto-Policy-<Layer>` lines — one per layer of the grant's `policy` record
+(under The policy record), the same identities (plans/0352): the wire and
+the commit name one composition. A grant without a record renders no line.
 
 ## Token scopes
 

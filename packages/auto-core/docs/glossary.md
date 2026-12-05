@@ -170,6 +170,7 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 |---|---|---|
 | 执行器 | executor | A session started in any coding agent that drives work through the protocol: it sends the standing requests (`ready`/`claim`/`brief`/`report`/`heartbeat`/`release`) to the service shell's per-project endpoint and works the step its lease grants — the reverse-control posture, the loop turned inside out; the runbook `prompts/executor.md` (solo worker and hub postures); never a fourth `AgentClient` adapter (the adapter model presumes push) |
 | 协调器 | coordinator | The per-project worker inside the service shell that holds the run lock — the sole writer of shared git state and the admission authority behind every lease grant (`packages/auto-server/src/executor-worker.ts` over core `src/executor-coordinator.ts` + `src/executor-steps.ts`); in this posture the server **is** the driver (P4: the executor prompt teaches no git grammar at all) |
+| 策略记录 | policy record | The per-layer identities of the composition a grant's prompt was rendered under — `{ layers: { <layer>: <sha256> } }` (`src/policy-identity.ts`, the layers frame, intent, mode, phase, round, unit); carried as `policy` on every grant and on the menu's rows of the executor wire (`plans/0353`), as `Policy-<Layer>:` stamps on the formulation todo (`plans/0351`) and as `Auto-Policy-<Layer>:` trailers on the coordinator's commits (`plans/0352`); read, never authored |
 
 ## Documents and protocols
 
@@ -414,6 +415,7 @@ Write these verbatim, in backticks, and never translate or paraphrase them. Stor
 - Unit field block: `Phase: R-NN.P<nn>`, `Formulate:` (the formulation unit's marker, `plans/0095`), `Depends:`, `Touches:`, `Closed: <reason>` (written by `closeUnit` only), `Policy-Frame:` / `Policy-Intent:` / `Policy-Mode:` / `Policy-Phase:` / `Policy-Round:` (the formulation unit's per-layer identity stamps, written by the construction only — `plans/0351`); custom phase type `Gate: acceptance`, `Reasoning: deep` / `Reasoning: simple`
 - Knowledge-doc terminator `DONE`
 - Language-neutral: `<!-- auto: eof -->`, `- [ ]` / `- [x]`, `AUTO-RESOLVE:`, `AUTO-DECISION:`, `AUTO-FIXME:`, `[DRIVER]`, `Auto-Stage:` / `Auto-Nested:` / `Auto-Policy-<Layer>:` trailers
+- Executor wire record: `policy` — `{ "layers": { "<layer>": "<sha256>" } }`, an own property of every grant kind and of the menu's `claimable` / `leases` rows, the key absent when no record rides (never a null); its layer keys `frame` / `intent` / `mode` / `phase` / `round` / `unit` — the block `docs/protocol.md` pins to `LAYER_ORDER` (`plans/0353`)
 - File and directory names: `todo.md` / `done.md`, `tasks.md`, `phases.md`, `subtasks.md`, `context.md`, `report.md`, `round.md`, `handoff.md` / `testhandoff-<n>.md`, `.auto/*`, `docs/T-NNN/`, `docs/R-NN/`, `S<nn>`
 
 ## Confusable terms

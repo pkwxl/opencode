@@ -32,6 +32,7 @@
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { POLICY_TRAILER_PREFIX } from "../src/policy-identity"
 
 const PROMPTS = resolve(import.meta.dir, "..", "prompts")
 const SRC = resolve(import.meta.dir, "..", "src")
@@ -633,6 +634,38 @@ describe("manual prompt ratchet", () => {
     expect(coordinator).toContain("docShapeProblems(reportText, report)")
     expect(coordinator).toContain('parseResult(gapText)?.type === "fail" && /^### Gap\\b/m.test(gapText)')
     expect(coordinator).toContain("the verification output is invalid: ${problems.join(\"; \")}")
+  })
+
+  // plans/0353 (0319 Stage C3): the policy record's both-sides arm — the
+  // manual's sentence (the record a holder reads and never authors) and the
+  // coordinator's two menu rows are one ruled relationship, the grant's own
+  // property in the steps beside them and the spec's definition the third
+  // side (held by the protocol-doc ratchets in both packages). The behavior
+  // lives in test/policy-wire.test.ts; the wire's serializer in
+  // auto-server's serialization suite and its protocol-doc arm.
+  test("the policy record: executor.md's sentence, the spec's definition and the menu's two row constructions are pinned together (plans/0353)", () => {
+    const executor = text("executor.md")
+    const doc = readFileSync(join(DOCS, "protocol.md"), "utf8")
+    const coordinator = src("executor-coordinator.ts")
+    const steps = src("executor-steps.ts")
+    // The manual's letter: what the record is, where it rides, the posture
+    // (read, never authored, never acted on), the absent key.
+    expect(executor).toContain("A grant's `policy` — each `menu.claimable` and `menu.leases` row's too — is the record of which content each layer of its `prompt` was rendered under")
+    // The trailer key the sentence names is read from its home, never spelled
+    // here: a prefix change in the identity home is red at the manual and, by
+    // the protocol-doc ratchet's arm, at the spec.
+    expect(executor).toContain(`the identities the coordinator's commit for the share carries as \`${POLICY_TRAILER_PREFIX}<Layer>\` trailers`)
+    expect(executor).toContain("read it as a label, never author it and never act on it")
+    expect(executor).toContain("a grant carrying none was recorded before the record existed and is worked the same")
+    // The standing letter the absence leans on: an additive field is no
+    // unknown protocol.
+    expect(executor).toContain("unknown extra fields are additive, not an unknown protocol")
+    // The spec's definition and the producers.
+    expect(doc).toContain("## The policy record")
+    expect(doc).toContain("no `policy` key at all — never `null`")
+    expect(coordinator).toContain("...(step.policy !== undefined ? { policy: step.policy } : {})")
+    expect(coordinator).toContain("...(policy !== undefined ? { policy } : {})")
+    expect(steps).toContain("type PolicyStamp = { policy?: PolicyRecord }")
   })
 
   test("protocol strings: the terminator", () => {

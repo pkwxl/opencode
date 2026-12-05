@@ -7,12 +7,14 @@
 // fresh unit (never a null). 0308 adds the addressing pins: the `actor`
 // field carried on every wait/blocked arm, and `retryAfter` stamped only on
 // the workflow-addressed waits (a person-act wait carrying one taught the
-// reading agent to poll a gate forever — the ruled defect).
+// reading agent to poll a gate forever — the ruled defect). 0353 inverts
+// 0352's absence pin: the policy record rides every grant kind.
 import { expect, spyOn, test } from "bun:test"
 import { perform, wireStep } from "../src/executor-worker"
 import { PROTOCOL_VERSION, type StepRequest } from "../src/ws-protocol"
 
 type Step = Parameters<typeof wireStep>[0]
+type Kind = Extract<Step, { lease: string }>["kind"]
 
 test("the execute grant's landed context: carried over a landed share, the key absent on a fresh unit", () => {
   const execute = {
@@ -105,5 +107,59 @@ test("a coordinator throw names its run and the error's first line — the stack
     expect(refused.body).toEqual({ error: 'Executor "kind" must be execute, verify, fix, formulate, synthesize, distill, or audit.' })
   } finally {
     seen.mockRestore()
+  }
+})
+
+// plans/0353 (0319 Stage C3 — 0352's absence pin inverted): the policy record
+// rides every grant kind — the grant's own record passed through untouched
+// (the very object, no projection), an own property present exactly when the
+// grant carries one, the key itself absent otherwise (never a null); the
+// wire's other bytes identical with and without it. A notice carries none:
+// no brief is rendered for a wait, a blocked answer or a terminal, so there
+// is no composition to record — a `policy` reaching such a step is dropped
+// like any field the arm does not name.
+test("the policy record rides every grant kind — present and the grant's own object with a record, the key absent without one; a notice carries none (plans/0353)", () => {
+  const HEX64 = (seed: string) => seed.repeat(64 / seed.length)
+  const record = { layers: { frame: HEX64("a"), intent: HEX64("b"), mode: HEX64("c"), phase: HEX64("d"), unit: HEX64("e") } }
+  const leased = { lease: "lease", deadline: 1, attempt: 1, workspace: "/w", answerCursor: null }
+  const INDEX = "docs/R-01/P01-implement/tasks.md"
+  const grants = {
+    execute: { kind: "execute" as const, id: "T-064 exec 2", unit: "T-064", title: "Task 64", prompt: "the whole-task brief", budget: 60, ...leased },
+    verify: { kind: "verify" as const, id: "T-064 verify 1", unit: "T-064", title: "Task 64", prompt: "the wrap-up brief", budget: 60, ...leased, baseline: "base", head: "head", index: INDEX },
+    fix: { kind: "fix" as const, id: "T-064 fix 1.1", unit: "T-064", title: "Task 64", prompt: "the fix brief", budget: 60, ...leased, head: "head", round: 1 },
+    formulate: { kind: "formulate" as const, id: "T-004 formulate 1", unit: "T-004", title: "Formulate the Implement tasks", phase: "R-01.P01", index: INDEX, prompt: "the planning brief", budget: 60, ...leased },
+    synthesize: { kind: "synthesize" as const, id: "T-004 synthesize 1", unit: "T-004", title: "Formulate the Implement tasks", phase: "R-01.P01", index: INDEX, prompt: "the sources brief", budget: 60, ...leased },
+    distill: { kind: "distill" as const, id: "R-01.P01 distill 1", unit: "R-01.P01", title: "P01-implement Implementation", handover: "docs/R-01/P01-implement/handover.md", prompt: "the handover brief", budget: 60, ...leased },
+    audit: { kind: "audit" as const, id: "T-002 audit 1", unit: "T-002", title: "Adjudicate the due assurance rows (R-01)", findings: "docs/T-002/findings.md", round: 1, prompt: "the audit brief", budget: 60, ...leased },
+  } as const satisfies Record<Kind, unknown>
+  for (const [kind, grant] of Object.entries(grants) as [Kind, Step][]) {
+    // Without a record: the pre-ruling wire, no key at all.
+    const bare = wireStep(grant)
+    expect(Object.hasOwn(bare, "policy"), kind).toBe(false)
+    // With one: the grant's own object beside an unchanged step.
+    const stamped = { ...grant, policy: record } as Step
+    const wire = wireStep(stamped)
+    expect(Object.hasOwn(wire, "policy"), kind).toBe(true)
+    expect(wire.policy, kind).toBe(record)
+    expect(wire.policy, kind).toEqual(record)
+    const { policy, ...rest } = wire
+    expect(rest, kind).toEqual(bare)
+  }
+  // A partial record passes through as it is — no layer is completed or
+  // reordered on the wire.
+  const partial = { layers: { round: HEX64("f"), frame: HEX64("a") } }
+  expect(wireStep({ ...grants.synthesize, policy: partial } as Step).policy).toBe(partial)
+  // The notices: no composition to record, and an extra `policy` dropped.
+  const notices = [
+    { kind: "wait", reason: "not-ready", actor: "workflow", detail: "Waiting." },
+    { kind: "blocked", reason: "isolation", actor: "person", detail: "Inspect." },
+    { kind: "settled", unit: "T-064", commit: "07d4a27", detail: "Booked." },
+    { kind: "phase-boundary", phase: "R-01.P01", problems: [] },
+    { kind: "done" },
+    { kind: "human", gate: "project-start", document: "docs/analysis.md" },
+  ]
+  for (const notice of notices) {
+    expect(Object.hasOwn(wireStep(notice as Step), "policy")).toBe(false)
+    expect(wireStep({ ...notice, policy: record } as Step)).toEqual(wireStep(notice as Step))
   }
 })

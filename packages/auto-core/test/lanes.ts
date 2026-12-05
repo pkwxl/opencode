@@ -149,6 +149,11 @@ export const REPO_LANE: readonly string[] = [
   // after a daemon's death at a checkpoint (a child process per crash); the
   // determinism children. The grammar's pure half rides the same file.
   "test/policy-trailer.test.ts",
+  // The policy record on the wire's menu half (plans/0319 Stage C3,
+  // plans/0353): the claimable and lease rows over real git repositories —
+  // every kind's row against the claim that follows it, the lease row over a
+  // tree that moves after the claim, the lease arm's zero renders.
+  "test/policy-wire.test.ts",
   // The protocol-doc ratchet (plans/0280): pure doc-and-constant reads, but
   // listed beside the executor family it pins.
   "test/protocol-doc.test.ts",

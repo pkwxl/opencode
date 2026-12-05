@@ -59,6 +59,19 @@ describe("the interactive transport protocol (typed, versioned)", () => {
     roundTrip({ type: "step-done", id: "r1", status: 200, body: { protocol: 0.1, menu: { leases: [], claimable: [] } } }, "executor reply")
   })
 
+  // plans/0353: the bridge relays a coordinator reply as an opaque record —
+  // a grant's `policy` and the menu rows' ride a step-done frame through
+  // encode and parse untouched, the record-less shapes beside them.
+  test("a step-done frame carries the policy record on a grant and on the menu's rows untouched (plans/0353)", () => {
+    const policy = { layers: { frame: "a".repeat(64), unit: "e".repeat(64) } }
+    roundTrip({ type: "step-done", id: "r1", status: 200, body: { protocol: 0.1, step: { kind: "execute", id: "T-001 exec 1", prompt: "the brief", policy } } }, "a grant carrying its record")
+    roundTrip({ type: "step-done", id: "r2", status: 200, body: { protocol: 0.1, menu: {
+      claimable: [{ unit: "T-002", title: "Task 2", kinds: ["execute"], touches: ["src/a.ts"], policy }],
+      leases: [{ step: "T-001 exec 1", lease: "lease", kind: "execute", deadline: 1, attempt: 1, policy }],
+    } } }, "the menu's rows carrying records")
+    roundTrip({ type: "step-done", id: "r3", status: 200, body: { protocol: 0.1, step: { kind: "execute", id: "T-001 exec 1", prompt: "the brief" } } }, "a grant without one")
+  })
+
   test("a version skew, an unknown type and misshapen frames are fatal protocol errors", () => {
     const fatal = (raw: string, pattern: RegExp) => {
       const parsed = parseFrame(raw)

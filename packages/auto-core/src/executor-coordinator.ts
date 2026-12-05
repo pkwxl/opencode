@@ -25,7 +25,7 @@ import { contentAtBase, EMPTY_TREE, git, identityArgs, message, repoRoots, statu
 import { log } from "./log"
 import { docEligible, docScope, scopesDisjoint } from "./lane-scope"
 import { acquireRunLock, liveRunLock } from "./lock"
-import { policyTrailerLines } from "./policy-identity"
+import { policyTrailerLines, type PolicyRecord } from "./policy-identity"
 import { currentPhase, parseQualifiedPhase, readPhases, type PhaseState, type PhaseUnit } from "./phases"
 import { taskNumber } from "./numbering"
 import { declinePlanLoad, loadPlan, markDone, parkedWaiting, plannedTaskProblems, readyTasks, runtimeParked, setParked, takenTaskIds, taskStatePaths, type Task } from "./tasks"
@@ -217,9 +217,22 @@ type MenuPending =
   | ({ kind: "demand"; document: string } & (DemandRow | DemandMalformed))
   | { kind: "wait"; reason: "lease-held" | "in-flight" | "not-ready"; actor: Actor; detail: string }
   | { kind: "blocked"; reason: "isolation" | "commitFailed" | "attemptsExhausted" | "fixBudget" | "config" | "unreadable" | "cleanTree" | "mutualPark"; actor: Actor; detail: string }
+// plans/0353 (0319 Stage C3): both rows carry the grant's policy record —
+// the per-layer identities of the composition a grant's prompt renders under,
+// the same object the grant carries (src/executor-steps.ts PolicyStamp) and
+// the ledger entry persists. The execution-time composition exists nowhere
+// else (0319 "The record carries it"), so the menu passes it through: a
+// claimable row the record of the step a claim of that row would grant (the
+// decision's own — plans/0352 derived it at every menu and dropped it), a
+// lease row the record claimed at its issuance, read from the ledger and
+// never re-derived. An own property present exactly when the grant carries
+// one; no record, no key (never a null) — an entry the ledger holds from
+// before plans/0352 rides the row with the pre-ruling keys alone. Nothing
+// here compares a recorded record with a live one: the lease rule (0319 "One
+// rule binds them under pull") is the drift family's, Stage C4.
 type Menu = {
-  claimable: { unit: string; title: string; kinds: [Grant["kind"]]; touches?: readonly string[] }[]
-  leases: (LeaseKey & Pick<Grant, "kind" | "deadline" | "attempt">)[]
+  claimable: { unit: string; title: string; kinds: [Grant["kind"]]; touches?: readonly string[]; policy?: PolicyRecord }[]
+  leases: (LeaseKey & Pick<Grant, "kind" | "deadline" | "attempt"> & { policy?: PolicyRecord })[]
   // 0308: the parked units as additive menu rows — the dependency waits the
   // workflow itself clears (the blocker's completion, ordinary claimable
   // work), named with their blocker so a reading agent sees a non-claimable
@@ -2537,8 +2550,12 @@ export async function openExecutorCoordinator(
     const waiting: Menu["waiting"] = parkPlan
       ? parkedWaiting(parkPlan).map(({ id, title, parked }) => ({ unit: id, title, blocker: parked! }))
       : []
-    const leases = entries.filter((entry) => live(entry, at) && sameHolder(entry.holder, holder))
-      .map(({ grant: { id: step, lease, kind, deadline, attempt } }) => ({ step, lease, kind, deadline, attempt }))
+    // The lease arm: the caller's live leases, each row the claimed grant's
+    // own facts and its claimed record read from the ledger (plans/0353) —
+    // the arm returns below before any derivation, so a tree that moved
+    // after the claim moves no live row.
+    const leases: Menu["leases"] = entries.filter((entry) => live(entry, at) && sameHolder(entry.holder, holder))
+      .map(({ grant: { id: step, lease, kind, deadline, attempt, policy } }) => ({ step, lease, kind, deadline, attempt, ...(policy !== undefined ? { policy } : {}) }))
     if (leases.length) return { claimable: [], leases, types, waiting, pending }
     const claimable: Menu["claimable"] = []
     let held: MenuPending | undefined
@@ -2553,6 +2570,9 @@ export async function openExecutorCoordinator(
           title: step.title,
           kinds: [step.kind],
           ...(step.kind !== "verify" && step.kind !== "formulate" && step.kind !== "synthesize" && step.kind !== "distill" && step.kind !== "audit" ? { touches: step.touches } : {}),
+          // The record the claim of this row would grant: the decision's
+          // own, carried as it is (plans/0353).
+          ...(step.policy !== undefined ? { policy: step.policy } : {}),
         })
       } else if (step.kind === "wait" || step.kind === "blocked") {
         // The held row (0287): the first non-grantable derivation rides the

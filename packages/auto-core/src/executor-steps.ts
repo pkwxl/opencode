@@ -92,9 +92,9 @@ const modeRefusal = (current: { modeProblem?: string }): Blocked | undefined =>
 // commit the coordinator makes over the grant — the `Auto-Policy-<Layer>`
 // trailer lines — never re-derived at a settlement. Absent when no layer
 // resolved (P12: never a record of nothing) and on every entry the ledger
-// holds from before the ruling. The core's alone: the daemon's wire
-// serializer builds each kind's fields by name and carries none of it — the
-// wire field is Stage C3's lockstep.
+// holds from before the ruling. On the wire since plans/0353 (Stage C3): the
+// coordinator's menu rows and the daemon's serializer pass the grant's own
+// record through untouched, the key absent when none rides.
 type PolicyStamp = { policy?: PolicyRecord }
 
 export type ExecutorPreview =
