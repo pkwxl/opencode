@@ -11,21 +11,18 @@ import { loadIntents, resolveIntent } from "./intent/load"
 import { phaseType, REQUIRED_TYPE } from "./phases/registry"
 import type { PromptFacts } from "./prompt"
 import { autoSwitches } from "./switches"
-import { promptTemplateNames } from "./template"
+import { loadPromptLibrary } from "./template"
 
-// dir selects the intent-pack overlay (the target directory's
-// .opencode/auto/intents/; undefined = the built-ins alone, the module
-// default before E2). intent names the active pack (plans/0079 §2: the
-// config's `intent` key rides Opts here, defaulting to the built-in pack —
-// the same degenerate selection the run's preflight validated). humanQuestions
-// carries plan's attended-human mode (Opts.humanQuestions / stopBefore ===
-// "execute"): the question-rule partial renders its human-answer branch.
+// dir selects the target directory's intent and prompt overlays. Omit it
+// to use registered and built-in content. The intent key selects one
+// active pack, defaulting to the built-in pack (plans/0079 §2).
+// humanQuestions enables the question-rule partial's human-answer branch.
 // The structural input lets a caller pass its Opts directly.
 export function promptFacts(input: { dir?: string; humanQuestions?: boolean; intent?: string } = {}): PromptFacts {
   return {
     pack: resolveIntent(loadIntents(input.dir), input.intent),
     humanQuestions: Boolean(input.humanQuestions),
-    templateNames: promptTemplateNames(),
+    library: loadPromptLibrary(input.dir),
     ask: autoSwitches().ask,
     implementPhase: phaseType(REQUIRED_TYPE)!,
   }

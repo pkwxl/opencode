@@ -19,7 +19,7 @@ import { promptFacts } from "../src/prompt-facts"
 import { promptViews, type Plan, type Task } from "../src/tasks"
 import { taskDocPaths } from "../src/docpaths"
 import { autoSwitches } from "../src/switches"
-import { renderTemplate, renderText, usePromptLibrary } from "../src/template"
+import { renderTemplate, renderText, loadPromptLibrary } from "../src/template"
 import { listPlan, listTask, migrate, plan, resolveItem, task } from "./fixtures/prompt"
 
 // E2 render inputs: the facts (the attended-human cases build their own) and
@@ -174,17 +174,16 @@ describe("question-rule partial and question-policy wiring (OPENCODE_AUTO_ASK, p
         join(overlay, "_partials.md"),
         "# override\n\n## question-rule\nquestion tool AUTO-RESOLVE AUTO-DECISION {{#if ask}}ASK-ON-BRANCH{{/if}}{{^ask}}ASK-OFF-BRANCH{{/if}}\n",
       )
-      usePromptLibrary(dir)
       // The test process sets no OPENCODE_AUTO_ASK, autoSwitches().ask === false — the exit injects
       // the switch value rather than undefined, so the off branch is taken instead of both branches disappearing.
       expect(autoSwitches().ask).toBe(false)
-      const text = wholeOf(plan, task)
+      const views = promptViews(plan, task)
+      const text = renderWhole(promptFacts({ dir }), views.plan, views.task, taskDocPaths(task.id), {})
       expect(text).toContain("ASK-OFF-BRANCH")
       expect(text).not.toContain("ASK-ON-BRANCH")
       // An ask given explicitly at the call site wins over the switch (the basis for unit tests driving both settings directly)
       expect(renderText("{{#if ask}}ON{{/if}}{{^ask}}OFF{{/if}}", { ask: true })).toBe("ON")
     } finally {
-      usePromptLibrary(undefined)
       rmSync(dir, { recursive: true, force: true })
     }
   })
@@ -340,26 +339,24 @@ describe("plan-verify template (plans/0080 §5)", () => {
     expect(text).not.toMatch(/\{\{|\}\}/)
   })
 
-  test("an override dropping Consistent: / {{charter}} / {{prompt}} fails usePromptLibrary naming the file and the missing markers", () => {
+  test("an override dropping Consistent: / {{charter}} / {{prompt}} fails loadPromptLibrary naming the file and the missing markers", () => {
     const dir = mkdtempSync(join(tmpdir(), "auto-verify-tpl-"))
     try {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       // Dropping the protocol line alone is refused first.
       writeFileSync(join(overlay, "plan-verify.md"), "Judge the charter {{charter}} against {{prompt}}.\n\n<!-- auto: eof -->\n")
-      expect(() => usePromptLibrary(dir)).toThrow(/plan-verify\.md is missing required protocol content: Consistent:/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/plan-verify\.md is missing required protocol content: Consistent:/)
       // Dropping the prompt under review is just as fatal.
       writeFileSync(join(overlay, "plan-verify.md"), "Charter:\n{{charter}}\nReply Consistent: yes|no.\n\n<!-- auto: eof -->\n")
-      expect(() => usePromptLibrary(dir)).toThrow(/plan-verify\.md is missing required protocol content: \{\{prompt\}\}/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/plan-verify\.md is missing required protocol content: \{\{prompt\}\}/)
       // Dropping the charter too — all three markers can go missing at once.
       writeFileSync(join(overlay, "plan-verify.md"), "Is it consistent? Reply Consistent: yes or no.\n\n<!-- auto: eof -->\n")
-      expect(() => usePromptLibrary(dir)).toThrow(/plan-verify\.md is missing required protocol content: \{\{charter\}\}/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/plan-verify\.md is missing required protocol content: \{\{charter\}\}/)
       // Keeping every marker loads the override.
       writeFileSync(join(overlay, "plan-verify.md"), "Charter <<<{{charter}}>>> prompt <<<{{prompt}}>>> — last line: Consistent: yes/no\n\n<!-- auto: eof -->\n")
-      usePromptLibrary(dir)
-      expect(renderTemplate("plan-verify", { charter: "C", prompt: "P", step: "s" })).toBe("Charter <<<C>>> prompt <<<P>>> — last line: Consistent: yes/no")
+      expect(renderTemplate("plan-verify", { charter: "C", prompt: "P", step: "s" }, loadPromptLibrary(dir))).toBe("Charter <<<C>>> prompt <<<P>>> — last line: Consistent: yes/no")
     } finally {
-      usePromptLibrary(undefined)
       rmSync(dir, { recursive: true, force: true })
     }
   })

@@ -30,7 +30,7 @@ import { PROVENANCE_FILE, headingLines, parseProvenanceStamp, provenanceStampOfE
 import { loadModes } from "./mode"
 import { currentRound, plannedPhaseUnits, readPhases, type PhaseState } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
-import { usePromptLibrary } from "./template"
+import { loadPromptLibrary } from "./template"
 
 // The parsed keys a shell hands the sequence — its own grammar's output
 // (flags or request fields) mapped to this shell-neutral shape. `explicit`
@@ -229,7 +229,7 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
   // The prompt library and intent packs: loading early surfaces override
   // problems at init time already.
   try {
-    usePromptLibrary(dir)
+    loadPromptLibrary(dir)
     loadIntents(dir)
   } catch (error) {
     refuse([textOf(error)])

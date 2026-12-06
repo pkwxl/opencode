@@ -11,7 +11,7 @@ import { phaseTypeOfLetter, type PhaseLetter } from "../src/phases/registry"
 const key = (letter: PhaseLetter) => ({ id: "R-01.P01", entry: phaseTypeOfLetter(letter) })
 import { renderAgentsBlock } from "../src/agents-block"
 import { PromptGuaranteeError } from "../src/intent/guarantees"
-import { usePromptLibrary } from "../src/template"
+import { loadPromptLibrary } from "../src/template"
 import {
   decomposeTemplateName,
   renderDecompose,
@@ -262,8 +262,8 @@ describe("renderDecompose (per-phase templates decompose-<phase>)", () => {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "decompose-m.md"), "Custom decompose prompt that lost the checklist protocol")
-      expect(() => usePromptLibrary(dir)).toThrow(/decompose-m\.md is missing required protocol content/)
-      expect(() => usePromptLibrary(dir)).toThrow(/- \[ \]/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/decompose-m\.md is missing required protocol content/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/- \[ \]/)
       // 0220 D1 (0165-044): the old fixture ("artifacts context.md") blessed
       // an overlay with no `Artifacts:` token and no scope-file headings as
       // protocol-complete — the guard's own gap. The protocol-keeping fixture
@@ -273,7 +273,7 @@ describe("renderDecompose (per-phase templates decompose-<phase>)", () => {
         join(overlay, "decompose-m.md"),
         "Custom decompose prompt keeping the protocol: checklist items `- [ ]` each ending with `Artifacts: <path list>`, the context.md digest, each subtask's todo.md carrying ## Scope and ## Artifacts sections",
       )
-      usePromptLibrary(dir)
+      factsDir = dir
       expect(decOf(plan, task)).toBe(
         "Custom decompose prompt keeping the protocol: checklist items `- [ ]` each ending with `Artifacts: <path list>`, the context.md digest, each subtask's todo.md carrying ## Scope and ## Artifacts sections",
       )
@@ -283,7 +283,7 @@ describe("renderDecompose (per-phase templates decompose-<phase>)", () => {
       // Phase templates not overridden still come from the built-ins
       expect(decOf(plan, task, { phase: key("a") })).toContain("Split by problem/open question/subsystem/risk surface")
     } finally {
-      usePromptLibrary(undefined)
+      factsDir = undefined
       rmSync(dir, { recursive: true, force: true })
     }
   })

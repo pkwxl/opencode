@@ -19,9 +19,9 @@
 // measured on the table, one of the three is exempt (the handoff) and the
 // other two are scanned documents that follow the rule — so the partial
 // names the two near-misses beside the list.
-import { afterEach, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { ROLE_POLICIES, roleOf, type DocumentRole } from "../src/document/roles"
-import { renderText, usePromptLibrary } from "../src/template"
+import { renderText } from "../src/template"
 
 // The list's two anchors in the partial's prose: the exemption opens after
 // the lead and closes at the tail. Rewording either is a conscious change
@@ -68,12 +68,7 @@ function exemptionList(section: string): { tokens: string[]; roles: DocumentRole
 
 // The built-in section as a session receives it (the decompose family's and
 // wrapup's prompts carry it through `{{> eof-rule}}`).
-const section = (): string => {
-  usePromptLibrary(undefined)
-  return renderText("{{> eof-rule}}", {})
-}
-
-afterEach(() => usePromptLibrary(undefined))
+const section = (): string => renderText("{{> eof-rule}}", {})
 
 describe("the eof-rule's exemption list is the role table's exempt rows (plans/0347 D2)", () => {
   test("every exempt role is named, every named path is an exempt role — the list equals the table", () => {

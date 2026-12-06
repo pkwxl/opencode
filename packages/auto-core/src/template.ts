@@ -28,7 +28,6 @@
 // A block/partial tag alone on its line swallows the whole line (standalone
 // semantics), so conditional sections can be written without minding blank
 // lines.
-import { AsyncLocalStorage } from "node:async_hooks"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import tplDecompose from "../templates/prompts/decompose.md" with { type: "file" }
@@ -206,14 +205,20 @@ const PARTIAL_MARKERS: Record<string, string[]> = {
 // Dynamic registries: shells register additional templates (registerTemplate)
 // and individual shared-partial sections (registerPartial), each with optional
 // tier-1 markers. Stored apart from the built-ins so they survive
-// usePromptLibrary reloads; same-named registrations take precedence over
+// project library loads; same-named registrations take precedence over
 // built-ins, and target-directory overrides always win over both.
 const registered: Record<string, string> = {}
 const registeredMarkers: Record<string, string[]> = {}
 const registeredPartials: Record<string, string> = {}
 const registeredPartialMarkers: Record<string, string[]> = {}
 
-type Library = { dir: string | undefined; templates: Record<string, string>; partials: Record<string, string> }
+export type PromptLibrary = {
+  readonly templates: Readonly<Record<string, string>>
+  readonly partials: Readonly<Record<string, string>>
+  readonly cache: Map<string, Node[]>
+}
+
+let baseLibrary: PromptLibrary | undefined
 
 // A template file may close with the document terminator line (the doc-shape
 // mark an edited Markdown file ends with). It is file metadata, not prompt
@@ -238,67 +243,62 @@ function readOverlayDir(dir: string): string[] {
   }
 }
 
-function loadLibrary(dir: string | undefined): Library {
-  const templates: Record<string, string> = {}
-  for (const [name, path] of Object.entries(embedded)) templates[name] = readTemplate(path)
-  Object.assign(templates, registered)
+// Resolve a snapshot for one composition. Only the shared shell/built-in
+// base is cached across calls; each project read sees its current files.
+export function loadPromptLibrary(dir?: string): PromptLibrary {
+  if (baseLibrary === undefined) {
+    const templates: Record<string, string> = {}
+    for (const [name, path] of Object.entries(embedded)) templates[name] = readTemplate(path)
+    Object.assign(templates, registered)
+    const partials = { ...parsePartials(templates["_partials"]!), ...registeredPartials }
+    baseLibrary = { templates, partials, cache: new Map() }
+  }
+  if (!dir) return baseLibrary
+  try {
+    return loadProjectOverlay(baseLibrary, dir)
+  } catch (error) {
+    if (error instanceof TemplateError) throw error
+    throw new TemplateError(`could not load prompt overlays for ${dir}: ${error}`, { cause: error })
+  }
+}
+
+function loadProjectOverlay(base: PromptLibrary, dir: string): PromptLibrary {
+  const overlayDir = join(dir, ".opencode", "auto", "prompts")
+  const files = readOverlayDir(overlayDir).filter((file) => file.endsWith(".md")).sort()
+  if (!files.length) return base
+  const templates = { ...base.templates }
+  const partials = { ...base.partials }
   const markers = { ...PROTOCOL_MARKERS, ...registeredMarkers }
   const partialMarkers = { ...PARTIAL_MARKERS, ...registeredPartialMarkers }
-  let partials = { ...parsePartials(templates["_partials"]!), ...registeredPartials }
-  if (dir) {
-    const overlayDir = join(dir, ".opencode", "auto", "prompts")
-    for (const file of readOverlayDir(overlayDir).sort()) {
-      if (!file.endsWith(".md")) continue
-      const name = file.slice(0, -3)
-      const content = readTemplate(join(overlayDir, file))
-      if (name === "_partials") {
-        // Per-section merge with tier-1 marker validation per overridden
-        // section (same enforcement as template-level markers).
-        const sections = parsePartials(content)
-        for (const [section, body] of Object.entries(sections)) {
-          const missing = (partialMarkers[section] ?? []).filter(lacksMarker(body))
-          if (missing.length) {
-            throw new Error(
-              `shared-partial overlay ${join(".opencode", "auto", "prompts", file)}: section ${section} is missing required protocol content: ${missing.join(", ")}` +
-                ` (protocol lines are what the driver parses session output by, and cannot be removed)`,
-            )
-          }
+  for (const file of files) {
+    const name = file.slice(0, -3)
+    const content = readTemplate(join(overlayDir, file))
+    if (name === "_partials") {
+      // Per-section merge with tier-1 marker validation per overridden
+      // section (same enforcement as template-level markers).
+      const sections = parsePartials(content)
+      for (const [section, body] of Object.entries(sections)) {
+        const missing = (partialMarkers[section] ?? []).filter(lacksMarker(body))
+        if (missing.length) {
+          throw new TemplateError(
+            `shared-partial overlay ${join(".opencode", "auto", "prompts", file)}: section ${section} is missing required protocol content: ${missing.join(", ")}` +
+              ` (protocol lines are what the driver parses session output by, and cannot be removed)`,
+          )
         }
-        partials = { ...partials, ...sections }
-        continue
       }
-      const missing = (markers[name] ?? []).filter(lacksMarker(content))
-      if (missing.length) {
-        throw new Error(
-          `prompt template overlay ${join(".opencode", "auto", "prompts", file)} is missing required protocol content: ${missing.join(", ")}` +
-            ` (protocol lines are what the driver parses session output by, and cannot be removed)`,
-        )
-      }
-      templates[name] = content
+      Object.assign(partials, sections)
+      continue
     }
+    const missing = (markers[name] ?? []).filter(lacksMarker(content))
+    if (missing.length) {
+      throw new TemplateError(
+        `prompt template overlay ${join(".opencode", "auto", "prompts", file)} is missing required protocol content: ${missing.join(", ")}` +
+          ` (protocol lines are what the driver parses session output by, and cannot be removed)`,
+      )
+    }
+    templates[name] = content
   }
-  return { dir, templates, partials }
-}
-
-let library: Library = loadLibrary(undefined)
-const cache = new Map<string, Node[]>()
-const readLibrary = new AsyncLocalStorage<{ library: Library; cache: Map<string, Node[]> }>()
-const currentLibrary = () => readLibrary.getStore()?.library ?? library
-
-// Read-only views may overlap in the daemon. Give each comparison a fresh
-// target library without changing the process library used by other renders.
-export function withReadPromptLibrary<T>(dir: string, read: () => T): T {
-  return readLibrary.run({ library: loadLibrary(dir), cache: new Map() }, read)
-}
-
-// The CLI entry points (init/run) call this once with the target directory to
-// load the .opencode/auto/prompts/ overrides; idempotent, and passing
-// undefined restores built-ins only (for tests). Load failures (protocol
-// validation etc.) throw; the caller decides the exit.
-export function usePromptLibrary(dir: string | undefined): void {
-  if (library.dir === dir) return
-  library = loadLibrary(dir)
-  cache.clear()
+  return { templates, partials, cache: new Map() }
 }
 
 // Register an additional template (called by shells at startup): text is the
@@ -307,7 +307,7 @@ export function usePromptLibrary(dir: string | undefined): void {
 // semantics as PROTOCOL_MARKERS; omitted = not protocol-sensitive). Re-
 // registering replaces the previous registration. `_partials` is rejected:
 // shared partials register per section via registerPartial. Registrations
-// take effect immediately and survive usePromptLibrary reloads.
+// take effect in subsequently loaded libraries.
 export function registerTemplate(name: string, text: string, markers?: string[]): void {
   if (!name) throw new Error("template name must not be empty")
   if (name === "_partials") throw new Error("shared partials register per section (registerPartial) or are overridden via the target directory's _partials.md; whole-file registration is not accepted")
@@ -316,8 +316,7 @@ export function registerTemplate(name: string, text: string, markers?: string[])
   registered[name] = content
   if (markers && markers.length) registeredMarkers[name] = markers
   else delete registeredMarkers[name]
-  library.templates[name] = content
-  cache.delete(name)
+  baseLibrary = undefined
 }
 
 // Register one shared-partial section (M1.3, plans/0033): the registerTemplate
@@ -325,8 +324,7 @@ export function registerTemplate(name: string, text: string, markers?: string[])
 // (`## <name>` in _partials.md); a same-named registration replaces the
 // built-in section. markers declare tier-1 anchors that a target-directory
 // _partials.md overlay must preserve when overriding this section. Takes
-// effect immediately and survives usePromptLibrary reloads; a target-directory
-// overlay of the section still wins over the registration.
+// effect in subsequently loaded libraries. Project overlays take precedence.
 export function registerPartial(name: string, text: string, markers?: string[]): void {
   if (!name) throw new Error("partial name must not be empty")
   const content = text.trim()
@@ -334,8 +332,7 @@ export function registerPartial(name: string, text: string, markers?: string[]):
   registeredPartials[name] = content
   if (markers && markers.length) registeredPartialMarkers[name] = markers
   else delete registeredPartialMarkers[name]
-  library.partials[name] = content
-  cache.delete(`@${name}`)
+  baseLibrary = undefined
 }
 
 // —— The render observer (plans/0322, the composition census) ——
@@ -362,8 +359,8 @@ export type RenderEvent = {
   name?: string
   // The source the nodes were parsed from (the template body or the text).
   text: string
-  // The shared partials reached, in visit order.
-  partials: string[]
+  // The shared partials reached, with their resolved text, in visit order.
+  partials: (readonly [name: string, text: string])[]
   // The context the call was handed.
   ctx: Ctx
   // Every name read, in first-read order.
@@ -411,33 +408,18 @@ export function collectRenders<T>(render: () => T): { out: T; events: RenderEven
   }
 }
 
-// The library's effective text under one partial name — what a render's
-// `{{> name}}` reads right now: the built-in, a shell registration or the
-// loaded project overlay, whichever loadLibrary left in effect (the
-// resolved content, the same resolution the walk applies). Undefined when
-// the library holds no such partial. The frame identity's read (plans/0351):
-// a partial's event carries its name alone, so the identity home reads the
-// text back in the tick the render read it (a template's event carries its
-// own text — no reader of the library's templates stands, none being asked
-// for, P21).
-export function resolvedPartialText(name: string): string | undefined {
-  return currentLibrary().partials[name]
-}
-
-export function renderTemplate(name: string, ctx: Ctx): string {
-  const text = currentLibrary().templates[name]
+export function renderTemplate(name: string, ctx: Ctx, library = loadPromptLibrary()): string {
+  const text = library.templates[name]
   if (text === undefined) throw new Error(`unknown prompt template: ${name}`)
-  return renderTraced(name, text, parseCached(name, text), ctx)
+  return renderTraced(library, name, text, parseCached(library, text), ctx)
 }
 
-// Render arbitrary template text (bypasses the registry; partial references use
-// the current library's shared partials) — for tests and previews.
-export function renderText(text: string, ctx: Ctx): string {
-  return renderTraced(undefined, text, parseTemplate(text), ctx)
+// Render inline layer text using the same shared partials as the frame.
+export function renderText(text: string, ctx: Ctx, library = loadPromptLibrary()): string {
+  return renderTraced(library, undefined, text, parseTemplate(text), ctx)
 }
 
-// One traced call's record.
-type RenderTrace = { partials: string[]; reads: RenderRead[]; seen: Set<string> }
+type RenderTrace = { partials: RenderEvent["partials"]; reads: RenderRead[]; seen: Set<string> }
 
 function noteRead(trace: RenderTrace, name: string, ctx: Ctx): void {
   if (trace.seen.has(name)) return
@@ -445,17 +427,17 @@ function noteRead(trace: RenderTrace, name: string, ctx: Ctx): void {
   trace.reads.push({ name, supplied: Object.hasOwn(ctx, name) })
 }
 
-function renderTraced(name: string | undefined, text: string, nodes: Node[], ctx: Ctx): string {
-  if (observer === undefined) return renderNodes(nodes, ctx, 0)
+function renderTraced(library: PromptLibrary, name: string | undefined, text: string, nodes: Node[], ctx: Ctx): string {
+  if (observer === undefined) return renderNodes(library, nodes, ctx, 0)
   const trace: RenderTrace = { partials: [], reads: [], seen: new Set() }
-  const out = renderNodes(nodes, ctx, 0, trace)
+  const out = renderNodes(library, nodes, ctx, 0, trace)
   observer({ kind: name === undefined ? "text" : "template", ...(name !== undefined ? { name } : {}), text, partials: trace.partials, ctx, reads: trace.reads })
   return out
 }
 
 // Template names currently in effect (tests assert the built-ins are complete).
-export function promptTemplateNames(): string[] {
-  return Object.keys(currentLibrary().templates).sort()
+export function promptTemplateNames(library = loadPromptLibrary()): string[] {
+  return Object.keys(library.templates).sort()
 }
 
 // Parse the `## <name>` sections of _partials.md into a partial table; the
@@ -485,29 +467,20 @@ export function parsePartials(text: string): Record<string, string> {
   return partials
 }
 
-function parseCached(key: string, text: string): Node[] {
-  const activeCache = readLibrary.getStore()?.cache ?? cache
-  let nodes = activeCache.get(key)
+function parseCached(library: PromptLibrary, text: string): Node[] {
+  let nodes = library.cache.get(text)
   if (!nodes) {
     nodes = parseTemplate(text)
-    activeCache.set(key, nodes)
+    library.cache.set(text, nodes)
   }
   return nodes
 }
 
-// A fault of the template text itself — the engine's own throws at a parse
-// or a render: a tag it cannot read (unclosed, unmatched, empty), a partial
-// the library lacks, a chain nested past its bound. The project's policy
-// text (an intent pack body, a mode file, a project phase type's duties) is
-// template text under the same license as the built-ins, so the executor
-// path reads this class as the project's declaration failing and answers it
-// as the person's step (src/executor-steps.ts); the built-ins never carry
-// one — the composition census renders every built-in combination. Not the
-// registry's own throws: an unknown template *name* is the caller's fault
-// and stays a plain Error.
+// The overlay loader and the template engine report declaration errors to
+// the render's caller. An unknown registry template name is a caller error.
 export class TemplateError extends Error {
-  constructor(message: string) {
-    super(message)
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
     this.name = "TemplateError"
   }
 }
@@ -587,7 +560,7 @@ function parseTemplate(text: string): Node[] {
 
 // The trace is undefined on every unobserved render (the walk below reads
 // it per node and nothing else changes).
-function renderNodes(nodes: Node[], ctx: Ctx, depth: number, trace?: RenderTrace): string {
+function renderNodes(library: PromptLibrary, nodes: Node[], ctx: Ctx, depth: number, trace?: RenderTrace): string {
   let out = ""
   for (const node of nodes) {
     if (node.kind === "text") out += node.text
@@ -595,21 +568,21 @@ function renderNodes(nodes: Node[], ctx: Ctx, depth: number, trace?: RenderTrace
       if (trace) noteRead(trace, node.name, ctx)
       const value = ctx[node.name]
       out += typeof value === "string" ? value : ""
-    } else if (node.kind === "partial") out += renderPartial(node, ctx, depth, trace)
+    } else if (node.kind === "partial") out += renderPartial(library, node, ctx, depth, trace)
     else {
       if (trace) noteRead(trace, node.name, ctx)
-      if (Boolean(ctx[node.name]) !== node.negated) out += renderNodes(node.children, ctx, depth, trace)
+      if (Boolean(ctx[node.name]) !== node.negated) out += renderNodes(library, node.children, ctx, depth, trace)
     }
   }
   return out
 }
 
-function renderPartial(node: Extract<Node, { kind: "partial" }>, ctx: Ctx, depth: number, trace?: RenderTrace): string {
+function renderPartial(library: PromptLibrary, node: Extract<Node, { kind: "partial" }>, ctx: Ctx, depth: number, trace?: RenderTrace): string {
   if (depth > 8) throw new TemplateError(`partials nested too deep (likely a circular reference): ${node.name}`)
-  const body = currentLibrary().partials[node.name]
+  const body = library.partials[node.name]
   if (body === undefined) throw new TemplateError(`unknown prompt partial: ${node.name} (check the section names in _partials.md)`)
-  if (trace) trace.partials.push(node.name)
-  const text = renderNodes(parseCached(`@${node.name}`, body), ctx, depth + 1, trace)
+  if (trace) trace.partials.push([node.name, body])
+  const text = renderNodes(library, parseCached(library, body), ctx, depth + 1, trace)
   if (!node.indent) return text
   const indented = text.split("\n").join(`\n${node.indent}`)
   return node.standalone ? node.indent + indented : indented

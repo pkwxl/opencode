@@ -6,7 +6,7 @@ import { parseTestLanes } from "./intent/test-lanes"
 import type { IntentPack, IntentSection, ParallelLevel } from "./intent/types"
 import type { ModeSpec } from "./mode"
 import { BUILTIN_PHASE_TYPES, planDutiesPartial, type PhaseTypeEntry } from "./phases/registry"
-import { renderText, type Ctx } from "./template"
+import { renderText, type Ctx, type PromptLibrary } from "./template"
 
 function slot<Args extends unknown[], Result>(consumers: readonly string[], bind: (...args: Args) => Result) {
   return { consumers, bind }
@@ -57,13 +57,15 @@ export function phaseDutyContext(entry: { name: string }, delta = false): { phas
   return delta ? { phaseName: entry.name, delta: true } : { phaseName: entry.name }
 }
 
-export function renderPackText(pack: IntentPack, section: IntentSection, key: string, ctx: Ctx = emptyContext()): string | undefined {
+type PackRenderFacts = { pack: IntentPack; library: PromptLibrary }
+
+export function renderPackText({ pack, library }: PackRenderFacts, section: IntentSection, key: string, ctx: Ctx = emptyContext()): string | undefined {
   const text = packSubsection(pack, section, key)
-  return text && renderText(text, ctx)
+  return text && renderText(text, ctx, library)
 }
 
-export function modeText(text: string): string {
-  return renderText(text, emptyContext())
+export function modeText(text: string, library?: PromptLibrary): string {
+  return renderText(text, emptyContext(), library)
 }
 
 type DutyEntry = { name: string; dutiesRef: string; planDuties?: string; decomposeDuties?: string }
@@ -74,74 +76,74 @@ const decomposeConsumers = (key: string) => ["decompose", ...phaseDecomposeTempl
 export const promptSlots = {
   planDuties: slot(
     ["formulation todo / Phase duties and artifact conventions", "formulate-synthesize.duties"],
-    (pack: IntentPack, entry: DutyEntry, delta?: boolean) => {
+    ({ pack, library }: PackRenderFacts, entry: DutyEntry, delta?: boolean) => {
       const text = entry.planDuties ?? dutiesForPhase(pack, entry.dutiesRef) ?? `{{> ${planDutiesPartial(entry)}}}`
-      return renderText(text, phaseDutyContext(entry, delta)).trimEnd()
+      return renderText(text, phaseDutyContext(entry, delta), library).trimEnd()
     },
   ),
   // The optional pack text projects LAYER_ORDER onto the sources the
   // charter governs. The shipped projections are pinned by plans/0359.
   precedence: slot(
     ["whole.precedence", "wrapup.precedence", "fix.precedence", "formulation todo / Authority order"],
-    (pack: IntentPack) => renderPackText(pack, "guarantees", "precedence"),
+    (facts: PackRenderFacts) => renderPackText(facts, "guarantees", "precedence"),
   ),
   // The task-specific pack text renders under the task's base context.
-  selfCheck: slot(["whole.selfCheck"], (pack: IntentPack, ctx: TaskPromptContext) => renderPackText(pack, "quality", "self-check-whole", ctx)),
-  processRefs: slot(["whole.processRefs"], (pack: IntentPack, ctx: TaskPromptContext) => renderPackText(pack, "governance", "process-references", ctx)),
-  repairDuties: slot(["fix.repairDuties"], (pack: IntentPack, ctx: TaskPromptContext) => renderPackText(pack, "governance", "repair", ctx)),
+  selfCheck: slot(["whole.selfCheck"], (facts: PackRenderFacts, ctx: TaskPromptContext) => renderPackText(facts, "quality", "self-check-whole", ctx)),
+  processRefs: slot(["whole.processRefs"], (facts: PackRenderFacts, ctx: TaskPromptContext) => renderPackText(facts, "governance", "process-references", ctx)),
+  repairDuties: slot(["fix.repairDuties"], (facts: PackRenderFacts, ctx: TaskPromptContext) => renderPackText(facts, "governance", "repair", ctx)),
   reportForm: slot(
     ["wrapup.reportForm"],
-    (pack: IntentPack, solo: boolean, ctx: TaskPromptContext) => renderPackText(pack, "artifactSpec", solo ? "report-solo" : "report-indexed", ctx),
+    (facts: PackRenderFacts, solo: boolean, ctx: TaskPromptContext) => renderPackText(facts, "artifactSpec", solo ? "report-solo" : "report-indexed", ctx),
   ),
-  auditScope: slot(["wrapup.auditScope"], (pack: IntentPack, ctx: TaskPromptContext) => renderPackText(pack, "governance", "wrapup-audit", ctx)),
-  resultRule: slot(["wrapup.resultRule"], (pack: IntentPack, ctx: TaskPromptContext) => renderPackText(pack, "acceptance", "result-line", ctx)),
+  auditScope: slot(["wrapup.auditScope"], (facts: PackRenderFacts, ctx: TaskPromptContext) => renderPackText(facts, "governance", "wrapup-audit", ctx)),
+  resultRule: slot(["wrapup.resultRule"], (facts: PackRenderFacts, ctx: TaskPromptContext) => renderPackText(facts, "acceptance", "result-line", ctx)),
   // The context here includes the question-policy defaults and overrides.
   // The partial owns its literal fallback when the selected pack text is absent.
   decisionsAsk: slot(
     ["partial/question-rule.decisionsAsk"],
-    (pack: IntentPack, ctx: Ctx) => renderPackText(pack, "governance", "decisions-ask", ctx),
+    (facts: PackRenderFacts, ctx: Ctx) => renderPackText(facts, "governance", "decisions-ask", ctx),
   ),
   decisionsUnattended: slot(
     ["partial/question-rule.decisionsUnattended"],
-    (pack: IntentPack, ctx: Ctx) => renderPackText(pack, "governance", "decisions-unattended", ctx),
+    (facts: PackRenderFacts, ctx: Ctx) => renderPackText(facts, "governance", "decisions-unattended", ctx),
   ),
   acceptanceRules: slot(
     ["phase-handover.acceptanceRules"],
-    (pack: IntentPack, acceptance: string) => renderPackText(pack, "acceptance", "phase-acceptance-draft", { acceptance }),
+    (facts: PackRenderFacts, acceptance: string) => renderPackText(facts, "acceptance", "phase-acceptance-draft", { acceptance }),
   ),
   roundBriefRules: slot(
     ["formulation todo / Input: round brief"],
-    (pack: IntentPack) => renderPackText(pack, "acceptance", "round-brief"),
+    (facts: PackRenderFacts) => renderPackText(facts, "acceptance", "round-brief"),
   ),
   parallelRules: slot(
     ["whole.parallelRules", ...decomposeConsumers("parallelRules"), "formulation todo / Parallelism"],
-    (pack: IntentPack, level: ParallelLevel) => renderPackText(pack, "parallelism", level),
+    (facts: PackRenderFacts, level: ParallelLevel) => renderPackText(facts, "parallelism", level),
   ),
   docConcurrency: slot(
     ["formulation todo / Doc concurrency"],
-    (pack: IntentPack) => (pack.docParallelism === undefined ? undefined : renderText(pack.docParallelism, emptyContext())),
+    ({ pack, library }: PackRenderFacts) => (pack.docParallelism === undefined ? undefined : renderText(pack.docParallelism, emptyContext(), library)),
   ),
   // The generic decompose template has no duty paragraph. Its context
   // still supplies the slot for registered or overlaid templates.
   phaseDuties: slot(
     phaseDecomposeTemplates.map((name) => `${name}.phaseDuties`),
-    (pack: IntentPack, entry: DutyEntry, taskContext: TaskPromptContext) => {
+    ({ pack, library }: PackRenderFacts, entry: DutyEntry, taskContext: TaskPromptContext) => {
       const text = entry.decomposeDuties ?? dutiesForPhase(pack, entry.dutiesRef)
-      return text && renderText(text, taskContext)
+      return text && renderText(text, taskContext, library)
     },
   ),
   decomposeRule: slot(
     decomposeConsumers("decomposeRule"),
-    (pack: IntentPack, taskContext: TaskPromptContext) => renderPackText(pack, "quality", "decompose", taskContext),
+    (facts: PackRenderFacts, taskContext: TaskPromptContext) => renderPackText(facts, "quality", "decompose", taskContext),
   ),
   contextDigest: slot(
     decomposeConsumers("contextDigest"),
-    (pack: IntentPack, taskContext: TaskPromptContext) => renderPackText(pack, "artifactSpec", "context-digest", taskContext),
+    (facts: PackRenderFacts, taskContext: TaskPromptContext) => renderPackText(facts, "artifactSpec", "context-digest", taskContext),
   ),
   // Task contexts also supply modeInit to registered templates and
   // overlays. Only the formulation todo reads it in the built-in library.
-  modeInit: slot(["formulation todo / Input: scenario-mode preamble"], (mode: ModeSpec) => modeText(mode.init)),
-  modeExec: slot(["whole.modeExec", "wrapup.modeExec", "fix.modeExec", ...decomposeConsumers("modeExec")], (mode: ModeSpec) => modeText(mode.exec)),
+  modeInit: slot(["formulation todo / Input: scenario-mode preamble"], (mode: ModeSpec, library?: PromptLibrary) => modeText(mode.init, library)),
+  modeExec: slot(["whole.modeExec", "wrapup.modeExec", "fix.modeExec", ...decomposeConsumers("modeExec")], (mode: ModeSpec, library?: PromptLibrary) => modeText(mode.exec, library)),
   // The whole prompt gates its shared test-lanes partial on the table.
   // Wrap-up uses the same table as the receipt clause's guard (0096 D4).
   laneTable: slot(["whole.laneTable", "partial/test-lanes.laneTable", "wrapup.laneTable"], (pack: IntentPack) => {
@@ -164,7 +166,7 @@ export const promptSlots = {
   sources: slot(["formulate-synthesize.sources"], (sources: readonly { name: string; text: string }[]) =>
     sources.map((source) => `### ${source.name}\n\n${source.text}`).join("\n\n"),
   ),
-  taskDepends: slot(["formulation todo / What this task writes"], () => renderText("{{> task-depends}}", emptyContext())),
-  taskDecompose: slot(["formulation todo / What this task writes"], () => renderText("{{> task-decompose}}", emptyContext())),
-  docLayout: slot(["formulation todo / Constraints"], () => renderText("{{> doc-layout}}", emptyContext())),
+  taskDepends: slot(["formulation todo / What this task writes"], (library: PromptLibrary) => renderText("{{> task-depends}}", emptyContext(), library)),
+  taskDecompose: slot(["formulation todo / What this task writes"], (library: PromptLibrary) => renderText("{{> task-decompose}}", emptyContext(), library)),
+  docLayout: slot(["formulation todo / Constraints"], (library: PromptLibrary) => renderText("{{> doc-layout}}", emptyContext(), library)),
 }

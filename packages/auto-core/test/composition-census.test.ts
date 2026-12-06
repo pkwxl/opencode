@@ -41,7 +41,7 @@ import { type PhaseTypeEntry } from "../src/phases/registry"
 import { existingTaskList, planDutyText, renderFormulationTodo } from "../src/prompt-plan"
 import { renderFix, renderParkRelease, renderPhaseHandover, renderWhole, renderWrapup } from "../src/prompt"
 import { promptSlots } from "../src/prompt-slots"
-import { parsePartials, usePromptLibrary } from "../src/template"
+import { parsePartials } from "../src/template"
 import { promptViews, taskStatePaths } from "../src/tasks"
 import { planOf } from "./fixtures/units"
 import { DELTA, DELTA_HEADING, DUE, WITNESSED, combo, contexts, eventRow, hasCharter, leftoverTags, rowKeyId, rowKey, signature, traced, type Combo, type EventRow, type EventSig } from "./helpers/census"
@@ -391,9 +391,7 @@ describe("the composition census (plans/0319 Stage A1; plans/0322)", () => {
   }
 
   beforeAll(async () => {
-    // The census reads the built-in library alone — a worker process's
-    // state, which never loads a project's overlays.
-    usePromptLibrary(undefined)
+    // The census projects carry only the shipped bundle content.
     const bundles = readdirSync(join(import.meta.dir, "..", "templates", "bundles")).sort()
     for (const name of [DEFAULT_INTENT, ...bundles]) {
       const c = await combo(name)
@@ -402,7 +400,6 @@ describe("the composition census (plans/0319 Stage A1; plans/0322)", () => {
     }
   })
   afterAll(() => {
-    usePromptLibrary(undefined)
     for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
   })
 

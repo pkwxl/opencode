@@ -18,7 +18,7 @@ import { promptSlots } from "./prompt-slots"
 // Shared planning and synthesis entry. The caller reports whether its
 // composition carries measured delta. The slot supplies the phase name.
 export function planDutyText(facts: PromptFacts, entry: PhaseEntry, input: { delta?: boolean } = {}): string {
-  return promptSlots.planDuties.bind(facts.pack, entry, input.delta)
+  return promptSlots.planDuties.bind(facts, entry, input.delta)
 }
 
 type ExistingTask = { id: string; title: string; status: string; closed?: string }
@@ -141,7 +141,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
       )
     }
     if (input.round) {
-      const rules = promptSlots.roundBriefRules.bind(facts.pack)
+      const rules = promptSlots.roundBriefRules.bind(facts)
       parts.push(
         ["## Input: round brief (this round's round.md)", "", "The human's statement of what this round is for. Plan this phase's tasks toward its goal and criteria.", "", input.round.trim(), ...(rules ? ["", rules.trim()] : []), ""].join("\n"),
       )
@@ -177,7 +177,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
     )
   }
   if (input.mode) {
-    parts.push(["## Input: scenario-mode preamble (" + input.mode.name + ")", "", promptSlots.modeInit.bind(input.mode).trim(), ""].join("\n"))
+    parts.push(["## Input: scenario-mode preamble (" + input.mode.name + ")", "", promptSlots.modeInit.bind(input.mode, facts.library).trim(), ""].join("\n"))
   }
   // The measured-delta block (plans/0244 D1): spliced verbatim — its copy is
   // assurance.renderDeltaBlock's own (renderer-owned measured-run-state
@@ -187,7 +187,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
   if (input.delta?.trim()) {
     parts.push(input.delta.trim() + "\n")
   }
-  const precedence = promptSlots.precedence.bind(facts.pack)
+  const precedence = promptSlots.precedence.bind(facts)
   if (precedence) {
     parts.push(
       [
@@ -399,8 +399,8 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
       "   Every task document ends with the closing terminator — its last line of body text is exactly <!-- auto: eof -->;",
       "   a document that ends in anything else is invalid and the DRIVER blocks this task on it; verify every written",
       "   document for this before ending the session;",
-      `   ${promptSlots.taskDepends.bind().trim().replaceAll("\n", "\n   ")}`,
-      `   ${promptSlots.taskDecompose.bind().trim().replaceAll("\n", "\n   ")}`,
+      `   ${promptSlots.taskDepends.bind(facts.library).trim().replaceAll("\n", "\n   ")}`,
+      `   ${promptSlots.taskDecompose.bind(facts.library).trim().replaceAll("\n", "\n   ")}`,
       ...(synth !== undefined
         ? [
             `3. Write the coverage map docs/<this task's own id>/coverage.md (the formulation task's directory), one line per ledger row above, mapping every row exactly once — \`- <row id> -> T-NNN (<note>)\` for a row a planned task covers, \`- <row id> -> deferred(<the reason, recorded in the named task's document>)\` for an explicit deferral, \`- <row id> -> conflict-recorded(<where the plan records the deviation>)\` for a conflict row; the DRIVER checks the map's totality against the ledger and blocks the unit on any row left unmapped;`,
@@ -423,7 +423,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
       "2. The task index must have at least one task: even if you conclude this phase has nothing to do, write one",
       "   explanatory task and state the reason in its task document; producing no valid task causes a blocked shutdown.",
       "",
-      promptSlots.docLayout.bind().trim(),
+      promptSlots.docLayout.bind(facts.library).trim(),
     ].join("\n"),
   )
   const scope = parts.join("\n").replaceAll(/\n{3,}/g, "\n\n").trim()

@@ -36,7 +36,7 @@ import { promptFacts } from "../src/prompt-facts"
 import { renderFix, renderPhaseHandover, renderWhole, renderWrapup } from "../src/prompt"
 import { boundTextsIdentity, sha256Text } from "../src/provenance"
 import { loadPlan, promptViews, renderTaskIndex, renderTaskTodo, setParked, taskBody, taskStatePaths } from "../src/tasks"
-import { collectRenders, usePromptLibrary, type RenderEvent } from "../src/template"
+import { collectRenders, type RenderEvent } from "../src/template"
 import { parkReleaseNote } from "../src/task-handoff"
 
 const HEX64 = /^[0-9a-f]{64}$/
@@ -46,7 +46,6 @@ const TEMPLATES = join(import.meta.dir, "..", "templates")
 
 const projects: string[] = []
 afterEach(() => {
-  usePromptLibrary(undefined)
   for (const dir of projects.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -913,17 +912,15 @@ describe("the tree moves under a live lease", () => {
   test("the prompt library moves under a synthesize lease: the construction commit carries the claim's frame, and the landed todo's stamps stay the settlement's own derivation", async () => {
     const dir = floorProject()
     const unit = await floorUnit(dir)
+    const overlay = ".opencode/auto/prompts/formulate-synthesize.md"
+    write(dir, ".git/info/exclude", `/${overlay}\n`)
     const coordinator = await openExecutorCoordinator(dir)
     try {
       const grant = await claim(coordinator, worker)
       expect(grant.kind).toBe("synthesize")
       const claimed = grant.policy!.layers.frame
-      // Another project's prompt overlay, loaded into this process the way
-      // a daemon serving several projects loads one (plans/0322's reading):
-      // the synthesize template gains a line, the floor's templates do not.
-      const other = project()
-      write(other, ".opencode/auto/prompts/formulate-synthesize.md", readFileSync(join(TEMPLATES, "prompts", "formulate-synthesize.md"), "utf8").trim() + "\n\nLIBRARY-MOVED: a line the other project's overlay adds.\n")
-      usePromptLibrary(other)
+      // Use a local overlay so the booked synthesis HEAD stays in place.
+      write(dir, overlay, readFileSync(join(TEMPLATES, "prompts", "formulate-synthesize.md"), "utf8").trim() + "\n\nLIBRARY-MOVED: a line the project added after claiming.\n")
       // What a re-derivation at the settlement would name.
       const assembly = (await readSynthesisAssembly(dir))!
       const moved = frameOf(collectRenders(() => synthesizePromptText(assembly.facts, {

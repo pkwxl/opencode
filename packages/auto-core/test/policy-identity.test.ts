@@ -42,7 +42,7 @@ import {
 } from "../src/policy-identity"
 import { boundTextsIdentity, compositionIdentity, layerIdentity, sha256Text } from "../src/provenance"
 import { loadPlan, newTaskProblems, renderTaskTodo, taskBody, taskIndexPath, taskStatePaths, type PlanPhase } from "../src/tasks"
-import { collectRenders, parsePartials, renderTemplate, renderText, usePromptLibrary } from "../src/template"
+import { collectRenders, parsePartials, renderTemplate, renderText, loadPromptLibrary } from "../src/template"
 import { transferDeterministic } from "../src/transfer"
 
 const HEX64 = /^[0-9a-f]{64}$/
@@ -57,7 +57,6 @@ const projects: string[] = []
 const undoers: Array<() => void> = []
 afterEach(() => {
   for (const undo of undoers.splice(0).reverse()) undo()
-  usePromptLibrary(undefined)
   for (const dir of projects.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -260,13 +259,11 @@ describe("what a composition reads — the frame layer off the engine's events",
   test("the frame's stamp follows the library: a project's partial overlay is the text the render read", () => {
     const dir = project()
     write(dir, ".opencode/auto/prompts/_partials.md", `# Shared prompt partials\n\n## doc-layout\n\n${BUILTIN_PARTIALS["doc-layout"]}\nSTAMP-PROBE: the project's own line.\n`)
-    usePromptLibrary(dir)
-    try {
-      const overlay = collectRenders(() => renderText("{{> doc-layout}}", {}))
-      expect(frameTextsOf(overlay.events)).toEqual([["partial/doc-layout", `${BUILTIN_PARTIALS["doc-layout"]}\nSTAMP-PROBE: the project's own line.`]])
-    } finally {
-      usePromptLibrary(undefined)
-    }
+    const library = loadPromptLibrary(dir)
+    const overlay = collectRenders(() => renderText("{{> doc-layout}}", {}, library))
+    write(dir, ".opencode/auto/prompts/_partials.md", "## doc-layout\nNEWER OVERLAY")
+    expect(renderText("{{> doc-layout}}", {}, loadPromptLibrary(dir))).toBe("NEWER OVERLAY")
+    expect(frameTextsOf(overlay.events)).toEqual([["partial/doc-layout", `${BUILTIN_PARTIALS["doc-layout"]}\nSTAMP-PROBE: the project's own line.`]])
   })
 })
 
@@ -452,8 +449,6 @@ describe("the formulation todo's stamps (plans/0319 Stage C1)", () => {
     // document, and still its layer's stamp alone.
     write(dir, ".opencode/auto/prompts/_partials.md", `# Shared prompt partials\n\n## doc-layout\n\n${BUILTIN_PARTIALS["doc-layout"]}\nSTAMP-PROBE: the project's own line.\n`)
     commit(dir, "overlay a shared partial")
-    usePromptLibrary(dir)
-    undoers.push(() => usePromptLibrary(undefined))
     const frame = await derive()
     expect(moved(round.policy, frame.policy)).toEqual(["frame"])
     expect(frame.digest).not.toBe(before.digest)

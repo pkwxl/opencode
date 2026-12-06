@@ -56,7 +56,7 @@ import type { PhaseTypeEntry } from "./phases/registry"
 import { resolvedIntentText } from "./intent/load"
 import { resolvedModeText } from "./mode"
 import { boundTextsIdentity, compositionIdentity, layerIdentity, type IdentityLayer } from "./provenance"
-import { resolvedPartialText, type RenderEvent } from "./template"
+import type { RenderEvent } from "./template"
 
 // One bound text: its source id under the layer, and the resolved text. A
 // layer of several texts (the frame, the round) composes these.
@@ -127,22 +127,15 @@ export function compositionOf(record: PolicyRecord): string | undefined {
 
 // —— what a composition read: the frame layer ——
 //
-// The engine events of a composition (src/template.ts collectRenders — read
-// in the same tick as the render, before any library switch) named as the
-// library texts they read: a registry template render by its name and the
-// text it rendered, every partial any call reached by its name and the
-// library's effective text under it. A name read twice is one text (its
-// first read's place). An inline `{{> partial}}` reference is the caller's
-// glue, not library content — the partial it reaches is.
+// The engine records the resolved text with each template and partial read.
+// The first read of a name supplies its text and position in the frame.
 export function frameTextsOf(events: readonly RenderEvent[]): BoundText[] {
   const texts = new Map<string, string>()
   for (const event of events) {
     if (event.kind === "template" && !texts.has(`template/${event.name}`)) texts.set(`template/${event.name}`, event.text)
-    for (const name of event.partials) {
+    for (const [name, text] of event.partials) {
       const id = `partial/${name}`
-      if (texts.has(id)) continue
-      const text = resolvedPartialText(name)
-      if (text !== undefined) texts.set(id, text)
+      if (!texts.has(id)) texts.set(id, text)
     }
   }
   return [...texts].map(([id, text]) => [id, text])

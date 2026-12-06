@@ -14,7 +14,7 @@ import { phaseHandoverDoc, phaseTitle, prevRoundDigest, type PhaseState, type Ph
 import { roundBriefText } from "./round-brief"
 import { frameTextsOf, type BoundText } from "./policy-identity"
 import { renderTaskTodo } from "./tasks"
-import { collectRenders } from "./template"
+import { collectRenders, type PromptLibrary } from "./template"
 import { estimateTokens } from "./usage"
 
 // The verify-time preview of the formulation document (plans/0095 D4): the
@@ -111,7 +111,7 @@ export type PriorRoundBlock = {
   frame?: readonly BoundText[]
 }
 
-export async function priorRoundBlock(directory: string, state: PhaseState, contextLimit: number, phase: string, pack?: IntentPack): Promise<PriorRoundBlock> {
+export async function priorRoundBlock(directory: string, state: PhaseState, contextLimit: number, phase: string, pack?: IntentPack, library?: PromptLibrary): Promise<PriorRoundBlock> {
   let prevRound: string | undefined
   let prevRoundExpected = false
   let capped = false
@@ -132,7 +132,7 @@ export async function priorRoundBlock(directory: string, state: PhaseState, cont
       // The sync bracket wraps the render alone (collectRenders' rule): the
       // entries are read first, the engine call collected second.
       const entries = await digestIndexEntries(directory)
-      const index = collectRenders(() => renderDigestIndex(entries, { total, cap }, pack, phase))
+      const index = collectRenders(() => renderDigestIndex(entries, { total, cap }, pack, phase, library))
       prevRound = index.out
       frame = frameTextsOf(index.events)
     } else {

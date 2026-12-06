@@ -74,9 +74,9 @@ import { allowWrite, protectAdditional, reprotect } from "./protect"
 import { loadPhaseTypes } from "./phases/custom"
 import { phaseArtifacts, phaseTitle, readPhases, type PhaseUnit } from "./phases"
 import { unitArtifactSpecs } from "./phases/registry"
+import { loadIntents, resolveIntent } from "./intent/load"
 import { parseTestLanes } from "./intent/test-lanes"
 import { log } from "./log"
-import { promptFacts } from "./prompt-facts"
 import { surfaceOf } from "./shell"
 import {
   commitPendingReceipts,
@@ -313,7 +313,7 @@ const sameHeads = (a: readonly { root: string; sha: string }[], b: readonly { ro
 // wall commit below carries the door removal alone.
 async function wallAdmission(ctx: WallCtx, phase: PhaseUnit): Promise<string[]> {
   const dir = ctx.directory
-  const rows = regressionLanes(parseTestLanes(promptFacts({ dir, intent: ctx.opts.intent }).pack))
+  const rows = regressionLanes(parseTestLanes(resolveIntent(loadIntents(dir), ctx.opts.intent)))
   if (!rows) {
     return [
       `⏸ the wall's admission scan has no instrument: the intent pack declares no regression-cost lane row (the divergence scan behind its bare target name) — a clean room cannot go clean on unscanned ground; ` +

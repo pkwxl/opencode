@@ -35,13 +35,13 @@ import { basename, join, relative, resolve } from "node:path"
 import { latestRegressionSeq, regressionReceiptDoc } from "./docpaths"
 import { roleOf } from "./document/roles"
 import { changedFiles, rangeChangedFiles, scriptGuardCheck, scriptGuardSnapshot, taskChangedPaths, type GitOps, type ScriptGuardViolation } from "./git"
+import { loadIntents, resolveIntent } from "./intent/load"
 import { laneTouches, parseTestLanes, type TestLane } from "./intent/test-lanes"
 import { log } from "./log"
 import { measureRoundDelta } from "./assurance"
 import { phaseKey, phaseLabel } from "./phases"
 import type { PhaseUnit } from "./phases"
 import { shellProfile } from "./shell"
-import { promptFacts } from "./prompt-facts"
 import { DEFAULT_SCRIPT_IDLE_MS, DEFAULT_SCRIPT_POLL_MS, commitLaneReceipts, laneLogDir, newestGreenReceipt as scanGreenReceipts, receiptCovered, redLaneEvidence, readLaneVerdict, readLogTail, watchProcess, writeLaneReceipt, type GreenReceipt, type LaneRun } from "./script"
 import { autoSwitches } from "./switches"
 
@@ -338,7 +338,7 @@ export async function ensureRegressionGreen(
   tasks: readonly { id: string; title: string }[],
 ): Promise<RegressionHold> {
   if (!autoSwitches().regression || opts.dryrun) return { kind: "ok" }
-  const rows = regressionLanes(parseTestLanes(promptFacts({ dir: ctx.directory, intent: opts.intent }).pack))
+  const rows = regressionLanes(parseTestLanes(resolveIntent(loadIntents(ctx.directory), opts.intent)))
   if (!rows) return { kind: "ok" }
   const round = roundNumberOf(phase)
   const held: HeldLane[] = []

@@ -24,10 +24,11 @@ import type { IntentPack } from "./intent/types"
 import { dirtyStopLines, unreadableStopLines } from "./log"
 import { taskNumberFloor } from "./numbering"
 import { phaseHandoverDoc, phaseIndexPath, phaseRef, phaseTitle, readPhases, type PhaseUnit } from "./phases"
-import { phaseTag, renderPromptTemplate } from "./prompt"
+import { phaseTag, renderPromptTemplate, type PromptFacts } from "./prompt"
 import { promptFacts } from "./prompt-facts"
 import { surfaceOf } from "./shell"
 import { qualifiedPhase, renderTaskIndex, renderTaskTodo, taskIndexPath, taskStatePaths } from "./tasks"
+import { TemplateError, type PromptLibrary } from "./template"
 
 const roundName = roundDirName
 
@@ -116,10 +117,10 @@ export async function ensureCloseAudit(dir: string, round: number): Promise<Ensu
   const task = { id: "PLAN", title: `close-audit (${roundName(round)})` }
   const gate = await beginUnit(dir, {}, task)
   if (gate.type === "dirty" || gate.type === "unreadable") return { type: gate.type, files: gate.files }
-  let pack: IntentPack
+  let facts: PromptFacts
   try {
     const config = await loadProjectConfig(dir)
-    pack = promptFacts({ dir, intent: config.intent }).pack
+    facts = promptFacts({ dir, intent: config.intent })
   } catch (error) {
     return { type: "failed", question: String(error) }
   }
@@ -128,9 +129,9 @@ export async function ensureCloseAudit(dir: string, round: number): Promise<Ensu
   const id = `T-${String(n).padStart(3, "0")}`
   let body: ReturnType<typeof renderCloseAuditBody>
   try {
-    body = renderCloseAuditBody({ round, taskId: id, rows: due, delta: deltaBlock }, pack, phaseTag(terminal.entry))
+    body = renderCloseAuditBody({ round, taskId: id, rows: due, delta: deltaBlock }, facts.pack, phaseTag(terminal.entry), facts.library)
   } catch (error) {
-    if (error instanceof PromptGuaranteeError) return { type: "failed", question: error.message }
+    if (error instanceof PromptGuaranteeError || error instanceof TemplateError) return { type: "failed", question: error.message }
     throw error
   }
   // The stale handover goes first, in its own commit (the addTask ordering,
@@ -202,6 +203,7 @@ export function renderCloseAuditBody(
   input: { round: number; taskId: string; rows: readonly CoverRow[]; delta?: string },
   pack?: IntentPack,
   phase?: string,
+  library?: PromptLibrary,
 ): { goal: string; scope: string; acceptance: string } {
   const findingsDoc = closeAuditFindingsDoc(input.taskId)
   const dueRows = input.rows
@@ -216,7 +218,7 @@ export function renderCloseAuditBody(
     dueRows,
     ...(input.delta !== undefined ? { delta: input.delta } : {}),
     findingsDoc,
-  }, phase)
+  }, phase, library)
   const split = (heading: string): string => {
     const at = rendered.indexOf(`## ${heading}\n`)
     if (at < 0) return ""

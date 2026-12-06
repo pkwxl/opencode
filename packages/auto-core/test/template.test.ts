@@ -1,14 +1,11 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { collectRenders, observeRenders, parsePartials, promptTemplateNames, registerPartial, registerTemplate, renderText, renderTemplate, resolvedPartialText, usePromptLibrary } from "../src/template"
+import { collectRenders, observeRenders, parsePartials, promptTemplateNames, registerPartial, registerTemplate, renderText, renderTemplate, loadPromptLibrary } from "../src/template"
 import { SUBTASK_TODO_SECTIONS } from "../src/document/spec"
 import tplDryrun from "../templates/prompts/dryrun.md" with { type: "file" }
 import tplPartials from "../templates/prompts/_partials.md" with { type: "file" }
-
-// Restore built-ins only after each case, so overlay state never leaks into other test files.
-afterEach(() => usePromptLibrary(undefined))
 
 describe("renderer", () => {
   test("variable substitution: a string replaces directly, boolean/undefined render empty", () => {
@@ -43,7 +40,6 @@ describe("renderer", () => {
   })
 
   test("partial references: a shared partial renders against the current context (variables usable inside)", () => {
-    usePromptLibrary(undefined)
     // state-rule retired with the constitution consolidation (0072 U-B/T-131:
     // its two rules live in the AGENTS.md block alone); question-rule is the
     // variable-carrying partial now: its branch selection reads ctx vars and
@@ -54,7 +50,6 @@ describe("renderer", () => {
   })
 
   test("when a partial stands alone on its line the line's leading indent applies to every line; an inline reference applies only from the second line on (stacking on the partial body's own indent)", () => {
-    usePromptLibrary(undefined)
     // A registered fixture partial (engine test, carrier-independent — the
     // constitution ratchet owns the shipped sections' wording).
     registerPartial("indent-fixture", "First rule line.\nSecond rule line.")
@@ -74,7 +69,6 @@ describe("shared partial parsing", () => {
   })
 
   test("the doc-layout section exists and carries no template variables; task templates referencing it render the task-scoped placement rules", () => {
-    usePromptLibrary(undefined)
     const text = renderText("{{> doc-layout}}", {})
     expect(text).toContain("Document placement rules")
     expect(text).toContain("docs/T-NNN/")
@@ -210,7 +204,6 @@ describe("per-phase decompose templates decompose-<phase>", () => {
   // injection hook points. Content assertions live in test/intent.test.ts and
   // test/prompt-exec.test.ts.
   test("all six present: each carries the checklist protocol and the intent-injection hook points, injected content lands in the right place", () => {
-    usePromptLibrary(undefined)
     for (const letter of six) {
       const text = renderTemplate(`decompose-${letter}`, {
         taskId: "T-001",
@@ -232,7 +225,6 @@ describe("per-phase decompose templates decompose-<phase>", () => {
   })
 
   test("zero-intent baseline: with the injection variables absent the whole block disappears, no blank-line residue, no leftover tags", () => {
-    usePromptLibrary(undefined)
     for (const letter of six) {
       const text = renderTemplate(`decompose-${letter}`, {
         taskId: "T-001",
@@ -255,12 +247,12 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       // subtask carries the budget-handover protocol (0220 D2): a same-named
       // override keeps it, only the voice changes.
       writeFileSync(join(overlay, "subtask.md"), "Custom subtask prompt: {{subtask}}; on a context wall hand over via {{handoffFile}} ending `Status: continue` or `Status: done`")
-      usePromptLibrary(dir)
-      expect(renderTemplate("subtask", { subtask: "Task A", handoffFile: "docs/T-001/handover.md" })).toBe(
+      const library = loadPromptLibrary(dir)
+      expect(renderTemplate("subtask", { subtask: "Task A", handoffFile: "docs/T-001/handover.md" }, library)).toBe(
         "Custom subtask prompt: Task A; on a context wall hand over via docs/T-001/handover.md ending `Status: continue` or `Status: done`",
       )
       // A non-overridden template still loads the built-in
-      expect(renderTemplate("dryrun", {})).toContain("permission pre-check")
+      expect(renderTemplate("dryrun", {}, library)).toContain("permission pre-check")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -275,10 +267,10 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "subtask.md"), "Custom subtask prompt: {{subtask}}; hand over via {{handoffFile}} ending `Status: continue` or `Status: done`\n\n<!-- auto: eof -->\n")
       writeFileSync(join(overlay, "dryrun.md"), "End with `<!-- auto: eof -->`")
-      usePromptLibrary(dir)
-      expect(renderTemplate("subtask", { subtask: "A", handoffFile: "h.md" })).toBe("Custom subtask prompt: A; hand over via h.md ending `Status: continue` or `Status: done`")
+      const library = loadPromptLibrary(dir)
+      expect(renderTemplate("subtask", { subtask: "A", handoffFile: "h.md" }, library)).toBe("Custom subtask prompt: A; hand over via h.md ending `Status: continue` or `Status: done`")
       // Only a line holding the terminator alone is dropped; inline mentions stay prompt text.
-      expect(renderTemplate("dryrun", {})).toBe("End with `<!-- auto: eof -->`")
+      expect(renderTemplate("dryrun", {}, library)).toBe("End with `<!-- auto: eof -->`")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -290,22 +282,22 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "wrapup.md"), "an ad-hoc wrap-up prompt with no result-line protocol")
-      expect(() => usePromptLibrary(dir)).toThrow(/wrapup\.md is missing required protocol content/)
-      expect(() => usePromptLibrary(dir)).toThrow(/Result: PASS/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/wrapup\.md is missing required protocol content/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/Result: PASS/)
       rmSync(join(overlay, "wrapup.md"))
       // A phase-handover override missing the four required section headings → same error; then test decompose after the fix
       writeFileSync(join(overlay, "phase-handover.md"), "a custom handover prompt that dropped the section protocol")
-      expect(() => usePromptLibrary(dir)).toThrow(/phase-handover\.md is missing required protocol content/)
-      expect(() => usePromptLibrary(dir)).toThrow(/## Key decisions/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/phase-handover\.md is missing required protocol content/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/## Key decisions/)
       writeFileSync(
         join(overlay, "phase-handover.md"),
         "a custom handover prompt, protocol kept: ## Key decisions ## Constraints and pitfalls ## Required reading for the next phase ## Artifact index written to {{handover}}",
       )
       // A decompose override losing the context.md/todo.md artifact protocol (M1.0 merged session) → same error
       writeFileSync(join(overlay, "decompose.md"), "a custom decompose prompt that dropped the artifact protocol and the checklist format")
-      expect(() => usePromptLibrary(dir)).toThrow(/decompose\.md is missing required protocol content/)
-      expect(() => usePromptLibrary(dir)).toThrow(/context\.md/)
-      expect(() => usePromptLibrary(dir)).toThrow(/todo\.md/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/decompose\.md is missing required protocol content/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/context\.md/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/todo\.md/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -326,23 +318,21 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       // full marker set, in table order.
       for (const name of ["decompose", "decompose-a", "decompose-d", "decompose-k", "decompose-m", "decompose-t", "decompose-v"]) {
         writeFileSync(join(overlay, `${name}.md`), "a custom decompose prompt that dropped the whole protocol")
-        expect(() => usePromptLibrary(dir)).toThrow(
+        expect(() => loadPromptLibrary(dir)).toThrow(
           new RegExp(`${name}\\.md is missing required protocol content: - \\[ \\], context\\.md, todo\\.md, Artifacts:, ## Scope, ## Artifacts`),
         )
-        usePromptLibrary(undefined)
         rmSync(join(overlay, `${name}.md`))
       }
       // The scope-heading family alone: the checklist format, paths and
       // Artifacts: token kept, SUBTASK_TODO_SECTIONS dropped — the missing
       // list is exactly the parser's two section headings.
       writeFileSync(join(overlay, "decompose.md"), "custom decompose: checklist - [ ] items, context.md digest, each todo.md, items end with `Artifacts:` declarations")
-      expect(() => usePromptLibrary(dir)).toThrow(new RegExp(`missing required protocol content: ${SUBTASK_TODO_SECTIONS.map((s) => s.replace(/^#+ /, "#+ ")).join(", ")}`))
-      usePromptLibrary(undefined)
+      expect(() => loadPromptLibrary(dir)).toThrow(new RegExp(`missing required protocol content: ${SUBTASK_TODO_SECTIONS.map((s) => s.replace(/^#+ /, "#+ ")).join(", ")}`))
       // The declaration token alone: everything else kept — the missing list
       // is exactly the declaredArtifacts token (its loss is zero parsed
       // declaration specs, 0035 D2's warned silent degradation).
       writeFileSync(join(overlay, "decompose.md"), "custom decompose: checklist - [ ] items, context.md digest, each todo.md with ## Scope and ## Artifacts sections")
-      expect(() => usePromptLibrary(dir)).toThrow(/missing required protocol content: Artifacts:/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/missing required protocol content: Artifacts:/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -361,21 +351,18 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "whole.md"), "custom whole prompt with no handover or split channels")
-      expect(() => usePromptLibrary(dir)).toThrow(
+      expect(() => loadPromptLibrary(dir)).toThrow(
         /whole\.md is missing required protocol content: Status: park, Status: continue, Status: done, \{\{handoffFile\}\}, \{\{subtasksFile\}\}, Depends:, Artifacts:/,
       )
-      usePromptLibrary(undefined)
       rmSync(join(overlay, "whole.md"))
       // fix keeps its assignment pair but drops the fix round's handover protocol
       writeFileSync(join(overlay, "fix.md"), "custom fix prompt: {{taskBlock}} against {{gapsFile}}, no handover grammar")
-      expect(() => usePromptLibrary(dir)).toThrow(/fix\.md is missing required protocol content: Status: continue, Status: done, \{\{handoffFile\}\}/)
-      usePromptLibrary(undefined)
+      expect(() => loadPromptLibrary(dir)).toThrow(/fix\.md is missing required protocol content: Status: continue, Status: done, \{\{handoffFile\}\}/)
       rmSync(join(overlay, "fix.md"))
       // Accepted overlays keep the protocol and render it: whole with the
       // budget/adaptive branches' strings on the record, fix with the
       // handover branch's (the fanout and usage-note arms retired with their
-      // templates, plans/0317). All written before the one library load (the
-      // load is idempotent per directory).
+      // templates, plans/0317). Both files are read into the same snapshot.
       writeFileSync(
         join(overlay, "whole.md"),
         [
@@ -388,12 +375,12 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
         join(overlay, "fix.md"),
         "Custom fix voice: close {{gapsFile}} gaps on {{taskBlock}}; hand over via {{handoffFile}} ending `Status: continue` or `Status: done`.",
       )
-      usePromptLibrary(dir)
-      const whole = renderTemplate("whole", { handoffFile: "docs/T-001/handover.md", subtasksFile: "docs/T-001/subtasks.md" })
+      const library = loadPromptLibrary(dir)
+      const whole = renderTemplate("whole", { handoffFile: "docs/T-001/handover.md", subtasksFile: "docs/T-001/subtasks.md" }, library)
       for (const anchor of ["Status: park", "Status: continue", "Status: done", "docs/T-001/handover.md", "docs/T-001/subtasks.md", "Depends:", "Artifacts:"]) {
         expect(whole).toContain(anchor)
       }
-      const fix = renderTemplate("fix", { taskBlock: "# T-001", gapsFile: "docs/T-001/gaps.md", handoffFile: "docs/T-001/handover.md" })
+      const fix = renderTemplate("fix", { taskBlock: "# T-001", gapsFile: "docs/T-001/gaps.md", handoffFile: "docs/T-001/handover.md" }, library)
       for (const anchor of ["Status: continue", "Status: done", "docs/T-001/handover.md", "docs/T-001/gaps.md"]) {
         expect(fix).toContain(anchor)
       }
@@ -414,11 +401,9 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "formulate-synthesize.md"), "custom synthesize voice over {{charters}} and {{sources}}: reply between <<<SOURCES-BRIEF and LEDGER>>>, closing Rationale:")
-      expect(() => usePromptLibrary(dir)).toThrow(/formulate-synthesize\.md is missing required protocol content: \{\{replyPath\}\}/)
-      usePromptLibrary(undefined)
+      expect(() => loadPromptLibrary(dir)).toThrow(/formulate-synthesize\.md is missing required protocol content: \{\{replyPath\}\}/)
       writeFileSync(join(overlay, "formulate-synthesize.md"), "custom synthesize voice over {{charters}} and {{sources}}: write the reply to {{replyPath}} between <<<SOURCES-BRIEF and LEDGER>>>, closing Rationale:")
-      usePromptLibrary(dir)
-      expect(renderTemplate("formulate-synthesize", { replyPath: "docs/T-004/todo.md" })).toContain("write the reply to docs/T-004/todo.md between <<<SOURCES-BRIEF")
+      expect(renderTemplate("formulate-synthesize", { replyPath: "docs/T-004/todo.md" }, loadPromptLibrary(dir))).toContain("write the reply to docs/T-004/todo.md between <<<SOURCES-BRIEF")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -433,9 +418,9 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       // todo.md → done.md anchor (overrides written before the CURRENT.md mirror
       // retired carry it too, plans/0054 D3)
       writeFileSync(join(overlay, "_partials.md"), "## state-rule\nCustom state rule: CURRENT.md and the todo.md → done.md renames remain maintained by the DRIVER alone.")
-      usePromptLibrary(dir)
-      expect(renderText("{{> state-rule}}", {})).toBe("Custom state rule: CURRENT.md and the todo.md → done.md renames remain maintained by the DRIVER alone.")
-      expect(renderText("{{> question-rule}}", {})).toContain("AUTO-DECISION")
+      const library = loadPromptLibrary(dir)
+      expect(renderText("{{> state-rule}}", {}, library)).toBe("Custom state rule: CURRENT.md and the todo.md → done.md renames remain maintained by the DRIVER alone.")
+      expect(renderText("{{> question-rule}}", {}, library)).toContain("AUTO-DECISION")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -447,18 +432,17 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "_partials.md"), "## state-rule\nCustom state rules, the state-file anchor dropped.")
-      expect(() => usePromptLibrary(dir)).toThrow(/section state-rule is missing required protocol content/)
-      expect(() => usePromptLibrary(dir)).toThrow(/todo\.md → done\.md/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/section state-rule is missing required protocol content/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/todo\.md → done\.md/)
       writeFileSync(join(overlay, "_partials.md"), "## eof-rule\nJust write it out; no terminator needed.")
-      expect(() => usePromptLibrary(dir)).toThrow(/section eof-rule is missing required protocol content/)
-      expect(() => usePromptLibrary(dir)).toThrow(/<!-- auto: eof -->/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/section eof-rule is missing required protocol content/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/<!-- auto: eof -->/)
       writeFileSync(join(overlay, "_partials.md"), "## question-rule\nAsk questions freely.")
-      expect(() => usePromptLibrary(dir)).toThrow(/section question-rule is missing required protocol content/)
-      expect(() => usePromptLibrary(dir)).toThrow(/AUTO-RESOLVE/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/section question-rule is missing required protocol content/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/AUTO-RESOLVE/)
       // An unlisted section (digest-rule, say) is not protocol-sensitive; overriding it needs no markers
       writeFileSync(join(overlay, "_partials.md"), "## digest-rule\nCustom reference discipline.")
-      usePromptLibrary(dir)
-      expect(renderText("{{> digest-rule}}", {})).toBe("Custom reference discipline.")
+      expect(renderText("{{> digest-rule}}", {}, loadPromptLibrary(dir))).toBe("Custom reference discipline.")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -473,7 +457,7 @@ describe("collected renders and the library's effective texts (plans/0351)", () 
     const collected = collectRenders(() => renderText("{{> doc-layout}}", {}))
     expect(collected.out).toBe(renderText("{{> doc-layout}}", {}))
     expect(collected.events).toHaveLength(1)
-    expect(collected.events[0]).toMatchObject({ kind: "text", text: "{{> doc-layout}}", partials: ["doc-layout"] })
+    expect(collected.events[0]).toMatchObject({ kind: "text", text: "{{> doc-layout}}", partials: [["doc-layout", loadPromptLibrary().partials["doc-layout"]!]] })
     // No engine call, no event — and the walk's bytes either way.
     expect(collectRenders(() => "plain").events).toEqual([])
     expect(collectRenders(() => "plain").out).toBe("plain")
@@ -501,27 +485,24 @@ describe("collected renders and the library's effective texts (plans/0351)", () 
     observeRenders(undefined)
   })
 
-  test("resolvedPartialText names the library's effective partial — the built-in, a registration, or the loaded overlay; undefined for a name it lacks", () => {
+  test("an overlay supplies its section while the snapshot retains other built-in sections", () => {
     const dir = mkdtempSync(join(tmpdir(), "auto-tpl-"))
     try {
-      usePromptLibrary(undefined)
       // The built-in: the file's text as the library loads it (readTemplate
       // trims the file — the reader of a template has no consumer, so the
       // test reads the file the way the loader does).
       const builtins = parsePartials(readFileSync(tplPartials, "utf8").trim())
-      expect(resolvedPartialText("doc-layout")).toBe(builtins["doc-layout"])
-      expect(resolvedPartialText("no-such-partial")).toBeUndefined()
+      expect(loadPromptLibrary().partials["doc-layout"]).toBe(builtins["doc-layout"])
       // The overlay wins, the loaded library reads through it.
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "dryrun.md"), "OVERLAY dryrun body.\n")
       writeFileSync(join(overlay, "_partials.md"), "## digest-rule\nOVERLAY digest rule.\n")
-      usePromptLibrary(dir)
-      expect(resolvedPartialText("digest-rule")).toBe("OVERLAY digest rule.")
+      const library = loadPromptLibrary(dir)
+      expect(library.partials["digest-rule"]).toBe("OVERLAY digest rule.")
       // A section the overlay does not carry keeps its built-in text.
-      expect(resolvedPartialText("doc-layout")).toBe(builtins["doc-layout"])
+      expect(library.partials["doc-layout"]).toBe(builtins["doc-layout"])
     } finally {
-      usePromptLibrary(undefined)
       rmSync(dir, { recursive: true, force: true })
     }
   })
@@ -535,23 +516,21 @@ describe("dynamic registration (registerTemplate)", () => {
     expect(promptTemplateNames()).toContain("shell-extra")
   })
 
-  test("a registration survives usePromptLibrary reloads; on a built-in name the registered content wins, a target-directory override still outranks both", () => {
+  test("new snapshots resolve project overlays ahead of registrations and built-ins", () => {
     const dir = mkdtempSync(join(tmpdir(), "auto-tpl-"))
     try {
       registerTemplate("shell-extra", "Registered version: {{topic}}")
       registerTemplate("dryrun", "The shell's replacement permission pre-check prompt")
-      usePromptLibrary(dir)
-      expect(renderTemplate("shell-extra", { topic: "A" })).toBe("Registered version: A")
-      expect(renderTemplate("dryrun", {})).toBe("The shell's replacement permission pre-check prompt")
-      // Same-name precedence: target-directory override > registration > built-in
-      // (loading the same directory a second time must reset first; loading short-circuits idempotently)
+      const before = loadPromptLibrary(dir)
+      expect(renderTemplate("shell-extra", { topic: "A" }, before)).toBe("Registered version: A")
+      expect(renderTemplate("dryrun", {}, before)).toBe("The shell's replacement permission pre-check prompt")
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "dryrun.md"), "User-overridden pre-check prompt")
-      usePromptLibrary(undefined)
-      usePromptLibrary(dir)
-      expect(renderTemplate("dryrun", {})).toBe("User-overridden pre-check prompt")
-      expect(renderTemplate("shell-extra", { topic: "B" })).toBe("Registered version: B")
+      const library = loadPromptLibrary(dir)
+      expect(renderTemplate("dryrun", {}, library)).toBe("User-overridden pre-check prompt")
+      expect(renderTemplate("shell-extra", { topic: "B" }, library)).toBe("Registered version: B")
+      expect(renderTemplate("dryrun", {}, before)).toBe("The shell's replacement permission pre-check prompt")
     } finally {
       rmSync(dir, { recursive: true, force: true })
       // The registry is a module-level global: restore the built-in dryrun copy to avoid
@@ -567,11 +546,10 @@ describe("dynamic registration (registerTemplate)", () => {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "shell-protocol.md"), "Override dropped the protocol line")
-      expect(() => usePromptLibrary(dir)).toThrow(/shell-protocol\.md is missing required protocol content/)
-      expect(() => usePromptLibrary(dir)).toThrow(/verdict: pass/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/shell-protocol\.md is missing required protocol content/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/verdict: pass/)
       writeFileSync(join(overlay, "shell-protocol.md"), "Override keeps the protocol line: verdict: pass")
-      usePromptLibrary(dir)
-      expect(renderTemplate("shell-protocol", {})).toBe("Override keeps the protocol line: verdict: pass")
+      expect(renderTemplate("shell-protocol", {}, loadPromptLibrary(dir))).toBe("Override keeps the protocol line: verdict: pass")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -586,18 +564,15 @@ describe("dynamic registration (registerTemplate)", () => {
 })
 
 describe("per-section partial registration (registerPartial, M1.3)", () => {
-  test("registering a shared partial section: immediately renderable and kept across usePromptLibrary reloads", () => {
+  test("registering a shared partial section: available in the base and project snapshots", () => {
     const dir = mkdtempSync(join(tmpdir(), "auto-tpl-"))
     try {
       registerPartial("shell-note", "Shell note: {{topic}}")
       expect(renderText("{{> shell-note}}", { topic: "A" })).toBe("Shell note: A")
-      usePromptLibrary(dir)
-      expect(renderText("{{> shell-note}}", { topic: "B" })).toBe("Shell note: B")
+      expect(renderText("{{> shell-note}}", { topic: "B" }, loadPromptLibrary(dir))).toBe("Shell note: B")
     } finally {
       rmSync(dir, { recursive: true, force: true })
-      usePromptLibrary(undefined)
       registerPartial("shell-note", "reset")
-      usePromptLibrary(undefined)
     }
   })
 
@@ -610,12 +585,9 @@ describe("per-section partial registration (registerPartial, M1.3)", () => {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "_partials.md"), "## digest-rule\nUser-overridden reference discipline.")
-      usePromptLibrary(dir)
-      expect(renderText("{{> digest-rule}}", {})).toBe("User-overridden reference discipline.")
+      expect(renderText("{{> digest-rule}}", {}, loadPromptLibrary(dir))).toBe("User-overridden reference discipline.")
       // Restore the built-in section copy to avoid cross-test-file pollution
-      usePromptLibrary(undefined)
       registerPartial("digest-rule", builtin)
-      usePromptLibrary(undefined)
       expect(renderText("{{> digest-rule}}", {})).toBe(builtin)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -629,16 +601,13 @@ describe("per-section partial registration (registerPartial, M1.3)", () => {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
       writeFileSync(join(overlay, "_partials.md"), "## shell-rule\nOverride dropped the anchor.")
-      expect(() => usePromptLibrary(dir)).toThrow(/section shell-rule is missing required protocol content/)
-      expect(() => usePromptLibrary(dir)).toThrow(/KEEP-ME/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/section shell-rule is missing required protocol content/)
+      expect(() => loadPromptLibrary(dir)).toThrow(/KEEP-ME/)
       writeFileSync(join(overlay, "_partials.md"), "## shell-rule\nOverride keeps the KEEP-ME anchor.")
-      usePromptLibrary(dir)
-      expect(renderText("{{> shell-rule}}", {})).toBe("Override keeps the KEEP-ME anchor.")
+      expect(renderText("{{> shell-rule}}", {}, loadPromptLibrary(dir))).toBe("Override keeps the KEEP-ME anchor.")
     } finally {
       rmSync(dir, { recursive: true, force: true })
-      usePromptLibrary(undefined)
       registerPartial("shell-rule", "reset")
-      usePromptLibrary(undefined)
     }
   })
 

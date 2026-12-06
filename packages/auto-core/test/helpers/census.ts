@@ -195,7 +195,7 @@ export type EventSig = { src: string; partials: string[]; ctx: string; reads: st
 export function signature(c: Combo, events: RenderEvent[]): EventSig[] {
   return events.map((event) => ({
     src: sourceOf(c, event),
-    partials: event.partials.map((name) => `frame:partial/${name}`),
+    partials: event.partials.map(([name]) => `frame:partial/${name}`),
     ctx: contextId(event.ctx),
     reads: event.reads.map((read) => read.name),
     unsupplied: event.reads.filter((read) => !read.supplied).map((read) => read.name),

@@ -36,7 +36,7 @@ import { promptSlots } from "./prompt-slots"
 import { peekProgress } from "./resume"
 import { releasedRoadmapRound, roadmapLineProblem } from "./roadmap"
 import { autoSwitches } from "./switches"
-import { TemplateError, collectRenders, withReadPromptLibrary, type RenderEvent } from "./template"
+import { TemplateError, collectRenders, promptTemplateNames, type RenderEvent } from "./template"
 import { declinePlanLoad, loadPlan, next, PlanLoadError, promptViews, readyTasks, strandedParks, taskIndexPath, taskStatePaths, unmetDepends, type Plan, type PlanRefusal, type Task } from "./tasks"
 
 // 0308: the stop vocabulary's addressing — every wait/blocked answer names
@@ -509,7 +509,7 @@ async function readExecutorTree(dir: string): Promise<ExecutorSnapshot["tree"]> 
 // `config` answer, the grammars' own message its remedy — and so is every
 // other throw of the facts build (a malformed experiment switch in the
 // worker's environment among them). A clean pack answers nothing new (the
-// P10 floor). The template half is judged against this process's library
+// P10 floor). The template half is judged against the project's library
 // plus the formulation assembly's key, the vocabulary every render the
 // executor makes draws from.
 function policyFacts(dir: string, config: ProjectConfig): PromptFacts | Blocked {
@@ -520,7 +520,7 @@ function policyFacts(dir: string, config: ProjectConfig): PromptFacts | Blocked 
     return { kind: "blocked", reason: "config", actor: "person", detail: String(error) }
   }
   const custom = loadPhaseTypes(dir).filter((entry) => entry.origin === "project").map((entry) => entry.type)
-  const problem = guaranteesProblem(facts.pack, custom, ["phase-plan", ...facts.templateNames]) ?? testLanesProblem(facts.pack)
+  const problem = guaranteesProblem(facts.pack, custom, ["phase-plan", ...promptTemplateNames(facts.library)]) ?? testLanesProblem(facts.pack)
   return problem === undefined ? facts : { kind: "blocked", reason: "config", actor: "person", detail: problem }
 }
 
@@ -552,7 +552,7 @@ async function composed<T>(dir: string, derive: () => T | Promise<T>): Promise<T
     if (error instanceof TemplateError) {
       return {
         kind: "blocked", reason: "config", actor: "person",
-        detail: `${error.message} — the fault is in text the project declares: an intent pack body, a mode file or a project phase type's duties. Correct the tag or the partial name the message names.`,
+        detail: `${error.message} — the fault is in text the project declares: an intent pack body, a mode file, a project phase type's duties or a prompt overlay. Correct the tag or the partial name the message names.`,
       }
     }
     if (error instanceof PlanLoadError) return planLoadAnswer(dir, error)
@@ -954,7 +954,7 @@ export async function readSynthesisAssembly(
   const parts = await readFormulationSources(dir, phase, state)
   const brief = (await projectBriefText(dir)) || undefined
   const input = (await readPlanInput(dir, phase))?.trim() || undefined
-  const block = await priorRoundBlock(dir, state, DEFAULT_CONTEXT_LIMIT, phaseTag(entry), facts.pack)
+  const block = await priorRoundBlock(dir, state, DEFAULT_CONTEXT_LIMIT, phaseTag(entry), facts.pack, facts.library)
   const assembled = synthesisSources({
     ...(brief ? { brief } : {}),
     roundPath: roundBriefPath(state.round),
@@ -1073,7 +1073,7 @@ export async function readFormulationBaseInput(
   const parts = await readFormulationSources(dir, phase, state)
   const brief = (await projectBriefText(dir)) || undefined
   const input = (await readPlanInput(dir, phase))?.trim() || undefined
-  const block = await priorRoundBlock(dir, state, DEFAULT_CONTEXT_LIMIT, phaseTag(entry), facts?.pack)
+  const block = await priorRoundBlock(dir, state, DEFAULT_CONTEXT_LIMIT, phaseTag(entry), facts?.pack, facts?.library)
   // The round layer's texts (plans/0351): exactly the source documents this
   // floor binds, named as the synthesize brief names its sources, in the
   // order the document binds them (the brief, the round brief, the approved
@@ -1175,7 +1175,7 @@ export async function formulationPolicyFindings(dir: string, phase: PhaseUnit): 
   if (recorded === undefined) return []
   let live: PolicyRecord | undefined
   try {
-    live = (await withReadPromptLibrary(dir, () => readFormulationBaseInput(dir, { phase, plan, standing, standingDoc: text }))).policy
+    live = (await readFormulationBaseInput(dir, { phase, plan, standing, standingDoc: text })).policy
   } catch {
     // A diagnostic can fail while the person edits its sources. Surface
     // the unavailable comparison without changing the command's outcome.
@@ -1199,9 +1199,8 @@ export async function constructPhaseFloor(dir: string, phase: PhaseUnit, opts: {
   try {
     base = await readFormulationBaseInput(dir, { phase })
   } catch (error) {
-    // The advance stops with the mode or guarantee refusal before it
-    // writes the floor.
-    if (error instanceof RoundModeProblem || error instanceof PromptGuaranteeError) return { type: "failed" as const, question: error.message }
+    // The advance surfaces a mode, guarantee or template refusal before writing the floor.
+    if (error instanceof RoundModeProblem || error instanceof PromptGuaranteeError || error instanceof TemplateError) return { type: "failed" as const, question: error.message }
     throw error
   }
   if (base.todo === undefined) {
@@ -1231,7 +1230,7 @@ export type SynthesizedConstruction = {
 }
 
 // The coordinator routes assembly refusals to the person. A mode load
-// failure or guarantee violation prevents the reply from being judged.
+// failure, guarantee violation or template error prevents the reply from being judged.
 export async function composeSynthesizedTodo(
   dir: string,
   replyText: string,
@@ -1240,7 +1239,7 @@ export async function composeSynthesizedTodo(
   try {
     assembly = await readSynthesisAssembly(dir)
   } catch (error) {
-    if (error instanceof RoundModeProblem || error instanceof PromptGuaranteeError) return { kind: "unavailable", problem: error.message }
+    if (error instanceof RoundModeProblem || error instanceof PromptGuaranteeError || error instanceof TemplateError) return { kind: "unavailable", problem: error.message }
     throw error
   }
   if (assembly === undefined) {
@@ -1274,6 +1273,7 @@ export async function composeSynthesizedTodo(
     }
   } catch (error) {
     if (error instanceof PromptGuaranteeError) return { kind: "problems", problems: [error.message] }
+    if (error instanceof TemplateError) return { kind: "unavailable", problem: error.message }
     throw error
   }
 }

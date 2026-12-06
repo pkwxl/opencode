@@ -10,13 +10,11 @@
 // and throws away — the follow-up grants' execute step, the synthesize
 // grant's floor — and what that costs under a mixed composition.
 //
-// The two readings 0319 left to this census ride at the end, each measured
-// on the real path: whether the measured delta reaches a floor todo, and
-// whether any executor render sees a prompt overlay.
+// The floor delta and project overlay checks exercise the production paths.
 import { afterAll, describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, relative } from "node:path"
+import { dirname, join } from "node:path"
 import { BRIEF_FILE } from "../src/brief"
 import { materializeIntentBundle, parseIntentBundle, resolveIntentBundle } from "../src/bundle"
 import { CONFIG_FILE, loadProjectConfig } from "../src/config"
@@ -39,7 +37,7 @@ import { phaseType } from "../src/phases/registry"
 import { planDutyText, renderFormulationTodo } from "../src/prompt-plan"
 import { renderFix, renderPhaseHandover, renderWhole, renderWrapup } from "../src/prompt"
 import { promptFacts } from "../src/prompt-facts"
-import { parsePartials, usePromptLibrary } from "../src/template"
+import { parsePartials } from "../src/template"
 import { parkReleaseNote } from "../src/task-handoff"
 import { loadPlan, promptViews, renderTaskIndex, renderTaskTodo, setParked, taskIndexPath, taskStatePaths, type PlanPhase } from "../src/tasks"
 import { DELTA_HEADING, combo, eventSigOf, rowKeyId, rowKey, signature, traced, type EventRow } from "./helpers/census"
@@ -164,7 +162,6 @@ async function hold(witnessed: string, dir: string, derive: () => Promise<string
 }
 
 afterAll(() => {
-  usePromptLibrary(undefined)
   for (const dir of [...projects, ...materialized]) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -621,75 +618,75 @@ function overlayProject() {
   const phase = phased(dir)
   matrixUnits(dir)
   const prompts = join(import.meta.dir, "..", "templates", "prompts")
-  write(dir, ".opencode/auto/prompts/whole.md", `${readFileSync(join(prompts, "whole.md"), "utf8").trimEnd()}\n${WHOLE_SENTINEL}\n`)
+  write(dir, ".opencode/auto/prompts/whole.md", `${readFileSync(join(prompts, "whole.md"), "utf8").trimEnd()}\n${WHOLE_SENTINEL}\n{{> task-depends}}\n`)
   write(dir, ".opencode/auto/prompts/_partials.md", `# Shared prompt partials\n\n## task-depends\n\n${parsePartials(readFileSync(join(prompts, "_partials.md"), "utf8"))["task-depends"]}\n${DEPENDS_SENTINEL}\n`)
   commit(dir, "round setup")
   return { dir, phase }
 }
 
-describe("reading 2 — does any executor render see a prompt overlay?", () => {
-  test("the grant path never does: a worker's library is the built-ins alone", async () => {
-    // A worker process's state: the library no directory ever loaded —
-    // nothing on the coordinator's path loads one.
-    usePromptLibrary(undefined)
-    const { dir, phase } = overlayProject()
-    const step = await readExecutorPreview(dir)
-    expect(step).toMatchObject({ kind: "execute", unit: RENDERED })
-    expect(promptOf(step)).not.toContain(WHOLE_SENTINEL)
-    const base = await readFormulationBaseInput(dir, { phase })
-    expect(base.todo!.scope).not.toContain(DEPENDS_SENTINEL)
-  })
-
-  test("the daemon's in-process renders do, once its config operation has loaded a library — and so does every other project's", async () => {
+describe("project prompt libraries (0319 D5)", () => {
+  test("overlapping executor and floor reads use each project's own templates and partials", async () => {
     const a = overlayProject()
-    const b = project()
-    const bPhase = phased(b)
-    // What the config sequence does in the daemon's own process
-    // (src/config-op.ts:249) — and nothing undoes.
-    usePromptLibrary(a.dir)
-    try {
-      const own = await readFormulationBaseInput(a.dir, { phase: a.phase })
-      expect(own.todo!.scope).toContain(DEPENDS_SENTINEL)
-      // A grant rendered in that same process sees the template overlay.
-      expect(promptOf(await readExecutorPreview(a.dir))).toContain(WHOLE_SENTINEL)
-      // A project with no overlay at all: its floor carries the other
-      // project's partial.
-      const foreign = await readFormulationBaseInput(b, { phase: bPhase })
-      expect(foreign.todo!.scope).toContain(DEPENDS_SENTINEL)
-    } finally {
-      usePromptLibrary(undefined)
-    }
+    const dir = project()
+    const phase = phased(dir)
+    matrixUnits(dir)
+    commit(dir, "round setup")
+    const runs = [a, { dir, phase }, a]
+    const results = await Promise.all(runs.map(async (project) => {
+      const [step, base] = await Promise.all([
+        readExecutorPreview(project.dir),
+        readFormulationBaseInput(project.dir, { phase: project.phase }),
+      ])
+      if (step.kind !== "execute") throw new Error(JSON.stringify(step))
+      expect(step.unit).toBe(RENDERED)
+      return { prompt: step.prompt, scope: base.todo!.scope, grantFrame: step.policy?.layers.frame, floorFrame: base.policy?.layers.frame }
+    }))
+    const [own, foreign, repeated] = results
+    expect(own!.prompt).toContain(WHOLE_SENTINEL)
+    expect(own!.prompt).toContain(DEPENDS_SENTINEL)
+    expect(own!.scope).toContain(DEPENDS_SENTINEL)
+    expect(foreign!.prompt).not.toContain(WHOLE_SENTINEL)
+    expect(foreign!.prompt).not.toContain(DEPENDS_SENTINEL)
+    expect(foreign!.scope).not.toContain(DEPENDS_SENTINEL)
+    expect(own!.grantFrame).toMatch(/^[a-f0-9]{64}$/)
+    expect(own!.floorFrame).toMatch(/^[a-f0-9]{64}$/)
+    expect(own!.grantFrame).not.toBe(foreign!.grantFrame)
+    expect(own!.floorFrame).not.toBe(foreign!.floorFrame)
+    expect(repeated).toEqual(own)
   })
 
-  test("and structurally: the loader has two callers, in modules nothing under src imports — none on the coordinator's path", () => {
-    const SRC = join(import.meta.dir, "..", "src")
-    const files: string[] = []
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const path = join(dir, entry.name)
-        if (entry.isDirectory()) walk(path)
-        else if (/\.ts$/.test(entry.name) && !entry.name.endsWith(".d.ts")) files.push(path)
-      }
-    }
-    walk(SRC)
-    const nameOf = (path: string) => relative(SRC, path).replaceAll("\\", "/").replace(/\.ts$/, "")
-    // A module's runtime imports (relative; type-only and file imports aside).
-    const importsOf = (path: string) =>
-      [...readFileSync(path, "utf8").matchAll(/^(?:import|export)\s+(type\s+)?[^;]*?\s+from\s+["'](\.[^"']+)["']/gm)]
-        .filter((match) => !match[1] && !/\.[a-z]+$/.test(match[2]!))
-        .map((match) => nameOf(join(dirname(path), match[2]!)))
-    const callers = files.filter((path) => nameOf(path) !== "template" && /\busePromptLibrary\(/.test(readFileSync(path, "utf8"))).map(nameOf).sort()
-    expect(callers).toEqual(["config-op", "driver-helper"])
-    expect(files.filter((path) => importsOf(path).some((target) => target === "config-op" || target === "driver-helper"))).toEqual([])
-    // The coordinator's runtime import closure.
-    const reached = new Set<string>()
-    for (const stack = ["executor-coordinator"]; stack.length; ) {
-      const module = stack.pop()!
-      if (reached.has(module)) continue
-      reached.add(module)
-      const path = join(SRC, `${module}.ts`)
-      if (existsSync(path)) stack.push(...importsOf(path))
-    }
-    expect(reached.has("config-op") || reached.has("driver-helper")).toBe(false)
+  test("the capped planning digest renders and stamps the project's index template", async () => {
+    const dir = project()
+    const phase = phased(dir)
+    write(dir, "docs/R-01/prior-kb.md", "Prior knowledge with many details. ".repeat(12_000))
+    const template = ".opencode/auto/prompts/digest-index.md"
+    write(dir, template, "PROJECT DIGEST ONE ({{total}} > {{cap}})\n{{index}}\n")
+    const first = await readFormulationBaseInput(dir, { phase })
+    expect(first.input.prevRound).toContain("PROJECT DIGEST ONE")
+    expect(first.todo?.scope).toContain("docs/R-01/prior-kb.md")
+    expect(first.policy?.layers.frame).toMatch(/^[a-f0-9]{64}$/)
+
+    write(dir, template, "PROJECT DIGEST TWO ({{total}} > {{cap}})\n{{index}}\n")
+    const second = await readFormulationBaseInput(dir, { phase })
+    expect(second.input.prevRound).toContain("PROJECT DIGEST TWO")
+    expect(second.policy?.layers.frame).not.toBe(first.policy?.layers.frame)
+  })
+
+  test("the executor reports invalid overlays and the next read sees their repair", async () => {
+    const { dir } = overlayProject()
+    const file = ".opencode/auto/prompts/whole.md"
+    const original = readFileSync(join(dir, file), "utf8")
+    write(dir, file, "Missing the required markers.")
+    expect(await readExecutorPreview(dir)).toMatchObject({
+      kind: "blocked", reason: "config", actor: "person", detail: expect.stringContaining("whole.md is missing required protocol content"),
+    })
+    write(dir, file, original + "{{> missing-project-partial}}")
+    commit(dir, "update the overlay")
+    expect(await readExecutorPreview(dir)).toMatchObject({
+      kind: "blocked", reason: "config", actor: "person", detail: expect.stringContaining("unknown prompt partial: missing-project-partial"),
+    })
+    write(dir, file, original)
+    commit(dir, "repair the overlay")
+    expect(promptOf(await readExecutorPreview(dir))).toContain(WHOLE_SENTINEL)
   })
 })

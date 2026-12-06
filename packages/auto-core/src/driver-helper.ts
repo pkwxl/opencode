@@ -151,7 +151,6 @@ import { roundBriefText } from "./round-brief"
 import { roundCloseProblems } from "./round-close"
 import { advanceChannel, shellProfile, surfaceOf } from "./shell"
 import { autoSwitches } from "./switches"
-import { usePromptLibrary } from "./template"
 import { loadPlan } from "./tasks"
 import { resolvesOf } from "./resolve"
 
@@ -208,17 +207,6 @@ const ROLE_LINES = [
 export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Promise<string[]> {
   if (!(await Bun.file(join(dir, CONFIG_FILE)).exists())) {
     throw new Error(`nothing to render: ${dir} has no ${CONFIG_FILE}; run opencode-auto init ${dir} first`)
-  }
-  // The report charter renders through the same template library the
-  // planning renders use (0106 D2 — D6 reuse): honor the target's prompt
-  // overlay when one loads; a broken overlay leaves the built-ins standing
-  // (usePromptLibrary assigns only on success) — the commands that must
-  // parse the overlay name its failure, the brief must not die on it.
-  try {
-    usePromptLibrary(dir)
-  } catch {
-    // the built-in charter renders; the overlay's parse failure is the
-    // config family's own finding to surface
   }
   const { bin } = shellProfile()
   const manual = opts.phases === "m"
