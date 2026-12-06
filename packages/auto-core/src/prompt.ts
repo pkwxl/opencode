@@ -13,11 +13,12 @@
 // satisfy structurally, built by tasks.ts's promptViews), and the task's
 // document-path view (docpaths' taskDocPaths). No module state remains here.
 import type { ModeSpec } from "./mode"
-import { dutiesForPhase, packSubsection } from "./intent/load"
 import { guaranteeViolation, parseGuaranteeAsserts, PromptGuaranteeError } from "./intent/guarantees"
-import { parseTestLanes } from "./intent/test-lanes"
 import type { IntentPack, IntentSection, ParallelLevel } from "./intent/types"
-import { renderTemplate, renderText, type Ctx } from "./template"
+import { promptSlots, renderPackText } from "./prompt-slots"
+import { renderTemplate, type Ctx } from "./template"
+
+export { modeText } from "./prompt-slots"
 
 // —— The render layer's views of driver data (E2) ——
 
@@ -123,15 +124,10 @@ type ResolveEntry = {
   malformed?: boolean
 }
 
-// Pack-section injection helper: address a `### <key>` subsection of the
-// facts' intent pack and pre-render it with the session context (pack text
-// may use the template syntax, same license as mode files); absent
-// section/key yields undefined and the template guard drops the block
-// cleanly. Exported for src/prompt-plan.ts, like renderPrompt, phaseTag and
-// modeText.
+// Pack-section helper for callers that supply a section and key directly.
+// Core prompt construction uses the named slots.
 export function intentText(facts: PromptFacts, section: IntentSection, key: string, ctx: Ctx): string | undefined {
-  const text = packSubsection(facts.pack, section, key)
-  return text && renderText(text, ctx)
+  return renderPackText(facts.pack, section, key, ctx)
 }
 
 // phase/contextLimit/fine: the phased flow's current phase ({ id, entry }:
@@ -195,20 +191,7 @@ export const DECISION_FORMAT = "`AUTO-DECISION: <decision> (<reason>)`"
 export function promptCtx(facts: PromptFacts, ctx: Ctx): Ctx {
   const full: Ctx = { ask: facts.ask, humanQuestions: facts.humanQuestions, resolveFormat: RESOLVE_FORMAT, decisionFormat: DECISION_FORMAT, ...ctx }
   const key = full.ask ? "decisionsAsk" : "decisionsUnattended"
-  return { ...full, [key]: intentText(facts, "governance", full.ask ? "decisions-ask" : "decisions-unattended", full) }
-}
-
-// The project's test-lane table (plans/0096 D3/D4): the active pack's
-// `### test-lanes` rows joined into one line per suite — the template syntax
-// has no loops, so the join is the caller-side one (the resolveList
-// convention). undefined without the section: the byte-identical zero-intent
-// floor, nothing renders anywhere. The whole template frames it with the
-// `test-lanes` shared partial's protocol, and the wrap-up gates its receipts
-// clause on the same value (the subtask/fanout arms retired with their
-// templates, plans/0317).
-function laneTableText(facts: PromptFacts): string | undefined {
-  const lanes = parseTestLanes(facts.pack)
-  return lanes?.map((lane) => `- ${lane.name} (${lane.cost}${lane.exclusive ? ", exclusive" : ""}): \`${lane.command}\` — surfaces: ${lane.surfaces.join(", ")}`).join("\n")
+  return { ...full, [key]: promptSlots[key].bind(facts.pack, full) }
 }
 
 // Parallelism guidance (MP.1, plans/0046 D10/D11; the decompose side since
@@ -219,7 +202,7 @@ function laneTableText(facts: PromptFacts): string | undefined {
 // whole-task split clause; the level's own text speaks of tasks, and the
 // decompose/split blocks frame it onto subtasks and streams.
 export function parallelismVars(facts: PromptFacts, level: ParallelLevel | undefined): { parallel?: string; parallelRules?: string } {
-  const rules = level ? intentText(facts, "parallelism", level, {}) : undefined
+  const rules = level ? promptSlots.parallelRules.bind(facts.pack, level) : undefined
   return rules ? { parallel: level, parallelRules: rules } : {}
 }
 
@@ -235,8 +218,8 @@ export function parallelismVars(facts: PromptFacts, level: ParallelLevel | undef
 // the section the key is undefined and the block renders nothing — the
 // byte-identical floor.
 export function docConcurrencyVars(facts: PromptFacts): { docConcurrency?: string } {
-  if (facts.pack.docParallelism === undefined) return {}
-  return { docConcurrency: renderText(facts.pack.docParallelism, {}) }
+  const docConcurrency = promptSlots.docConcurrency.bind(facts.pack)
+  return docConcurrency === undefined ? {} : { docConcurrency }
 }
 
 // The single render exit, now also the guarantees gate (plans/0080 §3): when
@@ -273,15 +256,12 @@ export function renderPrompt(facts: PromptFacts, name: string, ctx: Ctx): string
 export function renderDecompose(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskDocs, opts: Opts = {}): string {
   const ctx = baseCtx(facts, plan, task, docs, opts)
   const entry = phaseEntry(facts, opts.phase)
-  // A custom type's own `## decompose duties` wins; otherwise the active
-  // pack's `### <dutiesRef>` subsection.
-  const duties = entry.decomposeDuties ?? dutiesForPhase(facts.pack, entry.dutiesRef)
   return renderPrompt(facts, decomposeTemplateName(entry, facts.templateNames), {
     ...ctx,
-    decomposeRule: intentText(facts, "quality", "decompose", ctx),
-    phaseDuties: duties && renderText(duties, ctx),
+    decomposeRule: promptSlots.decomposeRule.bind(facts.pack, ctx),
+    phaseDuties: promptSlots.phaseDuties.bind(facts.pack, entry, ctx),
     // context.md section layout (M2.1): `## artifact spec` / `### context-digest`.
-    contextDigest: intentText(facts, "artifactSpec", "context-digest", ctx),
+    contextDigest: promptSlots.contextDigest.bind(facts.pack, ctx),
     // D18 (plans/0068 S5): the level's parallelism guidance, so decomposition
     // arranges subtask independence the way planning arranges task
     // independence — injected only where the caller's options carry a level
@@ -377,14 +357,14 @@ export function renderWrapup(facts: PromptFacts, plan: PlanView, task: TaskView,
     docLane: Boolean(opts.docLane),
     resolveList: resolveList(opts.resolves),
     ledger: opts.ledger,
-    reportForm: intentText(facts, "artifactSpec", opts.solo ? "report-solo" : "report-indexed", ctx),
-    auditScope: intentText(facts, "governance", "wrapup-audit", ctx),
+    reportForm: promptSlots.reportForm.bind(facts.pack, Boolean(opts.solo), ctx),
+    auditScope: promptSlots.auditScope.bind(facts.pack, ctx),
     // Result-line discipline (plans/0044 §3.1): when to write the line and what
     // counts as FAIL is intent (`## acceptance` / `### result-line`); the literal
     // and its placement stay core. A pack without the subsection drops the
     // whole instruction — no result line, no verdict, no fix loop (the
     // zero-intent floor of plans/0083 D6).
-    resultRule: intentText(facts, "acceptance", "result-line", ctx),
+    resultRule: promptSlots.resultRule.bind(facts.pack, ctx),
     // The verification charter's inspection range (0083 D1); undefined outside
     // git — the charter's {{#if commitRange}} clause drops out cleanly.
     commitRange: opts.commitRange,
@@ -392,7 +372,7 @@ export function renderWrapup(facts: PromptFacts, plan: PlanView, task: TaskView,
     // the charter accepts a green lane receipt as an executable check's
     // evidence — inspected, never re-run; without it the clause drops out
     // (the byte-identical floor).
-    laneTable: laneTableText(facts),
+    laneTable: promptSlots.laneTable.bind(facts.pack),
   })
 }
 
@@ -420,7 +400,7 @@ export function renderFix(facts: PromptFacts, plan: PlanView, task: TaskView, do
     budget: Boolean(opts.budget),
     // The pack's repair discipline (plans/0080 §6): the boundary that keeps a
     // fix from re-architecting; absent subsection drops the block cleanly.
-    repairDuties: intentText(facts, "governance", "repair", ctx),
+    repairDuties: promptSlots.repairDuties.bind(facts.pack, ctx),
   })
 }
 
@@ -474,7 +454,7 @@ export function renderPhaseHandover(facts: PromptFacts, input: {
     handover: input.handover,
     next: input.next,
     acceptance: input.acceptance,
-    acceptanceRules: input.acceptance ? intentText(facts, "acceptance", "phase-acceptance-draft", { acceptance: input.acceptance }) : undefined,
+    acceptanceRules: input.acceptance ? promptSlots.acceptanceRules.bind(facts.pack, input.acceptance) : undefined,
     closedTasks: closed.length
       ? closed.map((task) => `- ${task.id}: ${task.title} (closed without completing: ${task.reason})`).join("\n")
       : undefined,
@@ -514,9 +494,9 @@ export function renderWhole(
     subtasksFile: docs.subtasks,
     // Closing self-check sentence (M1.3, keyed to
     // the whole-task scope): `## quality` / `### self-check-whole`.
-    selfCheck: intentText(facts, "quality", "self-check-whole", ctx),
+    selfCheck: promptSlots.selfCheck.bind(facts.pack, ctx),
     // P1 discipline (M2.3): `## governance` / `### process-references`.
-    processRefs: intentText(facts, "governance", "process-references", ctx),
+    processRefs: promptSlots.processRefs.bind(facts.pack, ctx),
     // D18 (plans/0068 S5): the level's parallelism guidance inside the split
     // clause, so the lead's streams are arranged for the width they will
     // actually get (lane streams under the scheduler).
@@ -524,7 +504,7 @@ export function renderWhole(
     // The project's test-lane table (plans/0096 D4): renders into the
     // `test-lanes` protocol block at the template's tail; absent without the
     // pack section (the byte-identical floor).
-    laneTable: laneTableText(facts),
+    laneTable: promptSlots.laneTable.bind(facts.pack),
   })
 }
 
@@ -564,8 +544,8 @@ export function renderDryrun(facts: PromptFacts): string {
 export function modeCtx(mode?: ModeSpec): Ctx {
   return {
     modeName: mode?.name,
-    modeInit: mode && modeText(mode.init),
-    modeExec: mode && modeText(mode.exec),
+    modeInit: mode && promptSlots.modeInit.bind(mode),
+    modeExec: mode && promptSlots.modeExec.bind(mode),
   }
 }
 
@@ -624,9 +604,9 @@ function baseCtx(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskD
     // contradictory input block cannot silently outrank the intent charter —
     // the composition states which side wins. Absent section ⇒ undefined and
     // the template's block disappears (zero-intent floor).
-    precedence: intentText(facts, "guarantees", "precedence", {}),
+    precedence: promptSlots.precedence.bind(facts.pack),
     taskId: task.id,
-    taskBlock: `# ${task.id}: ${task.title}\n\n${task.body}${notes ? `\n\n${notes}` : ""}`,
+    taskBlock: promptSlots.taskBlock.bind(task, notes),
     doneList: doneList(plan),
     phase: phaseTag(entry),
     phaseName: entry.name,
@@ -638,8 +618,4 @@ function baseCtx(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskD
     // by or rejects on line count.
     contextLines: "200",
   }
-}
-
-export function modeText(text: string): string {
-  return renderText(text, {})
 }

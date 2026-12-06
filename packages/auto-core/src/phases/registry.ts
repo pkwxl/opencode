@@ -271,7 +271,7 @@ export function phasesProblem(raw: string, types: readonly PhaseTypeEntry[] = BU
 }
 
 // Shared-partial section holding this type's phase-plan duty paragraph.
-export function planDutiesPartial(entry: PhaseTypeEntry): string {
+export function planDutiesPartial(entry: Pick<PhaseTypeEntry, "dutiesRef">): string {
   return `plan-duties-${entry.dutiesRef}`
 }
 

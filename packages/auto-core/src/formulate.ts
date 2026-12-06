@@ -11,12 +11,12 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { beginUnit, commitTree } from "./git"
-import { resolvedVerifyPlan, verifyPlanCharterText } from "./intent/guarantees"
 import { taskNumber, taskNumberFloor } from "./numbering"
 import { phaseLabel, phaseName, type PhaseUnit } from "./phases"
 import type { PhaseTypeEntry } from "./phases/registry"
 import type { PolicyRecord } from "./policy-identity"
 import type { PromptFacts } from "./prompt"
+import { promptSlots } from "./prompt-slots"
 import { loadPlan, qualifiedPhase, renderTaskIndex, renderTaskTodo, taskIndexPath, taskStatePaths, unitSynthDigest, type PlanPhase, type Task } from "./tasks"
 import { parseIndex, parseUnitDoc } from "./document/unit"
 
@@ -227,8 +227,7 @@ const FORMULATION_CHARTER = [
 ].join("\n")
 
 export function formulationAcceptance(facts: PromptFacts, entry?: PhaseTypeEntry): string {
-  const resolved = resolvedVerifyPlan(facts.pack, entry)
-  const charter = verifyPlanCharterText(resolved)
+  const charter = promptSlots.charters.bind(facts.pack, entry)
   return charter
     ? `${FORMULATION_CHARTER}\n\nThe project's intent charter binds this plan in addition:\n\n${charter}`
     : FORMULATION_CHARTER

@@ -40,13 +40,29 @@ import { phaseHandoverDoc, phaseTitle, type PhaseUnit } from "../src/phases"
 import { type PhaseTypeEntry } from "../src/phases/registry"
 import { existingTaskList, planDutyText, renderFormulationTodo } from "../src/prompt-plan"
 import { renderFix, renderParkRelease, renderPhaseHandover, renderWhole, renderWrapup } from "../src/prompt"
-import { usePromptLibrary } from "../src/template"
+import { promptSlots } from "../src/prompt-slots"
+import { parsePartials, usePromptLibrary } from "../src/template"
 import { promptViews, taskStatePaths } from "../src/tasks"
 import { planOf } from "./fixtures/units"
 import { DELTA, DELTA_HEADING, DUE, WITNESSED, combo, contexts, eventRow, hasCharter, leftoverTags, rowKeyId, rowKey, signature, traced, type Combo, type EventRow, type EventSig } from "./helpers/census"
 
 const UPDATE = process.env.UPDATE_GOLDEN === "1"
 const INVENTORY = join(import.meta.dir, "golden", "composition-census.inventory.json")
+
+test("declared template slots name keys their shipped consumers read (0319 D1)", () => {
+  const dir = join(import.meta.dir, "..", "templates", "prompts")
+  const read = (name: string) => readFileSync(join(dir, name), "utf8")
+  const partials = parsePartials(read("_partials.md"))
+  for (const { consumers } of Object.values(promptSlots)) {
+    for (const consumer of consumers) {
+      if (consumer.startsWith("formulation todo / ")) continue
+      const [surface, key] = consumer.split(".")
+      const text = surface!.startsWith("partial/") ? partials[surface!.slice("partial/".length)]! : read(`${surface}.md`)
+      const keys = [...text.matchAll(/\{\{\s*(?:#if\s+|\^\s*)?(\w+)\s*\}\}/g)].map((match) => match[1])
+      expect(keys, consumer).toContain(key)
+    }
+  }
+})
 
 // —— the matrix's fixed inputs ——
 

@@ -144,6 +144,7 @@ const CLASSIFIED: Record<string, Domain> = {
   mode: "intent",
   template: "intent",
   prompt: "intent",
+  "prompt-slots": "intent",
   // The shared overlay-directory loader (plans/0102 D6): the
   // .opencode/auto/<sub>/<name>.md read the mode and intent-pack
   // registries both sit on — a leaf of the domain the two surfaces share.

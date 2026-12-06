@@ -11,28 +11,16 @@
 // paragraph arrive as data (the caller renders the registry's duty text),
 // and every render takes the PromptFacts value the caller built.
 import type { ModeSpec } from "./mode"
-import { dutiesForPhase } from "./intent/load"
 import { guaranteeViolation, parseGuaranteeAsserts, PromptGuaranteeError } from "./intent/guarantees"
 import type { ParallelLevel } from "./intent/types"
-import { docConcurrencyVars, intentText, modeText, parallelismVars, phaseTag, type PhaseEntry, type PromptFacts } from "./prompt"
-import { renderText, type Ctx } from "./template"
+import { docConcurrencyVars, parallelismVars, phaseTag, type PhaseEntry, type PromptFacts } from "./prompt"
+import { promptSlots } from "./prompt-slots"
+import type { Ctx } from "./template"
 
-// The phase-plan duty paragraph's resolution (plans/0080 §4): the custom
-// type's own `## plan duties` first, then — the new tier — the active pack's
-// `### <dutiesRef>` subsection under `## phase duties`, then the core shared
-// partial `plan-duties-<dutiesRef>` (the partial name is the registry's
-// planDutiesPartial rule, `plan-duties-` + dutiesRef; built inline so this
-// layer keeps taking the structural entry instead of importing the phases
-// domain). Only builtin types ever reach the pack tier — a custom type file
-// always carries its own plan duties — so this is what lets a bundle re-voice
-// the builtin design/implement/test duties without touching core partials.
-// The ctx (plans/0095 D4): the planning renders used to pass an empty one,
-// which rendered a pack's `{{phaseName}}` as empty parens and silently
-// dropped its delta-keyed lines; callers now thread the facts the pack texts
-// reference, and the empty default keeps older callers whole.
+// Shared planning and synthesis entry. Retain the empty context default for
+// callers that render the duty paragraph by itself.
 export function planDutyText(facts: PromptFacts, entry: PhaseEntry, ctx: Ctx = {}): string {
-  const own = entry.planDuties ?? dutiesForPhase(facts.pack, entry.dutiesRef)
-  return renderText(own ?? `{{> plan-duties-${entry.dutiesRef}}}`, ctx).trimEnd()
+  return promptSlots.planDuties.bind(facts.pack, entry, ctx)
 }
 
 type ExistingTask = { id: string; title: string; status: string; closed?: string }
@@ -155,7 +143,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
       )
     }
     if (input.round) {
-      const rules = intentText(facts, "acceptance", "round-brief", {})
+      const rules = promptSlots.roundBriefRules.bind(facts.pack)
       parts.push(
         ["## Input: round brief (this round's round.md)", "", "The human's statement of what this round is for. Plan this phase's tasks toward its goal and criteria.", "", input.round.trim(), ...(rules ? ["", rules.trim()] : []), ""].join("\n"),
       )
@@ -191,7 +179,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
     )
   }
   if (input.mode) {
-    parts.push(["## Input: scenario-mode preamble (" + input.mode.name + ")", "", modeText(input.mode.init).trim(), ""].join("\n"))
+    parts.push(["## Input: scenario-mode preamble (" + input.mode.name + ")", "", promptSlots.modeInit.bind(input.mode).trim(), ""].join("\n"))
   }
   // The measured-delta block (plans/0244 D1): spliced verbatim — its copy is
   // assurance.renderDeltaBlock's own (renderer-owned measured-run-state
@@ -201,7 +189,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
   if (input.delta?.trim()) {
     parts.push(input.delta.trim() + "\n")
   }
-  const precedence = intentText(facts, "guarantees", "precedence", {})
+  const precedence = promptSlots.precedence.bind(facts.pack)
   if (precedence) {
     parts.push(
       [
@@ -416,8 +404,8 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
       "   Every task document ends with the closing terminator — its last line of body text is exactly <!-- auto: eof -->;",
       "   a document that ends in anything else is invalid and the DRIVER blocks this task on it; verify every written",
       "   document for this before ending the session;",
-      `   ${renderText("{{> task-depends}}", {}).trim().replaceAll("\n", "\n   ")}`,
-      `   ${renderText("{{> task-decompose}}", {}).trim().replaceAll("\n", "\n   ")}`,
+      `   ${promptSlots.taskDepends.bind().trim().replaceAll("\n", "\n   ")}`,
+      `   ${promptSlots.taskDecompose.bind().trim().replaceAll("\n", "\n   ")}`,
       ...(synth !== undefined
         ? [
             `3. Write the coverage map docs/<this task's own id>/coverage.md (the formulation task's directory), one line per ledger row above, mapping every row exactly once — \`- <row id> -> T-NNN (<note>)\` for a row a planned task covers, \`- <row id> -> deferred(<the reason, recorded in the named task's document>)\` for an explicit deferral, \`- <row id> -> conflict-recorded(<where the plan records the deviation>)\` for a conflict row; the DRIVER checks the map's totality against the ledger and blocks the unit on any row left unmapped;`,
@@ -440,7 +428,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
       "2. The task index must have at least one task: even if you conclude this phase has nothing to do, write one",
       "   explanatory task and state the reason in its task document; producing no valid task causes a blocked shutdown.",
       "",
-      renderText("{{> doc-layout}}", {}).trim(),
+      promptSlots.docLayout.bind().trim(),
     ].join("\n"),
   )
   const scope = parts.join("\n").replaceAll(/\n{3,}/g, "\n\n").trim()

@@ -18,7 +18,7 @@ import {
 } from "./formulate-synthesis"
 import { previewFormulationDocument } from "./formulate-parts"
 import { repoRoots, statusEntriesRead, withinScopes, workdirEntry, workTree } from "./git"
-import { guaranteesProblem, resolvedVerifyPlan, verifyPlanCharterText, PromptGuaranteeError } from "./intent/guarantees"
+import { guaranteesProblem, PromptGuaranteeError } from "./intent/guarantees"
 import { testLanesProblem } from "./intent/test-lanes"
 import { docEligible } from "./lane-scope"
 import { resolveRoundMode, type ModeSpec } from "./mode"
@@ -32,6 +32,7 @@ import { planInputPath, readPlanInput } from "./plan-input"
 import { existingTaskList, planDutyText, renderFormulationTodo } from "./prompt-plan"
 import { renderFix, renderPhaseHandover, renderWhole, renderWrapup, type PromptFacts } from "./prompt"
 import { promptFacts } from "./prompt-facts"
+import { promptSlots } from "./prompt-slots"
 import { peekProgress } from "./resume"
 import { releasedRoadmapRound, roadmapLineProblem } from "./roadmap"
 import { autoSwitches } from "./switches"
@@ -936,7 +937,7 @@ export async function readSynthesisAssembly(
   }
   const facts = pre.facts ?? promptFacts({ dir, intent: config.intent })
   const entry = phase.entry
-  const chartersText = verifyPlanCharterText(resolvedVerifyPlan(facts.pack, entry))
+  const chartersText = promptSlots.charters.bind(facts.pack, entry)
   if (chartersText === undefined) return undefined
   // The floor gate: the standing todo carries no obligations ledger — a
   // synthesized todo's Scope carries one, so a completed synthesis (or a

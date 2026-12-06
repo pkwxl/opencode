@@ -4,6 +4,7 @@
 // sections land in the formulation todo, where the formulation collect
 // checks the plan's coverage against the ledger.
 import { renderPrompt } from "./prompt"
+import { promptSlots } from "./prompt-slots"
 import type { PromptFacts } from "./prompt"
 import type { PhaseTypeEntry } from "./phases/registry"
 import { BRIEF_FILE } from "./brief"
@@ -291,7 +292,7 @@ export function synthesizePromptText(
   return renderPrompt(facts, "formulate-synthesize", {
     charters: input.charters,
     duties: input.duties,
-    sources: input.sources.map((source) => `### ${source.name}\n\n${source.text}`).join("\n\n"),
+    sources: promptSlots.sources.bind(input.sources),
     missing: input.missing.length ? input.missing.join(", ") : "(none)",
     seeded: seeded.length ? seeded.map(renderLedgerRow).join("\n") : "(none)",
     nextId: `O-${String(nextO).padStart(2, "0")}`,
