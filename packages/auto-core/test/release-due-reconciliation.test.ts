@@ -30,7 +30,7 @@ const PINS: [name: string, needle: string][] = [
   ["census at the cut", "One hundred fifteen rulings since v0.3.0 ship together"],
   ["census measurement", "115 open rows at the pre-cut HEAD `f82a06dd5`"],
   // The register consumed and cleared
-  ["register cleared", "The register stands empty — its five rows (0146, 0166 step 006, 0221, 0225, 0226) were consumed into the v0.4.0 release section's principle deltas at the v0.4.0 cut (2026-11-09)"],
+  ["register cleared at the cut", "the mid-cycle amendment register's five rows consumed in this act, the register cleared"],
   // The 0230 section consumed
   ["0230 consumed", "**consumed at the v0.4.0 cut (2026-11-09)**"],
   ["0230 superseded census", "Its census (105 open rows at the preparing HEAD `6f2cf849c`) was superseded by the cut-moment re-measurement recorded in the v0.4.0 section below"],
@@ -80,10 +80,10 @@ describe("the v0.4.0 cut's consumed reconciliation (0230, consumed 2026-11-09)",
     const v040 = releases.indexOf("## v0.4.0 —")
     expect(v040).toBeGreaterThan(v030)
     expect(v040).toBeGreaterThan(spine)
-    // The cleared register sits between its law and the audit duty.
-    const registerLaw = releases.indexOf("## The mid-cycle amendment register")
-    const cleared = releases.indexOf("The register stands empty")
-    expect(cleared).toBeGreaterThan(registerLaw)
-    expect(cleared).toBeLessThan(auditDuty)
+    // The historical consumption belongs to the v0.4.0 release record.
+    const consumption = releases.indexOf("the mid-cycle amendment register's five rows consumed in this act")
+    const v041 = releases.indexOf("## v0.4.1 —")
+    expect(consumption).toBeGreaterThan(v040)
+    expect(consumption).toBeLessThan(v041)
   })
 })

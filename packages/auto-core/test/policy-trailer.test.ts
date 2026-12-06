@@ -760,19 +760,20 @@ describe("every seat — the landed commit carries exactly the persisted grant's
       expect(Object.keys(grant.policy!.layers)).toEqual(["frame", "intent", "phase", "round"])
       // The landed document's stamps are the settlement's own derivation:
       // the floor's composition — the mode bound, the unit never stamped.
-      const todo = readFileSync(join(dir, `docs/${unit}/todo.md`), "utf8")
+      const todo = git(dir, "show", `${receipt.commit}:docs/${unit}/todo.md`)
       const stamps = parseUnitDoc(todo).fields
       const stamped = LAYER_ORDER.filter((layer) => stamps[policyFieldName(layer).toLowerCase()] !== undefined)
       expect(stamped).toEqual(["frame", "intent", "mode", "phase", "round"])
       // Two compositions in one commit: the trailer's frame is the
       // synthesize prompt's, the stamp's the floor's; the stamp names a mode
       // the trailer does not.
-      expect(stamps["policy-frame"]).not.toBe(grant.policy!.layers.frame)
+      const trailers = policyLines(body(dir, receipt.commit))
+      expect(trailers).not.toContain(`Auto-Policy-Frame: ${stamps["policy-frame"]}`)
       expect(stamps["policy-mode"]).toBe(sha256Text(readFileSync(join(TEMPLATES, "modes", "migrate.md"), "utf8")))
       expect(grant.policy!.layers.mode).toBeUndefined()
       // The round layer is one derivation: the same sources, the same
       // identity, in the document and in the trailer.
-      expect(stamps["policy-round"]).toBe(grant.policy!.layers.round!)
+      expect(trailers).toContain(`Auto-Policy-Round: ${stamps["policy-round"]}`)
     } finally {
       await coordinator.close()
     }

@@ -30,7 +30,9 @@ Between releases the constitution's text may be edited in exactly two classes, e
 - **Reconciliation** — a wording repair bringing the text back to what a ruling already ruled (the text lagging or contradicting its own ruling).
 - **Mid-cycle amendment** — an `Amends:` ruling landing its change with the ruling itself. A Tier II default flip mid-cycle rides the same register, named as the default change it is.
 
-The register stands empty — its five rows (0146, 0166 step 006, 0221, 0225, 0226) were consumed into the v0.4.0 release section's principle deltas at the v0.4.0 cut (2026-11-09), per the rule above. The table returns with the next mid-cycle edit, in the format below: `| date | ruling / step | surface | delta (a clause) | finding |`.
+| date | ruling / step | surface | delta (a clause) | finding |
+|---|---|---|---|---|
+| 2026-12-06 | 0355 (mid-cycle amendment to v0.5.0) | P15 (Tier II) | Prompt specifications compose six layers through declared slots under one authority order and record the content identity of each resolved layer. | 0319 Stage C5 |
 
 ## The per-release audit duty
 

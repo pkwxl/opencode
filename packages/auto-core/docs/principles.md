@@ -310,6 +310,8 @@ Thirteen principles: removal degrades how the tool runs without changing what th
 
 **Statement.** Prompt copy lives in templates, judgment and quality content in intent packs and bundles; code assembles data and never authors copy — the two named renderer-owned classes excepted (0221): driver document-grammar teaching (the durable documents the driver itself writes and parses, first the formulation todo's protocol) and dynamic driver feedback (sentences naming measured run state); the runtime reads only the surfaces a bundle materializes and never interprets intent; committed governance text never floats with whichever binary passes through.
 
+The prompt specification is a layered construction of frame, intent, mode, phase, round and unit. It combines the layers through declared slots under one authority order. Each resolved layer carries an identity derived from its content, and each composition records the identities of the layers it resolved.
+
 **Rationale.** Copy in code is unreviewable and un-overridable; floating governance breaks the record. "The runtime never interprets 'intent'… Intent is an init-time packaging and deployment concept for policy, entirely upstream of the mechanism" (0079).
 
 **Derivations.**
@@ -317,12 +319,13 @@ Thirteen principles: removal degrades how the tool runs without changing what th
 - The two-tier marker discipline: tier-1 driver-enforced anchors stay core; tier-2 intent content is marker-free — 0033 D4.
 - Intent packs and bundles as the carrier of judgment content; "the key selects; it never composes" — `src/intent/`, `src/bundle.ts`; 0031–0034, 0079.
 - Provenance stamps and `sync`: detection everywhere, propagation one explicit command; runtime layering rejected — "governance text stays pinned in the repo… the committed record must keep explaining the rules each phase ran under" — `src/provenance.ts`, `src/sync.ts`; 0100 D6; person-edited files authoritative and never written.
+- Prompt composition identity and its record — `src/policy-identity.ts` derives layer identities. The formulation todo records its construction, and coordinator commit trailers record the grant's composition at claim. Grants and menu rows expose the policy record, and comparisons report drift while preserving historical identities — 0319 Stage C, 0351–0355. The shared slot table and authority order remain the construction work of 0319 Stage D.
 - The mode layer as registered data ("a new mode = one protocol-complete .md file, zero source changes") — `src/mode.ts`; 0005/0029. The manual suite: no runtime code renders it; the ratchet binds it — 0093 D4.
 - The renderer-owned boundary named (0221): driver document-grammar teaching — the durable documents the driver itself writes and parses, first the formulation todo's protocol (0095 D4's consciously code-built assembly, its pack-carried policy channels — duties, precedence, round-brief rules — flowing from the packs/partials as always) — and dynamic driver feedback — state-naming joins over measured run state (0083 D11's violation lines, 0053 D16's prerequisite notes; 0080 §8 scoped them out of the gate) — stay in src; their authority is the driver's own grammar and measurement. A named boundary, never an open door: any third class of code-authored session-facing prose remains a defect of this principle — `src/prompt-plan.ts`, `src/prompt.ts`, `src/intent/guarantees.ts`, `src/formulate.ts`; 0221.
 
-**Provenance.** The M1.x intent externalization (0031–0034); 0079 and 0100.
+**Provenance.** The M1.x intent externalization (0031–0034); 0079 and 0100; the prompt specification direction (0319) and its Tier II amendment (0355, amending v0.5.0).
 
-**Known tensions.** Person-edited packs freeze the tool's last-written bytes (upgrade convenience vs person ownership — 0100 D2); embedded prompt templates float precisely because they were never committed project state (0100 D6's own line); the two renderer-owned classes are un-overridable and reviewable only in source — the cost this principle's rationale names, accepted for grammar authority (0221).
+**Known tensions.** Person-edited packs freeze the tool's last-written bytes (upgrade convenience vs person ownership — 0100 D2). Embedded prompt templates can change with the binary. Their frame identity survives in the record, and recovering the exact text requires the corresponding source (0355). The two renderer-owned classes are un-overridable and reviewable only in source, a cost accepted for grammar authority (0221).
 
 **Choice.** Person ownership of materialized packs versus upgrade convenience (T6).
 **Chosen default.** Copy in templates, judgment in packs and bundles; code assembles, never authors (the two named renderer-owned classes of 0221 excepted); the runtime reads materialized surfaces and never interprets intent; person-edited files authoritative and never written; propagation one explicit confirmed command.

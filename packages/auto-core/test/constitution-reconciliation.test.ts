@@ -84,3 +84,16 @@ describe("the constitution/releases reconciliation (0225, 0166 step 065)", () =>
     }
   })
 })
+
+test("P15 records the policy identity rule and its mid-cycle amendment (0355)", () => {
+  const p15 = principles.slice(principles.indexOf("### P15"), principles.indexOf("### P16"))
+  expect(p15).toContain("frame, intent, mode, phase, round and unit")
+  expect(p15).toContain("through declared slots under one authority order")
+  expect(p15).toContain("an identity derived from its content")
+  expect(p15).toContain("each composition records the identities of the layers it resolved")
+  const register = releases.slice(
+    releases.indexOf("## The mid-cycle amendment register"),
+    releases.indexOf("## The per-release audit duty"),
+  )
+  expect(register).toMatch(/^\| .* \| 0355 \(mid-cycle amendment to v0\.5\.0\) \| P15 \(Tier II\) \| .* \| 0319 Stage C5 \|$/m)
+})
