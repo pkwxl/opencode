@@ -16,9 +16,9 @@
 // proposal.
 import { join } from "node:path"
 import { roundBriefPath, roundDir, roundDirName } from "./docpaths"
+import { ROUND_ACCEPTANCE_HEADING, ROUND_CLOSE_HEADING, ROUND_GOAL_HEADING, ROUND_RELEASE_HEADING } from "./document/round-grammar"
 
-// Driver protocol string: the heading whose body the round-close gate requires.
-export const ROUND_CLOSE_HEADING = "## Close"
+export { ROUND_CLOSE_HEADING } from "./document/round-grammar"
 
 // AUTO-DECISION (wording, 0106): two repairs from one field round — the
 // enforcer naming caught up to 0101 (`transfer` opens rounds since; m
@@ -43,15 +43,15 @@ export function renderRoundBrief(round: number): string {
   return [
     `# Round ${roundDirName(round)}`,
     "",
-    "## Goal",
+    ROUND_GOAL_HEADING,
     "",
     "<!-- What this round must achieve, in the target's own terms. Every phase-planning session reads this file. -->",
     "",
-    "## Acceptance criteria",
+    ROUND_ACCEPTANCE_HEADING,
     "",
     "<!-- How a reviewer tells the round's goal was met: checks, behaviors, evidence. -->",
     "",
-    "## Release criteria",
+    ROUND_RELEASE_HEADING,
     "",
     "<!-- What must hold before the round is closed and the next one starts. The driver itself checks that the whole",
     "     tree holds no reference into docs/T-*, docs/R-* or .auto/ and, when config `build` is set, that the build",
@@ -77,18 +77,18 @@ export function renderOpenRoundBrief(round: number, goal: string): string {
   return [
     `# Round ${roundDirName(round)}`,
     "",
-    "## Goal",
+    ROUND_GOAL_HEADING,
     "",
     goal.trim(),
     "",
     "<!-- Seeded from the released roadmap line of the project analysis (plans/0243) — revise freely; every",
     "     planning session reads this file as it stands. -->",
     "",
-    "## Acceptance criteria",
+    ROUND_ACCEPTANCE_HEADING,
     "",
     "<!-- How a reviewer tells the round's goal was met: checks, behaviors, evidence. -->",
     "",
-    "## Release criteria",
+    ROUND_RELEASE_HEADING,
     "",
     "<!-- What must hold before the round is closed and the next one starts. The driver itself checks that the whole",
     "     tree holds no reference into docs/T-*, docs/R-* or .auto/ and, when config `build` is set, that the build",

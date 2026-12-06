@@ -1,5 +1,5 @@
 // The constitution drift ratchet (plans/0072 §2 U-B, executed as T-131): the
-// four constants of src/agents-block.ts — POINTER / COMMIT_PRINCIPLE /
+// four constants of src/prompt-frame.ts — POINTER / COMMIT_PRINCIPLE /
 // SUMMARY_PRINCIPLE / REFS_SPEC — are the single source of
 // the constitution's wording (a fifth, TEST_PRINCIPLE, retired with the
 // refused opt-ins — plans/0321 B3; the retired channel has its own describe
@@ -205,7 +205,7 @@ const texts: Record<string, string> = Object.fromEntries(carrierFiles().map((fil
 
 describe("constitution drift ratchet", () => {
   test("no carrier restates a constitution wording — the flat rule", () => {
-    // One home for the constitution's wording: src/agents-block.ts. Any
+    // One home for the constitution's wording: src/prompt-frame.ts. Any
     // carrier containing a probe phrase names its site below and belongs
     // reworded to its own voice (or deleted) — never added to a budget.
     const sites = scanTexts(texts).map((hit) => `templates/${hit.file}:${hit.line} [${hit.rule}]: ${hit.text}`)

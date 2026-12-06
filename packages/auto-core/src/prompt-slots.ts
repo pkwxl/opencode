@@ -1,11 +1,12 @@
-// Prompt content slots and layer contexts (plans/0319 D1 and D3). The
+// Prompt content slots and layer contexts (plans/0319 Stage D). The
 // consumer names are the template and key or the document block.
 import { resolvedVerifyPlan, verifyPlanCharterText } from "./intent/guarantees"
-import { dutiesForPhase, packSubsection } from "./intent/load"
+import { dutiesForPhase, packSubsection, planningInputScaffold } from "./intent/load"
 import { parseTestLanes } from "./intent/test-lanes"
 import type { IntentPack, IntentSection, ParallelLevel } from "./intent/types"
 import type { ModeSpec } from "./mode"
 import { BUILTIN_PHASE_TYPES, planDutiesPartial, type PhaseTypeEntry } from "./phases/registry"
+import { CONSTITUTION, FORMULATION_CHARTER, PREPARATION_GUIDANCE, preparationState } from "./prompt-frame"
 import { renderText, type Ctx, type PromptLibrary } from "./template"
 
 function slot<Args extends unknown[], Result>(consumers: readonly string[], bind: (...args: Args) => Result) {
@@ -73,7 +74,41 @@ type DutyEntry = { name: string; dutiesRef: string; planDuties?: string; decompo
 const phaseDecomposeTemplates = BUILTIN_PHASE_TYPES.map((phase) => phase.decomposeTemplate)
 const decomposeConsumers = (key: string) => ["decompose", ...phaseDecomposeTemplates].map((name) => `${name}.${key}`)
 
+const charterText = (pack: IntentPack, entry?: PhaseTypeEntry) => verifyPlanCharterText(resolvedVerifyPlan(pack, entry))
+const nonBlankText = (text?: string) => text?.trim() || undefined
+
 export const promptSlots = {
+  constitution: slot(["AGENTS.md / Constitution", "work order / Constitution"], () => Object.values(CONSTITUTION).join("\n\n")),
+  driverPrimer: slot(["AGENTS.md / Driver primer", "driver-helper / Primer"], () => PREPARATION_GUIDANCE.DRIVER_PRIMER),
+  assistedPreparation: slot(["AGENTS.md / Assisted preparation", "driver-helper / Mandate"], () => PREPARATION_GUIDANCE.ASSIST_RULE),
+  preparationState: slot(["AGENTS.md / Current state"], preparationState),
+  planningInputScaffold: slot(
+    ["AGENTS.md / Phase preparation scaffold"],
+    (packs: Record<string, IntentPack>, active: string) =>
+      planningInputScaffold(packs, active) ?? "(the active intent pack carries no planning-input scaffold — free-form markdown)",
+  ),
+  // Round documents are carried as data. A blank-normalized source keeps
+  // the formulation's existing omission behavior.
+  projectBrief: slot(["formulation todo / Input: project brief"], nonBlankText),
+  roundBrief: slot(["formulation todo / Input: round brief"], (text: string) => text.trim()),
+  approvedAnalysis: slot(["formulation todo / Input: approved project analysis"], nonBlankText),
+  planningInput: slot(["formulation todo / Input: planning input", "formulation todo / Input: plan file"], nonBlankText),
+  handovers: slot(["formulation todo / Input: prior-phase handovers"], (text: string) => text.trim()),
+  priorRound: slot(["formulation todo / Input: prior-round conclusions"], (text: string) => text.trim()),
+  measuredDelta: slot(["formulation todo / Measured delta"], nonBlankText),
+  existingTasks: slot(["formulation todo / Input: pre-existing tasks of this phase"], nonBlankText),
+  synthesisEvidence: slot(
+    ["formulation todo / Sources brief", "formulation todo / Obligations ledger"],
+    (evidence: { brief: string; ledger: string; missing?: string[] }) => ({
+      brief: evidence.brief.trim(),
+      ledger: evidence.ledger.trim(),
+      missing: evidence.missing?.join(", "),
+    }),
+  ),
+  formulationAcceptance: slot(["formulation todo / Acceptance"], (pack: IntentPack, entry?: PhaseTypeEntry) => {
+    const charter = charterText(pack, entry)
+    return charter ? `${FORMULATION_CHARTER}\n\nThe project's intent charter binds this plan in addition:\n\n${charter}` : FORMULATION_CHARTER
+  }),
   planDuties: slot(
     ["formulation todo / Phase duties and artifact conventions", "formulate-synthesize.duties"],
     ({ pack, library }: PackRenderFacts, entry: DutyEntry, delta?: boolean) => {
@@ -156,7 +191,7 @@ export const promptSlots = {
   // preset letter, are composed as text and carried without a template pass.
   charters: slot(
     ["formulate-synthesize.charters", "formulation todo / Acceptance"],
-    (pack: IntentPack, entry?: PhaseTypeEntry) => verifyPlanCharterText(resolvedVerifyPlan(pack, entry)),
+    charterText,
   ),
   taskBlock: slot(
     ["whole.taskBlock", "wrapup.taskBlock", "fix.taskBlock", ...decomposeConsumers("taskBlock")],

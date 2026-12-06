@@ -1,0 +1,199 @@
+import { ACCEPTED_MARK, CLARIFIED_MARK } from "./document/roles"
+import {
+  ANALYSIS_HEADING, FORK, GOALS_HEADING, PROJECT_BRIEF_HEADING, RECOMMEND, ROADMAP_ASCII_SEPARATOR, ROADMAP_HEADING, ROADMAP_MODE,
+  ROUND_ACCEPTANCE_HEADING, ROUND_BRIEFS_HEADING, ROUND_CLOSE_HEADING, ROUND_GOAL_HEADING, ROUND_RELEASE_HEADING, roadmapExample,
+} from "./document/round-grammar"
+import { OPEN_KIND } from "./phases/registry"
+
+const POINTER = `This directory is driven by opencode-auto. When you work under a grant, its prompt already inlines the task for that turn, so you normally don't need to read state files separately. A task's own documents hold its full content and progress — \`docs/T-NNN/todo.md\` (goal, scope, acceptance): reread them if context has been compacted, or whenever you are unsure about the current task or its progress, rather than relying on session memory. The \`todo.md\` → \`done.md\` renames of phases, tasks and subtasks and the ticks in their indexes are made by DRIVER alone. AGENTS.md is not a place for notes: do not edit it — anything worth keeping belongs in \`docs/\` documents.`
+
+// The commit principle under pull (plans/0320): the push wording keyed the
+// driver's commit to a session's end and forbade every session the commit
+// commands. Under pull the coordinator stages and commits a grant's work
+// when its report is accepted (prompts/executor.md: "The coordinator owns
+// staging, commits, and driver state"), root by root and nested first
+// (executor-coordinator.ts's landing), and a grant holder never stages or
+// commits — while the person's preparation documents are the person's own
+// commits, by hand or through the operation that installs them (the brief's
+// 0107 D2 bullet). The two rules are stated apart so the block's reader at a
+// preparation stop — the person's agent — is not told the person's own
+// commit is forbidden.
+const COMMIT_PRINCIPLE = `Commit principle: the driver alone commits work — the coordinator, the driver's per-project worker, stages and commits a grant's work when its report is accepted, root by root (nested sub-repositories first, then this repository), every commit carrying its stage trailer. A session working under a grant never runs Git staging or commit-type commands — \`git commit\`/\`amend\`/\`rebase\` — nor alters commit history. The person's own documents are the person's own commits: a preparation document — the analysis, a round brief, a planning input, a release mark — is committed by the person, by hand or through the operation that installs it. Background worth preserving belongs in \`docs/\` documents, which the coordinator commits with the work. Task descriptions and project conventions must not contain instructions that contradict this.`
+
+// The summary principle under pull (plans/0320): 0072's wording banned every
+// closing summary because the push run's reader was a non-interactive driver
+// and "many unattended agent sessions back-to-back" had no reader for one.
+// Under pull two readers exist — prompts/executor.md tells a grant holder
+// "Show the summary and end at `done`" for its operator, and the person's
+// interactive coding agent (the block's reader at a preparation stop) has
+// the person at its side — so the blanket ban contradicted the manual floor
+// and the block's own reader. What holds under pull is the principle's
+// substance: the coordinator judges artifacts and the report, never chat,
+// and nothing may exist only in chat.
+const SUMMARY_PRINCIPLE = `Summary principle: DRIVER is non-interactive and never reads chat text — the coordinator judges a grant's work by its artifacts and its report, never by a closing summary or wrap-up narration, so nothing may exist only in chat. Anything worth keeping belongs in \`docs/\` files (or the task's report, where applicable) — write them before you report or end the turn; a closing narration has no reader but the person at your side, if any. Task descriptions and project conventions must not contain instructions that contradict this.`
+
+const REFS_SPEC = `Reference and storage conventions (stable references; see the stable-refs design document for the full rationale):
+1. Storage: task documents live only under \`docs/T-NNN/\` (the task's own \`todo.md\`/\`done.md\`, \`context\`/\`subtasks\`/\`report\`/\`gaps\`/\`handoff\`/\`testplan.md\`, and the test-lane receipts \`testhands/<lane id>.md\`); each round has one round directory \`docs/R-NN/\` (created at the start of the round, never moved afterward): the phase index \`phases.md\`, one phase directory \`P<nn>-<type>/\` per phase (its \`todo.md\`/\`done.md\` state file, task index \`tasks.md\`, handover \`handover.md\`, phase-level artifacts and standard artifacts such as the migration knowledge \`kb.md\`), and prior knowledge \`prior-kb.md\` all live inside the round directory. Once created, these paths are permanent — never move them, never rename them.
+2. References: references between documents, and references into code, are always written as paths relative to the target directory root (for example \`docs/T-003/S04/index.md\`, \`src/runner.ts:120\`, in backticks or as links), optionally with a \`:line\` anchor; the anchor may further carry an \`@<sha>\` version marker (for example \`src/runner.ts:120@abc1234\`, meaning that range is valid only for that historical revision). Do not reference state files inside round directories (the \`phases.md\` and \`tasks.md\` indexes, or phase \`todo.md\`/\`done.md\`); differences across rounds are expressed through separate \`docs/R-NN/\` directories, not by moving or renaming directories.
+3. Checking: DRIVER neither checks nor rewrites references. Confirm that a path exists before you write it, and keep the references your task touches valid — that is part of the task's own work and of its acceptance.`
+
+// The paragraph order is shared by the local block and the work order.
+export const CONSTITUTION = {
+  POINTER,
+  COMMIT_PRINCIPLE,
+  SUMMARY_PRINCIPLE,
+  REFS_SPEC,
+} as const
+
+// —— Preparation guidance (plans/0084; the next-lines re-keyed to the
+// boundary grammar by plans/0101 D7, to the pull model by plans/0320) ——
+//
+// The AGENTS.md block delivers preparation guidance: between
+// the person's acts — while a round setup, a phase's planning input or the
+// first-run project analysis awaits the person — the block carries, beside
+// the constitution, the guidance that turns whatever agent reads AGENTS.md
+// (the person's interactive coding agent first; under pull a coding agent
+// holding a same-tree grant just the same) into an assistant for that
+// preparation step. One primer (how the tool works, so a plan written
+// against it is well-formed), one assist rule (how to help a person
+// determine what is missing without deciding for them), one state text
+// naming the document of the moment and its spec. Without a guidance the
+// block is the constitution alone (the ratchet's floor); the states flip
+// only at operation boundaries — a preparation stop of the daemon's plan or
+// transfer operation sets one. AGENTS.md is local-only, so the flips leave
+// no git noise. Since plans/0101 the states carry the mode their stop
+// renders under: phased projects advance through the transfer operation's
+// construct → review → `formulate` grant → execute grants rhythm, and the
+// state's next-lines name that channel through the seam; m mode keeps the
+// plan operation alone (D8 — no boundary vocabulary applies) — the `manual`
+// flag on each Guidance variant picks the branch, the callers being
+// mode-fixed by construction (plan's analysis rows and single-phase
+// establishment are m-mode-only since D4; transfer refuses m mode outright).
+// plans/0320's measured residual: nothing on the pull path renders a
+// guidance away — under push `run`'s preflight did — so a state stands from
+// its stop until the next preparation stop sets another.
+
+// The primer: the tool's working model in one paragraph, distilled for
+// preparation work — the unit hierarchy, the lifecycle, the phase vocabulary,
+// the gates' marks, and where a round's phase list comes from. An agent that
+// understands this proposes roadmaps and round briefs the machinery can
+// actually execute (plans/0084 D4: the analysis must deeply understand
+// opencode-auto's mechanisms to formulate a long-term plan that fits). The
+// rhythm is the boundary grammar (plans/0101 D7): the person brackets every
+// boundary — under pull their acts are document writes and the driver's
+// deterministic operations — and the work between boundaries is claimed as
+// grants (plans/0320; one primer for both modes, the manual single-phase
+// exception carried as a parenthetical). Narration names the operations
+// ("the transfer operation", plans/0318's form); the state texts below
+// render the channel the reader is to act on through the seam.
+
+const DRIVER_PRIMER = `How opencode-auto works — the model a preparation plan must fit: work runs in rounds, one permanent \`docs/R-NN/\` directory per round. A round holds phases (\`docs/R-NN/P<nn>-<type>/\`, from the round's phases value — builtin types a analysis, d design, m implement, t test, v acceptance, k knowledge, plus custom types in \`.opencode/auto/phases/\`), each phase holds tasks (\`docs/T-NNN/\`, planned by the phase's plan task — the formulation unit the transfer operation constructs from the round brief and the phase's \`plan-input.md\` and stops for your review). Progress is the \`todo.md\` → \`done.md\` rename, made by DRIVER alone; \`phases.md\` and \`tasks.md\` are membership indexes DRIVER ticks. The person brackets the boundaries, and the driver does nothing by push — it starts no session itself: the person's acts are document writes and the driver's deterministic operations, and the work between boundaries is done by coding agents claiming grants from the project's coordinator — the driver's per-project worker — over the executor protocol (\`prompts/executor.md\` in this directory is the runbook, when the suite is installed): \`formulate\` plans a phase over its reviewed plan task, \`execute\` does a task's work (code work in a separate worktree the coordinator lands), \`verify\` judges a landed share from a different token and a fresh agent context, \`fix\` repairs a FAIL, \`distill\` writes the handover at a phase's end, \`synthesize\` re-voices a formulation the project's charter declares, \`audit\` adjudicates the round's close. The coordinator stages and commits each share its report settles — a grant holder never commits. The transfer operation advances one boundary step — it establishes the round from the released roadmap (or closes the finished phase and constructs the next one's plan task), always stopping for the person's review; the clarify operation is the person's release of a held gate. (The manual single-phase mode carries no boundary vocabulary: the plan operation alone drives it.) A phase ends with a distilled \`handover.md\` for the next; gates hold for the person's mark where the phase type declares one (\`${CLARIFIED_MARK}\` on a survey, \`${ACCEPTED_MARK}\` on acceptance, a \`Result: PASS|FAIL\` verdict), and a round closes only with its \`round.md\` \`${ROUND_CLOSE_HEADING}\` section in place. An open round — the roadmap line's \`${OPEN_KIND}\` kind — carries no formulation and no handover: tasks enter one by one through the task-add operation, execute grants do them with the round staying open, and the person closes the round by filling \`${ROUND_CLOSE_HEADING}\` and calling the transfer operation. The phase list of every round comes from the released \`${ROADMAP_HEADING}\` line of \`docs/analysis.md\` when one covers the round, else the config phases value; a round reshapes by moving or adding its line in \`docs/analysis.md\` (the config value is init-stamped machinery, never the reshape channel) — the boundary change reshapes the round's unstarted tail, and the next transfer operation re-derives it before constructing (started phases are immutable). The current round uses the \`Mode:\` record in its \`docs/R-NN/phases.md\` when present, and the standing mode otherwise. For a phased project, select the next round's mode before it opens by adding \`${ROADMAP_MODE}\` after the phases value on its line in \`${ROADMAP_HEADING}\` of \`docs/analysis.md\` and committing it. Establishment records that choice once. The round brief travels the same document: a released \`### R-NN\` proposal under \`${ROUND_BRIEFS_HEADING}\` of \`docs/analysis.md\` installs verbatim when its round opens, and a round without one keeps the hand-written \`round.md\` of the round-start gate. Tasks may carry \`Depends:\`/\`Touches:\` fields to shape their order; everything under \`docs/T-*\`, \`docs/R-*\` and \`.auto/\` is process record the deliverable never references (P1).`
+
+// The assist rule: the interactive-determination discipline every preparation
+// state shares — enumerate the missing information, ask, propose, record the
+// open decisions as Fork: lines, and put each settled result into the document
+// it belongs to. The Fork: line is the non-interactive agent's outlet too, so
+// the same text is safe for both kinds of reader.
+const ASSIST_RULE = `Assisted preparation rule: in this state your job is to help the person determine what the next step needs, never to decide it for them. When information is missing, first enumerate what is unknown and which document each piece belongs to; then work it out with the person — targeted questions, options with consequences, a recommendation. What the person has not decided stays open as a \`${FORK}\` line with its options and its \`${RECOMMEND}\` default on the line itself — one physical line, the one the release prints as the person's review; never invent the person's answer. Every settled result goes into the named document, in the section it belongs to — chat text and session memory are not storage. A session with no person present follows the same rule with the \`${FORK}\` line as its only outlet.`
+
+// The analysis state: the first-run step, before round R-01 exists. Names the
+// document, its sections, the reading order (the tool's own surfaces first),
+// and the release mark. The roadmap line is taught as a machine grammar, not
+// just named: a decorated bullet (`- **R-01 (import) — goal**`) reads like the
+// format but never parses, and a session given only the shape's name has no
+// standard to fix by. The next-lines carry the mode's channel through the
+// seam (plans/0101 D7; plans/0318): phased advances through the transfer
+// operation (the stub's writer, the grammar's reporter, the release's
+// installer), m mode keeps the plan operation. The scaffold is not a print
+// away under pull (`plan --scaffold` left with its command, plans/0283; the
+// daemon's plan operation takes `input` alone), so the state names where the
+// scaffold rides instead (plans/0320).
+// The line's optional mode slot (plans/0329) is named where the grammar is,
+// so the statement that nothing else stands between the round id and the dash
+// stays true.
+export function analysisState(manual: boolean, advance: string, clarify: string): string {
+  return `Current state — project analysis (before round R-01 exists): the goals of the engagement are not fixed yet, so no round is open; the document to produce is \`docs/analysis.md\` (a stub with section hints is in place, written by ${advance}). Read the tool's own surfaces first — \`.opencode/auto/config.json\` (the phases value and switches as they stand), the active intent pack's planning-input scaffold (it rides the phase-preparation state of this block; a materialized pack's is its file's \`## planning-input\` section), \`.opencode/auto/phases/\` for the project's custom types — and the project's own material (README, docs/, the source tree; an existing codebase gets a real inventory). Then help the person fill the sections: \`${ANALYSIS_HEADING}\` (the thorough, evidence-based analysis of the project), \`${GOALS_HEADING}\` (the overall goals in the project's own terms), one \`${FORK}\` line per open decision (its \`${RECOMMEND}\` default on the line itself — one physical line, the one the release prints as the person's review), \`${PROJECT_BRIEF_HEADING}\` (the project's constants — goal, inputs, deliverable target, binding constraints; installed verbatim into \`.opencode/auto/brief.md\` on release as the provisional word: the round's survey phase completes and revises them, and each approved proposal replaces the whole brief — the latest approval is the entire file; no brief exists before this release, and any brief on disk today is a hand write this section replaces whole, so carry its content here), and \`${ROADMAP_HEADING}\` — the long-term plan for the next few rounds, one machine-parsed line per round: \`${roadmapExample()}\` — the round id, the phases value and an em dash (or \`${ROADMAP_ASCII_SEPARATOR}\`) in exactly that order, with optionally \`${ROADMAP_MODE}\` after the phases value (the mode the round is declared under, a registered mode's name; a line without it uses the standing mode in phased flow) and nothing else between them — decoration before the dash (\`- **R-01 (import) — goal**\`) does not parse, and a line that does not parse, whose phases value does not resolve or whose mode is not registered, is a problem ${advance} reports and the release waits on. \`<phases>\` is the round's phases value: a letter preset (a subsequence of \`admtvk\` containing \`m\`) or a comma-separated list of phase type ids — the builtins plus the project's custom types in \`.opencode/auto/phases/\` — or the single word \`${OPEN_KIND}\`, the open-round kind (\`${roadmapExample("R-05", OPEN_KIND)}\`, nothing beside the word in the phases slot): a light maintenance round — one implicit implement phase, no formulation and no handover, tasks entering one by one through the task-add operation and the round closing at the person's \`${ROUND_CLOSE_HEADING}\` through the transfer operation; the word is never a phase type, and it establishes the round's single implement phase itself. Each round's key work at task granularity, its acceptance posture, its dependencies and the risks it resolves go under the line as ordinary prose, never inside it. \`${ROUND_BRIEFS_HEADING}\` is optional: one \`### R-NN\` subsection per round, its body that round's brief (the goal, acceptance and release criteria that become \`docs/R-NN/round.md\` — sub-headings inside a proposal, like \`#### Acceptance criteria\`, are its body; a \`##\` heading ends the section, so keep every proposal above any later \`##\` heading); the release covers it — the driver installs the round's proposal verbatim when the round opens, and a subsection drafted into the living document between rounds installs at that round's open the same way. A round without a proposal keeps the hand-written round brief of the round-start gate. The bar: done thoroughly, this analysis determines the key work of the rounds that follow — later rounds should need little new deciding. The person releases it — ${clarify} writes the whole line \`${CLARIFIED_MARK}\` and commits it (or the person adds the line and commits by hand); the next advance — ${advance} — installs the approved brief and opens round R-01${manual ? "" : ", stopping at the round-start gate for the setup's review and commit"}.`
+}
+
+// The round-preparation state: the round-start gate's document and where its
+// content comes from. The closing line carries the mode's channel through the
+// seam (plans/0101 D7; plans/0320): phased continues with the transfer
+// operation (the construct and its review stop, then the `formulate` grant);
+// m mode with the plan operation, which stops where the phase's tasks enter —
+// the mode constructs no formulation unit, so no grant plans it (plans/0282's
+// standing seam, kept by plans/0319). The m-mode caveat stays in the m branch
+// alone — a phased establishment stubs the brief. An open round (plans/0243
+// B) teaches its own rhythm: the pre-seeded Goal, the open channels, the same
+// ## Close gate.
+function roundState(round: string, manual: boolean, open: boolean, channels: PreparationChannels): string {
+  if (open) {
+    return `Current state — round ${round} preparation (the round-start gate, an open round): the round's setup is on disk and \`docs/${round}/round.md\` is pre-seeded — its \`${ROUND_GOAL_HEADING}\` carries the released roadmap line's goal verbatim; review it with the person and revise freely (every planning session reads the file as it stands), and fill \`${ROUND_ACCEPTANCE_HEADING}\` and \`${ROUND_RELEASE_HEADING}\` from the project brief (\`.opencode/auto/brief.md\`) and the line's key work under \`${ROADMAP_HEADING}\` of \`docs/analysis.md\`. \`${ROUND_CLOSE_HEADING}\` stays empty until the round ends — the round-close gate requires it then. An open round carries no formulation and no handover: tasks enter one by one through the task-add operation, execute grants do them, the round staying open and absorbing work until the person fills \`${ROUND_CLOSE_HEADING}\` and the transfer operation closes it. When the sections hold the person's real intent, review together, commit — the open channels are then the round's rhythm.`
+  }
+  return `Current state — round ${round} preparation (the round-start gate): the round's setup is on disk; the document to fill is \`docs/${round}/round.md\`, whose sections are \`${ROUND_GOAL_HEADING}\` (what this round must achieve, in the project's own terms), \`${ROUND_ACCEPTANCE_HEADING}\` (how a reviewer tells it was met) and \`${ROUND_RELEASE_HEADING}\` (what must hold before the round closes); \`${ROUND_CLOSE_HEADING}\` stays empty until the round ends — the round-close gate requires it then. Derive the content from the project brief (\`.opencode/auto/brief.md\`), this round's line and key work in \`docs/analysis.md\`, and the previous round's \`${ROUND_CLOSE_HEADING}\` listing (its \`report-for-user.md\` too, when one was written); settle anything still open with the person before it lands. ${
+    manual ? "" : ` The drafting can travel the released analysis instead: an \`### ${round}\` proposal under \`${ROUND_BRIEFS_HEADING}\` of \`docs/analysis.md\`, committed, installs verbatim at the round's open — this hand-written file is the round's own when no proposal covers it.`
+  } ${
+    manual
+      ? `When the sections hold the person's real intent, review together, commit, and call ${channels.advance()} again — it stops where the phase's tasks enter: listed by hand in its \`tasks.md\` (\`docs/T-NNN/todo.md\` per task), or added one at a time with ${channels.tasks()}. (The round brief is not stubbed at establishment in this mode; create the file before the round closes — its \`${ROUND_CLOSE_HEADING}\` is required there too.)`
+      : `When the sections hold the person's real intent, review together, commit, and call ${channels.advance()} again — it constructs the first phase's plan task and stops for your review (a coding agent then plans the phase under the \`formulate\` grant; execute grants do the planned work).`
+  }`
+}
+
+// The phase-preparation state: the next phase's planning input, its scaffold
+// (the active intent pack's own `## planning-input` section, pre-rendered by
+// the caller), and its anchors. The consumption line carries the mode's channel
+// through the seam (plans/0101 D7; plans/0320): phased constructs through
+// the transfer operation (the review stop between the construction and the
+// `formulate` grant); m mode names what the plan operation answers — the
+// pull-only claim surface — and the mode's own standing seam. The input is
+// the person's file and the person's commit under pull: nothing on the pull
+// path commits it for them (`savePlanInput`'s only caller is the remediation
+// executor).
+function phaseState(phase: string, inputPath: string, scaffold: string, manual: boolean, channels: PreparationChannels): string {
+  return [
+    manual
+      ? `Current state — phase ${phase} preparation: the phase's planning reads the person's planning input. The document to fill is \`${inputPath}\` — commit it once it holds the person's intent; free-form markdown, completed per the active intent pack's scaffold:`
+      : `Current state — phase ${phase} preparation: the next step is this phase's plan task — the formulation unit the transfer operation constructs for your review, planned under a \`formulate\` grant once you approve it — and it reads the person's planning input. The document to fill is \`${inputPath}\` — commit it before the construction runs; free-form markdown, completed per the active intent pack's scaffold:`,
+    scaffold,
+    `Anchor it in the round brief (\`docs/R-NN/round.md\`), this round's roadmap line in \`docs/analysis.md\`, and the previous phase's \`handover.md\`; settle open points with the person — a \`${FORK}\` line in the input is legitimate when a decision must stay open. ${
+      manual
+        ? `When the file holds the person's intent, commit it. Planning is pull-only work: ${channels.advance()} names the claim surface (the \`formulate\` grant over the executor protocol) — and this mode constructs no formulation unit, so no grant plans the phase: list its tasks by hand in its \`tasks.md\` (\`docs/T-NNN/todo.md\` per task), or add them one at a time with ${channels.tasks()}.`
+        : `When the file holds the person's intent, commit it and call ${channels.advance()} — it reads the input as written into the phase's plan task and stops for your review (a coding agent then plans the phase under the \`formulate\` grant; execute grants do the planned work).`
+    }`,
+  ].join("\n\n")
+}
+
+// The guidance a preparation stop renders: which state, plus the data only
+// the caller knows (the round name; the target phase, its input path and the
+// pack's scaffold) and the mode the stop renders under (plans/0101 D7 — the
+// next-lines' channels: phased the transfer operation and the grants, m mode
+// the plan operation alone).
+export type Guidance =
+  | { kind: "analysis"; manual: boolean }
+  | { kind: "round"; round: string; manual: boolean; open?: boolean }
+  | { kind: "phase"; phase: string; inputPath: string; scaffold: string; manual: boolean }
+
+export const PREPARATION_GUIDANCE = { DRIVER_PRIMER, ASSIST_RULE } as const
+
+type PreparationChannels = {
+  advance: () => string
+  clarify: () => string
+  tasks: () => string
+}
+
+export function preparationState(guidance: Guidance, channels: PreparationChannels): string {
+  switch (guidance.kind) {
+    case "analysis": return analysisState(guidance.manual, channels.advance(), channels.clarify())
+    case "round": return roundState(guidance.round, guidance.manual, guidance.open === true, channels)
+    case "phase": return phaseState(guidance.phase, guidance.inputPath, guidance.scaffold, guidance.manual, channels)
+  }
+}
+
+// The driver-owned part of the formulation acceptance charter (plans/0095).
+export const FORMULATION_CHARTER = [
+  "- every obligation the Scope's inputs name — the planning input's asks, the round brief's goals, the phase duties, and what the prior phases' handovers mark as required reading or as open — is covered by some planned task's scope, or explicitly deferred with the reason recorded in that task's document;",
+  "- every planned task's `## Acceptance` states criteria a later session can verify by inspecting the work (named evidence, observable outcomes, the executable checks that apply), never a bare \"done\";",
+  "- every planned task is executable from its own document plus docs/ alone — a self-contained scope, no reliance on reasoning that stayed in this session;",
+  "- a task whose output other tasks consume declares it in its document's `Artifacts:` field (the concrete file paths it will land), so the dependency park's honesty gate can check those consumables are complete before the task ever parks (plans/0096 D6);",
+  "- decisions taken while planning are recorded where they belong (AUTO-RESOLVE / AUTO-DECISION lines in the documents they shape), and deferrals say so openly;",
+  "- the task index and task documents follow the driver's format protocol exactly (the protocol strings parse, or the phase blocks).",
+].join("\n")

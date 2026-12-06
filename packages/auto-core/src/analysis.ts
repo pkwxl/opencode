@@ -30,17 +30,15 @@
 // A1) a line may declare the round's mode after its phases value —
 // `- R-NN <phases> mode <name> — <goal>` — judged here against the registered
 // modes as the phases value is against the types.
-// The line grammar and the released readers live in src/roadmap.ts (plans/0114 D4, provenance's precedent) so
-// the runtime plane's detection sites reach them beside this module; the
-// release grammar gates, the round-brief proposals and the establishment
-// resolution stay here.
+// Roadmap readers live in src/roadmap.ts. The round grammar supplies the
+// headings and examples for the release checks and preparation guidance.
 import { join } from "node:path"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
+import { ANALYSIS_HEADING, FORK, GOALS_HEADING, PROJECT_BRIEF_HEADING, RECOMMEND, ROADMAP_HEADING, ROADMAP_MODE, ROUND_BRIEFS_HEADING, roadmapExample } from "./document/round-grammar"
 import { CLARIFIED_MARK, clarifiedMark } from "./phases"
-import { resolvePhases, type PhaseTypeEntry } from "./phases/registry"
+import { OPEN_KIND, resolvePhases, type PhaseTypeEntry } from "./phases/registry"
 import { stripComments, stubbedText } from "./round-brief"
 import { normalizeNewlines, releasedRoadmapRound, roadmapNearMisses, roadmapRounds, ROADMAP_LINE, type RoadmapRound } from "./roadmap"
-import { OPEN_KIND } from "./phases/registry"
 
 // The section headings the release requires (whole `## ` lines; the bodies are
 // free). `## Close` has no counterpart here — the analysis predates every
@@ -48,7 +46,7 @@ import { OPEN_KIND } from "./phases/registry"
 // deliberately absent: an optional section, present only when the person
 // drafts per-round brief proposals (plans/0115), checked by its own rules in
 // analysisProblems rather than the required list.
-export const ANALYSIS_SECTIONS = ["## Analysis", "## Goals", "## Project brief", "## Roadmap"] as const
+export const ANALYSIS_SECTIONS = [ANALYSIS_HEADING, GOALS_HEADING, PROJECT_BRIEF_HEADING, ROADMAP_HEADING] as const
 
 // The optional round-brief proposal section (plans/0115): `### R-NN`
 // subsections, each the body that round's round.md installs verbatim when the
@@ -56,7 +54,7 @@ export const ANALYSIS_SECTIONS = ["## Analysis", "## Goals", "## Project brief",
 // brief (0081 D15) and the roadmap lines (0101 D5). Released by the same
 // whole-document `Clarified: yes`, living governance the same way: a
 // subsection added to a released document later installs at that round's open.
-export const ROUND_BRIEFS_HEADING = "## Round briefs"
+export { ROUND_BRIEFS_HEADING } from "./document/round-grammar"
 
 const ROUND_BRIEF_HEAD = /^###\s+R-(\d+)$/
 // Headings under the section that look like a round brief but do not parse —
@@ -268,35 +266,35 @@ export function renderAnalysisStub(): string {
   return [
     "# Project analysis",
     "",
-    "## Analysis",
+    ANALYSIS_HEADING,
     "",
     "<!-- The thorough, evidence-based analysis of the project: an existing codebase gets a real -->",
     "<!-- inventory (areas, sizes, structure, what works, what hurts); a fresh project gets a grounded -->",
     "<!-- account of what exists around it. Work with your coding agent; the guidance for this step is -->",
     "<!-- in the AGENTS.md block it reads. -->",
     "",
-    "## Goals",
+    GOALS_HEADING,
     "",
     "<!-- The overall project goals in the project's own terms, as clarified with the person. -->",
     "",
-    "<!-- Open decisions: one `Fork:` line each — options with their project-level -->",
-    "<!-- consequences (goal, rounds, cost, acceptance), then `Recommend:` one default on -->",
-    "<!-- the Fork: line itself: a fork is one physical line — the release prints the line -->",
+    `<!-- Open decisions: one \`${FORK}\` line each — options with their project-level -->`,
+    `<!-- consequences (goal, rounds, cost, acceptance), then \`${RECOMMEND}\` one default on -->`,
+    `<!-- the ${FORK} line itself: a fork is one physical line — the release prints the line -->`,
     "<!-- alone as the person's review — and detail beneath the line is prose support, -->",
-    "<!-- never a separate Recommend: item. -->",
+    `<!-- never a separate ${RECOMMEND} item. -->`,
     "<!-- The person answers beside them; an open Fork holds the release. -->",
     "",
-    "## Project brief",
+    PROJECT_BRIEF_HEADING,
     "",
     "<!-- The project's constants: the goal, where the inputs live, where the deliverable goes, the -->",
     "<!-- constraints that bind every round. Installed verbatim into .opencode/auto/brief.md when the -->",
     "<!-- person releases this analysis — as the whole file: any earlier brief on disk is replaced, -->",
     "<!-- so carry its content into this section. -->",
     "",
-    "## Roadmap",
+    ROADMAP_HEADING,
     "",
     "<!-- The long-term plan for the next few rounds (usually 2-5), one machine-parsed line per -->",
-    "<!-- round: `- R-NN <phases> — <goal>`, or `- R-NN <phases> mode <name> — <goal>` naming the -->",
+    `<!-- round: \`${roadmapExample()}\`, or \`${roadmapExample("R-NN", "<phases>", "<name>")}\` naming the -->`,
     "<!-- registered mode to use. A line without a mode uses the standing mode. At establishment the -->",
     "<!-- driver records the declared mode in the round's phases.md. In phased flow, set a different -->",
     "<!-- mode on the next round's line. Put nothing else between the round id and the dash (bold -->",
@@ -306,13 +304,13 @@ export function renderAnalysisStub(): string {
     "<!-- dependencies on earlier rounds, and the risks it resolves. The bar: a reader of this roadmap -->",
     "<!-- can tell what each of the next rounds is for without new deciding. -->",
 
-    "<!-- Roadmap round lines parse mechanically: `- R-NN <phases> — <goal>`, optionally with `mode <name>` -->",
+    `<!-- Roadmap round lines parse mechanically: \`${roadmapExample()}\`, optionally with \`${ROADMAP_MODE}\` -->`,
     "<!-- after the phases value, and nothing else between the round id and the dash — a decorated -->",
     "<!-- bullet does not parse and holds this release; a round's detail lives under its line as prose. -->",
-    "<!-- Release: add the line `Clarified: yes` (whole line) and commit; the next plan or transfer -->",
+    `<!-- Release: add the line \`${CLARIFIED_MARK}\` (whole line) and commit; the next plan or transfer -->`,
     "<!-- operation installs the approved brief and opens round R-01. -->",
     "",
-    "## Round briefs",
+    ROUND_BRIEFS_HEADING,
     "",
     "<!-- Optional: one `### R-NN` subsection per round, its body that round's brief (goal, -->",
     "<!-- acceptance criteria, release criteria — the content of docs/R-NN/round.md). -->",
@@ -322,7 +320,7 @@ export function renderAnalysisStub(): string {
     "<!-- proposal keeps the round-start gate, where you write its round.md by hand. A subsection -->",
     "<!-- may be drafted into this living document between rounds — added, committed, and -->",
     "<!-- installed at that round's open. In phased flow, set the next round's mode on its Roadmap line with -->",
-    "<!-- `mode <name>` after the phases value. The brief supplies the round's goals and criteria. -->",
+    `<!-- \`${ROADMAP_MODE}\` after the phases value. The brief supplies the round's goals and criteria. -->`,
     "<!-- A proposal that re-words its roadmap line's goal carries an -->",
     "<!-- `#### Ask vs charter` block: the line's goal (the ask) restated beside the drafted -->",
     "<!-- charter, the difference named — what this round will not do that the goal implied, -->",
@@ -403,7 +401,7 @@ export function analysisProblems(text: string, types: readonly PhaseTypeEntry[],
   if (!rounds.length) {
     const named = near.length ? `; this document's round-like bullets do not parse: ${near.slice(0, 3).join("; ")}${tail}` : ""
     problems.push(
-      `\`## Roadmap\` plans no round: one line per planned round, \`- R-NN <phases> — <goal>\` — or \`- R-NN <phases> mode <name> — <goal>\`, with a registered mode name; omit the slot to use the standing mode — with nothing else between the round id and the dash (bold markers or a parenthetical there breaks the parse; a round's detail goes under the line as prose); <phases> is the round's phases value — a letter preset over admtvk containing m, or comma-separated type ids from the known types (${known.join(", ")}), at least one of them implement — for example \`- R-01 adm — port the retry ladder with tests\` or \`- R-01 analysis,implement — port the core and tests\`${named}`,
+      `\`${ROADMAP_HEADING}\` plans no round: one line per planned round, \`${roadmapExample()}\` — or \`${roadmapExample("R-NN", "<phases>", "<name>")}\`, with a registered mode name; omit the slot to use the standing mode — with nothing else between the round id and the dash (bold markers or a parenthetical there breaks the parse; a round's detail goes under the line as prose); <phases> is the round's phases value — a letter preset over admtvk containing m, or comma-separated type ids from the known types (${known.join(", ")}), at least one of them implement — for example \`- R-01 adm — port the retry ladder with tests\` or \`- R-01 analysis,implement — port the core and tests\`${named}`,
     )
   } else if (near.length) {
     // A passing roadmap with a decorated leftover is silently lossy: the

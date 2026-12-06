@@ -10,8 +10,10 @@
 // Off the driver with E2 (plans/0061 §6.3): the phase entry and the duty
 // paragraph arrive as data (the caller renders the registry's duty text),
 // and every render takes the PromptFacts value the caller built.
-import type { ModeSpec } from "./mode"
+import { EOF_MARK } from "./doccheck"
+import { TASK_TODO_SECTIONS } from "./document/spec"
 import type { ParallelLevel } from "./intent/types"
+import type { ModeSpec } from "./mode"
 import { docConcurrencyVars, gatePrompt, parallelismVars, phaseTag, type PhaseEntry, type PromptFacts } from "./prompt"
 import { promptSlots } from "./prompt-slots"
 
@@ -110,9 +112,9 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
   const synth = input.synthesis
   // The input blocks' blank-normalization (the retired renderer's caller-side
   // trims, folded in): a blank text renders nothing.
-  const briefText = input.brief?.trim() || undefined
-  const analysisText = input.analysis?.trim() || undefined
-  const inputText = input.input?.trim() || undefined
+  const briefText = promptSlots.projectBrief.bind(input.brief)
+  const analysisText = promptSlots.approvedAnalysis.bind(input.analysis)
+  const inputText = promptSlots.planningInput.bind(input.input)
   const parts: string[] = []
   parts.push(
     synth
@@ -143,7 +145,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
     if (input.round) {
       const rules = promptSlots.roundBriefRules.bind(facts)
       parts.push(
-        ["## Input: round brief (this round's round.md)", "", "The human's statement of what this round is for. Plan this phase's tasks toward its goal and criteria.", "", input.round.trim(), ...(rules ? ["", rules.trim()] : []), ""].join("\n"),
+        ["## Input: round brief (this round's round.md)", "", "The human's statement of what this round is for. Plan this phase's tasks toward its goal and criteria.", "", promptSlots.roundBrief.bind(input.round), ...(rules ? ["", rules.trim()] : []), ""].join("\n"),
       )
     }
     if (analysisText !== undefined) {
@@ -184,8 +186,9 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
   // feedback under 0221's named class), one home serving both planning
   // surfaces. Both document shapes render it: it is driver measurement,
   // never an evidential source the synthesis re-voices.
-  if (input.delta?.trim()) {
-    parts.push(input.delta.trim() + "\n")
+  const delta = promptSlots.measuredDelta.bind(input.delta)
+  if (delta) {
+    parts.push(delta + "\n")
   }
   const precedence = promptSlots.precedence.bind(facts)
   if (precedence) {
@@ -201,17 +204,18 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
     )
   }
   if (synth !== undefined) {
+    const evidence = promptSlots.synthesisEvidence.bind(synth)
     parts.push(
       [
         "## Sources brief (constructor session, under the charter)",
         "",
         ...(synth.missing?.length
-          ? [`Source health: the following expected sources are absent — ${synth.missing.join(", ")} — plan for their absence, never inventing their content.`, ""]
+          ? [`Source health: the following expected sources are absent — ${evidence.missing} — plan for their absence, never inventing their content.`, ""]
           : []),
         "The constructor session re-voiced the evidential sources (project brief, round brief, analysis, prior-phase handovers,",
         "prior-round conclusions — whichever this formulation had) organized as the charter directs, quoting load-bearing lines.",
         "",
-        synth.brief.trim(),
+        evidence.brief,
         "",
         "## Obligations ledger",
         "",
@@ -219,7 +223,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
         "explicitly defers (reason recorded in that task's document), or a conflict the plan records per the authority order — the",
         "wrap-up verification judges this plan row by row, and the coverage map maps every row to its task.",
         "",
-        synth.ledger.trim(),
+        evidence.ledger,
         "",
         "Boundaries: the ledger enumerates what the sources name — it cannot invent requirements, and nothing here widens the",
         "project's charter. The repository survey remains this session's own first duty (protocol item 1 below). The seeded",
@@ -238,7 +242,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
           "P<nn>-<type>/handover.md, a permanent path) — the sole channel of cross-phase memory, replacing the prior",
           "phases' raw docs/ (do not read those when planning; pull detail via each handover's artifact index):",
           "",
-          input.handovers.trim(),
+          promptSlots.handovers.bind(input.handovers),
           "",
         ].join("\n"),
       )
@@ -254,7 +258,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
           "(each prior phase's task index tasks.md lives inside its own phase directory under the prior round's docs/R-NN/,",
           "a permanent path; pull detail via the index as needed):",
           "",
-          input.prevRound.trim(),
+          promptSlots.priorRound.bind(input.prevRound),
           "",
         ].join("\n"),
       )
@@ -267,7 +271,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
     // render only beside a measured block, so every state without one keeps
     // the duty paragraph's pre-0244 bytes exactly (the P10 floor; the fact
     // is a boolean presence, the block's own copy renders at its splice).
-    const duties = planDutyText(facts, input.phase!, { delta: Boolean(input.delta?.trim()) })
+    const duties = planDutyText(facts, input.phase!, { delta: Boolean(delta) })
     parts.push(
       [
         "## Phase duties and artifact conventions",
@@ -339,7 +343,8 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
   // the numbering start already passes their numbers. The block renders only
   // when a prefix stands, so every state without one renders the document
   // byte-identically (the floor).
-  if (input.existingTasks?.trim()) {
+  const existingTasks = promptSlots.existingTasks.bind(input.existingTasks)
+  if (existingTasks) {
     parts.push(
       [
         "## Input: pre-existing tasks of this phase (fixed prefix)",
@@ -350,7 +355,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
         "never replace, renumber, or rewrite one — their numbers are taken, and the numbering start below",
         "already sits past them:",
         "",
-        input.existingTasks.trim(),
+        existingTasks,
         "",
       ].join("\n"),
     )
@@ -368,16 +373,16 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
       "# T-NNN: <task title>",
       `Phase: ${input.phaseId}`,
       "",
-      "## Goal",
+      TASK_TODO_SECTIONS[0],
       "<goal: what this task delivers>",
       "",
-      "## Scope",
+      TASK_TODO_SECTIONS[1],
       "<scope: modules/files involved, key constraints and necessary context — self-contained, executable from this and docs/ alone>",
       "",
-      "## Acceptance",
+      TASK_TODO_SECTIONS[2],
       "<acceptance: what counts as done>",
       "",
-      "<!-- auto: eof -->",
+      EOF_MARK,
       "",
       `   - Task index ${input.taskIndex}, one line per task in execution order:`,
       "",
@@ -396,7 +401,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
       "   tolerated, a listed row without one never is);",
       "   The title line, the `Phase:` field line, the three section headings, the index line and the closing terminator are",
       "   parsed by the DRIVER — write them verbatim as above, do not translate or rephrase them;",
-      "   Every task document ends with the closing terminator — its last line of body text is exactly <!-- auto: eof -->;",
+      `   Every task document ends with the closing terminator — its last line of body text is exactly ${EOF_MARK};`,
       "   a document that ends in anything else is invalid and the DRIVER blocks this task on it; verify every written",
       "   document for this before ending the session;",
       `   ${promptSlots.taskDepends.bind(facts.library).trim().replaceAll("\n", "\n   ")}`,

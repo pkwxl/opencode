@@ -90,7 +90,8 @@ const DOMAIN_ENTRIES: Record<Exclude<Domain, "driver">, string[]> = {
   // (document/types, the frozen document schema's one-time entry module,
   // dissolved to roles/spec/git by plans/0317 — its three homes are entries
   // or the producer already.)
-  document: ["document/roles", "document/spec", "document/state", "document/process-refs", "document/unit", "docpaths", "round-brief", "brief"],
+  // round-grammar exposes the same document vocabulary to readers and prompt slots (0361).
+  document: ["document/roles", "document/round-grammar", "document/spec", "document/state", "document/process-refs", "document/unit", "docpaths", "round-brief", "brief"],
   // agent: opencode/server = the opencode
   // host factory (MA.3: `manage` → AgentHost), the one adapter-specific module
   // the driver may name — only to construct the host; everything after that
@@ -145,6 +146,7 @@ const CLASSIFIED: Record<string, Domain> = {
   template: "intent",
   prompt: "intent",
   "prompt-slots": "intent",
+  "prompt-frame": "intent",
   // The shared overlay-directory loader (plans/0102 D6): the
   // .opencode/auto/<sub>/<name>.md read the mode and intent-pack
   // registries both sit on — a leaf of the domain the two surfaces share.
@@ -660,6 +662,7 @@ const FORBIDDEN: Array<{ from: string; to: string[]; why: string }> = [
 // Leaf modules import no src module at all (type-only imports included), so
 // any layer may depend on them without forming a cycle or reaching upward.
 const LEAVES: Record<string, string> = {
+  "document/round-grammar": "round document vocabulary is shared by the readers and their teaching (0361)",
   // (model-window and control-types retired with plans/0317; the leaves that
   // remain are in-domain files the dir classification covers.)
 }

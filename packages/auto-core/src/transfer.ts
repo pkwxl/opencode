@@ -53,8 +53,9 @@ import { constructPhaseFloor } from "./executor-steps"
 import { changedFiles, commitTree, repoRoots, statusEntriesRead, workdirEntry } from "./git"
 import { log } from "./log"
 import { acquireRunLock, lockLines } from "./lock"
-import { loadIntents, planningInputScaffold } from "./intent/load"
+import { loadIntents } from "./intent/load"
 import { planInputPath } from "./plan-input"
+import { promptSlots } from "./prompt-slots"
 import { releasedRoadmapRound } from "./roadmap"
 import { closeSection, installRoundBrief, openRoundBriefUntouched, renderOpenRoundBrief, roundBriefText } from "./round-brief"
 import {
@@ -745,13 +746,13 @@ async function establishStop(directory: string, round: number, opts: RunAllOpts,
     // command boundaries, and this continuation crosses one): the round
     // brief's step is past, and the document of the moment is the phase's
     // planning input — the todo's other person-owned input.
-    const scaffold = planningInputScaffold(loadIntents(directory), opts.intent ?? "default")
+    const scaffold = promptSlots.planningInputScaffold.bind(loadIntents(directory), opts.intent ?? "default")
     await ensurePointer(directory, {
       guidance: {
         kind: "phase",
         phase: phaseKey(ok.units[0]!).id,
         inputPath: planInputPath(ok.units[0]!),
-        scaffold: scaffold ?? "(the active intent pack carries no planning-input scaffold — free-form markdown)",
+        scaffold,
         manual: false,
       },
     })

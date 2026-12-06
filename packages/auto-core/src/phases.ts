@@ -26,6 +26,7 @@
 import { mkdir, readdir, rm, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { PHASE_ACCEPTANCE_NAME, roundBriefPath, roundDir, roundDirName } from "./docpaths"
+import { FORK_LINE, FORK_NEAR_MISS, RECOMMEND, RELEASE_SECTION } from "./document/round-grammar"
 import { acceptanceMark, ACCEPTED_MARK, CLARIFIED_MARK, parseResult } from "./document/roles"
 import { briefProposal } from "./brief"
 import {
@@ -439,7 +440,7 @@ export { CLARIFIED_MARK } from "./document/roles"
 // lines it is about to accept the defaults of — the review is the command's
 // own output, so it reads the same scan the gate's counters share.
 export function forkLines(text: string): string[] {
-  return text.split("\n").filter((line) => /^\s*(?:[-*]\s*)?Fork:/.test(line))
+  return text.split("\n").filter((line) => FORK_LINE.test(line))
 }
 
 // Near-miss fork lines (plans/0169 D3): a line whose first word, after list
@@ -449,7 +450,7 @@ export function forkLines(text: string): string[] {
 // removed. A decision line the scan cannot read must not pass unread.
 export function nearMissForkLines(text: string): string[] {
   return text.split("\n").filter(
-    (line) => /^\s*(?:[-*]\s*)?(?:\d+[.)]\s*)?\*{0,2}Fork\*{0,2}\s*[:：]/.test(line) && !/^\s*(?:[-*]\s*)?Fork:/.test(line),
+    (line) => FORK_NEAR_MISS.test(line) && !FORK_LINE.test(line),
   )
 }
 
@@ -463,7 +464,7 @@ export function surveyForks(text: string): number {
 // problem, not merely poor style — the check is the marker's presence, the
 // same tolerance as every other protocol string.
 export function forksWithoutRecommend(text: string): number {
-  return forkLines(text).filter((line) => !line.includes("Recommend:")).length
+  return forkLines(text).filter((line) => !line.includes(RECOMMEND)).length
 }
 
 // Whether the person released the document (D14.3, scoped by plans/0169 D1):
@@ -483,7 +484,7 @@ export function clarifiedMark(text: string): boolean {
       continue
     }
     if (fence) continue
-    if (/^##\s+Release\s*$/.test(line)) {
+    if (RELEASE_SECTION.test(line)) {
       region = true
       continue
     }

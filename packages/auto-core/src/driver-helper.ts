@@ -96,7 +96,7 @@
 // round-close checks run without the config build — a brief must not run
 // the target's build — and say so when one is configured.
 import { join } from "node:path"
-import { GUIDANCE } from "./agents-block"
+import { promptSlots } from "./prompt-slots"
 import { analysisProblems } from "./analysis"
 import { coverSetObservation } from "./assurance"
 import { nextRoundModeText, roadmapModeNotices, roadmapRounds, roundModeText } from "./roadmap"
@@ -633,7 +633,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
   lines.push("## ROLE — the person's pen, never the driver", "")
   for (const line of ROLE_LINES) lines.push(line)
   lines.push("", "## PRIMER — how the driver works", "")
-  lines.push(GUIDANCE.DRIVER_PRIMER)
+  lines.push(promptSlots.driverPrimer.bind())
   lines.push("", "## STATE — the live facts and this stop's own lines", "")
   for (const line of facts) lines.push(`- ${line}`)
   if (stopLines.length) lines.push("")
@@ -642,7 +642,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
   for (const line of channels) lines.push(`- ${line}`)
   if (!channels.length) lines.push("- none — the next act is not the pen's (see RECOVERY)")
   lines.push("", "## POLICY", "")
-  lines.push(GUIDANCE.ASSIST_RULE)
+  lines.push(promptSlots.assistedPreparation.bind())
   lines.push("")
   lines.push(
     defaults.length

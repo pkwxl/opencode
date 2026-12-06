@@ -46,6 +46,7 @@
 // phase index). The commit is the driver's own, Auto-Stage: clarify, the PLAN
 // family the release's other halves (PLAN brief install …) sit in.
 import { join } from "node:path"
+import { RELEASE_HEADING } from "./document/round-grammar"
 import { analysisProblems, askVsCharterBlock, ASK_VS_CHARTER_HEADING, roundBriefProposals, ROUND_BRIEFS_HEADING } from "./analysis"
 import { briefProposal, BRIEF_PROPOSAL_HEADING } from "./brief"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
@@ -448,7 +449,7 @@ async function release(
 // hand-wrote keeps counting; this is the channel the command writes).
 // Reached only when no mark is present.
 function withMark(raw: string): string {
-  const region = `## Release\n\n${CLARIFIED_MARK}`
+  const region = `${RELEASE_HEADING}\n\n${CLARIFIED_MARK}`
   const text = raw.trimEnd()
   if (text.endsWith(EOF_MARK)) {
     const body = text.slice(0, text.length - EOF_MARK.length).trimEnd()

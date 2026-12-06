@@ -33,6 +33,7 @@ import { chmod, mkdir, rename, rmdir } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
 import { allowWrite, reprotect } from "./protect"
 import { CLARIFIED_MARK } from "./document/roles"
+import { PROJECT_BRIEF_HEADING } from "./document/round-grammar"
 import { stripComments, stubbedText } from "./round-brief"
 
 export const BRIEF_FILE = join(".opencode", "auto", "brief.md")
@@ -43,7 +44,7 @@ export const BRIEF_TARGET_HEADING = "## Target"
 // The survey's brief proposal heading (plans/0081 D15.1): the section the
 // survey phase's closing task writes beside its evidence, approved by the
 // person's `Clarified: yes` and installed verbatim on release (D15.2).
-export const BRIEF_PROPOSAL_HEADING = "## Project brief"
+export const BRIEF_PROPOSAL_HEADING = PROJECT_BRIEF_HEADING
 
 // The brief as planning input: undefined when the file is missing, empty or
 // holds only comments (comment-only text injects nothing — an installed or

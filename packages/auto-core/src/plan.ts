@@ -21,6 +21,7 @@ import { ensurePointer } from "./agents-block"
 import { ACCEPTED_MARK } from "./document/roles"
 import { analysisProblems, renderAnalysisStub, releasedRoundBriefProposal, resolveRoundPhases, roundBriefNearMissNote, type RoundPhasesResolution } from "./analysis"
 import { briefProposal, BRIEF_FILE, BRIEF_PROPOSAL_HEADING, installBriefProposal, projectBriefText } from "./brief"
+import { promptSlots } from "./prompt-slots"
 import { nextRoundModeText, releasedRoadmapAdvance, roadmapLineProblem, roadmapModeNotices, roadmapRounds } from "./roadmap"
 import { ANALYSIS_DOC, roundBriefPath, roundDirName } from "./docpaths"
 import { dirtyStopLines, log } from "./log"
@@ -489,13 +490,13 @@ export async function planPrelude(dir: string, opts: {
       ])
     }
     const inputPath = planInputPath(target.phase)
-    const scaffold = planningInputScaffold(loadIntents(dir), opts.intent ?? "default")
+    const scaffold = promptSlots.planningInputScaffold.bind(loadIntents(dir), opts.intent ?? "default")
     await ensurePointer(dir, {
       guidance: {
         kind: "phase",
         phase: phaseKey(target.phase).id,
         inputPath,
-        scaffold: scaffold ?? "(the active intent pack carries no planning-input scaffold — free-form markdown)",
+        scaffold,
         manual,
       },
     })

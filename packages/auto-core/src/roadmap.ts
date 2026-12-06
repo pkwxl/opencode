@@ -30,39 +30,12 @@
 // clarifiedMark comes from the phases domain like analysis's own use of it.
 import { join } from "node:path"
 import { bundleForIntent, bundleModeNotice } from "./bundle"
+import { ROADMAP_HEADING, ROADMAP_LINE, ROADMAP_MODE, roadmapExample } from "./document/round-grammar"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
 import { resolveRoundMode } from "./mode"
 import { clarifiedMark, type PhaseState } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
 import { OPEN_KIND, phasesProblem, resolvePhases, type PhaseTypeEntry } from "./phases/registry"
-
-// One planned round of the roadmap: `- R-01 adm — <goal>`. The phases value
-// is the phases grammar (the config key's own) — a letter preset or a comma-separated
-// type-id list, spaces around the ids accepted and normalized away on
-// capture (a session's natural `a, b, c` list parses; the line grammar must
-// accept exactly what the phases grammar accepts, or a correct fix bounces);
-// the separator is an em dash, with `--` accepted as the ASCII spelling.
-// The optional mode slot (plans/0329) follows the phases value: the keyword
-// `mode`, ASCII spaces, and a name beginning with a lowercase letter. A
-// registered mode's name is the one legal value, and the registry judges it —
-// the release (src/analysis.ts) and the establishment (src/plan.ts) — so no
-// second copy of the mode name grammar stands here (P5). The separators are
-// the ASCII space alone, as the phases charset's whitespace is: a tab or a
-// non-ASCII space in the slot leaves the line unparsed on this binary and on
-// one from before the slot alike, no second spelling for a newer binary alone
-// (P13). The phases group stays lazy and its charset unchanged: it stops at
-// the first point the rest of the line matches, so a legal slot is the slot
-// and a phase type id carrying the letters (`read-mode`, a last id named
-// `mode`) is still a type id — a valid phases value never holds a space that
-// is not beside a comma. A spelling outside the charset (`mode:fix`,
-// `Mode:fix`, a capitalized name) does not parse; the bare keyword with no
-// name after it parses as a phases value that does not resolve — both are
-// named at the release, neither silently a mode-less line.
-// Lines that do not match anywhere in the document are prose and ignored —
-// the whole-document scan is the survey `Fork:` line's rule (a roadmap line
-// under a scratch heading still counts: the person reads the whole file
-// before releasing, and so does the driver).
-const ROADMAP_LINE = /^\s*[-*]\s*R-(\d+)\s+([a-z][a-z0-9,() -]*?)(?: +mode +([a-z]\S*))?\s+(?:—|--)\s*(.+)$/
 
 // CRLF normalized once at entry (the phase-type file's precedent,
 // src/phases/custom.ts): `.` never matches a `\r`, so a CRLF line split on
@@ -157,7 +130,7 @@ async function releasedRoadmapText(dir: string): Promise<string | undefined> {
 }
 
 export function nextRoundModeText(round: number): string {
-  return `To select a mode for ${roundDirName(round)}, use \`- ${roundDirName(round)} <phases> mode <name> — <goal>\` under ## Roadmap in ${ANALYSIS_DOC} before the round opens. Omit \`mode <name>\` to use the standing mode.`
+  return `To select a mode for ${roundDirName(round)}, use \`${roadmapExample(roundDirName(round), "<phases>", "<name>")}\` under ${ROADMAP_HEADING} in ${ANALYSIS_DOC} before the round opens. Omit \`${ROADMAP_MODE}\` to use the standing mode.`
 }
 
 export function roundModeText(round: number, recorded: string | undefined, standing: string): string {

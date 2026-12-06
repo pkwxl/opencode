@@ -27,20 +27,23 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path"
 import { CONSTITUTION, GUIDANCE, renderAgentsBlock, type Guidance } from "../src/agents-block"
 import { renderCloseAuditBody } from "../src/close-audit"
-import { taskDocPaths } from "../src/docpaths"
+import { ASSURANCE_DOC, taskDocPaths } from "../src/docpaths"
+import { CLARIFIED_MARK } from "../src/document/roles"
+import { FORK, RECOMMEND, RELEASE_HEADING, ROADMAP_HEADING, ROADMAP_MODE, ROUND_CLOSE_HEADING, SETTLED, roadmapExample } from "../src/document/round-grammar"
 import { formulationAcceptance } from "../src/formulate"
 import { synthesisSources, synthesizePromptText } from "../src/formulate-synthesis"
 import { parseGuaranteeAsserts, resolvedVerifyPlan, verifyPlanCharterText } from "../src/intent/guarantees"
-import { loadIntents, planningInputScaffold } from "../src/intent/load"
+import { loadIntents } from "../src/intent/load"
 import { DEFAULT_INTENT } from "../src/intent/types"
 import { renderDigestIndex } from "../src/knowledge"
 import { type ModeSpec } from "../src/mode"
 import { planInputPath } from "../src/plan-input"
-import { phaseHandoverDoc, phaseTitle, type PhaseUnit } from "../src/phases"
+import { forkLines, forksWithoutRecommend, phaseHandoverDoc, phaseTitle, type PhaseUnit } from "../src/phases"
 import { type PhaseTypeEntry } from "../src/phases/registry"
 import { existingTaskList, planDutyText, renderFormulationTodo } from "../src/prompt-plan"
 import { renderFix, renderParkRelease, renderPhaseHandover, renderWhole, renderWrapup } from "../src/prompt"
 import { promptSlots } from "../src/prompt-slots"
+import { roadmapRounds } from "../src/roadmap"
 import { parsePartials } from "../src/template"
 import { promptViews, taskStatePaths } from "../src/tasks"
 import { planOf } from "./fixtures/units"
@@ -55,12 +58,36 @@ test("declared template slots name keys their shipped consumers read (0319 D1)",
   const partials = parsePartials(read("_partials.md"))
   for (const { consumers } of Object.values(promptSlots)) {
     for (const consumer of consumers) {
-      if (consumer.startsWith("formulation todo / ")) continue
+      if (consumer.includes(" / ")) continue
       const [surface, key] = consumer.split(".")
       const text = surface!.startsWith("partial/") ? partials[surface!.slice("partial/".length)]! : read(`${surface}.md`)
       const keys = [...text.matchAll(/\{\{\s*(?:#if\s+|\^\s*)?(\w+)\s*\}\}/g)].map((match) => match[1])
       expect(keys, consumer).toContain(key)
     }
+  }
+})
+
+test("round grammar in preparation and shipped policy agrees with the document readers (0319 D6)", () => {
+  const analysis = renderAgentsBlock({ guidance: { kind: "analysis", manual: false } })
+  const round = renderAgentsBlock({ guidance: { kind: "round", round: "R-05", manual: false, open: true } })
+  for (const literal of [ROADMAP_HEADING, roadmapExample(), ROADMAP_MODE, FORK, RECOMMEND, CLARIFIED_MARK]) {
+    expect(analysis).toContain(`\`${literal}\``)
+  }
+  expect(round).toContain(`\`${ROUND_CLOSE_HEADING}\``)
+  expect(roadmapRounds(roadmapExample("R-05", "implement", "migrate"))).toMatchObject([{ round: 5, phases: "implement", mode: "migrate" }])
+
+  const fork = `- ${FORK} Choose the scope. ${RECOMMEND} Keep the current boundary.`
+  expect(forkLines(fork)).toEqual([fork])
+  expect(forksWithoutRecommend(fork)).toBe(0)
+
+  const root = join(import.meta.dir, "..", "templates", "bundles")
+  for (const name of readdirSync(root).sort()) {
+    const survey = readFileSync(join(root, name, "phases", "survey.md"), "utf8")
+    for (const literal of [FORK, RECOMMEND, SETTLED, CLARIFIED_MARK.split(" ")[0]!, RELEASE_HEADING]) {
+      expect(survey, name).toContain(`\`${literal}\``)
+    }
+    const pack = readFileSync(join(root, name, "intents", `${name}.md`), "utf8")
+    expect(pack, name).toContain(ASSURANCE_DOC)
   }
 })
 
@@ -276,8 +303,8 @@ const INVARIANTS: Record<string, Record<string, (c: Combo) => string>> = {
   },
 }
 
-// The AGENTS.md block's preparation states (src/agents-block.ts). The block
-// makes no engine call — array-joined constants — so its row is the layer
+// The AGENTS.md block joins its preparation slots without template evaluation.
+// The census records the layer
 // sections whose text it carries, each found by content. The phase state's
 // scaffold is the active pack's `## planning-input` (src/transfer.ts:745-
 // 752); the other states are the same under every pack.
@@ -292,7 +319,6 @@ const BLOCK_STATES: Array<[string, (scaffold: string) => Guidance | undefined]> 
   ["phase-phased", (scaffold) => ({ kind: "phase", phase: "R-01.P02", inputPath: "docs/R-01/P02-implement/plan-input.md", scaffold, manual: false })],
 ]
 const BLOCK_CONSTANTS: Record<string, string> = { ...CONSTITUTION, ...GUIDANCE }
-const NO_SCAFFOLD = "(the active intent pack carries no planning-input scaffold — free-form markdown)"
 
 // —— the inventory ——
 
@@ -451,7 +477,7 @@ describe("the composition census (plans/0319 Stage A1; plans/0322)", () => {
           if (output !== undefined) rendered.push({ c, output, events, row })
         }
       }
-      const scaffold = planningInputScaffold(loadIntents(c.dir), c.pack) ?? NO_SCAFFOLD
+      const scaffold = promptSlots.planningInputScaffold.bind(loadIntents(c.dir), c.pack)
       for (const [state, make] of BLOCK_STATES) {
         const guidance = make(scaffold)
         const block = await traced(() => renderAgentsBlock(guidance ? { guidance } : {}))
