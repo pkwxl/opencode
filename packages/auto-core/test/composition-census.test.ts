@@ -249,9 +249,9 @@ const SURFACES: Record<string, { reaches: (entry: PhaseTypeEntry) => boolean; re
 }
 
 // The close-audit unit's task body (src/close-audit.ts:183-212): the
-// template rendered into a task document, ungated.
-function closeAuditBody(delta: string | undefined): string {
-  const body = renderCloseAuditBody({ round: 1, taskId: "T-004", rows: DUE, ...(delta !== undefined ? { delta } : {}) })
+// template rendered into a task document.
+function closeAuditBody(c: Combo, delta: string | undefined): string {
+  const body = renderCloseAuditBody({ round: 1, taskId: "T-004", rows: DUE, ...(delta !== undefined ? { delta } : {}) }, c.facts.pack, "m")
   return [body.goal, body.scope, body.acceptance].join("\n\n")
 }
 
@@ -266,13 +266,13 @@ const INVARIANTS: Record<string, Record<string, (c: Combo) => string>> = {
     "no-merged-files": (c) => renderParkRelease(c.facts, { blocker: "T-001", ended: "completed", files: [], handoffFile: DOCS.handoff, more: 0 }),
     "merged-files": (c) => renderParkRelease(c.facts, { blocker: "T-001", ended: "closed without completing (superseded)", files: ["src/shared.ts", "src/other.ts"], handoffFile: DOCS.handoff, more: 2 }),
   },
-  // The capped digest's index form (src/knowledge.ts:78-84), ungated.
+  // The capped digest's index form (src/knowledge.ts).
   "digest-index": {
-    capped: () => renderDigestIndex([{ file: "docs/R-01/P02-implement/handover.md", tokens: 21_400 }], { total: 48_300, cap: 16_000 }),
+    capped: (c) => renderDigestIndex([{ file: "docs/R-01/P02-implement/handover.md", tokens: 21_400 }], { total: 48_300, cap: 16_000 }, c.facts.pack, "m"),
   },
   "close-audit": {
-    plain: () => closeAuditBody(undefined),
-    "with-delta": () => closeAuditBody(DELTA),
+    plain: (c) => closeAuditBody(c, undefined),
+    "with-delta": (c) => closeAuditBody(c, DELTA),
   },
 }
 

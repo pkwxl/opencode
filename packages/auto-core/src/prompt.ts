@@ -163,10 +163,8 @@ type Opts = {
   docLane?: boolean
 }
 
-// The single render exit, also for src/prompt-plan.ts's planning renderers.
-// This layer's only render exit (every render* calls renderTemplate through
-// it): uniformly injects the question-policy var ask (OPENCODE_AUTO_ASK,
-// design doc plans/0020-auto-resolve-design.md §E). That var serves the
+// Session prompt context completion uniformly injects the question-policy
+// var ask (OPENCODE_AUTO_ASK, plans/0020 §E). That var serves the
 // question-rule partial of _partials.md, and that partial is referenced by
 // 23 templates — threading opts through the render functions one by one
 // would silently leave a newly added template uncovered, hence the uniform
@@ -222,24 +220,26 @@ export function docConcurrencyVars(facts: PromptFacts): { docConcurrency?: strin
   return docConcurrency === undefined ? {} : { docConcurrency }
 }
 
-// The single render exit, now also the guarantees gate (plans/0080 §3): when
-// the active pack declares `### asserts`, every composed prompt is checked
-// against them before it leaves the render layer — a violation throws
-// PromptGuaranteeError, which the executor's synthesize step reports as the
-// grant's problems. The gate sees this function's output only;
-// driver-authored feedback
-// appended at call sites and non-template sends (steer placeholder fills,
-// probes) are outside its claim by design. A pack without the subsection
-// renders byte-identically (the zero-intent floor).
-export function renderPrompt(facts: PromptFacts, name: string, ctx: Ctx): string {
-  const output = renderTemplate(name, promptCtx(facts, ctx))
-  const asserts = parseGuaranteeAsserts(facts.pack)
-  if (asserts !== undefined) {
-    const phase = typeof ctx.phase === "string" ? ctx.phase : undefined
-    const violation = guaranteeViolation(facts.pack, asserts, name, phase, output)
-    if (violation !== undefined) throw new PromptGuaranteeError(violation)
-  }
+// The guarantees gate (0080 §3, 0319 D2) checks complete template renders
+// and the formulation todo's assembled Scope under its legacy phase-plan
+// key. Callers receive the original bytes or a named policy refusal.
+export function gatePrompt(pack: IntentPack | undefined, name: string, phase: string | undefined, output: string): string {
+  if (pack === undefined) return output
+  const asserts = parseGuaranteeAsserts(pack)
+  if (asserts === undefined) return output
+  const violation = guaranteeViolation(pack, asserts, name, phase, output)
+  if (violation !== undefined) throw new PromptGuaranteeError(violation)
   return output
+}
+
+// The registered-template exit. A caller can supply an assertion qualifier
+// without adding a variable to a template's established context.
+export function renderPromptTemplate(pack: IntentPack | undefined, name: string, ctx: Ctx, phase?: string): string {
+  return gatePrompt(pack, name, phase, renderTemplate(name, ctx))
+}
+
+export function renderPrompt(facts: PromptFacts, name: string, ctx: Ctx): string {
+  return renderPromptTemplate(facts.pack, name, promptCtx(facts, ctx), typeof ctx.phase === "string" ? ctx.phase : undefined)
 }
 
 // Template chosen per phase: decompose-<phase> (default m; the granularity

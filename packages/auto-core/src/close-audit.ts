@@ -15,15 +15,19 @@
 import { mkdir, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { closeDueUncovered, readCoverSet, renderDeltaBlock, type CoverRow } from "./assurance"
+import { loadProjectConfig } from "./config"
 import { ASSURANCE_DOC, roundDirName, taskDir } from "./docpaths"
 import { parseUnitDoc, restoreUnitPending, untickIndexLine } from "./document/unit"
 import { beginUnit, commitTree, git } from "./git"
+import { PromptGuaranteeError } from "./intent/guarantees"
+import type { IntentPack } from "./intent/types"
 import { dirtyStopLines, unreadableStopLines } from "./log"
 import { taskNumberFloor } from "./numbering"
 import { phaseHandoverDoc, phaseIndexPath, phaseRef, phaseTitle, readPhases, type PhaseUnit } from "./phases"
+import { phaseTag, renderPromptTemplate } from "./prompt"
+import { promptFacts } from "./prompt-facts"
 import { surfaceOf } from "./shell"
 import { qualifiedPhase, renderTaskIndex, renderTaskTodo, taskIndexPath, taskStatePaths } from "./tasks"
-import { renderTemplate } from "./template"
 
 const roundName = roundDirName
 
@@ -112,6 +116,23 @@ export async function ensureCloseAudit(dir: string, round: number): Promise<Ensu
   const task = { id: "PLAN", title: `close-audit (${roundName(round)})` }
   const gate = await beginUnit(dir, {}, task)
   if (gate.type === "dirty" || gate.type === "unreadable") return { type: gate.type, files: gate.files }
+  let pack: IntentPack
+  try {
+    const config = await loadProjectConfig(dir)
+    pack = promptFacts({ dir, intent: config.intent }).pack
+  } catch (error) {
+    return { type: "failed", question: String(error) }
+  }
+  // Check the body before changing a standing handover or writing the unit.
+  const n = await taskNumberFloor(dir)
+  const id = `T-${String(n).padStart(3, "0")}`
+  let body: ReturnType<typeof renderCloseAuditBody>
+  try {
+    body = renderCloseAuditBody({ round, taskId: id, rows: due, delta: deltaBlock }, pack, phaseTag(terminal.entry))
+  } catch (error) {
+    if (error instanceof PromptGuaranteeError) return { type: "failed", question: error.message }
+    throw error
+  }
   // The stale handover goes first, in its own commit (the addTask ordering,
   // plans/0053 D25/F13): a distilled terminal phase would otherwise carry a
   // handover that predates the unit while it runs; removal-first keeps every
@@ -129,10 +150,6 @@ export async function ensureCloseAudit(dir: string, round: number): Promise<Ensu
     }
     handoverRemoved = true
   }
-  // The number and the unit (the deterministic floor, plans/0150).
-  const n = await taskNumberFloor(dir)
-  const id = `T-${String(n).padStart(3, "0")}`
-  const body = renderCloseAuditBody({ round, taskId: id, rows: due, delta: deltaBlock })
   const paths = taskStatePaths(id)
   await mkdir(join(dir, taskDir(id)), { recursive: true })
   await Bun.write(
@@ -181,7 +198,11 @@ export async function ensureCloseAudit(dir: string, round: number): Promise<Ensu
 // split is mechanical, and a template that loses them fails loudly here —
 // never a malformed todo. Exported for the composition census (plans/0322),
 // which renders the live surface through this one home.
-export function renderCloseAuditBody(input: { round: number; taskId: string; rows: readonly CoverRow[]; delta?: string }): { goal: string; scope: string; acceptance: string } {
+export function renderCloseAuditBody(
+  input: { round: number; taskId: string; rows: readonly CoverRow[]; delta?: string },
+  pack?: IntentPack,
+  phase?: string,
+): { goal: string; scope: string; acceptance: string } {
   const findingsDoc = closeAuditFindingsDoc(input.taskId)
   const dueRows = input.rows
     .map((cover) => {
@@ -189,13 +210,13 @@ export function renderCloseAuditBody(input: { round: number; taskId: string; row
       return `- ${row.id} (${row.invariant}) — watched surface: ${row.surface}; cadence: ${row.cadence}; close: ${row.close}${row.baseline.trim() ? `; cited baseline: ${row.baseline}` : " (no cited baseline — this round's adjudication is its first evidence)"}`
     })
     .join("\n")
-  const rendered = renderTemplate("close-audit", {
+  const rendered = renderPromptTemplate(pack, "close-audit", {
     round: roundName(input.round),
     assuranceDoc: ASSURANCE_DOC,
     dueRows,
     ...(input.delta !== undefined ? { delta: input.delta } : {}),
     findingsDoc,
-  })
+  }, phase)
   const split = (heading: string): string => {
     const at = rendered.indexOf(`## ${heading}\n`)
     if (at < 0) return ""

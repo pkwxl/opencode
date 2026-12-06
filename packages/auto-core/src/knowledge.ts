@@ -3,9 +3,10 @@
 
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import type { IntentPack } from "./intent/types"
 import { formatTokens } from "./log"
-import { renderTemplate } from "./template"
 import { currentRound, phaseHandoverDoc, readPhases, roundKnowledgeDocs, roundRoot } from "./phases"
+import { renderPromptTemplate } from "./prompt"
 import { estimateTokens } from "./usage"
 
 // The start clean gate classifies leftover paths before it has a phase unit.
@@ -75,10 +76,10 @@ export async function digestIndexEntries(dir: string): Promise<DigestIndexEntry[
 // prevRound slot when the joined digest exceeds the cap — the path and size
 // of each knowledge document and handover, and one line asking the session to
 // open what it needs (the template digest-index.md carries the text).
-export function renderDigestIndex(entries: readonly DigestIndexEntry[], figures: { total: number; cap: number }): string {
-  return renderTemplate("digest-index", {
+export function renderDigestIndex(entries: readonly DigestIndexEntry[], figures: { total: number; cap: number }, pack?: IntentPack, phase?: string): string {
+  return renderPromptTemplate(pack, "digest-index", {
     total: formatTokens(figures.total),
     cap: formatTokens(figures.cap),
     index: entries.map((entry) => `- ${entry.file} (~${formatTokens(entry.tokens)} tokens)`).join("\n"),
-  })
+  }, phase)
 }

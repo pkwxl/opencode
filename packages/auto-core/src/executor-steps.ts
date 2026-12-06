@@ -30,7 +30,7 @@ import { loadPhaseTypes } from "./phases/custom"
 import { resolvePhases, type PhaseTypeEntry } from "./phases/registry"
 import { planInputPath, readPlanInput } from "./plan-input"
 import { existingTaskList, planDutyText, renderFormulationTodo } from "./prompt-plan"
-import { renderFix, renderPhaseHandover, renderWhole, renderWrapup, type PromptFacts } from "./prompt"
+import { phaseTag, renderFix, renderPhaseHandover, renderWhole, renderWrapup, type PromptFacts } from "./prompt"
 import { promptFacts } from "./prompt-facts"
 import { promptSlots } from "./prompt-slots"
 import { peekProgress } from "./resume"
@@ -954,7 +954,7 @@ export async function readSynthesisAssembly(
   const parts = await readFormulationSources(dir, phase, state)
   const brief = (await projectBriefText(dir)) || undefined
   const input = (await readPlanInput(dir, phase))?.trim() || undefined
-  const block = await priorRoundBlock(dir, state, DEFAULT_CONTEXT_LIMIT)
+  const block = await priorRoundBlock(dir, state, DEFAULT_CONTEXT_LIMIT, phaseTag(entry), facts.pack)
   const assembled = synthesisSources({
     ...(brief ? { brief } : {}),
     roundPath: roundBriefPath(state.round),
@@ -1073,7 +1073,7 @@ export async function readFormulationBaseInput(
   const parts = await readFormulationSources(dir, phase, state)
   const brief = (await projectBriefText(dir)) || undefined
   const input = (await readPlanInput(dir, phase))?.trim() || undefined
-  const block = await priorRoundBlock(dir, state, DEFAULT_CONTEXT_LIMIT)
+  const block = await priorRoundBlock(dir, state, DEFAULT_CONTEXT_LIMIT, phaseTag(entry), facts?.pack)
   // The round layer's texts (plans/0351): exactly the source documents this
   // floor binds, named as the synthesize brief names its sources, in the
   // order the document binds them (the brief, the round brief, the approved
@@ -1199,10 +1199,9 @@ export async function constructPhaseFloor(dir: string, phase: PhaseUnit, opts: {
   try {
     base = await readFormulationBaseInput(dir, { phase })
   } catch (error) {
-    // The round's mode does not load (plans/0321 A2): the construction's own
-    // refusal carries the remedy — the advance stops on it, exit 2, naming
-    // the record; the floor is never composed without its mode.
-    if (error instanceof RoundModeProblem) return { type: "failed" as const, question: error.message }
+    // The advance stops with the mode or guarantee refusal before it
+    // writes the floor.
+    if (error instanceof RoundModeProblem || error instanceof PromptGuaranteeError) return { type: "failed" as const, question: error.message }
     throw error
   }
   if (base.todo === undefined) {
@@ -1231,10 +1230,8 @@ export type SynthesizedConstruction = {
   record: { digest?: string; prefix?: string[]; stage: "phase-synthesize"; policy?: PolicyRecord }
 }
 
-// `unavailable` (plans/0321 A2): the composition cannot render — the round's
-// record names a mode the project cannot load. The person's problem, never
-// the holder's: the reply is not judged, and the coordinator answers the
-// person, where `problems` tells the holder its reply is invalid.
+// The coordinator routes assembly refusals to the person. A mode load
+// failure or guarantee violation prevents the reply from being judged.
 export async function composeSynthesizedTodo(
   dir: string,
   replyText: string,
@@ -1243,7 +1240,7 @@ export async function composeSynthesizedTodo(
   try {
     assembly = await readSynthesisAssembly(dir)
   } catch (error) {
-    if (error instanceof RoundModeProblem) return { kind: "unavailable", problem: error.message }
+    if (error instanceof RoundModeProblem || error instanceof PromptGuaranteeError) return { kind: "unavailable", problem: error.message }
     throw error
   }
   if (assembly === undefined) {

@@ -1021,6 +1021,11 @@ describe("import direction (M0.7 / F11)", () => {
     expect(checkAcyclicity().join("\n")).toBe("")
   })
 
+  test("registered prompt templates reach the engine through the shared exit (0319 D2)", () => {
+    const consumers = modules.filter((key) => key !== "template" && /\brenderTemplate\b/.test(readFileSync(join(SRC, key + ".ts"), "utf8")))
+    expect(consumers).toEqual(["prompt"])
+  })
+
   test("import graph is acyclic with type edges counted", () => {
     expect(checkTypeAcyclicity().join("\n")).toBe("")
   })

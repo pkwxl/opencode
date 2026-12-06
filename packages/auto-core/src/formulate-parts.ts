@@ -8,6 +8,7 @@
 // the provider domains; never imports a session-driving module.
 import { join } from "node:path"
 import { analysisText } from "./analysis"
+import type { IntentPack } from "./intent/types"
 import { digestIndexEntries, priorKnowledgeDigest, renderDigestIndex } from "./knowledge"
 import { phaseHandoverDoc, phaseTitle, prevRoundDigest, type PhaseState, type PhaseUnit } from "./phases"
 import { roundBriefText } from "./round-brief"
@@ -110,7 +111,7 @@ export type PriorRoundBlock = {
   frame?: readonly BoundText[]
 }
 
-export async function priorRoundBlock(directory: string, state: PhaseState, contextLimit: number): Promise<PriorRoundBlock> {
+export async function priorRoundBlock(directory: string, state: PhaseState, contextLimit: number, phase: string, pack?: IntentPack): Promise<PriorRoundBlock> {
   let prevRound: string | undefined
   let prevRoundExpected = false
   let capped = false
@@ -131,7 +132,7 @@ export async function priorRoundBlock(directory: string, state: PhaseState, cont
       // The sync bracket wraps the render alone (collectRenders' rule): the
       // entries are read first, the engine call collected second.
       const entries = await digestIndexEntries(directory)
-      const index = collectRenders(() => renderDigestIndex(entries, { total, cap }))
+      const index = collectRenders(() => renderDigestIndex(entries, { total, cap }, pack, phase))
       prevRound = index.out
       frame = frameTextsOf(index.events)
     } else {

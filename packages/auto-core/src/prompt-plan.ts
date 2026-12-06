@@ -11,9 +11,8 @@
 // paragraph arrive as data (the caller renders the registry's duty text),
 // and every render takes the PromptFacts value the caller built.
 import type { ModeSpec } from "./mode"
-import { guaranteeViolation, parseGuaranteeAsserts, PromptGuaranteeError } from "./intent/guarantees"
 import type { ParallelLevel } from "./intent/types"
-import { docConcurrencyVars, parallelismVars, phaseTag, type PhaseEntry, type PromptFacts } from "./prompt"
+import { docConcurrencyVars, gatePrompt, parallelismVars, phaseTag, type PhaseEntry, type PromptFacts } from "./prompt"
 import { promptSlots } from "./prompt-slots"
 import type { Ctx } from "./template"
 
@@ -437,13 +436,8 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
   // their meaning — the assembled Scope is the planning prompt now — keyed
   // by the same template name and phase tag, so a pack's pinned literals
   // hold exactly as before.
-  const asserts = parseGuaranteeAsserts(facts.pack)
-  if (asserts !== undefined) {
-    const violation = guaranteeViolation(facts.pack, asserts, "phase-plan", input.phase ? phaseTag(input.phase) : undefined, scope)
-    if (violation !== undefined) throw new PromptGuaranteeError(violation)
-  }
   const goal = manual
     ? `Formulate the implementation work's complete task plan — the task index ${input.taskIndex} plus every task's document docs/T-NNN/todo.md — as a verifiable path to what it must deliver; the Acceptance below states the bar the plan must meet.`
     : `Formulate the "${input.phase!.name}" phase's complete task plan — the task index ${input.taskIndex} plus every task's document docs/T-NNN/todo.md — as a verifiable path to what this phase must deliver; the Acceptance below states the bar the plan must meet.`
-  return { goal, scope, acceptance: input.charter }
+  return { goal, scope: gatePrompt(facts.pack, "phase-plan", input.phase ? phaseTag(input.phase) : undefined, scope), acceptance: input.charter }
 }

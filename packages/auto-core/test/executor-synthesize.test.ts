@@ -22,6 +22,7 @@ import { constructFormulation } from "../src/formulate"
 import { ledgerOf, seededLedgerRows } from "../src/formulate-synthesis"
 import { composeSynthesizedTodo, readExecutorPreview } from "../src/executor-steps"
 import { executorTypeCatalog, openExecutorCoordinator, permitted } from "../src/executor-coordinator"
+import { DEFAULT_CONTEXT_LIMIT } from "../src/opts"
 import { clampSwitches } from "../src/switches"
 import { phaseType } from "../src/phases/registry"
 import { renderTaskIndex } from "../src/tasks"
@@ -104,6 +105,31 @@ async function synthesisProject() {
   if (landed.type !== "constructed") throw new Error(JSON.stringify(landed))
   return { dir, unit: landed.id }
 }
+
+test("a capped digest is checked under the formulation phase's active pack", async () => {
+  const { dir, unit } = await synthesisProject()
+  const knowledge = "docs/R-01/prior-kb.md"
+  write(dir, knowledge, "past knowledge ".repeat(DEFAULT_CONTEXT_LIMIT / 10))
+  const pack = ".opencode/auto/intents/verify.md"
+  const asserts = (lines: string) => `${CHARTER_PACK}\n### asserts\n\n${lines}\n`
+  write(dir, pack, asserts(`digest-index(m): must-not "${knowledge}"`))
+  commitFixture(dir, "capped knowledge and a conflicting assertion")
+
+  expect(await readExecutorPreview(dir)).toMatchObject({
+    kind: "blocked",
+    reason: "config",
+    actor: "person",
+    detail: expect.stringContaining(`digest-index (m) must not contain "${knowledge}"`),
+  })
+  expect(await composeSynthesizedTodo(dir, reply())).toMatchObject({
+    kind: "unavailable",
+    problem: expect.stringContaining(`digest-index (m) must not contain "${knowledge}"`),
+  })
+
+  write(dir, pack, asserts(`digest-index: must "${knowledge}"\ndigest-index(t): must-not "${knowledge}"`))
+  commitFixture(dir, "correct the digest-index guarantees")
+  expect(await readExecutorPreview(dir)).toMatchObject({ kind: "synthesize", unit, prompt: expect.stringContaining(knowledge) })
+})
 
 // The constructor's reply (the push fixture's own shape): the two blocks
 // plus the closing Rationale line, the session's rows continuing the

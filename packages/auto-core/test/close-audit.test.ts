@@ -14,6 +14,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { ASSURANCE_DOC } from "../src/docpaths"
+import { ensureCloseAudit } from "../src/close-audit"
 import { CONFIG_FILE } from "../src/config"
 import { establishRound } from "../src/phases"
 import { renderRoundBrief } from "../src/round-brief"
@@ -125,6 +126,38 @@ async function fillClose(f: LoopFixture) {
 }
 
 describe("the close-audit unit (plans/0244 D5, S4)", () => {
+  test("the active pack checks the terminal phase's audit body before any construction writes", async () => {
+    const f = await loopFixture("implement")
+    fixtures.push(f)
+    await establishRound(f.dir, { phases: "implement" })
+    await seedDoneTask(f)
+    write(f.dir, ASSURANCE_DOC, table([S_CLOSE_DUE]))
+    const phase = await f.phase(0)
+    const handover = join(phase.dir, "handover.md")
+    const handoverText = phaseHandover(phase.dir)
+    write(f.dir, handover, handoverText)
+    const pack = ".opencode/auto/intents/audit-policy.md"
+    const asserts = (lines: string) => `# audit-policy\n\n## guarantees\n\n### asserts\n\n${lines}\n`
+    write(f.dir, CONFIG_FILE, JSON.stringify({ phases: "implement", intent: "audit-policy" }))
+    write(f.dir, pack, asserts('close-audit(m): must-not "S-20"'))
+    await f.commit("close-audit policy and handover")
+    const head = await f.git("rev-parse", "HEAD")
+
+    expect(await ensureCloseAudit(f.dir, 1)).toMatchObject({
+      type: "failed",
+      question: expect.stringContaining('close-audit (m) must not contain "S-20"'),
+    })
+    expect(await f.git("rev-parse", "HEAD")).toBe(head)
+    expect(readFileSync(join(f.dir, handover), "utf8")).toBe(handoverText)
+    expect(existsSync(join(f.dir, "docs/T-002"))).toBe(false)
+    expect((await f.git("status", "--porcelain")).trim()).toBe("")
+
+    write(f.dir, pack, asserts('close-audit: must "Result: PASS"\nclose-audit(t): must-not "S-20"'))
+    await f.commit("correct the close-audit guarantees")
+    expect(await ensureCloseAudit(f.dir, 1)).toMatchObject({ type: "constructed", id: "T-002" })
+    expect(readFileSync(join(f.dir, "docs/T-002/todo.md"), "utf8")).toContain("S-20")
+  })
+
   test("the open round's road: the close arm constructs the unit, its audit share adjudicates green, the baselines cite, the close lands", async () => {
     const f = await loopFixture("implement")
     fixtures.push(f)

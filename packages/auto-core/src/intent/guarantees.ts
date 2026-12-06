@@ -4,8 +4,8 @@
 //   ### precedence   the authority-order text injected into the prompt
 //                   templates' precedence block (prompt.ts baseCtx);
 //   ### asserts      machine-checked lines the render gate evaluates against
-//                   every composed prompt (renderPrompt, the single render
-//                   exit);
+//                   every composed prompt (gatePrompt, the shared render
+//                   gate);
 //   ### verify-plan  the charter paragraph the composed planning prompt is
 //                   held to; the resolved charter is what activates the
 //                   formulation synthesis for a phase (the synthesize grant,
@@ -36,9 +36,9 @@
 //   <template>[ (<phase>) ] : must "literal"[, "literal"]...
 //   <template>[ (<phase>) ] : must-not "literal"[, "literal"]...
 // <template> is a prompt template name (`phase-plan`, `whole`, …); the
-// optional (<phase>) qualifier restricts the line to renders whose ctx carries
-// that `phase` var — a builtin type's preset letter (`m`) or a custom type's
-// id (`spec-read`). Unqualified lines apply to every render of the template.
+// optional (<phase>) qualifier restricts the line to the render's phase tag
+// — a builtin type's preset letter (`m`) or a custom type's id (`spec-read`).
+// Unqualified lines apply to every render of the template.
 // Both targets are validated against the run's vocabulary at preflight
 // (guaranteesProblem, plans/0220 D3) — a target that matches no render is an
 // assert that silently checks nothing.
@@ -196,7 +196,7 @@ function verifyPlanKeys(pack: IntentPack): string[] {
 // `phase-plan` key, whose asserts still bind the formulation todo assembly,
 // plans/0095 D4 — guaranteesProblem itself stays library-blind, the intent
 // layer owning no template state) and every `(<phase>)` qualifier must be a
-// value a render's ctx actually carries (a builtin preset letter or a
+// tag a render actually supplies (a builtin preset letter or a
 // declared custom type id — phaseTag's range; a builtin's type id never
 // matches, renders carry the letter), because guaranteeViolation compares by
 // exact equality and a target that matches no render is an assert that
@@ -253,7 +253,7 @@ export function guaranteesProblem(pack: IntentPack, customTypes: readonly string
 
 // The render gate (plans/0080 §3): evaluate a pack's asserts against one
 // composed prompt. template is the template name the prompt was rendered
-// from; phase is the render ctx's `phase` var (a builtin letter or a custom
+// from; phase is the render's phase tag (a builtin letter or a custom
 // type id), the qualifier the assert lines match on. Returns the violation
 // text, undefined when every applicable assert holds. Pure string work —
 // cheap enough to run on every render.
