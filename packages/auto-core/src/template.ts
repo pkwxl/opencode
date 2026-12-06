@@ -102,6 +102,18 @@ const embedded: Record<string, string> = {
   _partials: tplPartials,
 }
 
+// Former built-ins remain reserved. Project-only and shell-only names still
+// follow the ordinary extension rules.
+const RETIRED_TEMPLATES = new Set([
+  "_mode-brief", "classify-error", "context-base", "default-check", "fanout",
+  "final-task", "formulate-fidelity", "handoff-steer", "implement-plan",
+  "infer-source", "knowledge", "number-recovery", "phase-append", "phase-plan",
+  "prior-knowledge", "review", "review-fix", "split-rejected", "step-up",
+  "stuck-hint", "subtask", "test-continue", "test-handover", "test-result",
+  "test-wrapup", "understand", "usage-note-info", "usage-note-winddown",
+  "verify-judge", "verify-script-gen",
+])
+
 // Protocol markers are two-tiered (M1.3, plans/0033; open question 3 of the
 // root plan): tier-1 = driver-enforced protocol anchors (the strings the
 // driver itself parses out of session output, or whose loss silently breaks
@@ -243,6 +255,36 @@ function readOverlayDir(dir: string): string[] {
   }
 }
 
+const PROMPT_OVERLAY_DIR = ".opencode/auto/prompts"
+
+function promptOverlayFiles(dir: string): string[] {
+  return readOverlayDir(join(dir, PROMPT_OVERLAY_DIR)).filter((file) => file.endsWith(".md")).sort()
+}
+
+// Compare effective overlay text with the running library before the project
+// overrides it. Custom names and new partial sections have no base to compare.
+export function promptOverlayNotices(dir: string): string[] {
+  const base = loadPromptLibrary()
+  const notices: string[] = []
+  for (const file of promptOverlayFiles(dir)) {
+    const name = file.slice(0, -3)
+    const path = `${PROMPT_OVERLAY_DIR}/${file}`
+    if (RETIRED_TEMPLATES.has(name)) {
+      notices.push(`⚠ ${path}: retired prompt template — remove this overlay before rendering prompts`)
+    } else if (name === "_partials") {
+      const sections = parsePartials(readTemplate(join(dir, path)))
+      for (const [section, body] of Object.entries(sections)) {
+        if (Object.hasOwn(base.partials, section) && body !== base.partials[section]) {
+          notices.push(`⚠ ${path}: section ${section} differs from the running prompt library — review the override`)
+        }
+      }
+    } else if (Object.hasOwn(base.templates, name) && readTemplate(join(dir, path)) !== base.templates[name]) {
+      notices.push(`⚠ ${path}: differs from the running prompt library — review the override`)
+    }
+  }
+  return notices
+}
+
 // Resolve a snapshot for one composition. Only the shared shell/built-in
 // base is cached across calls; each project read sees its current files.
 export function loadPromptLibrary(dir?: string): PromptLibrary {
@@ -263,8 +305,8 @@ export function loadPromptLibrary(dir?: string): PromptLibrary {
 }
 
 function loadProjectOverlay(base: PromptLibrary, dir: string): PromptLibrary {
-  const overlayDir = join(dir, ".opencode", "auto", "prompts")
-  const files = readOverlayDir(overlayDir).filter((file) => file.endsWith(".md")).sort()
+  const overlayDir = join(dir, PROMPT_OVERLAY_DIR)
+  const files = promptOverlayFiles(dir)
   if (!files.length) return base
   const templates = { ...base.templates }
   const partials = { ...base.partials }
@@ -272,6 +314,9 @@ function loadProjectOverlay(base: PromptLibrary, dir: string): PromptLibrary {
   const partialMarkers = { ...PARTIAL_MARKERS, ...registeredPartialMarkers }
   for (const file of files) {
     const name = file.slice(0, -3)
+    if (RETIRED_TEMPLATES.has(name)) {
+      throw new TemplateError(`prompt template overlay ${PROMPT_OVERLAY_DIR}/${file} uses retired name "${name}" — remove the overlay; sync --dryrun lists retired prompt files`)
+    }
     const content = readTemplate(join(overlayDir, file))
     if (name === "_partials") {
       // Per-section merge with tier-1 marker validation per overridden
@@ -310,6 +355,7 @@ function loadProjectOverlay(base: PromptLibrary, dir: string): PromptLibrary {
 // take effect in subsequently loaded libraries.
 export function registerTemplate(name: string, text: string, markers?: string[]): void {
   if (!name) throw new Error("template name must not be empty")
+  if (RETIRED_TEMPLATES.has(name)) throw new TemplateError(`prompt template "${name}" is retired`)
   if (name === "_partials") throw new Error("shared partials register per section (registerPartial) or are overridden via the target directory's _partials.md; whole-file registration is not accepted")
   const content = text.trim()
   if (!content) throw new Error(`template ${name} must not be empty`)
@@ -409,6 +455,7 @@ export function collectRenders<T>(render: () => T): { out: T; events: RenderEven
 }
 
 export function renderTemplate(name: string, ctx: Ctx, library = loadPromptLibrary()): string {
+  if (RETIRED_TEMPLATES.has(name)) throw new TemplateError(`prompt template "${name}" is retired`)
   const text = library.templates[name]
   if (text === undefined) throw new Error(`unknown prompt template: ${name}`)
   return renderTraced(library, name, text, parseCached(library, text), ctx)

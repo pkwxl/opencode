@@ -43,17 +43,22 @@ import { chmod, mkdir, readdir, rename, rmdir } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
 import { bundleFileMap, bundleForIntent, bundleModeNotice, resolveIntentBundle, parseIntentBundle, standingBundleModeRemedy } from "./bundle"
 import { loadProjectConfig } from "./config"
+import { resolvedModeSource } from "./mode"
 import {
   PROVENANCE_FILE,
   compareProvenance,
   headingLines,
   headingsDelta,
+  modeSelectionStamp,
   parseProvenanceStamp,
   provenanceStampOfEntries,
   renderProvenanceStamp,
+  selectionDriftRows,
   sha256Text,
   type ProvenanceFile,
+  type SelectionStamp,
 } from "./provenance"
+import { promptOverlayNotices } from "./template"
 
 // The materialized homes whose contents sync scans for extras.
 const HOMES = [join(".opencode", "auto", "phases"), join(".opencode", "auto", "intents"), join(".opencode", "auto", "modes")] as const
@@ -113,6 +118,7 @@ export type SyncPlan = {
   // proceeds, never refuses.
   openRound?: string
   modeNotice?: string
+  notices?: string[]
 }
 
 type SyncOpts = { fromBundle?: boolean }
@@ -128,17 +134,19 @@ export async function planSync(dir: string, opts: SyncOpts = {}): Promise<SyncPl
   // Provenance still supplies the sync target even when config cannot load.
   // A valid config also lets sync report on the active selection.
   const config = await (stamp === undefined ? loadProjectConfig(dir) : loadProjectConfig(dir).catch(() => undefined))
+  const notices = promptOverlayNotices(dir)
   const bundleName = stamp?.bundle ?? config?.intent
   const files = bundleName === undefined ? undefined : await resolveIntentBundle(bundleName)
   if (bundleName === undefined || (files === undefined && stamp === undefined)) {
-    return { nothing: "no provenance stamp and the config's intent names no bundle — nothing materialized to sync", entries: [], writes: [] }
+    return { nothing: "no provenance stamp and the config's intent names no bundle — nothing materialized to sync", entries: [], writes: [], notices }
   }
   const bundle = files === undefined ? undefined : parseIntentBundle(files)
   const activeBundle = config?.intent === bundle?.name ? bundle : bundleForIntent(config?.intent)
   const modeNotice = config && bundleModeNotice(activeBundle, config.mode, "the standing config", (expected) =>
     standingBundleModeRemedy(config.phases, expected))
   if (bundle === undefined) {
-    return { nothing: `the materialized bundle "${bundleName}" does not resolve in this binary (no built-in, no registration, no directory) — nothing to sync against`, bundle: bundleName, entries: [], writes: [], modeNotice }
+    if (stamp !== undefined) syncSelection(dir, stamp, undefined, [], notices)
+    return { nothing: `the materialized bundle "${bundleName}" does not resolve in this binary (no built-in, no registration, no directory) — nothing to sync against`, bundle: bundleName, entries: [], writes: [], modeNotice, notices }
   }
   const binary = bundleFileMap(bundle)
   const disk: Record<string, string> = {}
@@ -223,10 +231,48 @@ export async function planSync(dir: string, opts: SyncOpts = {}): Promise<SyncPl
   // that non-write as "something would change". A real change (a
   // fast-forward's new digest, an add, a retirement shrinking the managed
   // set, the bootstrap's first sidecar) always differs and always rides.
-  const nextStamp = writes.length > 0 || Object.keys(nextFiles).length > 0 ? renderProvenanceStamp(provenanceStampOfEntries(bundleName, nextFiles)) : undefined
+  const selection = stamp === undefined ? undefined : syncSelection(dir, stamp, binary, writes, notices)
+  const nextStamp = writes.length > 0 || Object.keys(nextFiles).length > 0 || selection !== undefined
+    ? renderProvenanceStamp(provenanceStampOfEntries(bundleName, nextFiles, selection))
+    : undefined
   const stampText2 = nextStamp !== undefined && nextStamp !== stampText ? nextStamp : undefined
   const openRound = await openRoundWarning(dir)
-  return { bundle: bundleName, entries, writes, modeNotice, ...(stampText2 !== undefined ? { stampText: stampText2 } : {}), ...(openRound !== undefined ? { openRound } : {}) }
+  return { bundle: bundleName, entries, writes, modeNotice, notices, ...(stampText2 !== undefined ? { stampText: stampText2 } : {}), ...(openRound !== undefined ? { openRound } : {}) }
+}
+
+function syncSelection(
+  dir: string,
+  stamp: NonNullable<ReturnType<typeof parseProvenanceStamp>>,
+  binary: Record<string, string> | undefined,
+  writes: SyncPlan["writes"],
+  notices: string[],
+): SelectionStamp | undefined {
+  const selection = stamp.selection
+  const [bundleDrift] = selectionDriftRows(stamp, { bundleFiles: binary })
+  if (bundleDrift?.changed) notices.push(`⚠ ${bundleDrift.name} changed since it was selected — see the managed file comparison below`)
+  if (selection === undefined) return undefined
+
+  const name = `mode "${selection.mode}"`
+  const path = `.opencode/auto/modes/${selection.mode}.md`
+  const source = resolvedModeSource(dir, selection.mode)
+  const planned = writes.find((write) => write.path === path)?.text
+  // A planned replacement or a mode already at the bundle's exact bytes
+  // can be stamped. For built-ins, the project must have no managed mode
+  // or overlay at that name. Preserve the baseline of person-owned files.
+  const bundleMode = binary?.[path]
+  const canRefresh = binary !== undefined && source !== undefined && (
+    source.overlay ? source.text === bundleMode : bundleMode === undefined && stamp.files[path] === undefined
+  )
+  const text = planned ?? (canRefresh ? source.text : undefined)
+  const next = text === undefined ? selection : modeSelectionStamp(selection.mode, text)
+  if (next.modeIdentity !== selection.modeIdentity) {
+    notices.push(`⚠ ${name} changed since it was selected — refresh the selection stamp`)
+  } else if (selectionDriftRows(stamp, { modeText: source?.text }).some((row) => row.changed)) {
+    notices.push(`⚠ ${name} changed since it was selected — review ${path}; its selection stamp is retained`)
+  } else if (source === undefined && planned === undefined) {
+    notices.push(`⚠ ${name} no longer resolves — restore its file or review the selection; its stamp is retained`)
+  }
+  return next
 }
 
 async function extrasOf(dir: string, named: ReadonlySet<string>): Promise<string[]> {
@@ -303,7 +349,7 @@ async function writeManaged(dir: string, rel: string, text: string): Promise<voi
 // The plan as the shell prints it (and the tests read it): one line per
 // entry, the writes and the report-only alike, then the open-round warning.
 export function formatSyncPlan(plan: SyncPlan): string {
-  const lines: string[] = []
+  const lines = syncNoticeLines(plan)
   for (const entry of plan.entries) {
     const delta = (added: readonly string[], removed: readonly string[]) => {
       const parts: string[] = []
@@ -353,8 +399,11 @@ export function formatSyncPlan(plan: SyncPlan): string {
     }
   }
   if (plan.openRound) lines.push(`  ${plan.openRound}`)
-  if (plan.modeNotice) lines.push(`  ${plan.modeNotice}`)
   return lines.join("\n")
+}
+
+export function syncNoticeLines(plan: SyncPlan): string[] {
+  return [...(plan.notices ?? []), ...(plan.modeNotice ? [plan.modeNotice] : [])].map((notice) => `  ${notice}`)
 }
 
 // Whether the plan would change anything on disk (files or stamp): the

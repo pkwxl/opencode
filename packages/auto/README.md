@@ -421,6 +421,12 @@ moves on, that committed surface silently predates it — detection names the dr
 - person-edited files are reported with the headings delta and **never written** (the stamp keeps the
   tool's last-written bytes, so the binary's offer stays visible in detection); extras under the materialized
   homes are reported, never deleted;
+- a stale mode selection can refresh the provenance stamp even when every managed file is current.
+  Sync stamps the running built-in or the bundle-managed mode it can verify. An edited mode keeps its
+  previous selection stamp so the drift stays visible;
+- prompt overlays are compared against the running templates and shared partials, even on projects
+  without a bundle. Sync reports differing overrides and retired template files without writing them.
+  Remove a retired overlay before rendering prompts;
 - an unstamped legacy project (materialized before the stamp existed) bootstraps: byte-identical files are
   adopted into a fresh stamp, differing ones reported with the delta — `--from-bundle` overwrites them
   (your assertion that the pack is pristine-but-old);

@@ -13,8 +13,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { bundleFileMap, materializeIntentBundle, parseIntentBundle, registerIntentBundle, resolveIntentBundle, provenanceComparison, type IntentBundleFiles } from "../src/bundle"
 import { CONFIG_DEFAULTS } from "../src/config"
-import { PROVENANCE_FILE, provenanceFindings, provenanceStampOf, renderProvenanceStamp } from "../src/provenance"
+import { resolvedModeText } from "../src/mode"
+import { PROVENANCE_FILE, modeSelectionStamp, parseProvenanceStamp, provenanceFindings, provenanceStampOf, renderProvenanceStamp } from "../src/provenance"
 import { applySync, formatSyncPlan, planSync, syncWritesAnything } from "../src/sync"
+import { loadPromptLibrary, registerTemplate, renderTemplate } from "../src/template"
 
 const PACK_PATH = ".opencode/auto/intents/faithful.md"
 const MODE_PATH = ".opencode/auto/modes/faithful.md"
@@ -400,6 +402,78 @@ describe("formatSyncPlan", () => {
       expect(text).toContain(`→ ${PACK_PATH}: fast-forward to the running bundle (adds ### verify-plan-test, ### verify-plan-acceptance)`)
       expect(text).toContain(`= ${SURVEY_PATH}: current`)
       expect(text).toContain(`⚠ .opencode/auto/phases/my-review.md: not named by the running bundle`)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("selection and overlay drift (0319 E2)", () => {
+  test("a bundle upgrade carries the mode selection and stamps the mode bytes it will write", async () => {
+    const dir = project()
+    try {
+      const bundle = parseIntentBundle(await faithfulFiles())
+      await materializeIntentBundle(dir, bundle)
+      await withConfig(dir)
+      const map = bundleFileMap(bundle)
+      const oldMode = `${map[MODE_PATH]!.trimEnd()}\n\nPrevious mode copy.\n`
+      await Bun.write(join(dir, MODE_PATH), oldMode)
+      const selection = modeSelectionStamp("faithful", oldMode)
+      await Bun.write(join(dir, PROVENANCE_FILE), renderProvenanceStamp(provenanceStampOf("faithful", { ...map, [MODE_PATH]: oldMode }, selection)))
+      const plan = await planSync(dir)
+      expect(formatSyncPlan(plan)).toContain('intent bundle "faithful" changed since it was selected')
+      expect(formatSyncPlan(plan)).toContain('mode "faithful" changed since it was selected — refresh the selection stamp')
+      expect(parseProvenanceStamp(plan.stampText!)?.selection).toEqual(modeSelectionStamp("faithful", map[MODE_PATH]!))
+      await applySync(dir, plan)
+      expect(resolvedModeText(dir, "faithful")).toBe(map[MODE_PATH])
+      expect(syncWritesAnything(await planSync(dir))).toBe(false)
+
+      // A person-owned mode still exposes drift during an unrelated upgrade.
+      const edited = `${map[MODE_PATH]!.trimEnd()}\n\nPerson-owned mode copy.\n`
+      await Bun.write(join(dir, MODE_PATH), edited)
+      await ageToCharterless(dir)
+      const stampFile = Bun.file(join(dir, PROVENANCE_FILE))
+      const aged = parseProvenanceStamp(await stampFile.text())!
+      const standing = modeSelectionStamp("faithful", map[MODE_PATH]!)
+      await Bun.write(stampFile, renderProvenanceStamp({ ...aged, selection: standing }))
+      const next = await planSync(dir, { fromBundle: true })
+      expect(formatSyncPlan(next)).toContain(".opencode/auto/modes/faithful.md; its selection stamp is retained")
+      expect(parseProvenanceStamp(next.stampText!)?.selection).toEqual(standing)
+      await applySync(dir, next)
+      expect(resolvedModeText(dir, "faithful")).toBe(edited)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("overlays get an advisory comparison without a bundle, and retired names cannot be reused", async () => {
+    const dir = project()
+    try {
+      await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify(CONFIG_DEFAULTS))
+      const overlay = ".opencode/auto/prompts"
+      const base = loadPromptLibrary()
+      await Bun.write(join(dir, overlay, "whole.md"), `${base.templates.whole}\n<!-- auto: eof -->\n`)
+      await Bun.write(join(dir, overlay, "digest-index.md"), `${base.templates["digest-index"]}\nAn extra instruction.\n`)
+      await Bun.write(join(dir, overlay, "_partials.md"), "## doc-layout\n\nProject layout.\n\n## project-only\n\nProject section.\n")
+      await Bun.write(join(dir, overlay, "phase-plan.md"), "The old planning prompt.\n")
+      await Bun.write(join(dir, overlay, "project-only.md"), "A custom template.\n")
+      const plan = await planSync(dir, { fromBundle: true })
+      expect(plan.nothing).toContain("no provenance stamp")
+      expect(syncWritesAnything(plan)).toBe(false)
+      expect(plan.notices).toEqual([
+        `⚠ ${overlay}/_partials.md: section doc-layout differs from the running prompt library — review the override`,
+        `⚠ ${overlay}/digest-index.md: differs from the running prompt library — review the override`,
+        `⚠ ${overlay}/phase-plan.md: retired prompt template — remove this overlay before rendering prompts`,
+      ])
+      await applySync(dir, plan)
+      expect(await Bun.file(join(dir, overlay, "phase-plan.md")).text()).toBe("The old planning prompt.\n")
+      expect(() => loadPromptLibrary(dir)).toThrow(/phase-plan\.md uses retired name "phase-plan"/)
+      rmSync(join(dir, overlay, "phase-plan.md"))
+      const library = loadPromptLibrary(dir)
+      expect(library.templates["phase-plan"]).toBeUndefined()
+      expect(renderTemplate("project-only", {}, library)).toBe("A custom template.")
+      expect(() => renderTemplate("phase-plan", {}, library)).toThrow('prompt template "phase-plan" is retired')
+      expect(() => registerTemplate("phase-plan", "Attempted registration")).toThrow('prompt template "phase-plan" is retired')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

@@ -19,7 +19,7 @@ import {
   unregisteredModeRefusal,
 } from "@opencode-ai/auto-core/config"
 import { applyFix, fixHint, formatFixPlan, planFix } from "@opencode-ai/auto-core/config-fix"
-import { applySync, formatSyncPlan, planSync, syncWritesAnything, type SyncPlan } from "@opencode-ai/auto-core/sync"
+import { applySync, formatSyncPlan, planSync, syncNoticeLines, syncWritesAnything, type SyncPlan } from "@opencode-ai/auto-core/sync"
 import { releaseCheck } from "@opencode-ai/auto-core/release"
 import { PROVENANCE_FILE } from "@opencode-ai/auto-core/provenance"
 import { closeUnit, type CloseChanges } from "@opencode-ai/auto-core/close"
@@ -2328,13 +2328,13 @@ if (command === "sync") {
     process.exit(1)
   }
   if (plan.nothing !== undefined) {
-    if (plan.modeNotice) console.log(plan.modeNotice)
+    for (const notice of syncNoticeLines(plan)) console.log(notice)
     console.log(`✓ nothing to sync: ${plan.nothing}`)
     process.exit(0)
   }
   const actionable = plan.entries.filter((entry) => entry.action !== "current")
-  if (!actionable.length) {
-    if (plan.modeNotice) console.log(plan.modeNotice)
+  if (!actionable.length && !syncWritesAnything(plan)) {
+    for (const notice of syncNoticeLines(plan)) console.log(notice)
     console.log(`✓ nothing to sync: every materialized file of bundle "${plan.bundle}" matches the running binary's`)
     process.exit(0)
   }

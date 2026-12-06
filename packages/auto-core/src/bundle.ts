@@ -20,7 +20,7 @@
 import { readFileSync } from "node:fs"
 import { chmod, mkdir, readdir, rename, rmdir } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
-import { PROVENANCE_FILE, compareProvenance, layerIdentity, parseProvenanceStamp, provenanceStampOf, renderProvenanceStamp, selectionDriftRows, type ProvenanceComparison, type SelectionDriftRow, type SelectionStamp } from "./provenance"
+import { PROVENANCE_FILE, compareProvenance, modeSelectionStamp, parseProvenanceStamp, provenanceStampOf, renderProvenanceStamp, selectionDriftRows, type ProvenanceComparison, type SelectionDriftRow, type SelectionStamp } from "./provenance"
 import { parseAssuranceTable } from "./assurance"
 import { parseIntentFile } from "./intent/load"
 import { guaranteesProblem } from "./intent/guarantees"
@@ -297,7 +297,7 @@ export async function materializeIntentBundle(dir: string, bundle: IntentBundle,
     if (selection !== undefined) {
       const modeText = resolvedModeText(dir, selection.mode)
       if (modeText === undefined) throw new Error(`the selected mode "${selection.mode}" resolved to no mode file`)
-      selectionStamp = { mode: selection.mode, modeIdentity: layerIdentity(modeText) }
+      selectionStamp = modeSelectionStamp(selection.mode, modeText)
     }
     await write(PROVENANCE_FILE, renderProvenanceStamp(provenanceStampOf(bundle.name, bundleFileMap(bundle), selectionStamp)))
   } finally {

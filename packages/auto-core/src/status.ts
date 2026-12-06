@@ -53,7 +53,7 @@ export async function renderStatus(dir: string): Promise<string[]> {
     // "status names a built-in that changed". One line per changed row,
     // the remedy sync's own.
     for (const row of await selectionDrift(dir)) {
-      if (row.changed) provenance.push(`⚠ ${row.name} changed since it was selected — the running binary's content differs from the selection stamp; sync fast-forwards the unedited files (person-edited files stay untouched)`)
+      if (row.changed) provenance.push(`⚠ ${row.name} changed since it was selected — review the change with sync --dryrun`)
     }
   }
   // (The wall's agent-dependence row — plans/0190 D1's rendering — left with

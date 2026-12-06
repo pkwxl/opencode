@@ -4213,6 +4213,41 @@ describe("CLI: sync (auto-core plans/0100 D4/D5)", () => {
     }
   })
 
+  test("sync applies a selection-only stamp refresh and reports untouched prompt overlays", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "auto-cli-sync-selection-"))
+    try {
+      expect((await runCli(["init", dir, "--intent", "faithful", "--mode", "fix"])).code).toBe(0)
+      const stampFile = Bun.file(join(dir, STAMP))
+      const current = await stampFile.text()
+      const aged = JSON.parse(current)
+      aged.selection.modeIdentity = "0".repeat(64)
+      await Bun.write(stampFile, `${JSON.stringify(aged, null, 2)}\n`)
+      const overlay = Bun.file(join(dir, ".opencode/auto/prompts/_partials.md"))
+      const retired = Bun.file(join(dir, ".opencode/auto/prompts/phase-plan.md"))
+      await Bun.write(overlay, "## doc-layout\n\nProject layout.\n")
+      await Bun.write(retired, "Retired planning prompt.\n")
+      const before = await stampFile.text()
+      const dry = await runCli(["sync", dir, "--dryrun"])
+      expect(dry.code).toBe(1)
+      expect(dry.out).toContain('mode "fix" changed since it was selected — refresh the selection stamp')
+      expect(dry.out).toContain("section doc-layout differs from the running prompt library")
+      expect(dry.out).toContain("phase-plan.md: retired prompt template")
+      expect(await stampFile.text()).toBe(before)
+      const applied = await runCli(["sync", dir, "-f", "--from-bundle"])
+      expect(applied.code).toBe(0)
+      expect(applied.out).toContain("stamp: .opencode/auto/provenance.json rewritten")
+      expect(await stampFile.text()).toBe(current)
+      expect(await overlay.text()).toBe("## doc-layout\n\nProject layout.\n")
+      expect(await retired.text()).toBe("Retired planning prompt.\n")
+      const again = await runCli(["sync", dir, "--dryrun"])
+      expect(again.code).toBe(0)
+      expect(again.out).not.toContain("changed since it was selected")
+      expect(again.out).toContain("phase-plan.md: retired prompt template")
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   // An initialized, committed faithful project whose pack and stamp predate
   // the charter family (the incident's shape, hand-aged as an older binary
   // would have left them). `unstamped` additionally removes the sidecar (the

@@ -48,6 +48,10 @@ export type ProvenanceFile = { sha256: string; headings: string[] }
 // version field.
 export type SelectionStamp = { mode: string; modeIdentity: string }
 
+export function modeSelectionStamp(mode: string, text: string): SelectionStamp {
+  return { mode, modeIdentity: layerIdentity(text) }
+}
+
 // The sidecar's shape. bundle names the materialized bundle (the key the
 // running shell re-resolves it by); bundleDigest digests the managed set
 // (sorted path + per-file sha256), so one comparison names a bundle-level

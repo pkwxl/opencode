@@ -71,9 +71,13 @@ export function loadModes(dir?: string): Record<string, ModeSpec> {
 // but resolves to no text is a state error, never a silent digest of
 // nothing).
 export function resolvedModeText(dir: string | undefined, name: string): string | undefined {
+  return resolvedModeSource(dir, name)?.text
+}
+
+export function resolvedModeSource(dir: string | undefined, name: string): { text: string; overlay: boolean } | undefined {
   if (dir !== undefined) {
     for (const file of overlayMarkdownFiles(dir, "modes", "mode")) {
-      if (file.name === name) return file.text
+      if (file.name === name) return { text: file.text, overlay: true }
     }
   }
   const builtins: Record<string, string> = {
@@ -83,7 +87,7 @@ export function resolvedModeText(dir: string | undefined, name: string): string 
     fork: builtinFork,
     pr: builtinPr,
   }
-  const path = builtins[name]
+  const path = Object.hasOwn(builtins, name) ? builtins[name] : undefined
   // The built-in's import is a reference to its file, never the file's text:
   // the absolute path under `bun run` / `bun test`, the embedded-files path
   // (`/$bunfs/root/<name>-<id>.md`) inside a compiled binary — the reference
@@ -91,7 +95,7 @@ export function resolvedModeText(dir: string | undefined, name: string): string 
   // measurement: this arm returned the reference, so a built-in's identity
   // was the digest of a path — machine-dependent in development, a
   // build-local name in the binary — and no content change moved it).
-  return path === undefined ? undefined : readFileSync(path, "utf8")
+  return path === undefined ? undefined : { text: readFileSync(path, "utf8"), overlay: false }
 }
 
 // Parse a mode file's content; throws on an invalid file, naming the missing or

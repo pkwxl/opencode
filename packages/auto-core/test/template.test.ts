@@ -244,13 +244,9 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
     try {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
-      // subtask carries the budget-handover protocol (0220 D2): a same-named
-      // override keeps it, only the voice changes.
-      writeFileSync(join(overlay, "subtask.md"), "Custom subtask prompt: {{subtask}}; on a context wall hand over via {{handoffFile}} ending `Status: continue` or `Status: done`")
+      writeFileSync(join(overlay, "digest-index.md"), "Custom index: {{index}}")
       const library = loadPromptLibrary(dir)
-      expect(renderTemplate("subtask", { subtask: "Task A", handoffFile: "docs/T-001/handover.md" }, library)).toBe(
-        "Custom subtask prompt: Task A; on a context wall hand over via docs/T-001/handover.md ending `Status: continue` or `Status: done`",
-      )
+      expect(renderTemplate("digest-index", { index: "Task A" }, library)).toBe("Custom index: Task A")
       // A non-overridden template still loads the built-in
       expect(renderTemplate("dryrun", {}, library)).toContain("permission pre-check")
     } finally {
@@ -265,10 +261,10 @@ describe("target-directory overrides (.opencode/auto/prompts/)", () => {
     try {
       const overlay = join(dir, ".opencode", "auto", "prompts")
       mkdirSync(overlay, { recursive: true })
-      writeFileSync(join(overlay, "subtask.md"), "Custom subtask prompt: {{subtask}}; hand over via {{handoffFile}} ending `Status: continue` or `Status: done`\n\n<!-- auto: eof -->\n")
+      writeFileSync(join(overlay, "digest-index.md"), "Custom index: {{index}}\n\n<!-- auto: eof -->\n")
       writeFileSync(join(overlay, "dryrun.md"), "End with `<!-- auto: eof -->`")
       const library = loadPromptLibrary(dir)
-      expect(renderTemplate("subtask", { subtask: "A", handoffFile: "h.md" }, library)).toBe("Custom subtask prompt: A; hand over via h.md ending `Status: continue` or `Status: done`")
+      expect(renderTemplate("digest-index", { index: "A" }, library)).toBe("Custom index: A")
       // Only a line holding the terminator alone is dropped; inline mentions stay prompt text.
       expect(renderTemplate("dryrun", {}, library)).toBe("End with `<!-- auto: eof -->`")
     } finally {
