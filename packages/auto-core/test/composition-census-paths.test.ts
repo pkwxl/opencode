@@ -424,7 +424,7 @@ describe("the path witnesses: each mirror is the production render", () => {
       () =>
         synthesizePromptText(assembly.facts, {
           charters: assembly.chartersText,
-          duties: planDutyText(assembly.facts, assembly.entry, { phaseName: assembly.entry.name }),
+          duties: planDutyText(assembly.facts, assembly.entry),
           sources: assembly.sources,
           missing: assembly.missing,
           entry: assembly.entry,

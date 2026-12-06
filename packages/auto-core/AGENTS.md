@@ -109,6 +109,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Policy drift (the open formulation floor on status, driver-helper and fix, and the holder's live lease notices) → `src/policy-identity.ts` (`comparePolicy`) + `src/executor-steps.ts` + `src/executor-coordinator.ts` + `docs/protocol.md` (0354, enacting 0319 C4)
 - Prompt content slots → `src/prompt-slots.ts` + `test/composition-census.test.ts` (0356, enacting 0319 D1)
 - Prompt guarantee gate → `src/prompt.ts` (`gatePrompt`, `renderPromptTemplate`) + `test/import-direction.test.ts` (0357, enacting 0319 D2)
+- Prompt layer contexts → `src/prompt-slots.ts` + `test/prompt-phase.test.ts` (0358, enacting 0319 D3)
 - The P15 prompt specification amendment → `docs/principles.md` + `docs/releases.md` (0355, enacting 0319 C5)
 - Bundle mode coherence at config selection, sync, and round release → `src/bundle.ts` + `src/config-op.ts` + `src/sync.ts` + `src/roadmap.ts` + `src/clarify.ts` + `src/plan.ts` (0333, enacting 0321 A5 with 0319 E3's shared mode check)
 - The release gate (clean-tree check + destination scan, read-only) → `src/release.ts` + `src/document/process-refs.ts` + `../auto/src/index.ts` (the `release` row) (0103; 0119; 0173; 0176)

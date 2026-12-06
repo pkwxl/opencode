@@ -435,7 +435,7 @@ async function frameMirror(kind: Kind, dir: string): Promise<string> {
     case "synthesize": {
       const assembly = (await readSynthesisAssembly(dir))!
       return frameOf(collectRenders(() => synthesizePromptText(assembly.facts, {
-        charters: assembly.chartersText, duties: planDutyText(assembly.facts, assembly.entry, { phaseName: assembly.entry.name }),
+        charters: assembly.chartersText, duties: planDutyText(assembly.facts, assembly.entry),
         sources: assembly.sources, missing: assembly.missing, entry: assembly.entry, replyPath: taskStatePaths(assembly.unit).pending,
       })).events)
     }
@@ -927,7 +927,7 @@ describe("the tree moves under a live lease", () => {
       // What a re-derivation at the settlement would name.
       const assembly = (await readSynthesisAssembly(dir))!
       const moved = frameOf(collectRenders(() => synthesizePromptText(assembly.facts, {
-        charters: assembly.chartersText, duties: planDutyText(assembly.facts, assembly.entry, { phaseName: assembly.entry.name }),
+        charters: assembly.chartersText, duties: planDutyText(assembly.facts, assembly.entry),
         sources: assembly.sources, missing: assembly.missing, entry: assembly.entry, replyPath: taskStatePaths(assembly.unit).pending,
       })).events)
       expect(moved).not.toBe(claimed)

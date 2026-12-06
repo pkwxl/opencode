@@ -997,7 +997,7 @@ export async function readSynthesisAssembly(
   // the order the brief displays them in — the template shows the duties
   // before the sources, the digest block the last source — the frame names
   // what the composition read, in the order it rendered it.
-  const duties = collectRenders(() => planDutyText(facts, entry, { phaseName: entry.name }))
+  const duties = collectRenders(() => planDutyText(facts, entry))
   const frame = [...(block.frame ?? []), ...frameTextsOf(duties.events)]
   return {
     phase,

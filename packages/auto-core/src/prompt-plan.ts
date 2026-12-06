@@ -14,12 +14,11 @@ import type { ModeSpec } from "./mode"
 import type { ParallelLevel } from "./intent/types"
 import { docConcurrencyVars, gatePrompt, parallelismVars, phaseTag, type PhaseEntry, type PromptFacts } from "./prompt"
 import { promptSlots } from "./prompt-slots"
-import type { Ctx } from "./template"
 
-// Shared planning and synthesis entry. Retain the empty context default for
-// callers that render the duty paragraph by itself.
-export function planDutyText(facts: PromptFacts, entry: PhaseEntry, ctx: Ctx = {}): string {
-  return promptSlots.planDuties.bind(facts.pack, entry, ctx)
+// Shared planning and synthesis entry. The caller reports whether its
+// composition carries measured delta. The slot supplies the phase name.
+export function planDutyText(facts: PromptFacts, entry: PhaseEntry, input: { delta?: boolean } = {}): string {
+  return promptSlots.planDuties.bind(facts.pack, entry, input.delta)
 }
 
 type ExistingTask = { id: string; title: string; status: string; closed?: string }
@@ -268,10 +267,7 @@ export function renderFormulationTodo(facts: PromptFacts, input: {
     // render only beside a measured block, so every state without one keeps
     // the duty paragraph's pre-0244 bytes exactly (the P10 floor; the fact
     // is a boolean presence, the block's own copy renders at its splice).
-    const duties = planDutyText(facts, input.phase!, {
-      phaseName: input.phase!.name,
-      ...(input.delta?.trim() ? { delta: true } : {}),
-    })
+    const duties = planDutyText(facts, input.phase!, { delta: Boolean(input.delta?.trim()) })
     parts.push(
       [
         "## Phase duties and artifact conventions",

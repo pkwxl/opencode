@@ -438,13 +438,18 @@ describe("planDutyText tiers (plans/0080 §4)", () => {
     }
   }
 
-  test("the custom type's own plan duties win over the pack's same-keyed subsection", () => {
-    const custom = parsePhaseTypeFile("security-review", "# Security review\n\n## plan duties\n\nPlan one review task per trust boundary.\n")
+  test("the custom type wins over the pack and receives the shared phase duty context", () => {
+    const custom = parsePhaseTypeFile(
+      "security-review",
+      "# Security review\n\n## plan duties\n\n{{phaseName}}: plan one review task per trust boundary.{{#if delta}} Use the measured delta.{{/if}}{{#if taskId}} Unexpected task context.{{/if}}\n",
+    )
     // The pack declares a `### security-review` phase-duties subsection too
     // (dutiesRef = the type id): the file's own duties outrank it.
     withPack("# default\n\n## phase duties\n\n### security-review\n\nPACK-DUTIES should not win.\n", (facts) => {
-      expect(planDutyText(facts, custom)).toContain("Plan one review task per trust boundary.")
-      expect(planDutyText(facts, custom)).not.toContain("PACK-DUTIES")
+      expect(planDutyText(facts, custom)).toBe("Security review: plan one review task per trust boundary.")
+      expect(planDutyText(facts, custom, { delta: true })).toBe(
+        "Security review: plan one review task per trust boundary. Use the measured delta.",
+      )
     })
   })
 

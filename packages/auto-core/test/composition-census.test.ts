@@ -227,7 +227,7 @@ const SURFACES: Record<string, { reaches: (entry: PhaseTypeEntry) => boolean; re
       })
       return synthesizePromptText(c.facts, {
         charters,
-        duties: planDutyText(c.facts, entry, { phaseName: entry.name }),
+        duties: planDutyText(c.facts, entry),
         sources: sources.sources,
         missing: sources.missing,
         entry,

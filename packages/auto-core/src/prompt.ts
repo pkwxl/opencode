@@ -15,10 +15,10 @@
 import type { ModeSpec } from "./mode"
 import { guaranteeViolation, parseGuaranteeAsserts, PromptGuaranteeError } from "./intent/guarantees"
 import type { IntentPack, IntentSection, ParallelLevel } from "./intent/types"
-import { promptSlots, renderPackText } from "./prompt-slots"
+import { phaseDutyContext, promptSlots, questionContext, renderPackText, type ModeContext, type TaskPromptContext } from "./prompt-slots"
 import { renderTemplate, type Ctx } from "./template"
 
-export { modeText } from "./prompt-slots"
+export { DECISION_FORMAT, modeText, RESOLVE_FORMAT } from "./prompt-slots"
 
 // —— The render layer's views of driver data (E2) ——
 
@@ -181,13 +181,10 @@ type Opts = {
 // marker line formats stay core-owned (the driver scans for them, src/resolve.ts)
 // and reach the pack text as the resolveFormat/decisionFormat variables; the
 // partial keeps a literal zero-intent fallback so its tier-1 anchors hold.
-export const RESOLVE_FORMAT = "`AUTO-RESOLVE: <original question> -> <chosen option> (<reason>)`"
-export const DECISION_FORMAT = "`AUTO-DECISION: <decision> (<reason>)`"
-
 // The exit's context completion, exported so tests that render the shared
 // partials directly (renderText/renderTemplate) see what every session sees.
 export function promptCtx(facts: PromptFacts, ctx: Ctx): Ctx {
-  const full: Ctx = { ask: facts.ask, humanQuestions: facts.humanQuestions, resolveFormat: RESOLVE_FORMAT, decisionFormat: DECISION_FORMAT, ...ctx }
+  const full = questionContext(facts, ctx)
   const key = full.ask ? "decisionsAsk" : "decisionsUnattended"
   return { ...full, [key]: promptSlots[key].bind(facts.pack, full) }
 }
@@ -541,7 +538,7 @@ export function renderDryrun(facts: PromptFacts): string {
 // template engine first, then injected as a variable; with no mode all
 // three vars are undefined (the template's conditional block disappears
 // entirely).
-export function modeCtx(mode?: ModeSpec): Ctx {
+export function modeCtx(mode?: ModeSpec): ModeContext {
   return {
     modeName: mode?.name,
     modeInit: mode && promptSlots.modeInit.bind(mode),
@@ -594,7 +591,7 @@ function closedPrerequisiteNotes(plan: PlanView, task: TaskView): string {
     .join("\n")
 }
 
-function baseCtx(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskDocs, opts: Opts = {}): Ctx {
+function baseCtx(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskDocs, opts: Opts = {}): TaskPromptContext {
   const entry = phaseEntry(facts, opts.phase)
   const notes = closedPrerequisiteNotes(plan, task)
   return {
@@ -609,7 +606,7 @@ function baseCtx(facts: PromptFacts, plan: PlanView, task: TaskView, docs: TaskD
     taskBlock: promptSlots.taskBlock.bind(task, notes),
     doneList: doneList(plan),
     phase: phaseTag(entry),
-    phaseName: entry.name,
+    ...phaseDutyContext(entry),
     contextBudget: formatTokens((opts.contextLimit ?? DEFAULT_CONTEXT_LIMIT) / 2),
     fine: Boolean(opts.fine),
     // The digest's suggested line count, fixed at 200 (the wording knob was
