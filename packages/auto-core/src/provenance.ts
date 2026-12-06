@@ -56,7 +56,15 @@ export function modeSelectionStamp(mode: string, text: string): SelectionStamp {
 // running shell re-resolves it by); bundleDigest digests the managed set
 // (sorted path + per-file sha256), so one comparison names a bundle-level
 // change before any per-file walk.
-type ProvenanceStamp = { bundle: string; bundleDigest: string; files: Record<string, ProvenanceFile>; selection?: SelectionStamp }
+export type ProvenanceStamp = {
+  bundle: string
+  bundleDigest: string
+  files: Record<string, ProvenanceFile>
+  selection?: SelectionStamp
+  // The bundle's recommended mode, independent of the project's selection.
+  // Null records a manifest with no recommendation. Legacy stamps omit it.
+  bundleMode?: string | null
+}
 
 export function sha256Text(text: string): string {
   return new Bun.CryptoHasher("sha256").update(text).digest("hex")
@@ -132,19 +140,19 @@ export function headingsDelta(from: readonly string[], to: readonly string[]): {
 // Build a stamp from the bytes a materialization wrote (or would write):
 // files maps repository-relative path → text, exactly the managed set.
 // selection carries the standing-mode selection when the caller resolved it.
-export function provenanceStampOf(bundle: string, files: Record<string, string>, selection?: SelectionStamp): ProvenanceStamp {
+export function provenanceStampOf(bundle: string, files: Record<string, string>, selection?: SelectionStamp, bundleMode?: string | null): ProvenanceStamp {
   const out: Record<string, ProvenanceFile> = {}
   for (const path of Object.keys(files).sort()) {
     const text = files[path]!
     out[path] = { sha256: sha256Text(text), headings: headingLines(text) }
   }
-  return provenanceStampOfEntries(bundle, out, selection)
+  return provenanceStampOfEntries(bundle, out, selection, bundleMode)
 }
 
 // The same stamp from pre-digested entries (sync's shape: a person-edited
 // path keeps its original stamp entry — the tool's last-written bytes —
 // which no text map holds anymore).
-export function provenanceStampOfEntries(bundle: string, files: Record<string, ProvenanceFile>, selection?: SelectionStamp): ProvenanceStamp {
+export function provenanceStampOfEntries(bundle: string, files: Record<string, ProvenanceFile>, selection?: SelectionStamp, bundleMode?: string | null): ProvenanceStamp {
   const out: Record<string, ProvenanceFile> = {}
   for (const path of Object.keys(files).sort()) {
     out[path] = files[path]!
@@ -155,14 +163,15 @@ export function provenanceStampOfEntries(bundle: string, files: Record<string, P
       .map((path) => `${path}\0${out[path]!.sha256}`)
       .join("\n"),
   )
-  return { bundle, bundleDigest, files: out, ...(selection !== undefined ? { selection } : {}) }
+  return { bundle, bundleDigest, files: out, ...(selection !== undefined ? { selection } : {}), ...(bundleMode !== undefined ? { bundleMode } : {}) }
 }
 
 // Serialize the sidecar (stable key order, trailing newline — house style).
 export function renderProvenanceStamp(stamp: ProvenanceStamp): string {
   const files: Record<string, ProvenanceFile> = {}
   for (const path of Object.keys(stamp.files).sort()) files[path] = stamp.files[path]!
-  return `${JSON.stringify({ bundle: stamp.bundle, bundleDigest: stamp.bundleDigest, files, ...(stamp.selection !== undefined ? { selection: stamp.selection } : {}) }, null, 2)}\n`
+  const { bundle, bundleDigest, selection, bundleMode } = stamp
+  return `${JSON.stringify({ bundle, bundleDigest, files, selection, bundleMode }, null, 2)}\n`
 }
 
 // Parse the sidecar; undefined when the text is not a stamp (an unparsable
@@ -200,7 +209,9 @@ export function parseProvenanceStamp(text: string): ProvenanceStamp | undefined 
     if (typeof candidate.modeIdentity !== "string" || !candidate.modeIdentity) return undefined
     selection = { mode: candidate.mode, modeIdentity: candidate.modeIdentity }
   }
-  return { bundle: record.bundle, bundleDigest: record.bundleDigest, files, ...(selection !== undefined ? { selection } : {}) }
+  const bundleMode = record.bundleMode === null || (typeof record.bundleMode === "string" && record.bundleMode.trim())
+    ? record.bundleMode : undefined
+  return { bundle: record.bundle, bundleDigest: record.bundleDigest, files, ...(selection !== undefined ? { selection } : {}), ...(bundleMode !== undefined ? { bundleMode } : {}) }
 }
 
 // The three-state truth for one managed file (plans/0100 D2). The direction

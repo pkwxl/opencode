@@ -106,19 +106,24 @@ const ANALYSIS = (clarified: boolean, roadmap = "- R-01 mt — port the core") =
 // transfer.test shape).
 const SURVEY_TYPE = ["# Survey", "", "Gate: human", "Phase-artifacts: survey.md", "", "## plan duties", "", "Inventory-level reading only.", "", "<!-- auto: eof -->", ""].join("\n")
 
-test("the analysis release names only the roadmap lines selecting a different bundle mode", async () => {
+test.each(["faithful", "local-coherence"])("the analysis release names only the mixed roadmap lines for %s", async (intent) => {
   const dir = await repo()
   await Bun.write(join(dir, ".gitignore"), ".auto/\ntmp/\n/AGENTS.md\n")
   await git(dir, "add", ".gitignore")
   await git(dir, "commit", "-qm", "ignore generated guidance")
-  await materializeIntentBundle(dir, parseIntentBundle((await resolveIntentBundle("faithful"))!))
+  const files = intent === "faithful" ? (await resolveIntentBundle(intent))! : {
+    "bundle.json": JSON.stringify({ name: intent, phases: "design,implement", mode: "debug" }),
+    [`intents/${intent}.md`]: `# ${intent}\n`,
+  }
+  const bundle = parseIntentBundle(files)
+  await materializeIntentBundle(dir, bundle)
   const doc = join(dir, "docs/analysis.md")
   await Bun.write(doc, ANALYSIS(false, [
     "- R-01 mt mode fix — port the core",
-    "- R-02 mt mode faithful — extend the port",
+    `- R-02 mt mode ${bundle.mode} — extend the port`,
     "- R-03 open — maintain the port",
   ].join("\n")))
-  const opts = { phases: "mt", intent: "faithful" }
+  const opts = { phases: "mt", intent }
   const pending = await captureAdvance(() => transferDeterministic(dir, opts))
   expect(pending.code).toBe(2)
   expect(pending.lines.filter((line) => line.includes("mixed composition"))).toHaveLength(1)
@@ -128,8 +133,8 @@ test("the analysis release names only the roadmap lines selecting a different bu
   expect(result.type).toBe("released")
   const notices = result.lines.filter((line) => line.includes("mixed composition"))
   expect(notices).toHaveLength(1)
-  expect(notices[0]).toContain('R-01 roadmap line in docs/analysis.md selects mode "fix" and intent bundle "faithful" selects "faithful"')
-  expect(notices[0]).toContain("`mode faithful`")
+  expect(notices[0]).toContain(`R-01 roadmap line in docs/analysis.md selects mode "fix" and intent bundle "${intent}" selects "${bundle.mode}"`)
+  expect(notices[0]).toContain(`\`mode ${bundle.mode}\``)
   expect(clarifiedMark(await Bun.file(doc).text())).toBe(true)
 })
 

@@ -24,9 +24,9 @@ import { bootstrapRepository, commitIdentityProblem, writeLocalIdentity } from "
 import { ensureInitGitignore } from "./gitignore"
 import { ensurePointer } from "./agents-block"
 import { loadIntents } from "./intent/load"
-import { bundleFileMap, bundleForIntent, bundleModeNotice, materializeIntentBundle, standingBundleModeRemedy, type IntentBundle } from "./bundle"
+import { bundleFileMap, bundleModeForIntent, bundleModeNotice, materializeIntentBundle, readBundleProvenance, standingBundleModeRemedy, type IntentBundle } from "./bundle"
 import { BRIEF_FILE, writeBrief } from "./brief"
-import { PROVENANCE_FILE, headingLines, parseProvenanceStamp, provenanceStampOfEntries, sha256Text } from "./provenance"
+import { provenanceStampOf } from "./provenance"
 import { loadModes } from "./mode"
 import { currentRound, plannedPhaseUnits, readPhases, type PhaseState } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
@@ -271,7 +271,8 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
   }
 
   const warnings = discarded.map((item) => `⚠ full overwrite drops the retired key ${item.key} = ${JSON.stringify(item.value)}: ${item.why}`)
-  const modeNotice = bundleModeNotice(input.bundle ?? bundleForIntent(config.intent), config.mode, "the standing config", (expected) => {
+  const stamp = config.intent === undefined ? undefined : await readBundleProvenance(dir)
+  const modeNotice = bundleModeNotice(input.bundle ?? bundleModeForIntent(config.intent, stamp), config.mode, "the standing config", (expected) => {
     if (!amend && input.bundle) return `Omit ${wording.modeKey} when installing this bundle to use its mode.`
     if (!amend) return `Use ${wording.modeKey} "${expected}" at init to align the selection.`
     return standingBundleModeRemedy(config.phases, expected)
@@ -302,10 +303,9 @@ export async function runConfigSequence(input: ConfigOpInput): Promise<ProjectCo
     // selection whose content the incoming bundle changed is named in the
     // output — the person's informed moment, never a refusal (idempotent
     // re-init stays; P8's detection, the drift named where it happens).
-    const existing = parseProvenanceStamp(await Bun.file(join(dir, PROVENANCE_FILE)).text().catch(() => ""))
-    if (existing !== undefined && existing.bundle === input.bundle.name) {
-      const incoming = provenanceStampOfEntries(input.bundle.name, Object.fromEntries(Object.entries(bundleFileMap(input.bundle)).map(([path, text]) => [path, { sha256: sha256Text(text), headings: headingLines(text) }])))
-      if (incoming.bundleDigest !== existing.bundleDigest) {
+    if (stamp?.bundle === input.bundle.name) {
+      const incoming = provenanceStampOf(input.bundle.name, bundleFileMap(input.bundle))
+      if (incoming.bundleDigest !== stamp.bundleDigest) {
         line(`ℹ intent bundle "${input.bundle.name}": the built-in changed since this project selected it — materializing the current bytes; person-edited files stay untouched (sync's rules; the selection drift also renders on status)`)
       }
     }

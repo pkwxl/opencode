@@ -116,7 +116,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Formulation floor invalidation → `src/formulate.ts` + `src/transfer.ts` + `test/policy-identity.test.ts` (0362, enacting 0319 E1)
 - Sync selection and overlay drift, retired prompt names → `src/sync.ts` + `src/template.ts` + `test/sync.test.ts` (0363, enacting 0319 E2)
 - The P15 prompt specification amendment → `docs/principles.md` + `docs/releases.md` (0355, enacting 0319 C5)
-- Bundle mode coherence at config selection, sync, and round release → `src/bundle.ts` + `src/config-op.ts` + `src/sync.ts` + `src/roadmap.ts` + `src/clarify.ts` + `src/plan.ts` (0333, enacting 0321 A5 with 0319 E3's shared mode check)
+- Bundle mode coherence at config selection, sync, and round release → `src/bundle.ts` + `src/provenance.ts` + `src/config-op.ts` + `src/sync.ts` + `src/roadmap.ts` + `src/clarify.ts` + `src/plan.ts` (0333; 0364)
 - The release gate (clean-tree check + destination scan, read-only) → `src/release.ts` + `src/document/process-refs.ts` + `../auto/src/index.ts` (the `release` row) (0103; 0119; 0173; 0176)
 - Close and force-close → `src/close.ts` (0053; 0207; 0318)
 - Branch isolation and landing (config `isolate`, `land`) → `src/land.ts` + `src/git-land.ts` + `../auto/src/index.ts` (the `land` row) (0073; 0074; 0155; 0192)

@@ -4213,6 +4213,42 @@ describe("CLI: sync (auto-core plans/0100 D4/D5)", () => {
     }
   })
 
+  test("a directory bundle still reports its manifest mode after its source is removed", async () => {
+    const root = await mkdtemp(join(tmpdir(), "auto-cli-local-coherence-"))
+    try {
+      const source = join(root, "bundle")
+      const dir = join(root, "project")
+      await mkdir(dir)
+      await Bun.write(join(source, "bundle.json"), JSON.stringify({ name: "local-coherence", phases: "design,implement", mode: "debug" }))
+      await Bun.write(join(source, "intents", "local-coherence.md"), "# local-coherence\n")
+      const notice = 'mixed composition: the standing config selects mode "fix" and intent bundle "local-coherence" selects "debug"'
+
+      const init = await runCli(["init", dir, "--intent", source, "--mode", "fix"])
+      expect(init.code).toBe(0)
+      expect(init.out).toContain(notice)
+      const stamp = Bun.file(join(dir, STAMP))
+      const stampText = await stamp.text()
+      expect(JSON.parse(stampText)).toMatchObject({ bundleMode: "debug", selection: { mode: "fix" } })
+      await rm(source, { recursive: true })
+
+      const amend = await runCli(["amend", dir, "--parallel", "low"])
+      expect(amend.code).toBe(0)
+      expect(amend.out).toContain(notice)
+      const sync = await runCli(["sync", dir, "--dryrun"])
+      expect(sync.code).toBe(0)
+      expect(sync.out).toContain(notice)
+      expect(sync.out).toContain('the materialized bundle "local-coherence" does not resolve')
+      expect(await stamp.text()).toBe(stampText)
+
+      const switchIntent = await runCli(["amend", dir, "--intent", "default"])
+      expect(switchIntent.code).toBe(0)
+      expect(switchIntent.out).not.toContain("mixed composition")
+      expect((await runCli(["sync", dir, "--dryrun"])).out).not.toContain("mixed composition")
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   test("sync applies a selection-only stamp refresh and reports untouched prompt overlays", async () => {
     const dir = await mkdtemp(join(tmpdir(), "auto-cli-sync-selection-"))
     try {

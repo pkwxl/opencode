@@ -408,6 +408,31 @@ describe("formatSyncPlan", () => {
   })
 })
 
+test("sync reports a manifest-only change in the bundle's recommended mode", async () => {
+  const dir = project()
+  const name = "sync-mode-recommendation"
+  const path = `intents/${name}.md`
+  const manifest = { name, phases: "design,implement", mode: "migrate" }
+  const files = { "bundle.json": JSON.stringify(manifest), [path]: `# ${name}\n` }
+  try {
+    await materializeIntentBundle(dir, parseIntentBundle(files), { mode: "migrate" })
+    await Bun.write(join(dir, ".opencode/auto/config.json"), JSON.stringify({ ...CONFIG_DEFAULTS, intent: name, phases: manifest.phases }))
+    const stamp = Bun.file(join(dir, PROVENANCE_FILE))
+    const before = parseProvenanceStamp(await stamp.text())!
+    registerIntentBundle(name, { ...files, "bundle.json": JSON.stringify({ ...manifest, mode: "fix" }) })
+
+    const plan = await planSync(dir)
+    expect(plan.writes).toEqual([])
+    expect(plan.modeNotice).toContain(`intent bundle "${name}" selects "fix"`)
+    expect(formatSyncPlan(plan)).toContain('changed its recommendation from mode "migrate" to mode "fix"')
+    expect(parseProvenanceStamp(plan.stampText!)).toEqual({ ...before, bundleMode: "fix" })
+    await applySync(dir, plan)
+    expect(syncWritesAnything(await planSync(dir))).toBe(false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 describe("selection and overlay drift (0319 E2)", () => {
   test("a bundle upgrade carries the mode selection and stamps the mode bytes it will write", async () => {
     const dir = project()

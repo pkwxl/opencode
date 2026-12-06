@@ -41,7 +41,7 @@
 // family's exit 1, never a green nothing.
 import { chmod, mkdir, readdir, rename, rmdir } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
-import { bundleFileMap, bundleForIntent, bundleModeNotice, resolveIntentBundle, parseIntentBundle, standingBundleModeRemedy } from "./bundle"
+import { bundleFileMap, bundleModeForIntent, bundleModeNotice, resolveIntentBundle, parseIntentBundle, standingBundleModeRemedy } from "./bundle"
 import { loadProjectConfig } from "./config"
 import { resolvedModeSource } from "./mode"
 import {
@@ -141,7 +141,7 @@ export async function planSync(dir: string, opts: SyncOpts = {}): Promise<SyncPl
     return { nothing: "no provenance stamp and the config's intent names no bundle — nothing materialized to sync", entries: [], writes: [], notices }
   }
   const bundle = files === undefined ? undefined : parseIntentBundle(files)
-  const activeBundle = config?.intent === bundle?.name ? bundle : bundleForIntent(config?.intent)
+  const activeBundle = bundle !== undefined && config?.intent === bundle.name ? bundle : bundleModeForIntent(config?.intent, stamp)
   const modeNotice = config && bundleModeNotice(activeBundle, config.mode, "the standing config", (expected) =>
     standingBundleModeRemedy(config.phases, expected))
   if (bundle === undefined) {
@@ -232,8 +232,13 @@ export async function planSync(dir: string, opts: SyncOpts = {}): Promise<SyncPl
   // fast-forward's new digest, an add, a retirement shrinking the managed
   // set, the bootstrap's first sidecar) always differs and always rides.
   const selection = stamp === undefined ? undefined : syncSelection(dir, stamp, binary, writes, notices)
+  const bundleMode = bundle.mode ?? null
+  if (stamp?.bundleMode !== undefined && stamp.bundleMode !== bundleMode) {
+    const label = (mode: string | null) => mode === null ? "no recommended mode" : `mode "${mode}"`
+    notices.push(`⚠ intent bundle "${bundleName}" changed its recommendation from ${label(stamp.bundleMode)} to ${label(bundleMode)}`)
+  }
   const nextStamp = writes.length > 0 || Object.keys(nextFiles).length > 0 || selection !== undefined
-    ? renderProvenanceStamp(provenanceStampOfEntries(bundleName, nextFiles, selection))
+    ? renderProvenanceStamp(provenanceStampOfEntries(bundleName, nextFiles, selection, bundleMode))
     : undefined
   const stampText2 = nextStamp !== undefined && nextStamp !== stampText ? nextStamp : undefined
   const openRound = await openRoundWarning(dir)

@@ -487,6 +487,8 @@ behavior-preserving change — one slot at a time.
   mode references no other layer's content; coherence is the bundle's.
   Plans/0333 enacts the shared mode selection check with 0321 A5. It uses
   the mode stamp from the bundle that supplies the selected intent pack.
+  [0364](0364-bundle-mode-provenance.md) carries that stamp through
+  materialization and sync, including bundles installed from a directory.
 
 **Gate:** a field round run under an upgraded binary, recorded under 0255's
 instrument.

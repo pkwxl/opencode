@@ -29,7 +29,7 @@
 // resolution that composes these. Pure parsing plus the one file read;
 // clarifiedMark comes from the phases domain like analysis's own use of it.
 import { join } from "node:path"
-import { bundleForIntent, bundleModeNotice } from "./bundle"
+import { bundleModeForIntent, bundleModeNotice, readBundleProvenance } from "./bundle"
 import { ROADMAP_HEADING, ROADMAP_LINE, ROADMAP_MODE, roadmapExample } from "./document/round-grammar"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
 import { resolveRoundMode } from "./mode"
@@ -59,9 +59,9 @@ export const normalizeNewlines = (text: string): string => text.replace(/\r\n/g,
 // release and the establishment; absent on every mode-less line.
 export type RoadmapRound = { round: number; phases: string; goal: string; kind?: "open"; mode?: string }
 
-export function roadmapModeNotices(rounds: readonly RoadmapRound[], intent: string | undefined): string[] {
+export async function roadmapModeNotices(dir: string, rounds: readonly RoadmapRound[], intent: string | undefined): Promise<string[]> {
   if (intent === undefined || !rounds.some((entry) => entry.mode !== undefined)) return []
-  const bundle = bundleForIntent(intent)
+  const bundle = bundleModeForIntent(intent, await readBundleProvenance(dir))
   return rounds.flatMap((entry) => {
     const notice = bundleModeNotice(bundle, entry.mode, `the ${roundDirName(entry.round)} roadmap line in ${ANALYSIS_DOC}`,
       (expected) => `To use the bundle's mode, set \`mode ${expected}\` on the roadmap line of an unopened round.`)

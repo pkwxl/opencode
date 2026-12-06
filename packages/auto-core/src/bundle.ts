@@ -20,7 +20,7 @@
 import { readFileSync } from "node:fs"
 import { chmod, mkdir, readdir, rename, rmdir } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
-import { PROVENANCE_FILE, compareProvenance, modeSelectionStamp, parseProvenanceStamp, provenanceStampOf, renderProvenanceStamp, selectionDriftRows, type ProvenanceComparison, type SelectionDriftRow, type SelectionStamp } from "./provenance"
+import { PROVENANCE_FILE, compareProvenance, modeSelectionStamp, parseProvenanceStamp, provenanceStampOf, renderProvenanceStamp, selectionDriftRows, type ProvenanceComparison, type ProvenanceStamp, type SelectionDriftRow, type SelectionStamp } from "./provenance"
 import { parseAssuranceTable } from "./assurance"
 import { parseIntentFile } from "./intent/load"
 import { guaranteesProblem } from "./intent/guarantees"
@@ -299,7 +299,7 @@ export async function materializeIntentBundle(dir: string, bundle: IntentBundle,
       if (modeText === undefined) throw new Error(`the selected mode "${selection.mode}" resolved to no mode file`)
       selectionStamp = modeSelectionStamp(selection.mode, modeText)
     }
-    await write(PROVENANCE_FILE, renderProvenanceStamp(provenanceStampOf(bundle.name, bundleFileMap(bundle), selectionStamp)))
+    await write(PROVENANCE_FILE, renderProvenanceStamp(provenanceStampOf(bundle.name, bundleFileMap(bundle), selectionStamp, bundle.mode ?? null)))
   } finally {
     // Never leave the driver workdir's directory behind (the lock's own
     // discipline): the rmdir rides only over an empty .auto, so an in-flight
@@ -338,9 +338,7 @@ export function bundleFileMap(bundle: IntentBundle): Record<string, string> {
 // nothing to compare against). Never throws; the pure comparison and the
 // message formatters live in src/provenance.ts.
 export async function provenanceComparison(dir: string): Promise<ProvenanceComparison | undefined> {
-  const text = await Bun.file(join(dir, PROVENANCE_FILE)).text().catch(() => undefined)
-  if (text === undefined) return undefined
-  const stamp = parseProvenanceStamp(text)
+  const stamp = await readBundleProvenance(dir)
   if (stamp === undefined) return undefined
   const files = await resolveIntentBundle(stamp.bundle)
   if (files === undefined) return undefined
@@ -360,9 +358,7 @@ export async function provenanceComparison(dir: string): Promise<ProvenanceCompa
 // resolves, or a pre-0335 stamp with no selection. Detection state only
 // (P8) — status renders the changed rows, sync remains the upgrade act.
 export async function selectionDrift(dir: string): Promise<SelectionDriftRow[]> {
-  const text = await Bun.file(join(dir, PROVENANCE_FILE)).text().catch(() => undefined)
-  if (text === undefined) return []
-  const stamp = parseProvenanceStamp(text)
+  const stamp = await readBundleProvenance(dir)
   if (stamp === undefined) return []
   const files = await resolveIntentBundle(stamp.bundle)
   const binary = files !== undefined ? bundleFileMap(parseIntentBundle(files)) : undefined
@@ -439,18 +435,29 @@ export function registeredIntentBundles(): string[] {
   return [...new Set([...Object.keys(builtinBundles()), ...registered.keys()])].sort()
 }
 
-// A project selects a pack by name. Only the named registry can identify
-// that pack's bundle here, without treating the selection as a directory.
+export async function readBundleProvenance(dir: string): Promise<ProvenanceStamp | undefined> {
+  return parseProvenanceStamp(await Bun.file(join(dir, PROVENANCE_FILE)).text().catch(() => ""))
+}
+
+type BundleMode = Pick<IntentBundle, "name" | "mode">
+
 export function bundleForIntent(intent: string | undefined): IntentBundle | undefined {
-  if (intent === undefined) return undefined
-  const files = namedBundleFiles(intent)
+  const files = intent === undefined ? undefined : namedBundleFiles(intent)
   return files === undefined ? undefined : parseIntentBundle(files)
+}
+
+// The selected pack uses its materialized bundle's recommendation. Older
+// sidecars can only resolve it through the named registry.
+export function bundleModeForIntent(intent: string | undefined, stamp?: ProvenanceStamp): BundleMode | undefined {
+  if (intent === undefined) return undefined
+  if (stamp?.bundle === intent && stamp.bundleMode !== undefined) return { name: intent, mode: stamp.bundleMode ?? undefined }
+  return bundleForIntent(intent)
 }
 
 // The bundle's stamp is the expected selection, including manifest overrides.
 // A bundle that makes no mode selection has no mismatch to report.
 export function bundleModeNotice(
-  bundle: IntentBundle | undefined,
+  bundle: BundleMode | undefined,
   mode: string | undefined,
   selection: string,
   remedy: (expected: string) => string,

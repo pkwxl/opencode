@@ -169,7 +169,7 @@ async function evaluateClarification(directory: string, opts: ClarifyOptions, ap
     // posture teaches what a round without a proposal keeps: its gate.
     const briefs = roundBriefProposals(raw)
     const rounds = roadmapRounds(raw)
-    const modeNotices = opts.phases === "m" ? [] : roadmapModeNotices(rounds, opts.intent)
+    const modeNotices = opts.phases === "m" ? [] : await roadmapModeNotices(directory, rounds, opts.intent)
     return await apply(
       directory,
       ANALYSIS_DOC,

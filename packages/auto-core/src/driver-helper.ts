@@ -329,7 +329,7 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
         }
         if (problems.length) stopLines.push(...analysisHeldLines(dir, advance, problems), ...(await analysisOrderLines(dir)))
         else if (!clarifiedMark(raw)) {
-          const notices = manual ? [] : roadmapModeNotices(roadmapRounds(raw), opts.intent)
+          const notices = manual ? [] : await roadmapModeNotices(dir, roadmapRounds(raw), opts.intent)
           stopLines.push(...analysisAwaitingLines(dir, advance, surveyForks(raw)), ...notices, ...(await analysisOrderLines(dir)))
         }
         else {

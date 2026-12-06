@@ -886,7 +886,7 @@ export async function establishRoundSetup(
         remedy: "the mode it names",
       }
     }
-    modeNotice = roadmapModeNotices([entry], opts.intent)[0]
+    modeNotice = (await roadmapModeNotices(dir, [entry], opts.intent))[0]
   }
   let state: PhaseState | undefined
   try {
@@ -1247,7 +1247,7 @@ export async function analysisGate(
   }
   if (!clarifiedMark(raw)) {
     await ensurePointer(dir, { guidance: { kind: "analysis", manual: opts.manual } })
-    const notices = opts.manual ? [] : roadmapModeNotices(roadmapRounds(raw), opts.intent)
+    const notices = opts.manual ? [] : await roadmapModeNotices(dir, roadmapRounds(raw), opts.intent)
     return { type: "stop", code: 2, lines: [...analysisAwaitingLines(dir, command, surveyForks(raw)), ...notices, ...(await analysisOrderLines(dir))] }
   }
   // The release (row 0d's shape): the approved brief proposal installs
