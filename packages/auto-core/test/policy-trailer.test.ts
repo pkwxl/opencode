@@ -931,7 +931,9 @@ describe("the tree moves under a live lease", () => {
       })).events)
       expect(moved).not.toBe(claimed)
       write(dir, `docs/${unit}/todo.md`, reply(PLAN_INPUT, PLAN_INPUT_DOC))
-      const receipt = await landed(coordinator.report(worker, grant.id, grant.lease, "ended"))
+      const report = coordinator.report(worker, grant.id, grant.lease, "ended")
+      expect((await report).policyDrift).toEqual({ layers: ["frame"] })
+      const receipt = await landed(report)
       expect(policyLines(body(dir, receipt.commit))).toContain(`Auto-Policy-Frame: ${claimed}`)
       // The landed document's stamps are the settlement's: the floor never
       // renders the moved template, so its frame is the floor's own and

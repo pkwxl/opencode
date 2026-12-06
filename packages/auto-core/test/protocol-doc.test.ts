@@ -160,7 +160,7 @@ describe("protocol-doc ratchet (core, plans/0280)", () => {
     expect(doc).toContain("no `policy` key at all — never `null`")
     expect(doc).toContain("the value is the coordinator's own record, untouched")
     expect(doc).toContain("carries none — no brief is rendered for a notice")
-    expect(doc).toContain("Nothing on the wire compares a recorded record with a")
+    expect(doc).toContain("Each `menu.leases` row on `ready` and `heartbeat`")
     // Named at each surface: the envelope paragraph, the four routes'
     // letters, the menu's lead-in, the commit's carrier.
     expect(doc).toContain("defined once under The policy record (plans/0353)")
@@ -182,7 +182,7 @@ describe("protocol-doc ratchet (core, plans/0280)", () => {
     // own property exactly when the grant carries one — and every grant
     // kind carries it as its own.
     expect(coordinator).toContain('touches?: readonly string[]; policy?: PolicyRecord }[]')
-    expect(coordinator).toContain('Pick<Grant, "kind" | "deadline" | "attempt"> & { policy?: PolicyRecord })[]')
+    expect(coordinator).toContain('Pick<Grant, "kind" | "deadline" | "attempt"> & { policy?: PolicyRecord } & PolicyDriftNotice)[]')
     expect(coordinator).toContain("...(step.policy !== undefined ? { policy: step.policy } : {})")
     expect(coordinator).toContain("...(policy !== undefined ? { policy } : {})")
     expect(steps).toContain("type PolicyStamp = { policy?: PolicyRecord }")

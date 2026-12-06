@@ -1,15 +1,16 @@
 // Program W's holder side (0275). One process owns one worker channel.
 // Run on the workspace host. The child consumes the brief on stdin.
 import { setTimeout as delay } from "node:timers/promises"
+import { policyDriftText, type PolicyDriftNotice } from "@opencode-ai/auto-core/policy-identity"
 import { EXECUTOR_PROTOCOL } from "@opencode-ai/auto-core/executor-coordinator"
 
 type Kind = "execute" | "verify" | "fix" | "formulate" | "synthesize" | "distill" | "audit"
 type Pair = { step: string; lease: string }
-type Held = Pair & { deadline: number; kind: Kind }
+type Held = Pair & { deadline: number; kind: Kind } & PolicyDriftNotice
 type Menu = { leases: Held[]; claimable: { unit: string; kinds: Kind[] }[] }
 type Grant = { id: string; lease: string; deadline: number; workspace: string; prompt: string; kind: Kind }
 type Notice = { kind: "wait" | "done" | "blocked" | "settled" | "phase-boundary"; retryAfter?: number; detail?: string; remedy?: string; summary?: string }
-type Reply = { protocol: number; menu?: Menu; step?: Grant | Notice }
+type Reply = { protocol: number; menu?: Menu; step?: (Grant | Notice) & PolicyDriftNotice }
 type Request = (route: "heartbeat" | "claim" | "report" | "ready" | "release", body: object, signal?: AbortSignal) => Promise<Reply>
 
 function live(deadline: number) {
@@ -19,7 +20,7 @@ function live(deadline: number) {
 // Stop at the last acknowledged deadline even if a renewal request hangs.
 // An unchanged deadline is the coordinator's cap. Wait out its remaining
 // time without shortening the interval into a busy loop.
-async function renew(grant: Grant, pair: Pair, request: Request, signal: AbortSignal) {
+async function renew(grant: Grant, pair: Pair, request: Request, signal: AbortSignal, showPolicy: (notice?: PolicyDriftNotice) => void) {
   let deadline = grant.deadline
   while (live(deadline)) {
     const remaining = deadline - Date.now()
@@ -29,6 +30,7 @@ async function renew(grant: Grant, pair: Pair, request: Request, signal: AbortSi
     const { menu } = await request("heartbeat", { leases: [pair] }, AbortSignal.any([signal, untilExpiry]))
     const held = menu?.leases.find(row => row.step === pair.step && row.lease === pair.lease)
     if (!live(deadline) || !held || !live(held.deadline)) break
+    showPolicy(held)
     if (held.deadline === deadline) {
       await delay(Math.max(1, deadline - Date.now()), undefined, { signal })
       break
@@ -38,10 +40,23 @@ async function renew(grant: Grant, pair: Pair, request: Request, signal: AbortSi
   throw new Error("The executor lease expired or disappeared.")
 }
 
-export async function serveGrant(grant: Grant, command: string[], request: Request, shutdown: AbortSignal) {
+export async function serveGrant(grant: Grant & PolicyDriftNotice, command: string[], request: Request, shutdown: AbortSignal) {
   const pair = { step: grant.id, lease: grant.lease }
   if (!live(grant.deadline)) throw new Error("The grant expired before dispatch.")
-  if (shutdown.aborted) return request("release", pair)
+  let shown: string | undefined
+  const showPolicy = (notice?: PolicyDriftNotice) => {
+    const drift = notice?.policyDrift
+    const line = drift && policyDriftText(drift)
+    if (line && line !== shown) console.warn(`${grant.id}: ${line}. The original brief governs this lease.`)
+    shown = line
+  }
+  showPolicy(grant)
+  const release = async () => {
+    const reply = await request("release", pair)
+    showPolicy(reply.step)
+    return reply
+  }
+  if (shutdown.aborted) return release()
 
   let child: Bun.Subprocess
   try {
@@ -49,7 +64,7 @@ export async function serveGrant(grant: Grant, command: string[], request: Reque
       cwd: grant.workspace, stdin: new Blob([grant.prompt]), stdout: "inherit", stderr: "inherit", detached: true,
     })
   } catch (error) {
-    await request("release", pair)
+    await release()
     throw error
   }
 
@@ -59,7 +74,7 @@ export async function serveGrant(grant: Grant, command: string[], request: Reque
   try {
     const status = await Promise.race([
       child.exited,
-      renew(grant, pair, request, AbortSignal.any([shutdown, finished.signal])),
+      renew(grant, pair, request, AbortSignal.any([shutdown, finished.signal]), showPolicy),
     ])
     if (status === 0 && !shutdown.aborted) outcome = "ended"
     else if (!shutdown.aborted) failure = new Error(`Executor child exited with status ${status}.`)
@@ -77,6 +92,7 @@ export async function serveGrant(grant: Grant, command: string[], request: Reque
     await child.exited
   }
   const reply = await request("report", { ...pair, outcome })
+  showPolicy(reply.step)
   if (failure && !shutdown.aborted) throw failure
   return reply
 }

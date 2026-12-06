@@ -13,7 +13,7 @@ import { constraintPitfallResolves, handoffStatus, parkDirective, parseResult, r
 import { taskArtifactSpecs } from "./document/spec"
 import { parseIndex, parseUnitDoc, tickedIndex } from "./document/unit"
 import { parkCheck, STEER_CHAIN_BOUND } from "./task-handoff"
-import { ACTOR_OF_REASON, composeSynthesizedTodo, readExecutorAdmissionBlock, readExecutorParkPlan, readExecutorPreview, readExecutorFollowUp, planPhaseOf, type Actor, type ExecutorPreview, type FixPreview, type VerificationPreview } from "./executor-steps"
+import { ACTOR_OF_REASON, composeSynthesizedTodo, readExecutorAdmissionBlock, readExecutorParkPlan, readExecutorPreview, readExecutorFollowUp, readLiveGrantPolicy, planPhaseOf, type Actor, type ExecutorPreview, type FixPreview, type VerificationPreview } from "./executor-steps"
 import {
   ensureExecutorWorkspace, executorWorkspacePath, ExecutorWorktreeError, landExecutorWorkspace,
   prepareExecutorLanding, removeExecutorWorkspace, validExecutorLanding, validExecutorWorkspace,
@@ -25,7 +25,7 @@ import { contentAtBase, EMPTY_TREE, git, identityArgs, message, repoRoots, statu
 import { log } from "./log"
 import { docEligible, docScope, scopesDisjoint } from "./lane-scope"
 import { acquireRunLock, liveRunLock } from "./lock"
-import { policyTrailerLines, type PolicyRecord } from "./policy-identity"
+import { comparePolicy, policyTrailerLines, type PolicyDriftNotice, type PolicyRecord } from "./policy-identity"
 import { currentPhase, parseQualifiedPhase, readPhases, type PhaseState, type PhaseUnit } from "./phases"
 import { taskNumber } from "./numbering"
 import { declinePlanLoad, loadPlan, markDone, parkedWaiting, plannedTaskProblems, readyTasks, runtimeParked, setParked, takenTaskIds, taskStatePaths, type Task } from "./tasks"
@@ -189,7 +189,7 @@ type BudgetBlock = { kind: "blocked"; reason: "attemptsExhausted" | "fixBudget";
 type SettledStep = { kind: "settled"; unit: string; commit: string; detail: string }
 type DerivedStep = Exclude<ExecutorPreview, Execute | Formulate | Synthesize | Distill | Audit> | BlockedReport | LeaseWait | BudgetBlock | SettledStep
 type Decision = DerivedStep | (Candidate & { scope?: readonly string[]; worktree?: true })
-type Claim = DerivedStep | Grant
+type Claim = (DerivedStep | Grant) & PolicyDriftNotice
 type LeaseKey = { step: string; lease: string }
 // The pending person items on the read surface (0271, re-keyed by 0282 onto
 // the document-derived gates alone): the ask channel is gone — no question
@@ -227,12 +227,11 @@ type MenuPending =
 // lease row the record claimed at its issuance, read from the ledger and
 // never re-derived. An own property present exactly when the grant carries
 // one; no record, no key (never a null) — an entry the ledger holds from
-// before plans/0352 rides the row with the pre-ruling keys alone. Nothing
-// here compares a recorded record with a live one: the lease rule (0319 "One
-// rule binds them under pull") is the drift family's, Stage C4.
+// before plans/0352 rides the row with the pre-ruling keys alone. The
+// separate policyDrift notice describes the live comparison when it differs.
 type Menu = {
   claimable: { unit: string; title: string; kinds: [Grant["kind"]]; touches?: readonly string[]; policy?: PolicyRecord }[]
-  leases: (LeaseKey & Pick<Grant, "kind" | "deadline" | "attempt"> & { policy?: PolicyRecord })[]
+  leases: (LeaseKey & Pick<Grant, "kind" | "deadline" | "attempt"> & { policy?: PolicyRecord } & PolicyDriftNotice)[]
   // 0308: the parked units as additive menu rows — the dependency waits the
   // workflow itself clears (the blocker's completion, ordinary claimable
   // work), named with their blocker so a reading agent sees a non-claimable
@@ -950,8 +949,8 @@ export async function openExecutorCoordinator(
   brief(holder: Holder, task: string, kind?: Grant["kind"]): Promise<Claim>
   verification(holder: Holder): Promise<DerivedStep | VerificationPreview>
   heartbeat(holder: Holder, leases: readonly LeaseKey[]): Promise<Menu>
-  release(holder: Holder, step: string, lease: string): Promise<DerivedStep>
-  report(holder: Holder, step: string, lease: string, outcome: "ended" | "failed", note?: string): Promise<Receipt | DerivedStep>
+  release(holder: Holder, step: string, lease: string): Promise<DerivedStep & PolicyDriftNotice>
+  report(holder: Holder, step: string, lease: string, outcome: "ended" | "failed", note?: string): Promise<(Receipt | DerivedStep) & PolicyDriftNotice>
   next(holder: Holder): Promise<DerivedStep>
   reconcile(unit?: string): Promise<{ lines: string[] }>
   busy(): Promise<boolean>
@@ -1056,6 +1055,34 @@ export async function openExecutorCoordinator(
     } catch (error) {
       return workspaceBlock(error)
     }
+  }
+
+  async function leasePolicyNotice(entry: Entry): Promise<PolicyDriftNotice> {
+    const { grant } = entry
+    if (grant.policy === undefined) return {}
+    let livePolicy: PolicyRecord | undefined
+    try {
+      const checkout = grant.workspace
+      const floor = grant.kind === "synthesize"
+        ? await contentAtBase(dir, [{ root: dir, sha: entry.base }], taskStatePaths(grant.unit).pending)
+        : undefined
+      const landed = lastLanded(grant.unit)?.booking?.receipt
+      const text = floor?.ok ? floor.text : undefined
+      if (floor === undefined || text !== undefined) {
+        livePolicy = await readLiveGrantPolicy(dir, grant, {
+          checkout,
+          scoped: !!entry.scope,
+          worktree: !!entry.worktree,
+          continuation: entry.predecessor !== undefined || (landed?.kind === "landed" && landed.continuation === true),
+          ...(text !== undefined ? { floor: { unit: grant.unit, text } } : {}),
+        })
+      }
+    } catch {
+      // The original grant remains usable when the live sources cannot
+      // be read. The advisory reply still distinguishes that from equality.
+    }
+    const policyDrift = comparePolicy(grant.policy, livePolicy)
+    return policyDrift === undefined ? {} : { policyDrift }
   }
 
   async function grantCheckout(holder: Holder, entry: Entry): Promise<Claim> {
@@ -2551,11 +2578,14 @@ export async function openExecutorCoordinator(
       ? parkedWaiting(parkPlan).map(({ id, title, parked }) => ({ unit: id, title, blocker: parked! }))
       : []
     // The lease arm: the caller's live leases, each row the claimed grant's
-    // own facts and its claimed record read from the ledger (plans/0353) —
-    // the arm returns below before any derivation, so a tree that moved
-    // after the claim moves no live row.
-    const leases: Menu["leases"] = entries.filter((entry) => live(entry, at) && sameHolder(entry.holder, holder))
-      .map(({ grant: { id: step, lease, kind, deadline, attempt, policy } }) => ({ step, lease, kind, deadline, attempt, ...(policy !== undefined ? { policy } : {}) }))
+    // own facts and claimed record. Any live comparison belongs to the
+    // reply alone, and never replaces the grant's policy in the ledger.
+    const leases: Menu["leases"] = []
+    for (const entry of entries) {
+      if (!live(entry, at) || !sameHolder(entry.holder, holder)) continue
+      const { id: step, lease, kind, deadline, attempt, policy } = entry.grant
+      leases.push({ step, lease, kind, deadline, attempt, ...(policy !== undefined ? { policy } : {}), ...await leasePolicyNotice(entry) })
+    }
     if (leases.length) return { claimable: [], leases, types, waiting, pending }
     const claimable: Menu["claimable"] = []
     let held: MenuPending | undefined
@@ -3035,8 +3065,8 @@ export async function openExecutorCoordinator(
       const at = now()
       const held = entries.findLast((entry) => live(entry, at) && sameHolder(entry.holder, holder))
       if (held) return (kind === undefined || kind === held.grant.kind) && (task === undefined || task === held.grant.unit)
-        ? grantCheckout(holder, held)
-        : leaseWait(held)
+        ? { ...await grantCheckout(holder, held), ...await leasePolicyNotice(held) }
+        : { ...leaseWait(held), ...await leasePolicyNotice(held) }
       // The report already authorized settlement. A replacement's claim can
       // finish it without impersonating the original holder or booking again.
       const booked = pendingReport()
@@ -3116,7 +3146,7 @@ export async function openExecutorCoordinator(
       // pair. Reading it back neither renews the lease nor runs settlement.
       if (last?.booking?.outcome === "ended" && !last.booking.receipt &&
           (kind === undefined || kind === last.grant.kind) && sameHolder(last.holder, holder)) {
-        return withAnswers(holder, last.grant)
+        return { ...withAnswers(holder, last.grant), ...await leasePolicyNotice(last) }
       }
       if (last && (kind === undefined || kind === last.grant.kind) && live(last, now())) {
         // plans/0344: a live lease asked under another holder is the
@@ -3126,7 +3156,7 @@ export async function openExecutorCoordinator(
           return { kind: "wait", reason: "in-flight", actor: "executor", detail: "Retry the claim to complete workspace creation." }
         }
         const checkout = await openCheckout(last)
-        return typeof checkout === "string" ? withAnswers(holder, last.grant) : checkout
+        return { ...(typeof checkout === "string" ? withAnswers(holder, last.grant) : checkout), ...await leasePolicyNotice(last) }
       }
       return { kind: "wait", reason: "not-ready", actor: "executor", detail: `This channel has no live brief for ${task}.` }
     }),
@@ -3159,11 +3189,13 @@ export async function openExecutorCoordinator(
       if (!sameHolder(entry.holder, holder)) return live(entry, at) ? holderMismatchWait(entry, holder) : withoutGrant(await select(holder, at))
       if (entry.released) return withoutGrant(await select(holder, at))
       if (entry.booking || !live(entry, at)) return waitForSuccessor(entry, at) ?? withoutGrant(await select(holder, at))
+      const notice = await leasePolicyNotice(entry)
       await persist(entries.map((item) => item === entry ? { ...item, released: true } : item))
-      return withoutGrant(await select(holder, at))
+      return { ...withoutGrant(await select(holder, at)), ...notice }
     }),
     report: (holder, step, lease, outcome, note) => serialize(async () => {
       let entry = lookup(step, lease)
+      let notice: PolicyDriftNotice
       const at = now()
       if (outcome !== "ended" && outcome !== "failed") throw new Error("Invalid report outcome.")
       if (!sameHolder(entry.holder, holder)) return live(entry, at) ? holderMismatchWait(entry, holder) : withoutGrant(await select(holder, at))
@@ -3178,18 +3210,20 @@ export async function openExecutorCoordinator(
         if (entry.booking.receipt?.kind === "reconciled") return entry.booking.receipt
         if (entry.booking.outcome !== outcome) throw new ExecutorRequestError("The report outcome conflicts with the booked outcome.")
         if (entry.booking.receipt) return entry.booking.receipt
+        notice = await leasePolicyNotice(entry)
       } else {
         if (!live(entry, at)) return waitForSuccessor(entry, at) ?? withoutGrant(await select(holder, at))
-        if (pendingReport()) return { kind: "wait", reason: "in-flight", actor: "workflow", detail: "A previous report requires settlement first." }
+        notice = await leasePolicyNotice(entry)
+        if (pendingReport()) return { kind: "wait", reason: "in-flight", actor: "workflow", detail: "A previous report requires settlement first.", ...notice }
         entry = await book(entry, outcome === "failed"
           ? { outcome, note, receipt: { kind: "without-landing", reason: "failed" } }
           : { outcome, note })
         checkpoint?.("booked")
       }
       const booking = entry.booking!
-      if (booking.receipt) return booking.receipt
+      if (booking.receipt) return { ...booking.receipt, ...notice }
       if (booking.outcome !== "ended") throw new Error("Invalid executor booking.")
-      return settle(entry, booking)
+      return { ...await settle(entry, booking), ...notice }
     }),
     next: (holder) => serialize(async () => withoutGrant(await select(holder, now()))),
     // The person's reconciliation act (0287): the deterministic-op arm of

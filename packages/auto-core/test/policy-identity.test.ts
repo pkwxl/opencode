@@ -14,6 +14,9 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { BRIEF_FILE } from "../src/brief"
 import { CONFIG_FILE } from "../src/config"
+import { applyFix, formatFixPlan, planFix } from "../src/config-fix"
+import { renderHelperBrief } from "../src/driver-helper"
+import { renderStatus } from "../src/status"
 import { parseUnitDoc, UNIT_FIELD_LINE } from "../src/document/unit"
 import { composeSynthesizedTodo, constructPhaseFloor, readExecutorPreview, readFormulationBaseInput, readSynthesisAssembly } from "../src/executor-steps"
 import { openExecutorCoordinator } from "../src/executor-coordinator"
@@ -26,6 +29,7 @@ import {
   LAYER_ORDER,
   POLICY_FIELD_LAYERS,
   POLICY_FIELD_NAMES,
+  comparePolicy,
   compositionOf,
   frameTextsOf,
   policyFieldLines,
@@ -355,6 +359,15 @@ describe("what a composition binds — the round layer's documents", () => {
 
 // —— the formulation todo's stamps ——
 
+test("policy comparison distinguishes equal, absent and unavailable records and names added or removed layers", () => {
+  const recorded = policyRecord({ mode: "old mode", unit: "task text" })
+  expect(comparePolicy(undefined, recorded)).toBeUndefined()
+  expect(comparePolicy(recorded, recorded)).toBeUndefined()
+  expect(comparePolicy(recorded, undefined)).toEqual({ unavailable: true })
+  expect(comparePolicy(recorded, policyRecord({ frame: [["whole", "new frame"]], mode: "old mode" })))
+    .toEqual({ layers: ["frame", "unit"] })
+})
+
 describe("the formulation todo's stamps (plans/0319 Stage C1)", () => {
   test("determinism: the same tree derives the same record, and the landed todo carries it — five fields after the digest, each the record's own value", async () => {
     const { dir, phase } = await everyLayerProject()
@@ -377,6 +390,29 @@ describe("the formulation todo's stamps (plans/0319 Stage C1)", () => {
     expect(block.slice(-6).map((line) => line.split(":")[0])).toEqual(["Floor-Digest", ...POLICY_FIELD_NAMES])
     expect(block.slice(-5).join("\n")).toBe(policyFieldLines(first).join("\n"))
     for (const value of Object.values(first.layers)) expect(value).toMatch(HEX64)
+  })
+
+  test("status, driver-helper and fix name the same floor drift and leave its stamps intact", async () => {
+    const { dir, phase } = await everyLayerProject()
+    const landed = await constructPhaseFloor(dir, phase)
+    if (landed.type !== "constructed") throw new Error(JSON.stringify(landed))
+    const path = `docs/${landed.id}/todo.md`
+    const todo = readFileSync(join(dir, path), "utf8")
+    const rows = async () => [
+      (await renderStatus(dir)).join("\n"),
+      (await renderHelperBrief(dir, { phases: "probe" })).join("\n"),
+      formatFixPlan(await planFix(dir)),
+    ]
+    for (const view of await rows()) expect(view).not.toContain("policy drift")
+    write(dir, ".opencode/auto/modes/probe.md", MODE_TWO_EXEC)
+    write(dir, ".opencode/auto/prompts/_partials.md", `# Shared prompt partials\n\n## doc-layout\n\n${BUILTIN_PARTIALS["doc-layout"]}\nC4: project overlay.\n`)
+    for (const view of await rows()) expect(view).toContain(`${path}: policy drift in frame, mode`)
+    const fix = await planFix(dir)
+    expect(fix.findings.find((finding) => finding.policyDrift)?.class).toBe("info")
+    await applyFix(fix)
+    expect(readFileSync(join(dir, path), "utf8")).toBe(todo)
+    write(dir, path, strip(todo))
+    for (const view of await rows()) expect(view).not.toContain("policy drift")
   })
 
   test("layer independence: an edit of one layer's content moves that layer's stamp alone", async () => {

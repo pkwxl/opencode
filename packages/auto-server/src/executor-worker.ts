@@ -23,6 +23,10 @@ const policyOf = (step: { policy?: PolicyRecord }): { policy?: PolicyRecord } =>
 // Exported for the wire serialization pin (test/executor-wire.test.ts,
 // plans/0294): the per-kind serializer alone, detached from the coordinator.
 export function wireStep(step: Step): Record<string, unknown> {
+  return { ...wireStepBody(step), ...(step.policyDrift === undefined ? {} : { policyDrift: step.policyDrift }) }
+}
+
+function wireStepBody(step: Step): Record<string, unknown> {
   switch (step.kind) {
     case "execute": {
       if (!("lease" in step)) throw new Error("Executor returned an unleased execute step.")
@@ -146,7 +150,9 @@ export async function perform(coordinator: Coordinator, request: StepRequest, li
         // A reconciled receipt answers a late report over a dead lease the
         // same way a consumed landing does (0287): the holder's chain ends —
         // the unit closed without the share — and the next step routes it on.
-        const step = result.kind === "landed" || result.kind === "without-landing" || result.kind === "reconciled" ? await coordinator.next(holder) : result
+        const step = result.kind === "landed" || result.kind === "without-landing" || result.kind === "reconciled"
+          ? { ...await coordinator.next(holder), ...(result.policyDrift === undefined ? {} : { policyDrift: result.policyDrift }) }
+          : result
         payload = { step: wireStep(step) }
         break
       }

@@ -163,3 +163,18 @@ test("the policy record rides every grant kind — present and the grant's own o
     expect(wireStep({ ...notice, policy: record } as Step)).toEqual(wireStep(notice as Step))
   }
 })
+
+test("policy drift survives report settlement and routing to a terminal step", async () => {
+  const policyDrift = { layers: ["mode"] } as const
+  const coordinator = {
+    report: async () => ({ kind: "landed", commit: "landed", policyDrift }),
+    next: async () => ({ kind: "done" }),
+  } as unknown as Parameters<typeof perform>[0]
+  const request: StepRequest = {
+    v: PROTOCOL_VERSION, type: "step-request", id: "req-drift", route: "report", token: "worker",
+    body: { step: "T-001 exec 1", lease: "lease", outcome: "ended" },
+  }
+  const reply = await perform(coordinator, request, "line", "run-1")
+  expect(reply.status).toBe(200)
+  expect(reply.body).toMatchObject({ step: { kind: "done", policyDrift } })
+})

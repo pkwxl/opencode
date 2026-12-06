@@ -502,6 +502,10 @@ const SUBDOMAIN: Record<string, Subdomain> = {
   "work-order": "pipeline",
   "executor-steps": "pipeline",
   "executor-coordinator": "pipeline",
+  // C4's fix view reads the formulation-floor composition. Init and amend
+  // use fix's hint alongside their own project setup reads.
+  "config-fix": "pipeline",
+  "config-op": "pipeline",
   "task-handoff": "pipeline",
   "lane-scope": "pipeline",
   // The 0082 blockage family and the charter clamp (pipeline beside the
@@ -514,7 +518,6 @@ const SUBDOMAIN: Record<string, Subdomain> = {
   log: "runtime",
   opts: "runtime",
   config: "runtime",
-  "config-fix": "runtime",
   // The root-symlink external_directory stamp (plans/0122): init-time
   // config-layer machinery beside config-fix — node builtins plus, since
   // plans/0188 D3, the one git spawn (rev-parse --show-toplevel, the base
@@ -549,10 +552,6 @@ const SUBDOMAIN: Record<string, Subdomain> = {
   // stamp) and config (the bootstrap's intent key) — the config-fix seat.
   sync: "runtime",
   shell: "runtime",
-  // The one init/amend sequence (plans/0193 D4): the config layer's own
-  // seat — beside config/config-fix/external-dirs, over the allowed
-  // runtime→kernel edge for git's bootstrap and identity probes.
-  "config-op": "runtime",
   // The run banner's emitter family (plans/0193 D1): runtime beside
   // config/shell — pure line assembly, the same seat the status view and
   // the shells' entries reach without a driver edge.

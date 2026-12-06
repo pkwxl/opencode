@@ -312,10 +312,21 @@ layer unit
 - **What it is for.** The record names which content produced the unit: a
   reader comparing two records sees which layer's content moved between
   them. It orders nothing — which record is newer is `build`'s and Git
-  history's to say. Nothing on the wire compares a recorded record with a
-  live composition, and no holder act depends on the field; a grant without
-  the key was recorded before the record existed (a ledger entry from before
-  plans/0352, a daemon built before it) and is worked the same.
+  history's to say. A grant from before the policy record existed is worked
+  the same and has no live comparison.
+- **`policyDrift`** — `{ "layers": ["mode", ...] }` lists the layers whose
+  current identities differ from the claim, in policy layer order.
+  `{ "unavailable": true }` means the current composition could not be
+  resolved. The key is absent when the records agree or no claim record
+  exists.
+- **Where drift rides.** Each `menu.leases` row on `ready` and `heartbeat`
+  compares the caller's live lease. A held `claim` or `brief`, an accepted
+  `release`, and a `report` of a live lease or pending booking return the
+  notice on `step` if one applies. A report's notice follows its reply even
+  when the reply routes to the next step. Drift is advisory. Follow the
+  original brief through settlement or release the lease to let a new claim
+  render from the current policy. The person controls changes to policy
+  sources. The claimed `policy` remains the source of the share's trailers.
 
 ## The menu, the catalog, and the fence
 

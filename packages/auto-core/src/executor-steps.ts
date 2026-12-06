@@ -9,7 +9,7 @@ import { ANALYSIS_DOC, roundBriefPath, taskDir, taskDocPaths } from "./docpaths"
 import { parseUnitDoc } from "./document/unit"
 import { handoffStatus, validHandover } from "./document/roles"
 import { parkReleaseNote } from "./task-handoff"
-import { awaitingFormulation, constructFormulation, formulationAcceptance, formulationNumber } from "./formulate"
+import { awaitingFormulation, constructFormulation, formulationAcceptance, formulationNumber, isFormulation } from "./formulate"
 import { priorRoundBlock, readFormulationSources } from "./formulate-parts"
 import {
   PRIOR_ROUND_SOURCE,
@@ -23,7 +23,7 @@ import { testLanesProblem } from "./intent/test-lanes"
 import { docEligible } from "./lane-scope"
 import { resolveRoundMode, type ModeSpec } from "./mode"
 import { DEFAULT_CONTEXT_LIMIT } from "./opts"
-import { frameTextsOf, policyRecord, readRoundTexts, registryTexts, type BoundText, type PolicyRecord, type RoundSource } from "./policy-identity"
+import { comparePolicy, frameTextsOf, policyDriftText, policyFieldRecord, policyRecord, readRoundTexts, registryTexts, type BoundText, type PolicyRecord, type RoundSource } from "./policy-identity"
 import { taskNumber, taskNumberFloor } from "./numbering"
 import { currentPhase, currentRound, phaseGateProblems, phaseGates, phaseHandoverDoc, phaseState, phaseSurveyDoc, phaseTitle, readPhases, type PhaseState, type PhaseUnit } from "./phases"
 import { loadPhaseTypes } from "./phases/custom"
@@ -35,7 +35,7 @@ import { promptFacts } from "./prompt-facts"
 import { peekProgress } from "./resume"
 import { releasedRoadmapRound, roadmapLineProblem } from "./roadmap"
 import { autoSwitches } from "./switches"
-import { TemplateError, collectRenders, type RenderEvent } from "./template"
+import { TemplateError, collectRenders, withReadPromptLibrary, type RenderEvent } from "./template"
 import { declinePlanLoad, loadPlan, next, PlanLoadError, promptViews, readyTasks, strandedParks, taskIndexPath, taskStatePaths, unmetDepends, type Plan, type PlanRefusal, type Task } from "./tasks"
 
 // 0308: the stop vocabulary's addressing — every wait/blocked answer names
@@ -618,11 +618,15 @@ async function planLoadInFlight(dir: string, refusal: PlanRefusal): Promise<bool
 // The answer lands wherever a wire act reads the snapshot — the menu, a
 // claim, a heartbeat — and the coordinator's lease arm lets a live lease
 // stand over it (P20).
-async function readExecutorSnapshot(dir: string, continuationUnit?: string, checkout = dir): Promise<ExecutorSnapshot | Blocked | Wait> {
-  return composed(dir, () => snapshotStep(dir, continuationUnit, checkout))
+// Synthesis uses its todo as the reply channel. Re-reading the brief uses
+// the original floor at the lease base while that channel contains a reply.
+type FloorInput = { unit: string; text: string }
+
+async function readExecutorSnapshot(dir: string, continuationUnit?: string, checkout = dir, floor?: FloorInput): Promise<ExecutorSnapshot | Blocked | Wait> {
+  return composed(dir, () => snapshotStep(dir, continuationUnit, checkout, floor))
 }
 
-async function snapshotStep(dir: string, continuationUnit?: string, checkout = dir): Promise<ExecutorSnapshot | Blocked> {
+async function snapshotStep(dir: string, continuationUnit?: string, checkout = dir, floor?: FloorInput): Promise<ExecutorSnapshot | Blocked> {
   if (!(await Bun.file(join(dir, CONFIG_FILE)).exists())) {
     return { kind: "blocked", reason: "config", actor: "person", detail: `Initialize the project to create ${CONFIG_FILE}.` }
   }
@@ -654,7 +658,7 @@ async function snapshotStep(dir: string, continuationUnit?: string, checkout = d
   }
   state.round = { complete: round.done.size === round.phases.length, open: round.open }
   if (phase) {
-    const plan = await loadPlan(dir, phase)
+    const plan = await loadPlan(dir, phase, floor)
     const gates = phaseGates(phase)
     const [indexPresent, surveyPresent, gateProblems] = await Promise.all([
       Bun.file(join(dir, taskIndexPath(phase))).exists(),
@@ -692,7 +696,7 @@ async function snapshotStep(dir: string, continuationUnit?: string, checkout = d
     // 0281: the synthesize grant's derivation inputs, read once when the
     // gate family holds (the assembly's own checks decline fast otherwise —
     // undefined leaves the formulate floor byte-identical, P10).
-    if (mode.ok) state.synthesis = await readSynthesisAssembly(dir, { phase, plan, config, facts, mode: mode.spec })
+    if (mode.ok) state.synthesis = await readSynthesisAssembly(dir, { phase, plan, config, facts, mode: mode.spec, floor })
   }
   return state
 }
@@ -785,6 +789,10 @@ function withGrantPolicy<T extends GrantStep>(dir: string, state: ExecutorSnapsh
 export async function readExecutorPreview(dir: string, continuationUnit?: string, route?: ExecutorSnapshot["route"], checkout?: string): Promise<ExecutorPreview> {
   const state = await readExecutorSnapshot(dir, continuationUnit, checkout)
   if ("kind" in state) return state
+  return renderExecutorPreview(dir, state, route)
+}
+
+function renderExecutorPreview(dir: string, state: ExecutorSnapshot, route: ExecutorSnapshot["route"]) {
   state.route = route
   return composed(dir, async () => {
     // The pure derivation brackets whole (plans/0352): it is synchronous and
@@ -802,6 +810,25 @@ export async function readExecutorPreview(dir: string, continuationUnit?: string
     }
     return withGrantPolicy(dir, state, step, events)
   })
+}
+
+// Compare the same kind and unit while the lease owns the worktree. Dirt
+// and a completed handover are expected outputs of the holder's work.
+export async function readLiveGrantPolicy(
+  dir: string,
+  grant: GrantStep,
+  opts: { continuation?: boolean; scoped?: boolean; worktree?: boolean; checkout: string; floor?: FloorInput },
+): Promise<PolicyRecord | undefined> {
+  const state = await readExecutorSnapshot(dir, opts.continuation ? grant.unit : undefined, opts.checkout, opts.floor)
+  if ("kind" in state || state.tree === "unreadable") return undefined
+  state.tree = "clean"
+  if (grant.kind === "distill" && state.round?.current) state.round.current.handoverValid = false
+  if (grant.kind === "verify" || grant.kind === "fix") {
+    const step = await composed(dir, () => followUpStep(state, grant, !!opts.scoped, !!opts.worktree))
+    return "events" in step ? grantPolicy(dir, state, step.step, step.events) : undefined
+  }
+  const step = await renderExecutorPreview(dir, state, { task: grant.unit, scoped: opts.scoped })
+  return step.kind === grant.kind && step.unit === grant.unit ? step.policy : undefined
 }
 
 // The park read — the menu's parked waits, the scope candidates', the claim
@@ -891,7 +918,7 @@ export type SynthesisAssembly = {
 // base input resolves the round's record itself.
 export async function readSynthesisAssembly(
   dir: string,
-  pre: { phase?: PhaseUnit; plan?: Plan; config?: ProjectConfig; facts?: PromptFacts; mode?: ModeSpec } = {},
+  pre: { phase?: PhaseUnit; plan?: Plan; config?: ProjectConfig; facts?: PromptFacts; mode?: ModeSpec; floor?: FloorInput } = {},
 ): Promise<SynthesisAssembly | undefined> {
   // The switch (the push compose's own gate): off forces the floor.
   if (!autoSwitches().synthesis) return undefined
@@ -916,7 +943,7 @@ export async function readSynthesisAssembly(
   // person's hand-written ledger) derives the formulate step instead. (The
   // settlement restores the booked floor before composing — the working
   // todo during a report is the reply channel, never the document.)
-  const todoText = await Bun.file(join(dir, taskStatePaths(awaiting.id).pending)).text().catch(() => undefined)
+  const todoText = pre.floor?.unit === awaiting.id ? pre.floor.text : await Bun.file(join(dir, taskStatePaths(awaiting.id).pending)).text().catch(() => undefined)
   if (todoText === undefined) return undefined
   if (ledgerOf(todoText) !== undefined) return undefined
     // The sources: the evidential assembly's source read
@@ -958,7 +985,7 @@ export async function readSynthesisAssembly(
       ? Math.max(taskNumber(awaiting.id) ?? 0, ...prefixIds.map((id) => taskNumber(id) ?? 0)) + 1
       : (await formulationNumber(dir, phase)) + 1
   const charter = formulationAcceptance(facts, entry)
-  const base = await readFormulationBaseInput(dir, { phase, plan, config, facts, ...(pre.mode !== undefined ? { mode: pre.mode } : {}) })
+  const base = await readFormulationBaseInput(dir, { phase, plan, config, facts, standing: awaiting, standingDoc: todoText, ...(pre.mode !== undefined ? { mode: pre.mode } : {}) })
   // The duty paragraph's render, collected where it happens (plans/0352):
   // the paragraph reaches the synthesize prompt, so the library text it
   // read (a pack's duty section's partial, or the core's fallback) belongs
@@ -1034,7 +1061,7 @@ function formulationMode(dir: string, state: PhaseState, config: ProjectConfig):
 
 export async function readFormulationBaseInput(
   dir: string,
-  pre: { phase: PhaseUnit; plan?: Plan; config?: ProjectConfig; facts?: PromptFacts; standing?: Plan["tasks"][number]; mode?: ModeSpec },
+  pre: { phase: PhaseUnit; plan?: Plan; config?: ProjectConfig; facts?: PromptFacts; standing?: Plan["tasks"][number]; standingDoc?: string; mode?: ModeSpec },
 ): Promise<FormulationBase> {
   const phase = pre.phase
   const plan = pre.plan ?? await loadPlan(dir, phase).catch(() => undefined)
@@ -1068,7 +1095,7 @@ export async function readFormulationBaseInput(
   ]
   const round = facts === undefined || !roundSources.length ? undefined : readRoundTexts(dir, roundSources)
   const standing = pre.standing ?? (plan === undefined ? undefined : awaitingFormulation(plan.tasks, phase))
-  const todoText = standing === undefined ? undefined : await Bun.file(join(dir, taskStatePaths(standing.id).pending)).text().catch(() => undefined)
+  const todoText = pre.standingDoc ?? (standing === undefined ? undefined : await Bun.file(join(dir, taskStatePaths(standing.id).pending)).text().catch(() => undefined))
   const fields = todoText === undefined ? {} : parseUnitDoc(todoText).fields
   const review = standing?.status === "pending"
   const prefixIds = review
@@ -1131,6 +1158,32 @@ export async function readFormulationBaseInput(
     facts,
     policy,
   }
+}
+
+// Read the current phase's open formulation floor with the same inputs
+// its writer uses. Completed floors remain historical evidence.
+export async function formulationPolicyFindings(dir: string, phase: PhaseUnit): Promise<{ path: string; problem: string }[]> {
+  const plan = await loadPlan(dir, phase).catch(declinePlanLoad)
+  if (plan === undefined) return []
+  const standing = plan.tasks.find((task) => task.status !== "done" && isFormulation(task, phase))
+  if (standing === undefined) return []
+  const path = taskStatePaths(standing.id).pending
+  const text = await Bun.file(join(dir, path)).text().catch(() => undefined)
+  if (text === undefined) return []
+  const recorded = policyFieldRecord(parseUnitDoc(text).fields)
+  if (recorded === undefined) return []
+  let live: PolicyRecord | undefined
+  try {
+    live = (await withReadPromptLibrary(dir, () => readFormulationBaseInput(dir, { phase, plan, standing, standingDoc: text }))).policy
+  } catch {
+    // A diagnostic can fail while the person edits its sources. Surface
+    // the unavailable comparison without changing the command's outcome.
+  }
+  const drift = comparePolicy(recorded, live)
+  return drift === undefined ? [] : [{
+    path,
+    problem: `${policyDriftText(drift)} for the recorded formulation floor. Review the current policy sources before claiming formulation, or restore the intended sources.`,
+  }]
 }
 
 // The deterministic floor construction (plans/0282, the pull-only transfer's

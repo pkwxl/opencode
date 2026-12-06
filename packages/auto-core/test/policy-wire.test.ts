@@ -207,17 +207,20 @@ describe("the claimable rows — the record the claim of the row grants", () => 
       expect(executeRow.policy).toEqual(seen.execute)
       write(chain, "src/widget-1.ts", "export const widget = 1\n")
       write(chain, "docs/T-001/handoff.md", HANDOFF_DONE)
-      expect((await coordinator.report(worker, execute.id, execute.lease, "ended")).kind).toBe("landed")
+      expect(await coordinator.report(worker, execute.id, execute.lease, "ended")).toMatchObject({ kind: "landed" })
       const verifyRow = grantOf(await coordinator.ready(verifier), "T-001")
       expect(verifyRow.kinds).toEqual(["verify"])
       const verify = await claim(coordinator, verifier, "T-001", "verify")
       seen.verify = verify.policy
       expect(verifyRow.policy).toEqual(seen.verify)
       write(chain, "docs/T-001/gaps.md", FAIL)
-      expect((await coordinator.report(verifier, verify.id, verify.lease, "ended")).kind).toBe("landed")
+      const verified = await coordinator.report(verifier, verify.id, verify.lease, "ended")
+      expect(verified.kind).toBe("landed")
+      expect(Object.hasOwn(verified, "policyDrift")).toBe(false)
       const fixRow = grantOf(await coordinator.ready(peer), "T-001")
       expect(fixRow.kinds).toEqual(["fix"])
       seen.fix = (await claim(coordinator, peer, "T-001", "fix")).policy
+      expect((await coordinator.ready(peer)).leases[0]!.policyDrift).toBeUndefined()
       expect(fixRow.policy).toEqual(seen.fix)
     } finally {
       await coordinator.close()
@@ -238,6 +241,7 @@ describe("the claimable rows — the record the claim of the row grants", () => 
         expect(row.kinds).toEqual([kind])
         seen[kind] = (await claim(opened, worker, targeted ? unit : undefined, targeted ? kind : undefined)).policy
         expect(row.policy).toEqual(seen[kind])
+        expect((await opened.ready(worker)).leases[0]!.policyDrift, kind).toBeUndefined()
       } finally {
         await opened.close()
       }
@@ -272,7 +276,7 @@ describe("the claimable rows — the record the claim of the row grants", () => 
 })
 
 describe("the lease rows — the claimed record, read from the ledger", () => {
-  test("a lease row's `policy` is the persisted record; it does not move when the tree changes after the claim — a mode overlay written past the claim moves the live composition and no live row", async () => {
+  test("a mode edit adds a drift notice to every holder read while policy and prompt stay frozen", async () => {
     const dir = taskProject()
     const coordinator = await openExecutorCoordinator(dir)
     try {
@@ -292,7 +296,7 @@ describe("the lease rows — the claimed record, read from the ledger", () => {
       const menu = await coordinator.ready(worker)
       expect(menu.claimable).toEqual([])
       expect(menu.leases).toHaveLength(1)
-      expect(Object.keys(menu.leases[0]!)).toEqual(["step", "lease", "kind", "deadline", "attempt", "policy"])
+      expect(Object.keys(menu.leases[0]!)).toEqual(["step", "lease", "kind", "deadline", "attempt", "policy", "policyDrift"])
       expect(menu.leases[0]).toMatchObject({ step: grant.id, lease: grant.lease, kind: "execute", attempt: 1 })
       expect(menu.leases[0]!.policy).toEqual(claimed)
       expect(ledger(dir).at(-1)!.grant.policy).toEqual(claimed)
@@ -303,22 +307,53 @@ describe("the lease rows — the claimed record, read from the ledger", () => {
       expect(beat.leases).toHaveLength(1)
       expect(beat.leases[0]!.deadline).toBeGreaterThanOrEqual(grant.deadline)
       expect(beat.leases[0]!.policy).toEqual(claimed)
-      expect((await claim(coordinator, worker, grant.unit)).policy).toEqual(claimed)
+      const policyDrift = { layers: ["mode"] } as const
+      expect(menu.leases[0]!.policyDrift).toEqual(policyDrift)
+      expect(beat.leases[0]!.policyDrift).toEqual(policyDrift)
+      expect(await coordinator.brief(worker, grant.unit)).toMatchObject({ policy: claimed, prompt: grant.prompt, policyDrift })
+      expect(await claim(coordinator, worker, grant.unit)).toMatchObject({ policy: claimed, prompt: grant.prompt, policyDrift })
+      expect((await coordinator.ready(peer)).leases).toEqual([])
+      write(dir, "src/widget-1.ts", "export const widget = 1\n")
+      write(dir, "docs/T-001/handoff.md", HANDOFF_DONE)
+      expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toMatchObject({ kind: "landed", policyDrift })
+      expect(git(dir, "log", "-1", "--format=%B")).toContain(`Auto-Policy-Mode: ${claimed.layers.mode}`)
     } finally {
       await coordinator.close()
     }
   })
 
-  // The lease arm returns before any derivation (0352's measured letter):
-  // pinned on the engine's own observer — every prompt derivation renders
-  // through the engine, so an arm that derives nothing fires no event. The
-  // claimable arm beside it is the control: the same observer, the same
-  // project, events for the rows it derives. On the worktree tier a second
-  // unit stands claimable beside the lease — an arm that ran the decisions
-  // would render for it; on the serial floor the lease wait short-circuits
-  // them, and the floor is pinned for its own sake.
+  test("an unavailable comparison rides release without extending or rewriting the lease", async () => {
+    const dir = taskProject()
+    const coordinator = await openExecutorCoordinator(dir)
+    try {
+      const grant = await claim(coordinator, worker)
+      write(dir, "docs/R-01/phases.md", "# Phases\n\nMode: missing-mode\n\n- [ ] P01 implement\n")
+      const notice = { policyDrift: { unavailable: true } }
+      expect((await coordinator.ready(worker)).leases[0]).toMatchObject(notice)
+      expect(await coordinator.release(worker, grant.id, grant.lease)).toMatchObject(notice)
+      expect(ledger(dir).at(-1)!.grant.policy).toEqual(grant.policy)
+    } finally {
+      await coordinator.close()
+    }
+  })
+
+  test("a synthesis reply in the todo channel is not a change to the live brief's sources", async () => {
+    const dir = floorProject()
+    const unit = await floorUnit(dir)
+    const coordinator = await openExecutorCoordinator(dir)
+    try {
+      const grant = await claim(coordinator, worker, unit, "synthesize")
+      write(dir, `docs/${unit}/todo.md`, "<<<SOURCES-BRIEF\nThe holder is writing a reply.\n")
+      expect((await coordinator.ready(worker)).leases[0]!.policyDrift).toBeUndefined()
+      expect((await coordinator.release(worker, grant.id, grant.lease)).policyDrift).toBeUndefined()
+    } finally {
+      await coordinator.close()
+    }
+  })
+
+  // A lease read compares that unit alone, even when another unit is ready.
   for (const [tier, make] of [["the worktree tier", () => taskProject({ treeLanes: "on" }, 2)], ["the serial floor", () => taskProject()]] as const) {
-    test(`the lease arm derives nothing: no render reaches the engine on \`ready\` or \`heartbeat\` over a live lease on ${tier} — the claimable arm's renders do`, async () => {
+    test(`ready and heartbeat compare one live grant at a time on ${tier}`, async () => {
       const dir = make()
       const events: RenderEvent[] = []
       observeRenders((event) => events.push(event))
@@ -337,8 +372,10 @@ describe("the lease rows — the claimed record, read from the ledger", () => {
         expect(held.leases).toHaveLength(1)
         expect(beat.leases).toHaveLength(1)
         expect(held.leases[0]!.policy).toEqual(grant.policy)
-        // Zero events across both acts: the rows read the ledger alone.
-        expect(events).toEqual([])
+        expect(held.leases[0]!.policyDrift).toBeUndefined()
+        expect(beat.leases[0]!.policyDrift).toBeUndefined()
+        expect(events.filter((event) => event.kind === "template" && event.name === "whole")).toHaveLength(2)
+        expect(events.some((event) => event.ctx.taskId === "T-002")).toBe(false)
         // The control once more after the lease ends: the derivation arm
         // renders again — the observer was live throughout.
         await coordinator.release(worker, grant.id, grant.lease)

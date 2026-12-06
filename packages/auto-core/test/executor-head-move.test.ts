@@ -477,7 +477,7 @@ test("the boundary: a staged booking keeps its booked parent — refused, and th
     write(dir, "docs/T-001/todo.md", "# Implement part 1\n\nDepends: none\n\n## Scope\n\nImplement the declared file, the scope amended.\n")
     git(dir, ...person, "commit", "-m", "person: amend the unit's scope text", "--", "docs/T-001/todo.md")
     const amendment = git(dir, "rev-parse", "HEAD")
-    expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toEqual(refusal(base, causes.staged, ""))
+    expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toEqual({ ...refusal(base, causes.staged, ""), policyDrift: { layers: ["unit"] } })
     expect(bytes(dir)).toBe(booked)
     const tree = ledger(dir)[0]!.booking!.intent!.tree
     expect(printed.join("\n")).not.toContain("person amendment(s)")

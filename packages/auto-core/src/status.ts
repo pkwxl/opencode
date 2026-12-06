@@ -17,6 +17,7 @@ import { phasesLine } from "./banner"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
 import { provenanceComparison, selectionDrift } from "./bundle"
 import { awaitingFormulation } from "./formulate"
+import { formulationPolicyFindings } from "./executor-steps"
 import { CONFIG_FILE, loadProjectConfig } from "./config"
 import { provenanceFindings } from "./provenance"
 import { modeNote, modeNoteText, nextRoundModeText, roundModeText, supersedingPhases } from "./roadmap"
@@ -106,6 +107,10 @@ export async function renderStatus(dir: string): Promise<string[]> {
       `ℹ phases (config "${config!.phases}"): ${roundDirName(round)}'s line establishes "${superseded.phases}" under the roadmap of ${ANALYSIS_DOC} — the config value never applies to this round; reshape by moving its \`${roundDirName(round)} <phases> — <goal>\` line there`,
     )
   }
+  const current = currentPhase(state)
+  if (current !== undefined) {
+    for (const { path, problem } of await formulationPolicyFindings(dir, current)) lines.push(`⚠ ${path}: ${problem}`)
+  }
   // The mode's note (plans/0329, re-keyed on the round's record by plans/0321
   // A2): the standing mode, the round's index record and its covering line's
   // declaration, compared — the same recorded state, info and no act, naming
@@ -118,7 +123,6 @@ export async function renderStatus(dir: string): Promise<string[]> {
   // round renders nothing and says nothing (the executor answers `done`
   // there). m mode never consults the roadmap; the record is not the
   // roadmap's, so its warning is not m-guarded.
-  const current = currentPhase(state)
   if (config !== undefined) {
     const note = await modeNote(dir, config.mode, round, state)
     if (note?.kind === "unloadable") {

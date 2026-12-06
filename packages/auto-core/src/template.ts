@@ -28,6 +28,7 @@
 // A block/partial tag alone on its line swallows the whole line (standalone
 // semantics), so conditional sections can be written without minding blank
 // lines.
+import { AsyncLocalStorage } from "node:async_hooks"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import tplDecompose from "../templates/prompts/decompose.md" with { type: "file" }
@@ -281,6 +282,14 @@ function loadLibrary(dir: string | undefined): Library {
 
 let library: Library = loadLibrary(undefined)
 const cache = new Map<string, Node[]>()
+const readLibrary = new AsyncLocalStorage<{ library: Library; cache: Map<string, Node[]> }>()
+const currentLibrary = () => readLibrary.getStore()?.library ?? library
+
+// Read-only views may overlap in the daemon. Give each comparison a fresh
+// target library without changing the process library used by other renders.
+export function withReadPromptLibrary<T>(dir: string, read: () => T): T {
+  return readLibrary.run({ library: loadLibrary(dir), cache: new Map() }, read)
+}
 
 // The CLI entry points (init/run) call this once with the target directory to
 // load the .opencode/auto/prompts/ overrides; idempotent, and passing
@@ -412,11 +421,11 @@ export function collectRenders<T>(render: () => T): { out: T; events: RenderEven
 // own text — no reader of the library's templates stands, none being asked
 // for, P21).
 export function resolvedPartialText(name: string): string | undefined {
-  return library.partials[name]
+  return currentLibrary().partials[name]
 }
 
 export function renderTemplate(name: string, ctx: Ctx): string {
-  const text = library.templates[name]
+  const text = currentLibrary().templates[name]
   if (text === undefined) throw new Error(`unknown prompt template: ${name}`)
   return renderTraced(name, text, parseCached(name, text), ctx)
 }
@@ -446,7 +455,7 @@ function renderTraced(name: string | undefined, text: string, nodes: Node[], ctx
 
 // Template names currently in effect (tests assert the built-ins are complete).
 export function promptTemplateNames(): string[] {
-  return Object.keys(library.templates).sort()
+  return Object.keys(currentLibrary().templates).sort()
 }
 
 // Parse the `## <name>` sections of _partials.md into a partial table; the
@@ -477,10 +486,11 @@ export function parsePartials(text: string): Record<string, string> {
 }
 
 function parseCached(key: string, text: string): Node[] {
-  let nodes = cache.get(key)
+  const activeCache = readLibrary.getStore()?.cache ?? cache
+  let nodes = activeCache.get(key)
   if (!nodes) {
     nodes = parseTemplate(text)
-    cache.set(key, nodes)
+    activeCache.set(key, nodes)
   }
   return nodes
 }
@@ -596,7 +606,7 @@ function renderNodes(nodes: Node[], ctx: Ctx, depth: number, trace?: RenderTrace
 
 function renderPartial(node: Extract<Node, { kind: "partial" }>, ctx: Ctx, depth: number, trace?: RenderTrace): string {
   if (depth > 8) throw new TemplateError(`partials nested too deep (likely a circular reference): ${node.name}`)
-  const body = library.partials[node.name]
+  const body = currentLibrary().partials[node.name]
   if (body === undefined) throw new TemplateError(`unknown prompt partial: ${node.name} (check the section names in _partials.md)`)
   if (trace) trace.partials.push(node.name)
   const text = renderNodes(parseCached(`@${node.name}`, body), ctx, depth + 1, trace)

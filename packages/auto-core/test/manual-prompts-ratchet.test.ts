@@ -661,6 +661,8 @@ describe("manual prompt ratchet", () => {
     // unknown protocol.
     expect(executor).toContain("unknown extra fields are additive, not an unknown protocol")
     // The spec's definition and the producers.
+    expect(executor).toContain("When `policyDrift` appears")
+    expect(doc).toContain("**`policyDrift`**")
     expect(doc).toContain("## The policy record")
     expect(doc).toContain("no `policy` key at all — never `null`")
     expect(coordinator).toContain("...(step.policy !== undefined ? { policy: step.policy } : {})")

@@ -554,7 +554,7 @@ export function declinePlanLoad(error: unknown): undefined {
 // task of any phase). Closures (`Closed:` in a done.md field block) are read
 // for the own tasks and for the external `Depends:` ids, which are done
 // tasks of other phases.
-export async function loadPlan(dir: string, phase: PlanPhase): Promise<Plan> {
+export async function loadPlan(dir: string, phase: PlanPhase, floor?: { unit: string; text: string }): Promise<Plan> {
   const index = taskIndexPath(phase)
   const plan: Plan = { dir, phase: qualifiedPhase(phase), index, tasks: [], closed: new Map() }
   const text = await Bun.file(join(dir, index)).text().catch(() => undefined)
@@ -596,7 +596,10 @@ export async function loadPlan(dir: string, phase: PlanPhase): Promise<Plan> {
   const docs = new Map<string, string>()
   for (const entry of parsed.entries) {
     const paths = taskStatePaths(entry.id)
-    docs.set(entry.id, await Bun.file(join(dir, scan.done.has(entry.id) ? paths.complete : paths.pending)).text().catch(() => ""))
+    const done = scan.done.has(entry.id)
+    // During synthesis the pending path may contain the holder's reply.
+    // A lease comparison can supply the booked floor as its input.
+    docs.set(entry.id, !done && floor?.unit === entry.id ? floor.text : await Bun.file(join(dir, done ? paths.complete : paths.pending)).text().catch(() => ""))
   }
   const decls = parsed.entries.map((entry) => taskDecl(entry.id, docs.get(entry.id)!))
   // The runtime park records join the graph check (plans/0096 D7): a park

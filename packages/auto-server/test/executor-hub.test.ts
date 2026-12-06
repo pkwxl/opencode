@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -24,6 +24,23 @@ test("a long-running child receives its brief while the hub renews the issued pa
   }, new AbortController().signal)
   expect(calls.slice(0, -1)).toContain("heartbeat")
   expect(calls.at(-1)).toBe("report")
+})
+
+test("the hub surfaces heartbeat drift and still reports under the original pair", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  const policyDrift = { layers: ["mode"] } as const
+  try {
+    await serveGrant(grant(), ["sh", "-c", 'test "$(cat)" = "leased brief" && sleep 0.55'], async (route, body) => {
+      if (route === "heartbeat") {
+        return { protocol: 0.1, menu: { claimable: [], leases: [{ ...pair, kind: "execute", deadline: Date.now() + 400, policyDrift }] } }
+      }
+      expect(body).toEqual({ ...pair, outcome: "ended" })
+      return { protocol: 0.1, step: { kind: "done", policyDrift } }
+    }, new AbortController().signal)
+    expect(warn.mock.calls).toEqual([["T-001 exec 1: policy drift in mode. The original brief governs this lease."]])
+  } finally {
+    warn.mockRestore()
+  }
 })
 
 test("shutdown and launch failure give back a grant whose child never started", async () => {

@@ -14,7 +14,7 @@
 // trailer lines (C2) render one vocabulary from here, and the wire's
 // `policy` field (C3, plans/0353) carries this module's record itself — the
 // coordinator's menu rows and the daemon's serializer pass the grant's own
-// object through untouched; the drift rows (C4) are the later slice's.
+// object through untouched. C4 compares the record with live content here.
 //
 // What a layer's text is (0319's list, ruled for the record in plans/0351):
 //
@@ -284,4 +284,29 @@ export function policyTrailerLines(record: PolicyRecord | undefined): string[] {
     const identity = record.layers[layer]
     return identity === undefined ? [] : [`${policyTrailerKey(layer)}: ${identity}`]
   })
+}
+
+// An older artifact without stamps has no comparison. An unreadable live
+// composition is distinct from a readable composition with changed layers.
+export type PolicyDrift = { layers: readonly IdentityLayer[] } | { unavailable: true }
+export type PolicyDriftNotice = { policyDrift?: PolicyDrift }
+
+export function comparePolicy(recorded: PolicyRecord | undefined, live: PolicyRecord | undefined): PolicyDrift | undefined {
+  if (recorded === undefined) return undefined
+  if (live === undefined) return { unavailable: true }
+  const layers = LAYER_ORDER.filter((layer) => recorded.layers[layer] !== live.layers[layer])
+  return layers.length ? { layers } : undefined
+}
+
+export function policyFieldRecord(fields: Readonly<Record<string, string>>): PolicyRecord | undefined {
+  const layers: Partial<Record<IdentityLayer, string>> = {}
+  for (const layer of POLICY_FIELD_LAYERS) {
+    const value = fields[policyFieldName(layer).toLowerCase()]
+    if (value !== undefined) layers[layer] = value
+  }
+  return Object.keys(layers).length ? { layers } : undefined
+}
+
+export function policyDriftText(drift: PolicyDrift): string {
+  return "layers" in drift ? `policy drift in ${drift.layers.join(", ")}` : "policy comparison unavailable for the live composition"
 }

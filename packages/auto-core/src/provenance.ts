@@ -354,35 +354,3 @@ export function provenanceFindings(comparison: ProvenanceComparison): { path: st
   }
   return findings
 }
-
-// The preflight clause: one line when any managed file is stale (either
-// direction), undefined on the quiet floor. Names the direction and the
-// headings delta; a fast-forwardable pack says so.
-export function provenanceNoticeLine(comparison: ProvenanceComparison): string | undefined {
-  const stale = Object.entries(comparison.files).filter(([, state]) => state.state === "stale")
-  if (!stale.length) return undefined
-  // The aggregate clause's advice must match the divergence it names: only a
-  // file the running bundle still ships without the stamped sections says
-  // the binary is older than the pack ("upgrade the tool"). A file the
-  // bundle no longer ships is a divergence in either direction — a newer
-  // binary may have retired it deliberately — so that shape names the gap
-  // and leaves the direction to the per-file part (plans/0158). A body-only
-  // difference names no direction at all, so it never draws the
-  // unqualified fast-forward advice either (plans/0214 D1).
-  const predates = stale.some(([, state]) => state.state === "stale" && state.inBinary && state.direction === "binary-older")
-  const retired = stale.some(([, state]) => state.state === "stale" && !state.inBinary)
-  const bodyOnly = stale.some(([, state]) => state.state === "stale" && state.inBinary && state.direction === "body-only")
-  const parts = stale.map(([path, state]) => {
-    if (state.state !== "stale") return ""
-    const delta = deltaText(state.added, state.removed)
-    return `${path}: ${!state.inBinary ? "no longer shipped by the running bundle" : state.direction === "binary-older" ? "your pack predates it, the running bundle lacks sections you have" : state.direction === "body-only" ? "the running bundle differs in body only — either side may be newer" : delta ? `the running bundle ${delta}` : "the running bundle differs"}`
-  })
-  const aggregate = predates
-    ? "differ from the running binary's bundle (a stale binary disables sections just as silently — upgrade the tool)"
-    : retired
-      ? "differ from the running binary's bundle (a file it no longer ships is a divergence in either direction — sync names each; remove a retired file by hand if the retirement is intended)"
-      : bodyOnly
-        ? "differ from the running binary's bundle (a body-only difference cannot name the newer side — sync names each; upgrade the tool if your binary is not the newer one)"
-        : "can fast-forward to the running binary's bundle (sync)"
-  return `⚠ intent bundle ${comparison.bundle}: ${stale.length} materialized file(s) ${aggregate} — ${parts.join("; ")}`
-}

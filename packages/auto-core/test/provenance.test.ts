@@ -200,10 +200,7 @@ describe("the three-state comparison (plans/0100 D2)", () => {
       expect(finding.problem).toContain("either binary may be newer")
       expect(finding.problem).not.toContain("the running bundle is newer")
       expect(finding.problem).toContain("sync")
-      const line = provenanceNoticeLine(comparison)!
-      expect(line).toContain("the running bundle differs in body only")
-      expect(line).toContain("a body-only difference cannot name the newer side")
-      expect(line).not.toContain("can fast-forward to the running binary's bundle")
+
     }
     // Scene A: the running binary is really the NEWER one — the project was
     // materialized from a body-reworded older bundle.
@@ -245,28 +242,15 @@ describe("the three-state comparison (plans/0100 D2)", () => {
     }
   })
 
-  // Plans/0158: the notice's aggregate advice must match the divergence it
-  // names — a file the running bundle no longer ships is a divergence in
-  // either direction (a newer binary may have retired it deliberately), so
-  // it never draws the "upgrade the tool" teaching; a file the bundle still
-  // ships without the stamped sections keeps it.
-  test("the notice over a no-longer-shipped file names the divergence, never prescribes an upgrade (plans/0158)", async () => {
+  test("a no-longer-shipped file names the divergence (plans/0158)", async () => {
     const { dir } = await materialized()
     try {
       const stamp = readStamp(dir)
-      const disk = diskOf(dir, stamp.files)
       const dropped = await binaryFiles((files) => {
         delete files["modes/faithful.md"]
       })
-      const line = provenanceNoticeLine(compareProvenance(stamp, disk, bundleFileMap(parseIntentBundle(dropped))))!
-      expect(line).toContain("no longer shipped by the running bundle")
-      expect(line).toContain("sync")
-      expect(line).not.toContain("upgrade the tool")
-      const older = await binaryFiles((files) => {
-        files["intents/faithful.md"] = files["intents/faithful.md"]!.replace("### verify-plan-test\n\n", "")
-      })
-      const olderLine = provenanceNoticeLine(compareProvenance(stamp, diskOf(dir, stamp.files), bundleFileMap(parseIntentBundle(older))))!
-      expect(olderLine).toContain("a stale binary disables sections just as silently — upgrade the tool")
+      const comparison = compareProvenance(stamp, diskOf(dir, stamp.files), bundleFileMap(parseIntentBundle(dropped)))
+      expect(provenanceFindings(comparison).map(({ problem }) => problem)).toContain("stale — the running bundle no longer ships this file (drops ## init, ## exec); run sync to fast-forward the unedited files")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -450,7 +434,7 @@ import { ensurePointer } from "../src/agents-block"
 import { planFix } from "../src/config-fix"
 import { CONFIG_DEFAULTS } from "../src/config"
 import { provenanceComparison } from "../src/bundle"
-import { provenanceFindings, provenanceNoticeLine } from "../src/provenance"
+import { provenanceFindings } from "../src/provenance"
 import { renderStatus } from "../src/status"
 import { freshRepo, git } from "./fixtures/runner"
 
@@ -484,7 +468,6 @@ describe("the detection sites (plans/0100 D3)", () => {
     try {
       const comparison = await provenanceComparison(dir)
       expect(comparison).toBeDefined()
-      expect(provenanceNoticeLine(comparison!)).toBeUndefined()
       expect(provenanceFindings(comparison!)).toEqual([])
       const plan = await planFix(dir)
       expect(plan.findings.filter((finding) => finding.path.startsWith(".opencode/auto/intents") || finding.path.startsWith(".opencode/auto/modes") || finding.path.startsWith(".opencode/auto/phases"))).toEqual([])
@@ -494,7 +477,7 @@ describe("the detection sites (plans/0100 D3)", () => {
     }
   })
 
-  test("the stale pack: the comparison names the missing charter and the notice line teaches sync", async () => {
+  test("the stale pack: the comparison names the missing charter and the finding teaches sync", async () => {
     const dir = await bundleProject(true)
     try {
       const comparison = await provenanceComparison(dir)!
@@ -507,10 +490,9 @@ describe("the detection sites (plans/0100 D3)", () => {
         // running binary's bundle carries both closing-phase sections.
         expect(state.added).toEqual(["### verify-plan-test", "### verify-plan-acceptance"])
       }
-      const line = provenanceNoticeLine(comparison!)
-      expect(line).toContain("intent bundle faithful")
-      expect(line).toContain("### verify-plan-test")
-      expect(line).toContain("sync")
+      const finding = provenanceFindings(comparison!).find(({ path }) => path.endsWith("/intents/faithful.md"))!
+      expect(finding.problem).toContain("### verify-plan-test")
+      expect(finding.problem).toContain("sync")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

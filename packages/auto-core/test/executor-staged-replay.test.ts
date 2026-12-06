@@ -542,10 +542,11 @@ test("the floor: the healthy lane renders no teaching — a share lands, verifie
   const coordinator = await openExecutorCoordinator(dir, { now: () => 1 })
   try {
     const grant = await claim(coordinator, worker, "T-001", "execute")
-    // The never-staged refusal: the fence's letter, byte-identical.
+    // The never-staged refusal carries the fence detail and the unit drift.
     write(dir, "docs/T-001/todo.md", "# Implement part 1\n\nDepends: none\nTouches: docs/spec/shared.md\n\n## Scope\n\nEdited by the holder.\n")
     expect(await coordinator.report(worker, grant.id, grant.lease, "ended")).toEqual({
-      kind: "blocked", reason: "isolation", actor: "person",
+      kind: "blocked",
+      policyDrift: { layers: ["unit"] }, reason: "isolation", actor: "person",
       detail: "Resolve out-of-scope edits before replaying: docs/T-001/todo.md. The cause is outside this lease's permitted writes — a person must inspect the state; retrying cannot fix it.",
     })
     expect(ledger(dir)[0]!.booking).toEqual({ outcome: "ended" })

@@ -45,6 +45,7 @@ import {
   retiredGitignoreEntries,
 } from "./gitignore"
 import { ANALYSIS_DOC, roundDirName } from "./docpaths"
+import { formulationPolicyFindings } from "./executor-steps"
 import { provenanceFindings } from "./provenance"
 import { currentPhase, currentRound, readPhases, type PhaseState } from "./phases"
 import { modeNote, modeNoteText, supersedingPhases } from "./roadmap"
@@ -58,6 +59,7 @@ type FixFinding = {
   problem: string
   // What fix does about it (fixable findings only).
   change?: string
+  policyDrift?: true
 }
 
 export type FixPlan = {
@@ -333,6 +335,10 @@ export async function planFix(dir: string): Promise<FixPlan> {
     readable = false
   }
   if (readable) {
+    const phase = state && currentPhase(state)
+    if (phase !== undefined) {
+      for (const finding of await formulationPolicyFindings(dir, phase)) findings.push({ class: "info", ...finding, policyDrift: true })
+    }
     const note = await modeNote(dir, config.mode, round, state)
     if (note?.kind === "unloadable") {
       if (state !== undefined && currentPhase(state) !== undefined) findings.push({ class: "manual", path: state.index, problem: note.problem })

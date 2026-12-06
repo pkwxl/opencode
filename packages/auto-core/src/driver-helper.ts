@@ -560,11 +560,13 @@ export async function renderHelperBrief(dir: string, opts: HelperBriefOpts): Pro
   }
 
   // Row 10 — config and provenance findings: the fix/sync surfaces, read the
-  // same way those commands read them. Info notes ride nowhere here
-  // (plans/0135): they name no person act — the superseded phases key's
-  // channel is the roadmap line, a finding row would send the pen after the
-  // one key the design says never to amend.
+  // same way those commands read them. Policy drift names sources the
+  // person can review. The superseded phases note has its own channel at
+  // the roadmap line (plans/0135).
   const fix = await planFix(dir)
+  for (const finding of fix.findings) {
+    if (finding.policyDrift) facts.push(`⚠ ${finding.path}: ${finding.problem}`)
+  }
   const actionable = fix.findings.filter((finding) => finding.class !== "info")
   if (actionable.length) {
     const fixable = actionable.filter((finding) => finding.class === "fixable").length

@@ -62,6 +62,7 @@ describe("protocol-doc ratchet (server, plans/0280)", () => {
   // test/executor-e2e.test.ts.
   test("the doc's policy layers equal the home's LAYER_ORDER, and every grant kind's wire step carries `policy` exactly when the grant carries a record (plans/0353)", () => {
     expect(block("The policy record")).toEqual([...LAYER_ORDER].map((layer) => `layer ${layer}`))
+    expect(doc).toContain("**`policyDrift`**")
     expect(doc).toContain("**`policy`** — `{ \"layers\": { \"<layer>\": \"<sha256>\" } }`")
     expect(doc).toContain("- **Where it rides.** Every grant kind, wherever a grant is answered —")
     expect(doc).toContain("carries none — no brief is rendered for a notice")
