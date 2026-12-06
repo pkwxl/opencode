@@ -14,11 +14,12 @@ import { beginUnit, commitTree } from "./git"
 import { taskNumber, taskNumberFloor } from "./numbering"
 import { phaseLabel, phaseName, type PhaseUnit } from "./phases"
 import type { PhaseTypeEntry } from "./phases/registry"
-import type { PolicyRecord } from "./policy-identity"
+import { comparePolicy, policyFieldRecord, type PolicyRecord } from "./policy-identity"
 import type { PromptFacts } from "./prompt"
 import { promptSlots } from "./prompt-slots"
 import { loadPlan, qualifiedPhase, renderTaskIndex, renderTaskTodo, taskIndexPath, taskStatePaths, unitSynthDigest, type PlanPhase, type Task } from "./tasks"
 import { parseIndex, parseUnitDoc } from "./document/unit"
+import type { IdentityLayer } from "./provenance"
 
 // The formulation marker (plans/0095 D1): the task document's `Formulate:`
 // field, driver-written, carrying the owning phase's qualified id. It parses
@@ -124,7 +125,7 @@ export async function formulationNumber(dir: string, phase: PlanPhase): Promise<
 // landed synthesis stays distinguishable from a plain floor construction).
 type ConstructedFormulation =
   | { type: "constructed"; id: string; numberStart: number }
-  | { type: "current"; id: string; numberStart: number }
+  | { type: "current"; id: string; numberStart: number; changedLayers?: readonly IdentityLayer[] }
   | { type: "dirty"; files: string[] }
   | { type: "unreadable"; files: string[] }
   | { type: "failed"; question: string }
@@ -177,16 +178,19 @@ export async function constructFormulation(
   if (previous === document && !fresh) {
     return { type: "current", id, numberStart: n + 1 }
   }
-  // Transfer compares the input floor even when the landed todo carries a
-  // different body from executor synthesis. Older todos may use the local
-  // record. Keep the original todo digest pinned when reusing those bytes.
-  // The stamps ride the document, never the digest (plans/0351): a todo the
-  // digest-keep preserves keeps the stamps it was written with — a pre-0351
-  // todo gains none, one written under other layers keeps its own (the
-  // record explains the past; keying the keep per layer is Stage E1's).
-  if (!fresh && previous !== undefined && record?.keepMatchingFloor && record.digest !== undefined) {
-    const previousFloor = parseUnitDoc(previous).fields["floor-digest"] || await unitSynthDigest(dir, id)
-    if (previousFloor === record.digest) return { type: "current", id, numberStart: n + 1 }
+  // The rendered floor can differ from a synthesized todo. Compare its
+  // digest and the bound policy layers independently (0319 E1). Frame
+  // identity alone leaves frozen bytes in place. Unstamped todos still
+  // have their original digest as evidence.
+  let changedLayers: readonly IdentityLayer[] = []
+  if (!fresh && previous !== undefined && record?.digest !== undefined && record.keepMatchingFloor !== undefined) {
+    const fields = parseUnitDoc(previous).fields
+    const drift = comparePolicy(policyFieldRecord(fields), record.policy)
+    if (drift && "layers" in drift) changedLayers = drift.layers
+    if (record.keepMatchingFloor && changedLayers.every((layer) => layer === "frame")) {
+      const previousFloor = fields["floor-digest"] || await unitSynthDigest(dir, id)
+      if (previousFloor === record.digest) return { type: "current", id, numberStart: n + 1 }
+    }
   }
   await mkdir(join(dir, "docs", id), { recursive: true })
   await Bun.write(join(dir, pending), document)
@@ -202,7 +206,8 @@ export async function constructFormulation(
       question: `formulation commit failed: ${settled.failures.map((failure) => `${failure.rel}: ${failure.error}`).join("; ")}. The task is left in the worktree; commit manually — a re-run writes the same content and does not duplicate it`,
     }
   }
-  return { type: fresh ? "constructed" : "current", id, numberStart: n + 1 }
+  if (fresh) return { type: "constructed", id, numberStart: n + 1 }
+  return { type: "current", id, numberStart: n + 1, ...(changedLayers.length ? { changedLayers } : {}) }
 }
 
 // The formulation and synthesis surfaces use the same resolved intent charter.

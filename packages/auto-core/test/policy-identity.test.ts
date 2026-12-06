@@ -44,6 +44,7 @@ import { boundTextsIdentity, compositionIdentity, layerIdentity, sha256Text } fr
 import { loadPlan, newTaskProblems, renderTaskTodo, taskBody, taskIndexPath, taskStatePaths, type PlanPhase } from "../src/tasks"
 import { collectRenders, parsePartials, renderTemplate, renderText, loadPromptLibrary } from "../src/template"
 import { transferDeterministic } from "../src/transfer"
+import { captureRun } from "./fixtures/capture"
 
 const HEX64 = /^[0-9a-f]{64}$/
 const IMPLICIT: PlanPhase = { round: "R-01", id: "P01", dir: "docs/R-01/P01-implement" }
@@ -548,13 +549,6 @@ describe("the formulation todo's stamps (plans/0319 Stage C1)", () => {
     // document the first construction landed.
     expect(await transferDeterministic(dir, { phases: "implement", resynthesize: true })).toBe(0)
     expect(readFileSync(join(dir, todoPath), "utf8")).toBe(stamped)
-    // A stamp under another layer's content is never rewritten by the keep:
-    // the mode file moved (its exec section), the floor stands, the landed
-    // todo keeps the stamps it was written with.
-    write(dir, ".opencode/auto/modes/migrate.md", readFileSync(join(import.meta.dir, "..", "templates", "modes", "migrate.md"), "utf8") + "\nSTAMP-PROBE: an edited built-in.\n")
-    commit(dir, "overlay the standing mode")
-    expect(await transferDeterministic(dir, { phases: "implement" })).toBe(0)
-    expect(readFileSync(join(dir, todoPath), "utf8")).toBe(stamped)
   })
 
   test("a planned task carrying a stamp is refused — each field in the marker guards' own voice, the near-miss shapes in the scan's", async () => {
@@ -619,12 +613,22 @@ describe("the formulation todo's stamps (plans/0319 Stage C1)", () => {
     expect(todo).toContain("## Sources brief (constructor session, under the charter)")
     expect(stamps(todo)).toEqual(edited.construction.record.policy!.layers)
     expect(parseUnitDoc(todo).fields["floor-digest"]).toBe(floorDigest)
-    // A record never rewritten: the keep holds the landed todo over a floor
-    // that still matches, whatever stamps the tree would derive now.
+    // Matching policy and digest keep the synthesized todo verbatim.
     const head = git(dir, "rev-parse", "HEAD").trim()
     expect(await transferDeterministic(dir, { phases: "implement" })).toBe(0)
     expect(readFileSync(join(dir, todoPath), "utf8")).toBe(todo)
     expect(git(dir, "rev-parse", "HEAD").trim()).toBe(head)
+
+    // A new mode identity triggers reconstruction even with the same floor
+    // digest. Transfer names it and makes the floor eligible for synthesis.
+    write(dir, ".opencode/auto/modes/probe.md", MODE_ONE)
+    commit(dir, "restore the original mode text")
+    const transfer = await captureRun(() => transferDeterministic(dir, { phases: "implement" }))
+    expect(transfer.code).toBe(0)
+    expect(transfer.lines).toContain("✓ reconstructed the formulation floor after policy changes in mode")
+    expect(readFileSync(join(dir, todoPath), "utf8")).toBe(floor)
+    expect(git(dir, "show", "HEAD^:" + todoPath)).toBe(todo)
+    expect((await readSynthesisAssembly(dir))?.unit).toBe(landed.id)
   })
 
   test("the synthesize settlement lands a stamped todo through the coordinator, under the synthesize stage", async () => {

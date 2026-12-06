@@ -1034,6 +1034,14 @@ describe("the lifecycle operations (P1d)", () => {
       expect((pending.body.lines as string[])[0]).toContain("the advance completed its apply and stopped")
       const index = (await readdir(join(dir, "docs", "R-01"), { recursive: true })).filter((entry) => String(entry).endsWith("tasks.md"))
       expect(index.length).toBeGreaterThan(0)
+      await Bun.write(join(dir, ".opencode", "auto", "brief.md"), "# Project brief\n\nMigrate the widget.\n")
+      await gitOf(dir)("add", "-A")
+      await gitOf(dir)("commit", "-qm", "add the project brief")
+      const reconstructed = await h.call("POST", `/projects/${name}/transfer`, h.control)
+      expect(reconstructed.status).toBe(200)
+      expect(reconstructed.body.lines).toContain("✓ reconstructed the formulation floor after policy changes in round")
+      const kept = await h.call("POST", `/projects/${name}/transfer`, h.control)
+      expect(kept.body.lines).toEqual(pending.body.lines)
       // the headless phased start: drop the round, transfer opens the
       // analysis (the stub written uncommitted for the person).
       const start = await phasedProject("auto-ops-xferstart-", "am")

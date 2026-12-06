@@ -949,6 +949,7 @@ async function runTransferOp(request: OpRequest): Promise<OpOutcome> {
     return refused(1, lockLines(dir, lock.holder))
   }
   let code: number
+  const reconstruction: string[] = []
   try {
     code = await transferDeterministic(dir, {
       phases: config.phases,
@@ -961,6 +962,7 @@ async function runTransferOp(request: OpRequest): Promise<OpOutcome> {
       // built-in default on any intent-bearing project and the boundary
       // held on "no instrument".
       intent: config.intent,
+      onReconstruction: (line) => { reconstruction.push(line) },
       ...(body?.resynthesize === true ? { resynthesize: true } : {}),
     })
   } finally {
@@ -981,7 +983,7 @@ async function runTransferOp(request: OpRequest): Promise<OpOutcome> {
   // one line, so the lines do follow; the record's line is the reply's
   // last), where it used to send the reader to the console alone.
   return code === 0
-    ? ok([`✓ the advance completed its apply and stopped (exit 0): the review, round-open or roadmap-exhausted stop`])
+    ? ok([`✓ the advance completed its apply and stopped (exit 0): the review, round-open or roadmap-exhausted stop`, ...reconstruction])
     : refused(code === 2 ? 2 : 1, [`⏸ the advance held (exit ${code}): a gate, pending work, a missing distillation, a round-close check, or a state error — the advance's own lines follow; the full record is named last`])
 }
 

@@ -129,6 +129,8 @@ export type RunAllOpts = {
   // digest-keep, so the reconstruct lands the new todo for review — the
   // daemon transfer request's one input (plans/0288).
   resynthesize?: boolean
+  // Review detail for shells that serve the transfer result separately from its log.
+  onReconstruction?: (line: string) => void
 }
 
 // Apply the person's boundary under the transfer lock. Session work is
@@ -379,7 +381,7 @@ async function applyBoundaryDeterministic(
 // through the standing path, the stop the person's review — the push
 // advance's own review-stop shape, the synthesis and the planning session
 // named as the protocol grants they now are.
-async function constructAndStopDeterministic(directory: string, phase: PhaseUnit, opts: Pick<RunAllOpts, "resynthesize">): Promise<number> {
+async function constructAndStopDeterministic(directory: string, phase: PhaseUnit, opts: Pick<RunAllOpts, "resynthesize" | "onReconstruction">): Promise<number> {
   const landed = await constructPhaseFloor(directory, phase, opts)
   if (landed.type === "dirty" || landed.type === "unreadable") {
     log(`⏸ the repository state cannot host the formulation construction: ${landed.files.join(", ")}`)
@@ -390,6 +392,11 @@ async function constructAndStopDeterministic(directory: string, phase: PhaseUnit
     return 2
   }
   log(`✓ formulation task ${landed.id} ${landed.type === "constructed" ? "constructed" : "current"}: its todo is the review object (docs/${landed.id}/todo.md — driver-owned, fix its inputs, never the todo)`)
+  if (landed.type === "current" && landed.changedLayers !== undefined) {
+    const line = `✓ reconstructed the formulation floor after policy changes in ${landed.changedLayers.join(", ")}`
+    log(line)
+    opts.onReconstruction?.(line)
+  }
   log(
     "next: the construction's re-voicing is claimable synthesize work over the executor protocol (claim with kind \"synthesize\") when a charter " +
       "declares one, the planning session claimable formulate work (kind \"formulate\") — or fix the inputs and re-run the transfer to reconstruct",

@@ -248,9 +248,13 @@ audit
   work over the synthesized todo. Derives only while the standing todo is
   the floor (its Scope carries no obligations ledger), a charter resolves,
   and `OPENCODE_AUTO_SYNTHESIS` is enabled. Transfer preserves a synthesized
-  todo while its floor digest still matches. A changed floor or a transfer
+  todo while its floor digest and its recorded intent, mode, phase, and
+  round identities still match. An unstamped todo uses the floor digest
+  alone. Frame identity drift alone has no effect on a matching floor digest.
+  A changed floor digest, an invalidating layer change, or a transfer
   request with `resynthesize: true` reconstructs the floor and lets an
-  eligible executor claim synthesis again.
+  eligible executor claim synthesis again. The successful transfer review
+  names any detected changes to the recorded layers.
 - **distill** — the phase-boundary distillation (the handover document).
   Address: the phase's qualified id; `handover` (the one write path) rides
   the grant. Terminal: no verify share follows a distillation; the

@@ -192,13 +192,15 @@ describe("the construction landing (plans/0095 D1)", () => {
   })
 
   test("in flight: a formulation unit already in_progress is never rewritten", async () => {
-    await constructFormulation(repo, phase, BODY)
+    const keep = { digest: "0123456789abcdef", keepMatchingFloor: true }
+    await constructFormulation(repo, phase, BODY, { ...keep, policy: policyRecord({ mode: "old mode" })! })
     const { begin } = await import("../src/tasks")
     await begin(repo, "T-001")
-    const refused = await constructFormulation(repo, phase, { ...BODY, scope: "a changed scope" })
+    const refused = await constructFormulation(repo, phase, BODY, { ...keep, policy: policyRecord({ mode: "edited mode" })! })
     expect(refused.type).toBe("failed")
     expect(refused.type === "failed" && refused.question).toContain("already in progress")
-    expect(await Bun.file(join(repo, "docs/T-001/todo.md")).text()).toContain(BODY.scope)
+    const todo = await Bun.file(join(repo, "docs/T-001/todo.md")).text()
+    expect(parseUnitDoc(todo).fields["policy-mode"]).toBe(layerIdentity("old mode"))
   })
 
   test("pending beside hand-added rows (plans/0205 D1, enacting S08-01): the awaiting predicate holds and the constructor rewrites the todo alone", async () => {
@@ -252,23 +254,27 @@ describe("the construction landing (plans/0095 D1)", () => {
   // The third construction record (plans/0351, 0319 Stage C1): the
   // per-layer identities of the content that produced the todo, written only
   // as the document is — never by a keep, never to gain them.
-  test("the policy record renders its stamps after the digest, and only when given; the digest-keep never writes them (plans/0351)", async () => {
-    const policy = policyRecord({ mode: "mode text", intent: "pack text" })!
+  test("the digest-keep preserves frame-only drift and reconstructs for changed policy layers", async () => {
+    const policy = policyRecord({ frame: [["partial", "old frame"]], mode: "mode text", intent: "pack text" })!
     const landed = await constructFormulation(repo, phase, BODY, { policy })
     expect(landed.type).toBe("constructed")
     const stamped = await Bun.file(join(repo, "docs/T-001/todo.md")).text()
-    expect(stamped).toContain(`Depends: none\nPolicy-Intent: ${layerIdentity("pack text")}\nPolicy-Mode: ${layerIdentity("mode text")}\n`)
+    expect(stamped).toContain(`Policy-Intent: ${layerIdentity("pack text")}\nPolicy-Mode: ${layerIdentity("mode text")}\n`)
     expect(stamped).not.toContain("Floor-Digest:")
-    // A landed todo whose own digest differs is rewritten with the stamps it
-    // is given now; one whose digest matches the keep's key is left exactly
-    // as written, whatever stamps the record would carry.
     const keep = { digest: "0123456789abcdef", keepMatchingFloor: true }
-    expect(await constructFormulation(repo, phase, BODY, { ...keep, policy: policyRecord({ mode: "mode text, edited" })! })).toEqual({ type: "current", id: "T-001", numberStart: 2 })
+    expect(await constructFormulation(repo, phase, BODY, { ...keep, policy })).toEqual({ type: "current", id: "T-001", numberStart: 2 })
     const digested = await Bun.file(join(repo, "docs/T-001/todo.md")).text()
     expect(parseUnitDoc(digested).fields["floor-digest"]).toBe("0123456789abcdef")
-    expect(parseUnitDoc(digested).fields["policy-mode"]).toBe(layerIdentity("mode text, edited"))
-    expect(await constructFormulation(repo, phase, BODY, { ...keep, policy: policyRecord({ mode: "a third mode text" })! })).toEqual({ type: "current", id: "T-001", numberStart: 2 })
+    const newFrame = policyRecord({ frame: [["partial", "new frame"]], mode: "mode text", intent: "pack text" })!
+    expect(await constructFormulation(repo, phase, BODY, { ...keep, policy: newFrame })).toEqual({ type: "current", id: "T-001", numberStart: 2 })
     expect(await Bun.file(join(repo, "docs/T-001/todo.md")).text()).toBe(digested)
+    const changed = policyRecord({ frame: [["partial", "new frame"]], mode: "edited mode", phase: "new phase text" })!
+    expect(await constructFormulation(repo, phase, BODY, { ...keep, policy: changed })).toEqual({
+      type: "current", id: "T-001", numberStart: 2, changedLayers: ["frame", "intent", "mode", "phase"],
+    })
+    const rebuilt = await Bun.file(join(repo, "docs/T-001/todo.md")).text()
+    expect(parseUnitDoc(rebuilt).fields["floor-digest"]).toBe(keep.digest)
+    expect(parseUnitDoc(rebuilt).fields["policy-mode"]).toBe(layerIdentity("edited mode"))
     // Without the record: the pre-0351 document.
     const plain = await constructFormulation(repo, phase, BODY, { digest: "0123456789abcdef", keepMatchingFloor: false })
     expect(plain.type).toBe("current")

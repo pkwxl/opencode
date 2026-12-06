@@ -406,6 +406,7 @@ describe("transfer: the review gate and the rejected-edit channel (plans/0101 D3
     const reconstructed = await capture(() => transferDeterministic(f.dir, { phases: "mt" }))
     expect(reconstructed.code).toBe(0)
     expect(reconstructed.lines.some((line) => line.includes("its todo is the review object"))).toBe(true)
+    expect(reconstructed.lines).toContain("✓ reconstructed the formulation floor after policy changes in round")
     // The reconstruct is rewrite-on-diff: the moved floor lands on its own
     // construction commit (the standing unit is reported "current" either
     // way — the word names the unit, never a kept text).
