@@ -207,11 +207,32 @@ Executor protocol (the service shell's reverse-control posture, `plans/0246`):
 | 自报 | self-report | Never a completion criterion |
 | 轮简报 | round brief | `docs/R-NN/round.md` |
 | 简报、项目简报 | project brief | `.opencode/auto/brief.md` (`src/brief.ts`); "the brief" when the round brief is not in play; the person's latest approved project constants — each approved `## Project brief` proposal (the analysis release, then every survey release) replaces the whole file, newest approval wins; no brief word before the analysis release (`init --brief` retired with plans/0133 D9; `amend --brief` the person's post-release manual override) |
-| 权威顺序 | authority order | The one picture, composed (plans/0134): the intent charter (the pack's `### verify-plan`) and the specification notes outrank every prompt; beneath them the person's latest approved words — the project brief for the project's constants, the round brief for the round's scope, newest approval winning within each — then the approved project analysis as standing background (its settled lines binding where no later approval touched); then the planning input; then prompt blocks and lower text. A lower document may narrow the charter's walls and permissions, never widen them |
+| 权威顺序 | authority order | See [Prompt authority order](#prompt-authority-order) |
 | 项目分析 | project analysis | The pre-round `docs/analysis.md` (`src/analysis.ts`): the engagement contract — analysis, goals, brief proposal, roadmap — released once by `Clarified: yes`; the `## Roadmap` lines and `## Round briefs` proposals stay living law, the narrative sections the standing background the surveys read. Not the `a` analysis phase (a round's phase, its own documents) |
 | 项目简报桩 | project brief stub | Retired with `plans/0081` D11 (the stub-and-hand-edit model): `init` writes no brief stub, a bare re-init writes no brief file, and a missing or comment-only brief injects nothing into planning; `reset` always keeps the brief |
 | 需求、需求行 | demand | `docs/demands.md` (`src/demands.ts`, plans/0324 D2): a capability the deliverable consumes from a *shared home* that the pinned home does not publish — recorded as one row of the demand table (ids `D-NN`; states open, chartered, published, wired, withdrawn; blocking soft or hard), never as code; the executor menu lists the open and chartered rows as `pending` `demand` rows, and the tool derives no act from a state — routing is the person's. The *capability* here is the deliverable's consumed one, not the agent's `AgentCapabilities` |
 | 共享归属 | shared home | The home a project does not own whose published capabilities the deliverable consumes — named by the brief with its pin (plans/0324 D1); a capability it does not publish at the pin is a *demand*, consumed at its published surface, never copied privately |
+
+## Prompt authority order
+
+The six layers are listed in authority order. The frame sets the protocol
+boundaries. Within those boundaries, intent leads the policy order. The
+same order supplies the composition identity and the policy record
+(`LAYER_ORDER` in `src/policy-identity.ts`).
+
+1. `frame` owns the prompt and document protocol.
+2. `intent` owns the charter, including its quality bars, governance and acceptance rules. A charter can name authoritative evidence, such as distilled specification notes or a behavior baseline.
+3. `mode` sets the scenario's planning and execution posture within the charter.
+4. `phase` sets the work shape, duties, artifacts and gates within that posture.
+5. `round` carries approved project and round inputs. The project brief governs project constants and the round brief governs round scope, with the latest approval winning within each. The approved project analysis settles questions the briefs leave open. The planning input works within those decisions, and handovers and other evidence inform the work.
+6. `unit` specifies the task within the preceding layers.
+
+A lower document may narrow the charter's walls and permissions. Widening
+them requires a decision at the charter's authority. The shipped packs'
+`### precedence` sections state how the charter and its designated
+evidence govern round inputs and lower prompt blocks. The same section
+supplies formulation, whole-task, wrap-up and fix text through the
+precedence slot. See plans/0134 and plans/0359.
 
 ## Git, completion and gates
 

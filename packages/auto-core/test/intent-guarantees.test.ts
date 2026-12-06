@@ -29,6 +29,7 @@ import { loadModes, type ModeSpec } from "../src/mode"
 import { loadPhaseTypes } from "../src/phases/custom"
 import { BUILTIN_PHASE_TYPES, phaseType, resolvePhases, type PhaseTypeEntry } from "../src/phases/registry"
 import { renderFormulationTodo } from "../src/prompt-plan"
+import { LAYER_ORDER } from "../src/policy-identity"
 import { promptFacts } from "../src/prompt-facts"
 import { renderFix, renderPrompt, renderWhole, renderWrapup, type PromptFacts } from "../src/prompt"
 import { taskDocPaths } from "../src/docpaths"
@@ -39,6 +40,44 @@ import { plan, task } from "./fixtures/prompt"
 // lives and how it is kept apart — the input shape the bundles' modes and
 // charters are written against.
 const BRIEF = "The reference implementation lives at ../legacy, outside this worktree; the layout keeps it apart from the clean rooms."
+
+// Reviewed projections of the authority order for the shipped packs.
+// Compare the whole subsection so an additional ranking also needs review.
+const REFERENCE_PRECEDENCE = `The reference implementation, the behavior baseline the analysis phase distilled, and this
+charter are the authority of this project: they outrank the planning input, the project brief
+and any lower block of any prompt. Where a lower block conflicts with them, follow the
+reference, the baseline and the charter, and surface the conflict — as a deviation recorded
+in the task documents, or as a recorded provisional default (question, options, default
+taken, override path) when the call is the person's — never silently follow the lower text.`
+
+const SHIPPED_PRECEDENCE = {
+  cleanroom: `The intent charter and the specification notes the spec-read phase distilled are the
+authority of this project: they outrank the planning input, the project brief and any
+lower block of any prompt. Where a lower block conflicts with them, follow the charter
+and the specification, and surface the conflict — as a deviation recorded in the task
+documents, or as a recorded provisional default (question, options, default taken,
+override path) when the call is the person's — never silently follow the lower text.`,
+  faithful: REFERENCE_PRECEDENCE,
+  "faithful-lean": REFERENCE_PRECEDENCE,
+}
+
+const PLANNING_PRECEDENCE = "Where any part of this document — the planning input, the sources brief, the ledger, the phase duties — conflicts with the intent charter (the pack's `### verify-plan`, restated as this document's Acceptance), the charter wins. A conflict is never resolved by silently following the lower-order text."
+
+test("the documented prompt authority order matches LAYER_ORDER (0319 D4)", () => {
+  const glossary = readFileSync(join(import.meta.dir, "..", "docs", "glossary.md"), "utf8")
+  const section = glossary.split(/^## /m).find((body) => body.startsWith("Prompt authority order\n"))
+  const layers = [...(section ?? "").matchAll(/^(\d+)\. `([^\n`]+)` /gm)].map(([, rank, layer]) => [Number(rank), layer])
+  expect(layers).toEqual(LAYER_ORDER.map((layer, index) => [index + 1, layer]))
+  // The reviewed clauses give the charter authority over every lower block.
+  expect(LAYER_ORDER.slice(0, 2)).toEqual(["frame", "intent"])
+})
+
+test("the authority ratchet covers every shipped bundle (0319 D4)", () => {
+  const dir = join(import.meta.dir, "..", "templates", "bundles")
+  const bundles = readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+  expect(bundles.sort()).toEqual(Object.keys(SHIPPED_PRECEDENCE).sort())
+  expect(packSubsection(loadIntents().default!, "guarantees", "precedence")).toBeUndefined()
+})
 
 // A materialized bundle: the facts, the pack, the mode and the resolved phase
 // sequence a project stamped with the bundle ends up running.
@@ -83,10 +122,11 @@ const phasePlanOf = (b: Stamped, entry: PhaseTypeEntry, i: number) => {
 }
 
 describe("the bundle self-ratchet (plans/0080 §7)", () => {
-  test("every built-in bundle's composed prompts hold its own declared asserts — phase-plan per phase, whole, subtask, wrapup, fix, plan-verify — and the precedence block rides along", async () => {
-    for (const name of ["cleanroom", "faithful", "faithful-lean"] as const) {
+  test("every built-in bundle's composed prompts uphold its declared asserts and carry the reviewed precedence", async () => {
+    for (const [name, precedence] of Object.entries(SHIPPED_PRECEDENCE)) {
       const b = await stamped(name)
       try {
+        expect(packSubsection(b.pack, "guarantees", "precedence"), name).toBe(precedence)
         // The declared asserts exist and parse (the shipped contract is real).
         const asserts = parseGuaranteeAsserts(b.pack)
         expect(asserts).toBeDefined()
@@ -101,8 +141,7 @@ describe("the bundle self-ratchet (plans/0080 §7)", () => {
           rendered.push({ template: "phase-plan", phase: entry.letter ?? entry.type, text })
           // The precedence block (§3): the planning prompt is where the human
           // input meets the charter, so the authority order rides every render.
-          expect(text).toContain("## Authority order (intent guarantees)")
-          expect(text).toContain(packSubsection(b.pack, "guarantees", "precedence")!)
+          expect(text).toContain(`## Authority order (intent guarantees)\n\n${PLANNING_PRECEDENCE}\n\n${precedence}\n\n`)
         })
 
         // The execution surfaces under the bundle's mode and off stamp: whole
@@ -119,7 +158,7 @@ describe("the bundle self-ratchet (plans/0080 §7)", () => {
           ["fix", renderFix(b.facts, views.plan, views.task, docs, { mode: b.mode })],
         ] as const) {
           rendered.push({ template, phase: "m", text })
-          expect(text).toContain("Authority order for everything in this prompt:")
+          expect(text).toContain(`Authority order for everything in this prompt:\n${precedence}\n\n`)
           expect(text).not.toMatch(/\{\{|\}\}/)
         }
 

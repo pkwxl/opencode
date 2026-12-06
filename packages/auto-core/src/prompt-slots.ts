@@ -79,6 +79,8 @@ export const promptSlots = {
       return renderText(text, phaseDutyContext(entry, delta)).trimEnd()
     },
   ),
+  // The optional pack text projects LAYER_ORDER onto the sources the
+  // charter governs. The shipped projections are pinned by plans/0359.
   precedence: slot(
     ["whole.precedence", "wrapup.precedence", "fix.precedence", "formulation todo / Authority order"],
     (pack: IntentPack) => renderPackText(pack, "guarantees", "precedence"),

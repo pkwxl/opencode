@@ -62,13 +62,10 @@ import { resolvedPartialText, type RenderEvent } from "./template"
 // layer of several texts (the frame, the round) composes these.
 export type BoundText = readonly [id: string, text: string]
 
-// The binding order of the six layers — the order every composition identity
-// is derived in and the todo's stamps render in: the direction's own (the
-// layer table of plans/0319 — the frame beneath, the specification layers,
-// the unit the product at the end). Supplied here, never an accident of
-// object iteration (0334's rule: the pairs as bound). The annotation is the
-// compile-time witness that the order names every layer of the vocabulary —
-// a layer added to IdentityLayer without its place here fails the build.
+// The authority order of plans/0319 (pinned by plans/0359): the frame sets
+// protocol boundaries, then policy authority descends from intent to the
+// unit. The same order supplies each composition identity and its stamps.
+// The annotation checks that every IdentityLayer has a place in the order.
 const order = ["frame", "intent", "mode", "phase", "round", "unit"] as const
 type EveryLayer<T extends readonly IdentityLayer[]> = IdentityLayer extends T[number] ? T : never
 export const LAYER_ORDER: EveryLayer<typeof order> = order
