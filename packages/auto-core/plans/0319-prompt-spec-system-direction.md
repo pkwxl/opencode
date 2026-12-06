@@ -489,6 +489,9 @@ behavior-preserving change — one slot at a time.
   the mode stamp from the bundle that supplies the selected intent pack.
   [0364](0364-bundle-mode-provenance.md) carries that stamp through
   materialization and sync, including bundles installed from a directory.
+- **E4 — retire the push verifier template and its assertions:** [0365](0365-retire-plan-verify.md)
+  reserves the `plan-verify` template name and gives older packs a migration
+  diagnostic. The live `verify-plan` charter sections still supply their consumers.
 
 **Gate:** a field round run under an upgraded binary, recorded under 0255's
 instrument.
@@ -510,7 +513,7 @@ instrument.
 | commit trailers and `ready.build` carrying no content identity | the trailer and the wire field | C |
 | `provenanceNoticeLine` callerless (`src/provenance.ts:257`) | re-homed as the drift row's text, or retired | C |
 | retired template names loading silently (`src/template.ts:246-277`) | template-name tombstones | E |
-| `plan-verify` asserts pinning a surface no production render evaluates (`templates/bundles/cleanroom/intents/cleanroom.md:328-330`) | retired with the asserts, or the target validated against live renders | E |
+| `plan-verify` asserts pinning a surface no production render evaluates (`templates/bundles/cleanroom/intents/cleanroom.md:328-330`) | retired with the asserts by plans/0365 | E4 |
 | `POST /projects` unable to select a bundle (`../auto-server/src/project-creation.ts:134-140`) | the lifecycle's amendment | E |
 | `## parallelism` and the `parallel` key with no reader on the pull path | a conscious prune or a re-key to the worktree tier — its own ruling | docketed |
 | the regression-lane promise (`_partials.md:106`) beside a production-callerless `ensureRegressionGreen` (`src/regression.ts:335`) | restore the phase-close hold at the transfer operation, or reword — its own ruling (P4: who runs a long lane inside an HTTP operation) | docketed |

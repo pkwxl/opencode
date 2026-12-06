@@ -1,8 +1,7 @@
 // The bundle self-ratchet (plans/0080 §7, T-141): for every built-in intent
 // bundle, render the prompts its workflows compose — each phase's phase-plan
 // prompt (renderPhasePlan with planDutyText over the bundle's own pack), the
-// whole-task, subtask, wrap-up, fix and plan-verify prompts — and evaluate
-// them against the
+// whole-task, wrap-up and fix prompts — and evaluate them against the
 // bundle's own declared asserts (parseGuaranteeAsserts + guaranteeViolation):
 // every applicable assert holds. The render exit runs the same gate
 // (renderPrompt throws PromptGuaranteeError), so the renders themselves are
@@ -31,7 +30,7 @@ import { BUILTIN_PHASE_TYPES, phaseType, resolvePhases, type PhaseTypeEntry } fr
 import { renderFormulationTodo } from "../src/prompt-plan"
 import { LAYER_ORDER } from "../src/policy-identity"
 import { promptFacts } from "../src/prompt-facts"
-import { renderFix, renderPrompt, renderWhole, renderWrapup, type PromptFacts } from "../src/prompt"
+import { renderFix, renderWhole, renderWrapup, type PromptFacts } from "../src/prompt"
 import { taskDocPaths } from "../src/docpaths"
 import { promptViews } from "../src/tasks"
 import { plan, task } from "./fixtures/prompt"
@@ -161,21 +160,6 @@ describe("the bundle self-ratchet (plans/0080 §7)", () => {
           expect(text).toContain(`Authority order for everything in this prompt:\n${precedence}\n\n`)
           expect(text).not.toMatch(/\{\{|\}\}/)
         }
-
-        // The plan-verify prompt (plans/0080 §5, the charter's own channel):
-        // the verifier session judges a composed planning prompt against the
-        // resolved charter — verifyPlanCharterText(resolvedVerifyPlan(...)) is
-        // exactly what verifyPlanPrompt renders (src/prompt-verify.ts), so the
-        // `plan-verify` asserts pin charter text on the surface that carries
-        // it (plans/0121 wave 2). The template is the judge, not a working
-        // prompt: no authority-order block rides it, so only the
-        // charter-rides and no-unrendered-vars expectations apply.
-        const charter = verifyPlanCharterText(resolvedVerifyPlan(b.pack))
-        expect(charter).toBeDefined()
-        const verifyText = renderPrompt(b.facts, "plan-verify", { charter, prompt: "PROMPT-UNDER-REVIEW", step: "phase-plan R-01.P01" })
-        rendered.push({ template: "plan-verify", phase: "m", text: verifyText })
-        expect(verifyText).toContain(charter!)
-        expect(verifyText).not.toMatch(/\{\{|\}\}/)
 
         // The ratchet itself: every applicable assert holds on every render —
         // a violation would already have thrown PromptGuaranteeError inside

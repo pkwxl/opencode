@@ -111,7 +111,6 @@ describe("built-in template registry", () => {
       "formulate-synthesize",
       "park-release",
       "phase-handover",
-      "plan-verify",
       "whole",
       "wrapup",
     ])

@@ -115,6 +115,7 @@ Locate by change: topic → key files → the plans that designed it. `NNNN` = `
 - Formulation and AGENTS.md document slots → `src/prompt-slots.ts` + `src/prompt-frame.ts` + `src/document/round-grammar.ts` + `test/composition-census.test.ts` (0361, enacting 0319 D6)
 - Formulation floor invalidation → `src/formulate.ts` + `src/transfer.ts` + `test/policy-identity.test.ts` (0362, enacting 0319 E1)
 - Sync selection and overlay drift, retired prompt names → `src/sync.ts` + `src/template.ts` + `test/sync.test.ts` (0363, enacting 0319 E2)
+- Retired plan verifier and pack migration → `src/template.ts` + `src/intent/guarantees.ts` + `test/sync.test.ts` (0365, enacting 0319 E4)
 - The P15 prompt specification amendment → `docs/principles.md` + `docs/releases.md` (0355, enacting 0319 C5)
 - Bundle mode coherence at config selection, sync, and round release → `src/bundle.ts` + `src/provenance.ts` + `src/config-op.ts` + `src/sync.ts` + `src/roadmap.ts` + `src/clarify.ts` + `src/plan.ts` (0333; 0364)
 - The release gate (clean-tree check + destination scan, read-only) → `src/release.ts` + `src/document/process-refs.ts` + `../auto/src/index.ts` (the `release` row) (0103; 0119; 0173; 0176)

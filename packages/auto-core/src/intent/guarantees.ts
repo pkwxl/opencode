@@ -222,6 +222,11 @@ export function guaranteesProblem(pack: IntentPack, customTypes: readonly string
   if (asserts !== undefined) {
     if (templates !== undefined) {
       for (const assert of asserts) {
+        // The old verifier has no pull grant. Name the migration for packs
+        // materialized before 0365. The verify-plan charter headings still bind.
+        if (assert.template === "plan-verify") {
+          return `intent pack "${pack.name}" asserts on retired template "plan-verify" — run sync to update an unedited built-in pack, or remove the plan-verify assertions from ### asserts in .opencode/auto/intents/${pack.name}.md; keep the verify-plan charter headings`
+        }
         if (!templates.includes(assert.template)) {
           return `intent pack "${pack.name}" asserts on unknown template "${assert.template}" — the target is a prompt template name in effect (${templates.join(", ")}) or the formulation assembly key "phase-plan"; a target that matches no render is an assert that silently checks nothing, so check the spelling`
         }

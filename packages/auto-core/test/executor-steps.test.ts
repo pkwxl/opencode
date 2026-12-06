@@ -2032,6 +2032,7 @@ const LANES = (cost: string) => ["# project", "", "## quality", "", "### test-la
 test("a pack failing its grammar answers the blocked config step at the policy read — the claim and the menu row, never a thrown error (plans/0319 Stage A2)", async () => {
   const cases: Array<[string, Record<string, string>, Record<string, unknown>, RegExp]> = [
     ["a malformed asserts line", { project: GUARANTEES("whole: definitely maybe\n") }, { intent: "project" }, /intent pack "project" has a malformed asserts line: whole: definitely maybe/],
+    ["an assert on the retired verifier", { project: GUARANTEES('plan-verify: must "boundary"\n') }, { intent: "project" }, /intent pack "project" asserts on retired template "plan-verify".*run sync.*remove the plan-verify assertions.*keep the verify-plan charter headings/],
     ["an assert on a template no render makes", { project: GUARANTEES('deploy: must "boundary"\n') }, { intent: "project" }, /intent pack "project" asserts on unknown template "deploy"/],
     ["an assert's unknown phase qualifier", { project: GUARANTEES('whole(spec-read): must "boundary"\n') }, { intent: "project" }, /asserts on template "whole" with an unknown phase qualifier "spec-read"/],
     ["a misspelled verify-plan key", { project: "# project\n\n## guarantees\n\n### verify-plan-tests\n\nCharter.\n" }, { intent: "project" }, /intent pack "project" declares "### verify-plan-tests"/],

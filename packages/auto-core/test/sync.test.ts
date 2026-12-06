@@ -89,6 +89,38 @@ describe("planSync / applySync: the stamped fast-forward (plans/0100 D4)", () =>
     }
   })
 
+  test("sync removes the retired verifier assertions from a managed cleanroom pack and preserves edited packs", async () => {
+    const dir = project()
+    try {
+      const bundle = parseIntentBundle((await resolveIntentBundle("cleanroom"))!)
+      await materializeIntentBundle(dir, bundle)
+      const path = ".opencode/auto/intents/cleanroom.md"
+      const binary = bundleFileMap(bundle)
+      const old = binary[path]!.replace("### asserts\n", '### asserts\n\nplan-verify: must "never an automatic plagiarism verdict"')
+      await Bun.write(join(dir, path), old)
+      await Bun.write(join(dir, PROVENANCE_FILE), renderProvenanceStamp(provenanceStampOf("cleanroom", { ...binary, [path]: old })))
+
+      const edited = old.replace("### verify-plan\n", "### verify-plan\n\nProject charter amendment.")
+      await Bun.write(join(dir, path), edited)
+      const editedPlan = await planSync(dir)
+      expect(editedPlan.entries.find((entry) => entry.path === path)?.action).toBe("edited")
+      await applySync(dir, editedPlan)
+      expect(await Bun.file(join(dir, path)).text()).toBe(edited)
+
+      await Bun.write(join(dir, path), old)
+      const plan = await planSync(dir)
+      expect(plan.entries.find((entry) => entry.path === path)?.action).toBe("fast-forward")
+      await applySync(dir, plan)
+      const synced = await Bun.file(join(dir, path)).text()
+      expect(synced).toBe(binary[path]!)
+      expect(synced).not.toContain("plan-verify:")
+      expect(synced).toContain("### verify-plan\n")
+      expect(syncWritesAnything(await planSync(dir))).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test("a person-edited managed file is never written; the stamp keeps the tool's last-written bytes", async () => {
     const dir = project()
     try {
@@ -480,7 +512,7 @@ describe("selection and overlay drift (0319 E2)", () => {
       await Bun.write(join(dir, overlay, "whole.md"), `${base.templates.whole}\n<!-- auto: eof -->\n`)
       await Bun.write(join(dir, overlay, "digest-index.md"), `${base.templates["digest-index"]}\nAn extra instruction.\n`)
       await Bun.write(join(dir, overlay, "_partials.md"), "## doc-layout\n\nProject layout.\n\n## project-only\n\nProject section.\n")
-      await Bun.write(join(dir, overlay, "phase-plan.md"), "The old planning prompt.\n")
+      await Bun.write(join(dir, overlay, "plan-verify.md"), "The old plan verifier.\n")
       await Bun.write(join(dir, overlay, "project-only.md"), "A custom template.\n")
       const plan = await planSync(dir, { fromBundle: true })
       expect(plan.nothing).toContain("no provenance stamp")
@@ -488,17 +520,17 @@ describe("selection and overlay drift (0319 E2)", () => {
       expect(plan.notices).toEqual([
         `⚠ ${overlay}/_partials.md: section doc-layout differs from the running prompt library — review the override`,
         `⚠ ${overlay}/digest-index.md: differs from the running prompt library — review the override`,
-        `⚠ ${overlay}/phase-plan.md: retired prompt template — remove this overlay before rendering prompts`,
+        `⚠ ${overlay}/plan-verify.md: retired prompt template — remove this overlay before rendering prompts`,
       ])
       await applySync(dir, plan)
-      expect(await Bun.file(join(dir, overlay, "phase-plan.md")).text()).toBe("The old planning prompt.\n")
-      expect(() => loadPromptLibrary(dir)).toThrow(/phase-plan\.md uses retired name "phase-plan"/)
-      rmSync(join(dir, overlay, "phase-plan.md"))
+      expect(await Bun.file(join(dir, overlay, "plan-verify.md")).text()).toBe("The old plan verifier.\n")
+      expect(() => loadPromptLibrary(dir)).toThrow(/plan-verify\.md uses retired name "plan-verify"/)
+      rmSync(join(dir, overlay, "plan-verify.md"))
       const library = loadPromptLibrary(dir)
-      expect(library.templates["phase-plan"]).toBeUndefined()
+      expect(library.templates["plan-verify"]).toBeUndefined()
       expect(renderTemplate("project-only", {}, library)).toBe("A custom template.")
-      expect(() => renderTemplate("phase-plan", {}, library)).toThrow('prompt template "phase-plan" is retired')
-      expect(() => registerTemplate("phase-plan", "Attempted registration")).toThrow('prompt template "phase-plan" is retired')
+      expect(() => renderTemplate("plan-verify", {}, library)).toThrow('prompt template "plan-verify" is retired')
+      expect(() => registerTemplate("plan-verify", "Attempted registration")).toThrow('prompt template "plan-verify" is retired')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

@@ -45,7 +45,6 @@ import tplFix from "../templates/prompts/fix.md" with { type: "file" }
 import tplFormulateSynthesize from "../templates/prompts/formulate-synthesize.md" with { type: "file" }
 import tplParkRelease from "../templates/prompts/park-release.md" with { type: "file" }
 import tplPartials from "../templates/prompts/_partials.md" with { type: "file" }
-import tplPlanVerify from "../templates/prompts/plan-verify.md" with { type: "file" }
 import tplPhaseHandover from "../templates/prompts/phase-handover.md" with { type: "file" }
 import tplWhole from "../templates/prompts/whole.md" with { type: "file" }
 import tplWrapup from "../templates/prompts/wrapup.md" with { type: "file" }
@@ -95,7 +94,6 @@ const embedded: Record<string, string> = {
   // first dispatch carries it — the blocker's id, how it ended and the
   // re-merge surface (the blocker's changed paths ∩ the task's Touches:).
   "park-release": tplParkRelease,
-  "plan-verify": tplPlanVerify,
   "phase-handover": tplPhaseHandover,
   whole: tplWhole,
   wrapup: tplWrapup,
@@ -108,7 +106,7 @@ const RETIRED_TEMPLATES = new Set([
   "_mode-brief", "classify-error", "context-base", "default-check", "fanout",
   "final-task", "formulate-fidelity", "handoff-steer", "implement-plan",
   "infer-source", "knowledge", "number-recovery", "phase-append", "phase-plan",
-  "prior-knowledge", "review", "review-fix", "split-rejected", "step-up",
+  "plan-verify", "prior-knowledge", "review", "review-fix", "split-rejected", "step-up",
   "stuck-hint", "subtask", "test-continue", "test-handover", "test-result",
   "test-wrapup", "understand", "usage-note-info", "usage-note-winddown",
   "verify-judge", "verify-script-gen",
@@ -149,11 +147,6 @@ const PROTOCOL_MARKERS: Record<string, string[]> = {
   // Artifacts:, both driver-parsed from subtasks.md lines) — an override may
   // re-voice them, never silently drop the channels.
   whole: ["Status: park", "Status: continue", "Status: done", "{{handoffFile}}", "{{subtasksFile}}", "Depends:", "Artifacts:"],
-  // The plan-step consistency verifier (plans/0080 §5): the driver parses the
-  // reply's `Consistent:` line verbatim, and an override must still show the
-  // charter and the prompt under review — a verdict without both is a check
-  // of nothing.
-  "plan-verify": ["Consistent:", "{{charter}}", "{{prompt}}"],
   // The formulation synthesis constructor (plans/0097 D3): the driver parses
   // the reply's delimiters and closing Rationale line verbatim, and an
   // override must still show the charters, the sources and the reply path —

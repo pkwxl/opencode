@@ -160,7 +160,7 @@ Grouped by sub-domain (R10) — the sub-domain column the direction test holds i
 
 | Path | Contents |
 |---|---|
-| `templates/prompts/` | One file per session prompt (decompose + per-phase variants, whole, wrapup, fix, phase-handover, digest-index, dryrun, park-release, plan-verify, formulate-synthesize, close-audit, diagnose, …) + `_partials.md`; registered in `src/template.ts` (phase-plan and implement-plan retired by 0095; the subtask/fanout/steer/usage-note/classify-error/stuck-hint family by 0317) |
+| `templates/prompts/` | One file per session prompt (decompose + per-phase variants, whole, wrapup, fix, phase-handover, digest-index, dryrun, park-release, formulate-synthesize, close-audit, diagnose, …) + `_partials.md`; registered in `src/template.ts` (phase-plan and implement-plan retired by 0095; the subtask/fanout/steer/usage-note/classify-error/stuck-hint family by 0317, and plan-verify by 0365) |
 | `templates/intents/` | Built-in intent packs (`default.md`); registered in `src/intent/load.ts` |
 | `templates/modes/` | Built-in modes; registered in `src/mode.ts` |
 
